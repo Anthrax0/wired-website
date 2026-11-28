@@ -444,7 +444,16 @@ async function openPointsHistory(pageHost=null){
  }catch(err){if(host.isConnected)host.innerHTML='<p class="hint">Could not load points history: '+escapeHTML(errorText(err))+'</p>';}
 }
 document.addEventListener('click',e=>{if(e.target.closest('#headerPoints'))openPointsHistory();});
+function updateWiredChatBadges(){
+ const total=(state.threads||[]).filter(isGlobalThread).reduce((sum,t)=>sum+Math.max(0,Number(t.unreadCount)||0),0);
+ document.querySelectorAll('.tab[data-page="chats"],[data-wired-drawer-page="chats"]').forEach(button=>{
+  let badge=button.querySelector('[data-wired-chat-unread]');
+  if(!badge){badge=document.createElement('span');badge.className='notification-count';badge.dataset.wiredChatUnread='';button.append(badge);}
+  badge.hidden=!state.user||!total;badge.textContent=total>99?'99+':String(total);badge.setAttribute('aria-label',total+' unread messages');
+ });
+}
 function updateNotificationBell(){
+ updateWiredChatBadges();
  const b=$("notificationsBtn"),count=$("notificationCount");if(!b)return;
  const communityCount=unreadCommunityNotifications(state.activeCommunity?.id).length;
  document.querySelectorAll('[data-community-unread]').forEach(badge=>{
@@ -5049,6 +5058,7 @@ async function loadThreads(){
   const counts=new Map((unread.data||[]).map(x=>[String(x.thread_id),Number(x.unread_count)]));
   if(unread.error)console.warn("Unread counts unavailable",unread.error);
   for(const t of state.threads)t.unreadCount=counts.get(String(t.id))||0;
+  updateWiredChatBadges();
   const paired=state.threads.filter(t=>t.direct_member_low===state.user.id||t.direct_member_high===state.user.id);
   if(paired.length){
    try{
@@ -5114,7 +5124,7 @@ async function markGlobalThreadRead(id){
  const last=state.messages.at(-1)?.id;if(!last)return;
  const {error}=await sb.from("global_notifications").update({chat_read_at:new Date().toISOString(),read_at:new Date().toISOString()}).eq("recipient_id",state.user.id).eq("thread_id",id).eq("notification_type","global_chat_message").lte("message_id",last).is("chat_read_at",null);
  if(error){console.warn("Chat read update failed",error);return;}
- const t=state.threads.find(t=>String(t.id)===String(id));if(t)t.unreadCount=0;
+ const t=state.threads.find(t=>String(t.id)===String(id));if(t)t.unreadCount=0;updateWiredChatBadges();
  await loadGlobalNotifications();
 }
 document.addEventListener("visibilitychange",()=>{if(!document.hidden&&state.activeThread)markGlobalThreadRead(state.activeThread);});
@@ -5859,7 +5869,7 @@ function installWiredGlobalDrawer(){
   if(drawer.open||document.querySelector('dialog[open]'))return;
   const links=[['home','Global Home'],['discover','Discover'],['chats','My Chats'],['pets','Yokai Hollow'],['store','Store'],['profile','My Profile']];
   drawer.innerHTML='<form method="dialog"><button class="ghost" aria-label="Close navigation">×</button></form><h2>WIRED</h2><nav class="community-side-links" aria-label="Global navigation">'+links.map(([key,label])=>'<button type="button" data-wired-drawer-page="'+key+'" '+(state.page===key?'aria-current="page"':'')+'>'+label+'</button>').join('')+'</nav>';
-  drawer.showModal();button.setAttribute('aria-expanded','true');
+  updateWiredChatBadges();drawer.showModal();button.setAttribute('aria-expanded','true');
  }
  button.addEventListener('click',open);
  drawer.addEventListener('close',()=>button.setAttribute('aria-expanded','false'));
