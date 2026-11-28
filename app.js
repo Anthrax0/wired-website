@@ -4218,6 +4218,91 @@ window.setInterval(()=>void refreshCommunityActivity(),30000);
 document.addEventListener('visibilitychange',()=>{if(!document.hidden)void refreshCommunityActivity();});
 
 let wiredFeedPage={scope:'',page:0};
+const COMMUNITY_POST_CHOICES=[
+ ['public-chat','Public Chatroom','☏'],['image','Image','▧'],['quiz','Quiz','✓'],['question','Question','?'],
+ ['poll','Poll','▥'],['wiki','Wiki Entry','◇'],['blog','Blog','✎'],['drafts','Drafts','▤'],['story','Story','✦']
+];
+function communityPostPickerMarkup(){
+ return '<section class="card wired-post-picker" id="communityPostPicker"><h3>Create in this community</h3><div class="wired-post-choices">'+
+  COMMUNITY_POST_CHOICES.map(([kind,label,icon])=>'<button type="button" data-post-choice="'+kind+'"><span aria-hidden="true">'+icon+'</span>'+label+'</button>').join('')+
+  '</div><div id="communityDraftList" hidden></div></section>';
+}
+function bindCommunityPostPicker(community){
+ const picker=$('communityPostPicker'),editor=$('communityPostEditor');
+ if(!picker||!editor)return;
+ const key='wired:community-drafts:'+state.user.id+':'+community.id;
+ const fields=['postTitle','postBody','pollOptions'];
+ const quizFields=['[data-quiz-prompt]','[data-quiz-options]','[data-quiz-correct]'];
+ const builder=$('quizQuestionBuilder'),draftList=$('communityDraftList');
+ function readDrafts(){
+  try{return JSON.parse(localStorage.getItem(key)||'{}')||{};}
+  catch{return {};}
+ }
+ function showEditor(kind,draft){
+  if(editor.querySelector('[type="submit"]').disabled)return;
+  $('postType').value=kind;
+  $('communityPostEditorTitle').textContent=COMMUNITY_POST_CHOICES.find(choice=>choice[0]===kind)[1];
+  picker.hidden=true;
+  editor.hidden=false;
+  if(draft){
+   $('postImage').value='';
+   $('postImagePreview').replaceChildren();
+   fields.forEach(id=>{$(id).value=draft[id]||'';});
+   builder.replaceChildren();
+   for(const values of draft.questions||[]){
+    addQuizQuestion();
+    const card=builder.lastElementChild;
+    card.querySelector(quizFields[0]).value=values[0];
+    card.querySelector(quizFields[1]).value=values[1];
+    updateQuizQuestionOptions(card);
+    card.querySelector(quizFields[2]).value=values[2];
+   }
+  }
+  updatePostComposer();
+  $('postTitle').focus();
+ }
+ picker.addEventListener('click',event=>{
+  const draftKind=event.target.closest('[data-open-community-draft]')?.dataset.openCommunityDraft;
+  if(draftKind){
+   const draft=readDrafts()[draftKind];
+   if(draft)showEditor(draftKind,draft);
+   return;
+  }
+  const kind=event.target.closest('[data-post-choice]')?.dataset.postChoice;
+  if(!kind)return;
+  if(kind==='public-chat'){void openCommunityChat(community.id);return;}
+  if(kind!=='drafts'){showEditor(kind);return;}
+  const drafts=readDrafts();
+  const rows=COMMUNITY_POST_CHOICES.filter(([type])=>drafts[type]).map(([type,label])=>
+   '<button type="button" class="ghost" data-open-community-draft="'+type+'">'+escapeHTML(drafts[type].postTitle||label+' draft')+'</button>');
+  draftList.innerHTML='<h4>Drafts on this device</h4>'+(rows.join('')||'<p class="hint">No saved drafts yet.</p>');
+  draftList.hidden=false;
+  draftList.querySelector('button')?.focus();
+ });
+ $('changeCommunityPostType').addEventListener('click',()=>{
+  editor.hidden=true;
+  draftList.hidden=true;
+  picker.hidden=false;
+  picker.querySelector('[data-post-choice="'+$('postType').value+'"]').focus();
+ });
+ $('postForm').addEventListener('community-post-published',event=>{
+  const drafts=readDrafts();
+  delete drafts[event.detail];
+  try{localStorage.setItem(key,JSON.stringify(drafts));}catch{}
+ });
+ $('saveCommunityPostDraft').addEventListener('click',()=>{
+  if(editor.querySelector('[type="submit"]').disabled)return;
+  const kind=$('postType').value,drafts=readDrafts();
+  const draft=Object.fromEntries(fields.map(id=>[id,$(id).value]));
+  draft.questions=kind==='quiz'?Array.from(builder.children,card=>quizFields.map(selector=>card.querySelector(selector).value)):[];
+  drafts[kind]=draft;
+  try{
+   localStorage.setItem(key,JSON.stringify(drafts));
+   toast($('postImage').files.length?'Draft saved. Add your images again when you reopen it.':'Draft saved on this device.');
+  }catch(error){toast(errorText(error));}
+ });
+}
+
 function renderCommunity(){
  updateCommunitySidebar();
  const globalHero=document.querySelector('#app > .hero');if(globalHero)globalHero.hidden=true;
@@ -4231,7 +4316,7 @@ function renderCommunity(){
  if(joined&&!state.managerOpen&&activeTab==='latest'&&c.welcome_message)html+='<article class="card"><h3>Welcome</h3><p>'+escapeHTML(c.welcome_message)+'</p></article>';
  if(joined&&!state.managerOpen&&activeTab==='compose'){
   const publishing=pendingCommunityPosts.has(communityPostSubmissionKey(state.user.id,c.id));
-  html+='<div class="card form-card"><div class="section-head"><h3>Create a Post</h3><span class="pill">Share with members</span></div><form id="postForm"><label class="field">Post format<select id="postType"><option value="blog">Blog / text post</option><option value="image">Image post</option><option value="question">Question</option><option value="poll">Poll</option><option value="quiz">Quiz</option><option value="story">Story</option><option value="wiki">Wiki entry</option></select></label><label class="field">Title<input id="postTitle" required maxlength="120" placeholder="Give your post a title"></label><label class="field">Content<textarea id="postBody" maxlength="10000" placeholder="Share with your community"></textarea></label><p class="hint" id="wikiCoverHint" hidden>The first image becomes the wiki cover. Other images appear under About.</p><div id="pollFields" hidden><label class="field">Poll options (one per line)<textarea id="pollOptions" rows="4" placeholder="Option one&#10;Option two&#10;Option three"></textarea></label></div><div id="quizFields" hidden><div class="quiz-builder-intro"><b>Build a multi-question quiz</b><p class="hint">Add up to 20 questions, each with 2–6 answers. Correct answers stay private until a member submits.</p></div><div id="quizQuestionBuilder"></div><button type="button" class="ghost small" id="addQuizQuestion">＋ Add question</button></div><div id="postImageWrap"><label class="field">Add images (optional)<input id="postImage" type="file" accept="image/jpeg,image/png,image/webp,image/gif" multiple></label><p class="hint">Attach up to 5 images · JPG, PNG, WEBP, or GIF · up to 10 MB each</p><div id="postImagePreview" class="post-image-preview"></div></div><button type="submit" class="primary" '+(publishing?'disabled':'')+'>'+(publishing?'Publishing…':'Publish to community')+'</button></form></div>';}
+  html+=communityPostPickerMarkup()+'<div class="card form-card" id="communityPostEditor" hidden><div class="section-head"><h3 id="communityPostEditorTitle"></h3><button type="button" class="ghost small" id="changeCommunityPostType">Post types</button></div><form id="postForm"><input type="hidden" id="postType" value="blog"><label class="field">Title<input id="postTitle" required maxlength="120" placeholder="Give your post a title"></label><label class="field">Content<textarea id="postBody" maxlength="10000" placeholder="Share with your community"></textarea></label><p class="hint" id="wikiCoverHint" hidden>The first image becomes the wiki cover. Other images appear under About.</p><div id="pollFields" hidden><label class="field">Poll options (one per line)<textarea id="pollOptions" rows="4" placeholder="Option one&#10;Option two&#10;Option three"></textarea></label></div><div id="quizFields" hidden><div class="quiz-builder-intro"><b>Build a multi-question quiz</b><p class="hint">Add up to 20 questions, each with 2–6 answers. Correct answers stay private until a member submits.</p></div><div id="quizQuestionBuilder"></div><button type="button" class="ghost small" id="addQuizQuestion">＋ Add question</button></div><div id="postImageWrap"><label class="field">Add images (optional)<input id="postImage" type="file" accept="image/jpeg,image/png,image/webp,image/gif" multiple></label><p class="hint">Attach up to 5 images · JPG, PNG, WEBP, or GIF · up to 10 MB each</p><div id="postImagePreview" class="post-image-preview"></div></div><button type="submit" class="primary" '+(publishing?'disabled':'')+'>'+(publishing?'Publishing…':'Publish to community')+'</button> <button type="button" class="ghost" id="saveCommunityPostDraft">Save draft</button></form></div>';}
  else if(!joined&&c.is_banned)html+='<p class="empty">You are banned from this community.</p>';
  else if(!joined&&c.join_request_status==='pending')html+='<div class="empty">Your request to join is waiting for approval.</div>';
  else if(!joined)html+='<button class="primary" id="joinFromCommunity">'+(c.visibility==='private'?'Request to join':'Join this community')+'</button>';
@@ -4318,7 +4403,7 @@ function renderCommunity(){
  $('communityLeaderboardBtn')?.addEventListener('click',openCommunityLeaderboard);
  $('closeCommunityLeaderboard')?.addEventListener('click',()=>{state.leaderboardOpen=false;renderCommunity()});
  $('backDiscover')?.addEventListener('click',()=>nav('discover'));$('closeCommunityManager')?.addEventListener('click',()=>{state.managerOpen=false;renderCommunity()});$('managerSettingsForm')?.addEventListener('submit',saveCommunitySettings);$('communityRankForm')?.addEventListener('submit',saveCommunityRankTitles);$('resetCommunityRanks')?.addEventListener('click',resetCommunityRankTitles);$('joinFromCommunity')?.addEventListener('click',()=>joinCommunity(c.id));$('communityChatBtn')?.addEventListener('click',()=>openCommunityChat(c.id));$('postForm')?.addEventListener('submit',createPost);
- $('postType')?.addEventListener('change',updatePostComposer);$('pollOptions')?.addEventListener('input',()=>{});$('addQuizQuestion')?.addEventListener('click',addQuizQuestion);$('quizQuestionBuilder')?.addEventListener('input',e=>{if(e.target.matches('[data-quiz-options]'))updateQuizQuestionOptions(e.target.closest('[data-quiz-question]'));});$('quizQuestionBuilder')?.addEventListener('click',e=>{const b=e.target.closest('[data-remove-quiz-question]');if(!b)return;const host=$('quizQuestionBuilder');b.closest('[data-quiz-question]')?.remove();Array.from(host.querySelectorAll('[data-quiz-question]')).forEach((card,i)=>{const heading=card.querySelector('.quiz-question-editor-head b');if(heading)heading.textContent='Question '+(i+1);});});$('postImage')?.addEventListener('change',e=>{const host=$('postImagePreview');if(!host)return;const files=Array.from(e.target.files||[]);host.innerHTML=files.slice(0,5).map(f=>'<span>'+escapeHTML(f.name)+'</span>').join(' · ');});updatePostComposer();
+ bindCommunityPostPicker(c);$('addQuizQuestion')?.addEventListener('click',addQuizQuestion);$('quizQuestionBuilder')?.addEventListener('input',e=>{if(e.target.matches('[data-quiz-options]'))updateQuizQuestionOptions(e.target.closest('[data-quiz-question]'));});$('quizQuestionBuilder')?.addEventListener('click',e=>{const b=e.target.closest('[data-remove-quiz-question]');if(!b)return;const host=$('quizQuestionBuilder');b.closest('[data-quiz-question]')?.remove();Array.from(host.querySelectorAll('[data-quiz-question]')).forEach((card,i)=>{const heading=card.querySelector('.quiz-question-editor-head b');if(heading)heading.textContent='Question '+(i+1);});});$('postImage')?.addEventListener('change',e=>{const host=$('postImagePreview');if(!host)return;const files=Array.from(e.target.files||[]);host.innerHTML=files.slice(0,5).map(f=>'<span>'+escapeHTML(f.name)+'</span>').join(' · ');});updatePostComposer();
  v.querySelectorAll('[data-vote-post]').forEach(b=>b.addEventListener('click',()=>voteOnPost(b.dataset.votePost,Number(b.dataset.voteOption))));v.querySelectorAll('[data-quiz-submit]').forEach(form=>form.addEventListener('submit',e=>submitQuiz(e,form.dataset.quizSubmit)));v.querySelectorAll('[data-quiz-retake]').forEach(b=>b.addEventListener('click',()=>{delete state.quizResults[b.dataset.quizRetake];renderCommunity();}));
  loadCommunityLocalProfile();
  v.querySelectorAll('[data-react-post]').forEach(b=>b.addEventListener('click',()=>togglePostReaction(b.dataset.reactPost,b.dataset.reaction)));
@@ -4574,6 +4659,7 @@ async function createPost(e){
   if(urls.length){metadata.media_urls=urls;metadata.media_url=urls[0];}
   await api('/communities/'+encodeURIComponent(communityId)+'/posts','POST',{title,body,kind,metadata});
   form.dataset.published='true';
+  form.dispatchEvent(new CustomEvent('community-post-published',{detail:kind}));
   toast('Your '+kind+' has been published.');
   if(state.page==='community'&&state.activeCommunity?.id===communityId&&state.user?.id===userId){
    if(state.communityTab==='compose')await openCommunitySection('latest');

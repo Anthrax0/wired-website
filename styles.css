@@ -2863,3 +2863,32 @@ button.post-author:hover,button.post-author:focus-visible{color:var(--bright);te
 @media(prefers-reduced-motion:reduce){
  #wiredGlobalMenu,#communityMenu{animation:none!important;transition:none!important}
 }
+
+.wired-post-picker { max-width: 640px; }
+.wired-post-picker h3 { margin: 0 0 16px; }
+.wired-post-choices {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 8px;
+}
+.wired-post-choices button {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 6px;
+  min-height: 80px;
+  padding: 8px;
+  border: 1px solid #5b3877;
+  border-radius: 8px;
+  background: #1d142d;
+  color: #faf4ff;
+  font-size: .83rem;
+  text-align: left;
+}
+.wired-post-choices button:hover,
+.wired-post-choices button:focus-visible { border-color: #dd9cff; }
+.wired-post-choices button span { color: #dd9cff; font-size: 1.4rem; }
+#communityDraftList button { margin: 0 8px 8px 0; }
+@media (max-width: 360px) {
+  .wired-post-choices { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+}
