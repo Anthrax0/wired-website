@@ -2418,7 +2418,11 @@ async function renderYokaiPound(panel) {
   }
 
   async function manage(action, id, price, listingOptions) {
-    if (busy || state.user?.id !== owner) return;
+    if (busy || !panel.isConnected || state.user?.id !== owner) return;
+    return wiredRunTransaction('yokai-market',()=>manageTransaction(action, id, price, listingOptions));
+  }
+  async function manageTransaction(action, id, price, listingOptions) {
+    if (busy || !panel.isConnected || state.user?.id !== owner) return;
     if (action === 'settle' && !window.confirm('Accept the highest adoption offer of ' + points(price) + ' and send this companion to their new home?')) return;
     busy = true;
     status.textContent = 'Updating Yokai Pound…';
@@ -2535,7 +2539,11 @@ async function renderYokaiAdoptionExchanges(panel) {
   }
 
   async function manage(rpc, params, message, swapped = false) {
-    if (busy || state.user?.id !== member) return;
+    if (busy || !panel.isConnected || state.user?.id !== member) return;
+    return wiredRunTransaction('yokai-market',()=>manageTransaction(rpc, params, message, swapped));
+  }
+  async function manageTransaction(rpc, params, message, swapped = false) {
+    if (busy || !panel.isConnected || state.user?.id !== member) return;
     busy = true;
     status.textContent = 'Updating adoption exchanges…';
     try {
