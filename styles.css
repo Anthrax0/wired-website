@@ -2892,3 +2892,18 @@ button.post-author:hover,button.post-author:focus-visible{color:var(--bright);te
 @media (max-width: 360px) {
   .wired-post-choices { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 }
+
+.community-post-options { margin-inline-start: auto; }
+.community-post-options summary {
+  display: grid;
+  place-items: center;
+  min-width: 44px;
+  min-height: 44px;
+  cursor: pointer;
+  font-size: 1.5rem;
+  list-style: none;
+}
+.community-post-options summary::-webkit-details-marker { display: none; }
+.community-post-option-buttons { display: flex; flex-wrap: wrap; gap: 8px; }
+#communityPostActionDialog { width: min(92vw, 480px); max-height: 90dvh; }
+#communityPostActionDialog::backdrop { background: #07040acc; }

@@ -3850,7 +3850,7 @@ function wikiTileMarkup(post){
  return '<button type="button" class="wiki-tile" data-open-wiki="'+escapeHTML(post.id)+'">'+wikiCoverMarkup(post)+
   '<strong>'+escapeHTML(post.title||'Untitled wiki')+'</strong></button>';
 }
-function openCommunityWiki(entries,id){
+function openCommunityWiki(entries,id,onPostChange){
  const index=entries.findIndex(post=>post.id===id);
  if(index===-1||!state.activeCommunityRole||$('communityWikiReader'))return;
  const communityId=state.activeCommunity.id,userId=state.user.id;
@@ -3867,7 +3867,7 @@ function openCommunityWiki(entries,id){
   const comments=(post.comments||[]).map(comment=>'<div class="comment">'+commentAuthorMarkup(comment.username,comment.created_at)+editableTextMarkup(comment)+'</div>').join('');
   const likes=Number(post.reaction_counts?.like)||0;
   dialog.innerHTML='<header class="wiki-reader-nav"><button class="ghost small" type="button" data-wiki-close autofocus>← Back</button>'+
-   '<button class="ghost small" type="button" data-wiki-share>Share</button></header>'+
+   '<button class="ghost small" type="button" data-wiki-share>Share</button>'+ownCommunityPostActions(post)+'</header>'+
    '<div class="wiki-reader-content"><header class="wiki-reader-hero">'+wikiCoverMarkup(post)+
    '<h2 id="communityWikiTitle">'+escapeHTML(title)+'</h2><p>By '+escapeHTML(post.authorName||post.username||'WIRED member')+'</p></header>'+
    '<section class="wiki-reader-about"><h3>About</h3><div class="wiki-reader-body">'+
@@ -3887,6 +3887,14 @@ function openCommunityWiki(entries,id){
   const button=event.target.closest('.wiki-reader-nav button,.wiki-reader-actions button');
   if(!button)return;
   const post=entries[selected];
+  if(button.dataset.ownPostAction){
+   openOwnCommunityPostAction(post,button.dataset.ownPostAction,editing=>{
+    if(editing)draw();
+    else dialog.close();
+    onPostChange?.();
+   });
+   return;
+  }
   if(button.hasAttribute('data-wiki-close')){dialog.close();return;}
   if(busy)return;
   if(button.hasAttribute('data-wiki-next')){
@@ -3995,6 +4003,75 @@ async function openSharedCommunityWiki(){
  return true;
 }
 
+function ownCommunityPostActions(post){
+ if(!state.user?.id||post.author_id!==state.user.id||!state.activeCommunityRole)return '';
+ return '<details class="community-post-options"><summary aria-label="Post options">⋯</summary><div class="community-post-option-buttons">'+
+  '<button type="button" class="ghost small" data-own-post-action="edit">Edit post</button>'+
+  '<button type="button" class="chat-delete" data-own-post-action="delete">Delete post</button></div></details>';
+}
+
+function openOwnCommunityPostAction(post,action,onSuccess){
+ const community=state.activeCommunity,author=state.user?.id;
+ if(!community||!author||post.author_id!==author||!state.activeCommunityRole||$('communityPostActionDialog'))return;
+ const editing=action==='edit';
+ const dialog=document.createElement('dialog');
+ dialog.id='communityPostActionDialog';
+ dialog.className='wired-dialog';
+ dialog.setAttribute('aria-labelledby','communityPostActionTitle');
+ dialog.innerHTML='<h2 id="communityPostActionTitle">'+(editing?'Edit post':'Delete post?')+'</h2><form>'+
+  (editing?'<label class="field">Title<input name="title" required maxlength="120"></label><label class="field">Content<textarea name="body" maxlength="10000" rows="6"></textarea></label>':
+   '<p>This permanently deletes the post and its comments.</p>')+
+  '<p class="hint" role="status"></p><div class="wired-dialog-actions"><button type="button" class="ghost">Cancel</button>'+
+  '<button type="submit" class="'+(editing?'primary':'wired-dialog-danger')+'">'+(editing?'Save changes':'Delete post')+'</button></div></form>';
+ const form=dialog.querySelector('form'),cancel=form.querySelector('[type="button"]'),submit=form.querySelector('[type="submit"]');
+ const status=form.querySelector('[role="status"]');
+ if(editing){
+  form.elements.title.value=post.title||'';
+  form.elements.body.value=post.body||'';
+ }
+ const isCurrent=()=>state.page==='community'&&state.activeCommunity===community&&state.user?.id===author;
+ cancel.addEventListener('click',()=>dialog.close());
+ dialog.addEventListener('cancel',event=>{if(submit.disabled)event.preventDefault();});
+ dialog.addEventListener('close',()=>dialog.remove(),{once:true});
+ form.addEventListener('submit',async event=>{
+  event.preventDefault();
+  if(submit.disabled)return;
+  if(!isCurrent()){dialog.close();return;}
+  const changes=editing?{title:form.elements.title.value.trim(),body:form.elements.body.value.trim()}:null;
+  if(editing&&!changes.title){status.textContent='Enter a title.';return;}
+  submit.disabled=cancel.disabled=true;
+  status.textContent='';
+  try{
+   const posts=sb.from('posts');
+   const mutation=editing?posts.update(changes):posts.delete();
+   const {data,error}=await mutation.eq('id',post.id).eq('author_id',author).eq('community_id',community.id)
+    .eq('removed',false).select('id').maybeSingle();
+   if(error)throw error;
+   if(!data)throw new Error('This post is no longer available.');
+  }catch(error){
+   status.textContent=errorText(error);
+   submit.disabled=cancel.disabled=false;
+   return;
+  }
+  dialog.close();
+  toast(editing?'Post updated.':'Post deleted.');
+  if(!isCurrent())return;
+  if(editing){
+   Object.assign(post,changes);
+   const current=state.posts.find(item=>item.id===post.id);
+   if(current)Object.assign(current,changes);
+  }else{
+   state.posts=state.posts.filter(item=>item.id!==post.id);
+   state.communityPostCollections?.saved.delete(post.id);
+   state.communityPostCollections?.featured.delete(post.id);
+  }
+  onSuccess?.(editing);
+  if(!$('closeLocalProfile')&&!$('backChats'))renderCommunity();
+ });
+ document.body.appendChild(dialog);
+ dialog.showModal();
+}
+
 function renderPostCard(p){
  const options=Array.isArray(p.metadata?.options)?p.metadata.options:[],votes=(p.vote_counts||[]),total=votes.reduce((a,n)=>a+n,0);
  const mediaUrls=Array.isArray(p.metadata?.media_urls)?p.metadata.media_urls:(p.metadata?.media_url?[p.metadata.media_url]:[]);
@@ -4028,7 +4105,7 @@ function renderPostCard(p){
  const author=p.author_id?
   '<button type="button" class="post-author" data-profile-id="'+escapeHTML(p.author_id)+'">'+identity+'</button>':
   '<span class="post-author">'+identity+'</span>';
- return '<article class="card post" data-community-post="'+escapeHTML(p.id)+'"><div class="post-author-row">'+author+(p.id_verified?'<span class="hint">✓ Verified</span>':'')+'</div><div class="meta"><span class="pill">'+escapeHTML(p.kind||'blog')+'</span> · '+new Date(p.created_at).toLocaleString()+'</div>'+(isCommunityWiki(p)?'':'<h3>'+escapeHTML(p.title||'Post')+'</h3>'+(p.body?'<p>'+escapeHTML(p.body)+'</p>':''))+media+interactive+'<div class="post-reactions">'+reactions+'</div>'+actions+'<div class="comments comment-section">'+commentHeading((p.comments||[]).length,'h4')+'<details class="comment-disclosure"><summary>Comment</summary><form class="comment-form" data-comment-form="'+escapeHTML(p.id)+'"><input name="comment" aria-label="Write a comment" required maxlength="4000" placeholder="Write a comment…"><button class="primary small">Send</button></form></details><div class="post-comment-list">'+comments+'</div></div></article>';
+ return '<article class="card post" data-community-post="'+escapeHTML(p.id)+'"><div class="post-author-row">'+author+(p.id_verified?'<span class="hint">✓ Verified</span>':'')+ownCommunityPostActions(p)+'</div><div class="meta"><span class="pill">'+escapeHTML(p.kind||'blog')+'</span> · '+new Date(p.created_at).toLocaleString()+'</div>'+(isCommunityWiki(p)?'':'<h3>'+escapeHTML(p.title||'Post')+'</h3>'+(p.body?'<p>'+escapeHTML(p.body)+'</p>':''))+media+interactive+'<div class="post-reactions">'+reactions+'</div>'+actions+'<div class="comments comment-section">'+commentHeading((p.comments||[]).length,'h4')+'<details class="comment-disclosure"><summary>Comment</summary><form class="comment-form" data-comment-form="'+escapeHTML(p.id)+'"><input name="comment" aria-label="Write a comment" required maxlength="4000" placeholder="Write a comment…"><button class="primary small">Send</button></form></details><div class="post-comment-list">'+comments+'</div></div></article>';
 }
 let communityDirectoryResult=null;
 
@@ -4408,6 +4485,10 @@ function renderCommunity(){
  loadCommunityLocalProfile();
  v.querySelectorAll('[data-react-post]').forEach(b=>b.addEventListener('click',()=>togglePostReaction(b.dataset.reactPost,b.dataset.reaction)));
  v.querySelectorAll('[data-comment-form]').forEach(form=>form.addEventListener('submit',e=>submitPostComment(e,form.dataset.commentForm)));
+ v.querySelectorAll('[data-community-post] [data-own-post-action]').forEach(button=>button.addEventListener('click',()=>{
+  const post=state.posts.find(item=>item.id===button.closest('[data-community-post]').dataset.communityPost);
+  if(post)openOwnCommunityPostAction(post,button.dataset.ownPostAction);
+ }));
  v.querySelectorAll('[data-community-post] .comments').forEach(section=>attachCommentActions(section,deletePostComment));
  v.querySelector('#openMyCommunityProfile')?.addEventListener('click',()=>openCommunityMemberProfile(state.user.id));
  v.querySelectorAll('[data-profile-id]').forEach(b=>b.addEventListener('click',()=>openCommunityMemberProfile(b.dataset.profileId)));
@@ -4967,7 +5048,7 @@ async function openCommunityMemberProfile(userId,cid=state.activeCommunity?.id,s
   };
   postsPanel.addEventListener('click',async event=>{
    const wiki=event.target.closest('[data-open-wiki]');
-   if(wiki){openCommunityWiki(profileWikiEntries,wiki.dataset.openWiki);return;}
+   if(wiki){openCommunityWiki(profileWikiEntries,wiki.dataset.openWiki,()=>void renderPane(state.communityProfilePane?.pane||'posts'));return;}
    const button=event.target.closest('[data-profile-post-id]');
    if(!button)return;
    await openCommunitySection(button.dataset.profilePostSection);
