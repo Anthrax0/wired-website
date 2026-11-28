@@ -37,7 +37,7 @@
       <aside id="communitySidebar" hidden></aside>
       <div class="community-workspace-main">
         <button type="button" class="ghost" id="communityMenuButton" aria-haspopup="dialog" aria-controls="communityMenu" aria-expanded="false" hidden>☰ &nbsp; Community menu</button>
-        <section id="view" aria-live="polite"></section>
+        <section id="view" aria-live="polite"><div class="card" role="status"><p class="hint">Connecting to WIRED…</p><div aria-hidden="true" style="display:grid;gap:12px;opacity:.35"><div style="height:18px;width:55%;background:currentColor;border-radius:6px"></div><div style="height:12px;width:85%;background:currentColor;border-radius:6px"></div><div style="height:12px;width:70%;background:currentColor;border-radius:6px"></div></div></div></section>
       </div>
     </div>
   </main>
@@ -98,7 +98,7 @@
         script.src = sources[index];
         script.onload = function () {
           const app = document.createElement("script");
-          app.src = "app.js?v=notification-community-icon-1";
+          app.src = "app.js?v=phase1-profile-loading-1";
           app.onerror = function () {
             document.getElementById("view").innerHTML =
               '<div class="card"><h2>WIRED could not start</h2><p>The app script did not load. Please reload the page.</p><button class="primary" onclick="location.reload()">Reload WIRED</button></div>';
