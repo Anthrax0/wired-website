@@ -3545,6 +3545,8 @@ function communityHeaderMarkup(community,joined,fallbackCount){
 }
 function communitySidebarMarkup(community){
  const manager=['owner','mod'].includes(state.activeCommunityRole);
+ const joined=(state.communities||[]).filter(c=>c.id!==community.id&&!c.is_banned&&(c.joined||c.role||c.owner_id===state.user?.id)).sort((a,b)=>String(a.name||'').localeCompare(String(b.name||'')));
+ const switcher=joined.length?'<div class="community-side-group"><strong>My Communities</strong>'+joined.map(c=>'<button type="button" data-community-switch="'+escapeHTML(c.id)+'">'+escapeHTML(c.name||'Community')+'</button>').join('')+'</div>':'';
  const sectionButton=key=>'<button type="button" data-community-destination="'+key+'" '+
   (state.communityTab===key&&!state.managerOpen?'aria-current="page"':'')+'>'+COMMUNITY_SECTIONS[key][0]+
   (key==='notifications'?'<span class="notification-count" data-community-unread hidden></span>':'')+'</button>';
@@ -3557,7 +3559,7 @@ function communitySidebarMarkup(community){
    '<div class="community-side-group">'+['chats','notifications','members','online','guidelines','profile'].map(sectionButton).join('')+'</div>'+
    '<div class="community-side-group">'+sectionButton('compose')+
     (manager?'<button type="button" data-community-destination="manager" '+(state.managerOpen?'aria-current="page"':'')+'>Community Manager</button>':'')+'</div>':'')+
-  '<div class="community-side-group"><button type="button" data-community-destination="discover">Browse communities</button><button type="button" data-community-destination="global">Back to WIRED</button></div></nav>';
+  switcher+'<div class="community-side-group"><button type="button" data-community-destination="discover">Browse communities</button><button type="button" data-community-destination="global">Back to WIRED</button></div></nav>';
 }
 function updateCommunitySidebar(){
  const workspace=$('communityWorkspace'),sidebar=$('communitySidebar'),trigger=$('communityMenuButton'),drawer=$('communityDrawer');
@@ -3672,6 +3674,14 @@ communityMenuTriggers.forEach(trigger=>trigger.addEventListener('click',()=>{
 $('communityMenu').addEventListener('close',()=>communityMenuTriggers.forEach(trigger=>trigger.setAttribute('aria-expanded','false')));
 $('communityMenu').addEventListener('click',event=>{if(event.target===$('communityMenu'))$('communityMenu').close();});
 document.addEventListener('click',event=>{
+ const switchButton=event.target.closest('[data-community-switch]');
+ if(switchButton){
+  const id=switchButton.dataset.communitySwitch;
+  if(!state.user||!(state.communities||[]).some(c=>c.id===id&&!c.is_banned&&(c.joined||c.role||c.owner_id===state.user.id)))return;
+  if($('communityMenu')?.open)$('communityMenu').close();
+  void openCommunity(id,'overview').catch(error=>toast(errorText(error)));
+  return;
+ }
  const button=event.target.closest('[data-community-destination]');
  if(!button)return;
  if($('communityMenu')?.open)$('communityMenu').close();
