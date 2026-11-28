@@ -5192,34 +5192,49 @@ async function loadWiredOlderMessages(){
  }catch(error){toast(errorText(error));}
  finally{context.busy=false;const current=$('wiredOlderMessagesButton');if(wiredOlderMessages===context&&current)current.disabled=false;}
 }
+let wiredThreadOpenSequence=0;
 async function openThread(id){
+ const sequence=++wiredThreadOpenSequence;
+ const userId=state.user?.id;
  try{
-  if(state.realtimeChannel){await sb.removeChannel(state.realtimeChannel);state.realtimeChannel=null;}
+  const previous=state.realtimeChannel;state.realtimeChannel=null;
+  if(previous)await sb.removeChannel(previous);
+  if(sequence!==wiredThreadOpenSequence||state.user?.id!==userId)return;
   state.activeThread=id;
   if(state.page==="community"){state.communityTab="chats";state.communityProfileId=null;}
   saveWiredRoute();
   const messages=await loadThreadMessages(id);
-  if(state.activeThread!==id)return;
+  const current=()=>sequence===wiredThreadOpenSequence&&state.activeThread===id&&state.user?.id===userId;
+  if(!current())return;
   state.messages=messages;
   wiredOlderMessages={thread:id,more:messages.length===100,busy:false};
   renderThread();
   await markGlobalThreadRead(id);
-  const filter={schema:'public',table:'messages',filter:'thread_id=eq.'+id};
-  state.realtimeChannel=sb.channel('wired-thread-'+id)
-   .on('postgres_changes',{event:'INSERT',...filter},async payload=>{
-    if(state.activeThread!==id)return;
-    const last=state.messages.at(-1)?.id||0;
-    if(Number(payload.new.id)<=Number(last))return;
-    try{
+  if(!current())return;
+  let refreshing=false,requested=false;
+  async function refresh(){
+   requested=true;
+   if(refreshing||!current())return;
+   refreshing=true;
+   try{
+    while(requested&&current()){
+     requested=false;
+     const last=state.messages.at(-1)?.id||0;
      const fresh=await loadThreadMessages(id,last);
-     if(state.activeThread!==id)return;
-     mergeThreadMessages(fresh);
-     renderThreadMessages();
-     await markGlobalThreadRead(id);
-    }catch(error){console.warn('Message refresh failed',error);}
+     if(!current())return;
+     if(fresh.length){mergeThreadMessages(fresh);renderThreadMessages();await markGlobalThreadRead(id);}
+     if(fresh.length===100)requested=true;
+    }
+   }catch(error){console.warn('Message refresh failed',error);}
+   finally{refreshing=false;}
+  }
+  const filter={schema:'public',table:'messages',filter:'thread_id=eq.'+id};
+  state.realtimeChannel=sb.channel('wired-thread-'+id+'-'+sequence)
+   .on('postgres_changes',{event:'INSERT',...filter},payload=>{
+    if(current()&&Number(payload.new.id)>Number(state.messages.at(-1)?.id||0))void refresh();
    })
    .on('postgres_changes',{event:'UPDATE',...filter},payload=>{
-    if(state.activeThread!==id)return;
+    if(!current())return;
     const incoming=payload.new;
     if(incoming.unsent_at){
      markThreadMessageUnsent(incoming.id,incoming.unsent_at);
@@ -5227,7 +5242,7 @@ async function openThread(id){
      const current=state.messages.find(message=>String(message.id)===String(incoming.id));
      if(current){mergeThreadMessages([{...current,...incoming}]);renderThreadMessages();}
     }
-   }).subscribe();
+   }).subscribe(status=>{if(status==='SUBSCRIBED'&&current())void refresh();});
  }catch(error){toast(errorText(error));}
 }
 function mergeThreadMessages(messages){
