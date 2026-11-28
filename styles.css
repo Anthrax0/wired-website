@@ -2852,3 +2852,14 @@ button.post-author:hover,button.post-author:focus-visible{color:var(--bright);te
 .wiki-reader-comments{padding:0 clamp(14px,4vw,30px) 24px}
 .wiki-reader-comments .comment-form{margin-top:12px}
 .wiki-reader-comments .comment-form input{min-width:0}
+
+/* WIRED navigation drawer motion and accessibility */
+#wiredGlobalMenu{position:fixed;inset:0 auto 0 0;background:#130c20;color:var(--text);border:1px solid #6c409c;padding:16px 16px max(18px,env(safe-area-inset-bottom));overscroll-behavior:contain}
+#wiredGlobalMenu::backdrop{background:#06030bc9}
+@keyframes wiredDrawerEnter{from{transform:translateX(-100%);opacity:.75}to{transform:translateX(0);opacity:1}}
+@media(prefers-reduced-motion:no-preference){
+ #wiredGlobalMenu[open],#communityMenu[open]{animation:wiredDrawerEnter 180ms ease-out}
+}
+@media(prefers-reduced-motion:reduce){
+ #wiredGlobalMenu,#communityMenu{animation:none!important;transition:none!important}
+}
