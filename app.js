@@ -59,7 +59,7 @@ function communityAvatarLevelBadge(member){
  return '<span class="community-avatar-level community-avatar-level-'+rank.tier+'" title="Level '+level+' · '+escapeHTML(rank.name)+' · '+points+' XP" aria-label="Level '+level+', '+escapeHTML(rank.name)+'"><span class="community-avatar-level-symbol" aria-hidden="true">'+rank.symbol+'</span><span class="community-avatar-level-number">'+level+'</span></span>';
 }
 function communityAvatarWithBadge(url,member,extraClass=''){
- return '<span class="community-avatar-wrap '+extraClass+'">'+(url?'<img class="member-avatar" src="'+escapeHTML(url)+'" alt="">':'<span class="member-avatar member-avatar-fallback">W</span>')+communityAvatarLevelBadge(member)+'</span>';
+ return '<span class="community-avatar-wrap '+extraClass+'">'+(url?'<img class="member-avatar" loading="lazy" decoding="async" src="'+escapeHTML(url)+'" alt="">':'<span class="member-avatar member-avatar-fallback">W</span>')+communityAvatarLevelBadge(member)+'</span>';
 }
 async function loadCommunityMemberLevels(communityId){
  try{const result=await api('/communities/'+encodeURIComponent(communityId)+'/leaderboard');
@@ -2368,7 +2368,7 @@ async function renderYokaiPound(panel) {
       controls = (item.is_high_bidder ? action('withdraw', 'Withdraw my offer') : '') +
         (minBid <= 10000000 ? '<form data-pound-bid="' + id + '"><label class="field">Your offer in points <input name="points" type="number" inputmode="numeric" min="' + minBid + '" max="10000000" required></label><button class="primary">Make an adoption offer</button></form>' : '');
     }
-    return '<article class="card yokai-pound-card"><img class="yokai-portrait-image" loading="lazy" alt="" src="' +
+    return '<article class="card yokai-pound-card"><img class="yokai-portrait-image" loading="lazy" decoding="async" alt="" src="' +
       escapeHTML(yokaiPortraitUrl(item.species,item.slug,false)) + '"><div><h3>' + escapeHTML(yokaiCompanionName(item.nickname,item.species)) +
       '</h3><p>' + escapeHTML(yokaiTypeName(item.species)) + ' · Level ' + Number(item.level) + ' · Listed by ' +
       escapeHTML(item.seller || 'WIRED member') + '</p><p>' + (free ? 'Free adoption' :
@@ -2483,7 +2483,7 @@ async function renderYokaiAdoptionExchanges(panel) {
           yokaiCompanionPicker(matches,{name:'offered-pet',label:'Your matching companions',selected:matches[0].id,showLevel:true}) +
           '<button class="primary">Exchange companions</button></form>'
         : '<p class="hint">You don’t have a matching companion.</p>';
-    return '<article class="card yokai-pound-card"><img class="yokai-portrait-image" loading="lazy" alt="" src="' +
+    return '<article class="card yokai-pound-card"><img class="yokai-portrait-image" loading="lazy" decoding="async" alt="" src="' +
       escapeHTML(yokaiPortraitUrl(item.species,item.slug,false)) + '"><div><h3>' + nickname +
       '</h3><p>' + escapeHTML(yokaiTypeName(item.species)) + ' · Level ' + Number(item.level) + ' · Listed by ' +
       escapeHTML(item.owner_name || 'WIRED member') + '</p><p>Looking for ' + escapeHTML(requested) +
@@ -3189,7 +3189,7 @@ function renderPetParadise(){
   },"pet-collection");
   const shop=rarityGroup(state.petSpecies,p=>{
     const freeCommon=first&&p.rarity==="common";
-    return '<article class="pet-adopt-card pet-rarity-'+escapeHTML(p.rarity)+'"><div class="pet-adopt-art yokai-motion yokai-'+escapeHTML(p.slug||"spirit")+'"><img class="yokai-portrait-image" src="'+yokaiPortraitUrl(p.name,p.slug,false)+'" alt="'+escapeHTML(yokaiTypeName(p.name))+' gothic anime portrait"></div><span class="pet-rarity">'+rarityLabel(p.rarity)+'</span><h3>'+escapeHTML(yokaiTypeName(p.name))+'</h3><p>'+escapeHTML(p.description)+'</p><div class="yokai-personality">☠ '+escapeHTML(p.personality||"A one-of-a-kind spirit.")+'</div><div class="yokai-ability"><b>✧ '+escapeHTML(p.ability_name||"Spirit Bond")+'</b><span>'+escapeHTML(p.ability_description||"A unique yokai gift.")+'</span></div><small class="yokai-evolution-note">Awakens into '+escapeHTML(yokaiTypeName(p.evolved_name||"an elder spirit"))+' at level '+Number(p.evolution_level||5)+'.</small><button class="primary" data-pet-adopt="'+escapeHTML(p.slug)+'"'+(atLimit?' disabled':'')+'>'+(atLimit?"Companion limit reached":freeCommon?"Adopt for free":Number(p.adoption_cost)?"Adopt · "+Number(p.adoption_cost)+" pts":"Adopt for free")+'</button></article>';
+    return '<article class="pet-adopt-card pet-rarity-'+escapeHTML(p.rarity)+'"><div class="pet-adopt-art yokai-motion yokai-'+escapeHTML(p.slug||"spirit")+'"><img class="yokai-portrait-image" loading="lazy" decoding="async" src="'+yokaiPortraitUrl(p.name,p.slug,false)+'" alt="'+escapeHTML(yokaiTypeName(p.name))+' gothic anime portrait"></div><span class="pet-rarity">'+rarityLabel(p.rarity)+'</span><h3>'+escapeHTML(yokaiTypeName(p.name))+'</h3><p>'+escapeHTML(p.description)+'</p><div class="yokai-personality">☠ '+escapeHTML(p.personality||"A one-of-a-kind spirit.")+'</div><div class="yokai-ability"><b>✧ '+escapeHTML(p.ability_name||"Spirit Bond")+'</b><span>'+escapeHTML(p.ability_description||"A unique yokai gift.")+'</span></div><small class="yokai-evolution-note">Awakens into '+escapeHTML(yokaiTypeName(p.evolved_name||"an elder spirit"))+' at level '+Number(p.evolution_level||5)+'.</small><button class="primary" data-pet-adopt="'+escapeHTML(p.slug)+'"'+(atLimit?' disabled':'')+'>'+(atLimit?"Companion limit reached":freeCommon?"Adopt for free":Number(p.adoption_cost)?"Adopt · "+Number(p.adoption_cost)+" pts":"Adopt for free")+'</button></article>';
   },"pet-adoption-grid");
   const sanctuaryView=state.yokaiSanctuaryView||'home';
   const hero='<section class="pet-hero"><div><span class="pet-kicker">WHERE MORTALS DARE NOT TREAD</span><h2>Yokai Hollow <span>☾</span></h2><p>Beyond the veil, unnatural creatures gather. Enter their domain and bind your fate to theirs.</p></div><button type="button" class="pet-hero-count" data-yokai-view="owned" aria-label="My Yokai, '+pets.length+' of '+YOKAI_OWNERSHIP_LIMIT+' companions"><b>'+pets.length+' / '+YOKAI_OWNERSHIP_LIMIT+'</b><span>companions</span></button></section>';
@@ -3917,7 +3917,7 @@ async function openSharedCommunityWiki(){
 function renderPostCard(p){
  const options=Array.isArray(p.metadata?.options)?p.metadata.options:[],votes=(p.vote_counts||[]),total=votes.reduce((a,n)=>a+n,0);
  const mediaUrls=Array.isArray(p.metadata?.media_urls)?p.metadata.media_urls:(p.metadata?.media_url?[p.metadata.media_url]:[]);
- const media=isCommunityWiki(p)?wikiTileMarkup(p):mediaUrls.map((url,i)=>'<img class="post-media" src="'+escapeHTML(url)+'" alt="Post image '+(i+1)+'" loading="lazy">').join('');
+ const media=isCommunityWiki(p)?wikiTileMarkup(p):mediaUrls.map((url,i)=>'<img class="post-media" decoding="async" src="'+escapeHTML(url)+'" alt="Post image '+(i+1)+'" loading="lazy">').join('');
  let interactive='';
  if(p.kind==='poll'){
   interactive='<div class="poll-options">'+options.map((o,i)=>{const n=votes[i]||0,percent=total?Math.round(n/total*100):0;return '<button class="poll-option '+(p.my_vote===i?'selected':'')+'" data-vote-post="'+escapeHTML(p.id)+'" data-vote-option="'+i+'"><span>'+escapeHTML(o)+'</span><span class="poll-result">'+n+' · '+percent+'%</span><span class="poll-bar" style="width:'+percent+'%"></span></button>';}).join('')+'</div><p class="hint">'+(p.my_vote===null?'Vote to see community results':'Your vote is recorded · '+total+' vote(s)')+'</p>';
