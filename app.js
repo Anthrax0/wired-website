@@ -1448,7 +1448,17 @@ async function unequipGlobalStoreItem(id){
   if(state.page==="store"||state.page==="profile")render();
  }catch(e){toast(errorText(e));}
 }
+const wiredPendingTransactions=new Set();
+async function wiredRunTransaction(action,run){
+ const key=String(state.user?.id||'guest')+':'+action;
+ if(wiredPendingTransactions.has(key))return;
+ wiredPendingTransactions.add(key);
+ try{return await run();}catch(error){toast(errorText(error));}finally{wiredPendingTransactions.delete(key);}
+}
 async function purchaseGlobalStoreItem(id){
+ return wiredRunTransaction('purchaseGlobalStoreItem',()=>wiredTransaction_purchaseGlobalStoreItem(id));
+}
+async function wiredTransaction_purchaseGlobalStoreItem(id){
  try{
   const item=(state.globalStoreItems||[]).find(x=>String(x.id)===String(id));
   if(!item)throw new Error('Store item not found. Refresh the store and try again.');
@@ -1609,6 +1619,9 @@ function petStoreEmoji(item){
  return ({'pet-ear-crown':'🔔','pet-bunny-ears':'🦊','pet-rainbow-halo':'🌑','pet-bow-collar':'⛓️','pet-star-collar':'🧿','pet-rubber-duck':'🪆','pet-crystal-ball':'🔮','pet-cloud-bed':'⚰️','pet-mushroom-house':'⛩️' ,'sanctuary-bundle':'🪦','yokai-plushie':'👻'})[sku]||'🕯️';
 }
 async function recycleStorePurchase(purchaseId){
+ return wiredRunTransaction('recycleStorePurchase',()=>wiredTransaction_recycleStorePurchase(purchaseId));
+}
+async function wiredTransaction_recycleStorePurchase(purchaseId){
  const purchase=(state.globalStorePurchases||[]).find(p=>String(p.id)===String(purchaseId));
  if(!purchase)return toast('Purchase not found. Reload the store.');
  const refund=Math.floor(Math.max(0,Number(purchase.price_points)||0)*0.25);
@@ -1696,6 +1709,9 @@ function giftRecycleRefund(gift){
  return Math.floor(Number(gift.base_points)/4);
 }
 async function recycleInventoryGift(giftId,button){
+ return wiredRunTransaction('recycleInventoryGift',()=>wiredTransaction_recycleInventoryGift(giftId,button));
+}
+async function wiredTransaction_recycleInventoryGift(giftId,button){
  const gift=wiredGiftInventory.find(item=>item.id===giftId);
  if(!gift)return toast('This gift is no longer in your inventory.');
  button.disabled=true;
@@ -1712,6 +1728,9 @@ async function recycleInventoryGift(giftId,button){
  finally{button.disabled=false;}
 }
 async function resendReturnedGift(giftId){
+ return wiredRunTransaction('resendReturnedGift',()=>wiredTransaction_resendReturnedGift(giftId));
+}
+async function wiredTransaction_resendReturnedGift(giftId){
  const recipient=document.getElementById('giftFriendRecipient')?.value;
  if(!recipient)return toast('Choose a WIRED member to receive this gift.');
  const friend=wiredGiftFriends.find(x=>x.id===recipient)||(wiredGiftTarget?.id===recipient?wiredGiftTarget:null);
@@ -1725,6 +1744,9 @@ async function resendReturnedGift(giftId){
  await loadReturnedGiftInventory();renderGlobalStore();toast('Gift sent to '+friend.username+'.');
 }
 async function purchaseFriendGift(event){
+ return wiredRunTransaction('gift-purchase',()=>wiredTransaction_purchaseFriendGift(event));
+}
+async function wiredTransaction_purchaseFriendGift(event){
  event.preventDefault();
  const giftKey=document.getElementById('giftTypeSelect')?.value;
  const gift=WIRED_FRIEND_GIFTS.find(x=>x[0]===giftKey);
@@ -1966,6 +1988,9 @@ function yokaiAcquisitionDialog(species,petId){
 }
 const YOKAI_OWNERSHIP_LIMIT=5;
 async function adoptPet(slug){
+ return wiredRunTransaction('adopt',()=>wiredTransaction_adoptPet(slug));
+}
+async function wiredTransaction_adoptPet(slug){
  if((state.userPets||[]).length>=YOKAI_OWNERSHIP_LIMIT)return toast("You can own up to 5 yokai companions.");
  const species=state.petSpecies.find(p=>p.slug===slug);if(!species)return;
  const button=document.querySelector('[data-pet-adopt="'+CSS.escape(slug)+'"]');
