@@ -3546,7 +3546,7 @@ function communityHeaderMarkup(community,joined,fallbackCount){
 function communitySidebarMarkup(community){
  const manager=['owner','mod'].includes(state.activeCommunityRole);
  const joined=(state.communities||[]).filter(c=>c.id!==community.id&&!c.is_banned&&(c.joined||c.role||c.owner_id===state.user?.id)).sort((a,b)=>String(a.name||'').localeCompare(String(b.name||'')));
- const switcher=joined.length?'<div class="community-side-group"><strong>My Communities</strong>'+joined.map(c=>'<button type="button" data-community-switch="'+escapeHTML(c.id)+'">'+escapeHTML(c.name||'Community')+'</button>').join('')+'</div>':'';
+ const switcher=joined.length?'<div class="community-side-group"><strong>My Communities</strong>'+joined.map(c=>'<button type="button" data-community-switch="'+escapeHTML(c.id)+'" style="display:flex;align-items:center;gap:10px">'+(c.icon_url?'<img loading="lazy" decoding="async" alt="" style="width:32px;height:32px;object-fit:cover;border-radius:8px;flex:none" src="'+escapeHTML(c.icon_url)+'">':'<span aria-hidden="true" style="width:32px;height:32px;display:grid;place-items:center;flex:none">W</span>')+'<span>'+escapeHTML(c.name||'Community')+'</span></button>').join('')+'</div>':'';
  const sectionButton=key=>'<button type="button" data-community-destination="'+key+'" '+
   (state.communityTab===key&&!state.managerOpen?'aria-current="page"':'')+'>'+COMMUNITY_SECTIONS[key][0]+
   (key==='notifications'?'<span class="notification-count" data-community-unread hidden></span>':'')+'</button>';
