@@ -4217,6 +4217,7 @@ function renderCommunityOverview(community,view,joined){
 window.setInterval(()=>void refreshCommunityActivity(),30000);
 document.addEventListener('visibilitychange',()=>{if(!document.hidden)void refreshCommunityActivity();});
 
+let wiredFeedPage={scope:'',page:0};
 function renderCommunity(){
  updateCommunitySidebar();
  const globalHero=document.querySelector('#app > .hero');if(globalHero)globalHero.hidden=true;
@@ -4263,6 +4264,12 @@ function renderCommunity(){
   const [,title,empty]=COMMUNITY_SECTIONS[activeTab];
   const collections=state.communityPostCollections;
   const posts=communityFeedPosts(activeTab,state.posts,collections);
+  const scope=JSON.stringify([state.user?.id,c.id,activeTab]);
+  if(wiredFeedPage.scope!==scope)wiredFeedPage={scope,page:0};
+  const size=20,last=Math.max(0,Math.ceil(posts.length/size)-1);
+  wiredFeedPage.page=Math.min(last,wiredFeedPage.page);
+  const page=wiredFeedPage.page,visible=posts.slice(page*size,(page+1)*size);
+
   html+='<div class="wired-feed-heading"><h2>'+title+'</h2></div>';
   const collectionFeed=['saved','featured'].includes(activeTab);
   if(state.communityFeedError||collectionFeed&&collections.error){
@@ -4270,8 +4277,9 @@ function renderCommunity(){
   }else if(collectionFeed&&collections.loading){
    html+='<p class="empty" role="status">Loading posts…</p>';
   }else{
-   html+=(posts.length&&activeTab==='wiki'?'<div class="wiki-library">'+posts.map(wikiTileMarkup).join('')+'</div>':
-    posts.map(renderPostCard).join(''))||'<div class="empty">'+empty+'</div>';
+   html+=(visible.length&&activeTab==='wiki'?'<div class="wiki-library">'+visible.map(wikiTileMarkup).join('')+'</div>':
+    visible.map(renderPostCard).join(''))||'<div class="empty">'+empty+'</div>';
+   if(last)html+='<div class="section-head"><button type="button" class="ghost" data-feed-page="prev" '+(page===0?'disabled':'')+'>← Previous</button><span>Page '+(page+1)+' of '+(last+1)+'</span><button type="button" class="ghost" data-feed-page="next" '+(page===last?'disabled':'')+'>Next →</button></div>';
   }
  }
  if(joined&&!state.managerOpen&&activeTab==='guidelines'){
@@ -4295,6 +4303,12 @@ function renderCommunity(){
  if($('communityChatList'))renderCommunityChatList(c.id);
  if($('communityNotificationList'))renderCommunityNotifications();
  $('retryCommunityFeed')?.addEventListener('click',()=>openCommunity(c.id,state.communityTab));
+ v.querySelectorAll('[data-feed-page]').forEach(button=>button.addEventListener('click',()=>{
+  if(button.disabled||state.activeCommunity!==c)return;
+  wiredFeedPage.page=Math.max(0,wiredFeedPage.page+(button.dataset.feedPage==='next'?1:-1));
+  renderCommunity();v.querySelector('.wired-feed-heading')?.scrollIntoView({block:'start'});
+ }));
+
  v.querySelectorAll('[data-open-wiki]').forEach(button=>button.addEventListener('click',()=>{
   openCommunityWiki(communityFeedPosts('wiki',state.posts,state.communityPostCollections),button.dataset.openWiki);
  }));
