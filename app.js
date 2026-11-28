@@ -3284,11 +3284,16 @@ async function renderBugReports(){
  v.innerHTML='<section class="bug-report-page"><h2>Report a Bug</h2><p class="hint">Found something broken? Tell us what happened so we can investigate.</p><form id="wiredBugForm" class="bug-report-form"><label class="field">Area<select name="category" required><option value="Profiles">Profiles</option><option value="Yokai">Yokai</option><option value="Communities">Communities</option><option value="Chats">Chats</option><option value="Store">Store</option><option value="Notifications">Notifications</option><option value="Other">Other</option></select></label><label class="field">Short summary<input name="title" required minlength="3" maxlength="140" placeholder="What is not working?"></label><label class="field">Describe the problem<textarea name="description" required minlength="10" maxlength="4000" rows="5" placeholder="What happened? What did you expect?"></textarea></label><label class="field">Steps to reproduce (optional)<textarea name="steps" maxlength="2000" rows="3" placeholder="1. Open… 2. Tap… 3. Error appears…"></textarea></label><button type="submit" class="primary">Submit bug report</button><p id="wiredBugFeedback" role="status"></p></form><h3>My Bug Reports</h3><div id="wiredBugHistory" class="bug-report-history"><p class="hint">Loading reports…</p></div></section>';
  const form=$("wiredBugForm");
  form.addEventListener("submit",async e=>{
-  e.preventDefault();const button=form.querySelector('[type="submit"]');button.disabled=true;button.textContent="Submitting…";
-  const data=new FormData(form);
-  const {error}=await sb.from("bug_reports").insert({reporter_id:state.user.id,category:String(data.get("category")),title:String(data.get("title")).trim(),description:String(data.get("description")).trim(),steps_to_reproduce:String(data.get("steps")).trim(),page:"global"});
-  if(error){$("wiredBugFeedback").textContent=errorText(error);button.disabled=false;button.textContent="Submit bug report";return;}
-  form.reset();$("wiredBugFeedback").textContent="Bug report submitted. Thank you!";button.disabled=false;button.textContent="Submit bug report";await loadBugHistory();
+  e.preventDefault();const button=form.querySelector('[type="submit"]');if(button.disabled||!state.user||!wiredStaffAccess)return;
+  button.disabled=true;button.textContent="Submitting…";
+  const data=new FormData(form), feedback=$("wiredBugFeedback");
+  try{
+   const {error}=await sb.from("bug_reports").insert({reporter_id:state.user.id,category:String(data.get("category")),title:String(data.get("title")).trim(),description:String(data.get("description")).trim(),steps_to_reproduce:String(data.get("steps")).trim(),page:"global"});
+   if(error)throw error;
+   form.reset();if(feedback)feedback.textContent="Bug report submitted. Thank you!";
+   if(form.isConnected)await loadBugHistory();
+  }catch(error){if(feedback)feedback.textContent=errorText(error);}
+  finally{button.disabled=false;button.textContent="Submit bug report";}
  });
  await loadBugHistory();
 }
@@ -3319,12 +3324,16 @@ async function renderFeatureRequests(){
  v.innerHTML='<section class="bug-report-page"><h2>❗ Add Features ❗</h2><p class="hint">Suggest new features, improvements, or updates for WIRED. Requests are visible only to global owners and administrators.</p><form id="wiredFeatureForm" class="bug-report-form"><label class="field">Request type<select name="request_type" required><option value="new_feature">New feature</option><option value="improvement">Improve existing feature</option><option value="update">App update</option></select></label><label class="field">Feature or update title<input name="title" required minlength="3" maxlength="140" placeholder="What should be added or changed?"></label><label class="field">Details<textarea name="description" required minlength="10" maxlength="4000" rows="5" placeholder="Describe how it should work and why it would help."></textarea></label><label class="field">Priority<select name="priority"><option value="normal">Normal</option><option value="low">Low</option><option value="high">High</option></select></label><button class="primary" type="submit">Submit feature request</button><p id="wiredFeatureFeedback" role="status"></p></form><h3>Staff Feature Requests</h3><div id="wiredFeatureHistory" class="bug-report-history"><p class="hint">Loading requests…</p></div></section>';
  const form=$("wiredFeatureForm");
  form.addEventListener("submit",async e=>{
-  e.preventDefault();const button=form.querySelector('[type="submit"]');button.disabled=true;button.textContent="Submitting…";
-  const data=new FormData(form);
-  const {error}=await sb.from("feature_requests").insert({requester_id:state.user.id,request_type:String(data.get("request_type")),title:String(data.get("title")).trim(),description:String(data.get("description")).trim(),priority:String(data.get("priority"))});
-  button.disabled=false;button.textContent="Submit feature request";
-  if(error){$("wiredFeatureFeedback").textContent=errorText(error);return;}
-  form.reset();$("wiredFeatureFeedback").textContent="Feature request submitted.";await loadFeatureRequests();
+  e.preventDefault();const button=form.querySelector('[type="submit"]');if(button.disabled||!state.user||!wiredStaffAccess)return;
+  button.disabled=true;button.textContent="Submitting…";
+  const data=new FormData(form), feedback=$("wiredFeatureFeedback");
+  try{
+   const {error}=await sb.from("feature_requests").insert({requester_id:state.user.id,request_type:String(data.get("request_type")),title:String(data.get("title")).trim(),description:String(data.get("description")).trim(),priority:String(data.get("priority"))});
+   if(error)throw error;
+   form.reset();if(feedback)feedback.textContent="Feature request submitted.";
+   if(form.isConnected)await loadFeatureRequests();
+  }catch(error){if(feedback)feedback.textContent=errorText(error);}
+  finally{button.disabled=false;button.textContent="Submit feature request";}
  });
  await loadFeatureRequests();
 }
