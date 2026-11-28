@@ -4046,6 +4046,7 @@ function communityDirectoryOnlineMarkup(rows,levels){
    '<p class="hint">No members are online.</p>');
 }
 
+let wiredDirectoryPage={scope:'',page:0};
 function communityDirectoryMarkup(){
  const rows=communityDirectoryRows();
  if(rows===undefined)return '<p class="empty" role="status">Loading community members…</p>';
@@ -4053,6 +4054,13 @@ function communityDirectoryMarkup(){
  const levels=new Map(state.moderationMembers.map(member=>[member.user_id,member]));
  const leaders=rows.filter(member=>['owner','mod'].includes(member.role)).sort((a,b)=>Number(b.role==='owner')-Number(a.role==='owner'));
  const recent=rows.filter(member=>!['owner','mod'].includes(member.role));
+ const scope=state.user.id+':'+state.activeCommunity.id;
+ if(wiredDirectoryPage.scope!==scope)wiredDirectoryPage={scope,page:0};
+ const size=30,last=Math.max(0,Math.ceil(recent.length/size)-1);
+ wiredDirectoryPage.page=Math.min(last,wiredDirectoryPage.page);
+ const page=wiredDirectoryPage.page;
+ const paging=last?'<div class="section-head"><button type="button" class="ghost" data-directory-page="prev" '+(page===0?'disabled':'')+'>← Previous</button><span>Page '+(page+1)+' of '+(last+1)+'</span><button type="button" class="ghost" data-directory-page="next" '+(page===last?'disabled':'')+'>Next →</button></div>':'';
+
  const group=(label,members)=>members.length?'<h3>'+label+'</h3><ul>'+members.map(member=>{
   const id=escapeHTML(member.user_id),name=escapeHTML(member.username||'WIRED member');
   const role=member.role==='owner'?'Owner':member.role==='mod'?'Moderator':'';
@@ -4064,7 +4072,7 @@ function communityDirectoryMarkup(){
  }).join('')+'</ul>':'';
  return '<details class="community-directory-activity" open><summary>Who’s online</summary>'+
   '<div data-directory-online>'+communityDirectoryOnlineMarkup(rows,levels)+'</div></details>'+
-  '<h2>All Members ('+rows.length+')</h2>'+group('Leaders',leaders)+group('Recently Joined',recent)+
+  '<h2>All Members ('+rows.length+')</h2>'+group('Leaders',leaders)+group('Recently Joined',recent.slice(page*size,(page+1)*size))+paging+
   (rows.length?'':'<p class="hint">No members yet.</p>');
 }
 
@@ -4110,6 +4118,13 @@ async function setCommunityProfileFollow(communityId,userId,memberId,following){
 }
 
 async function handleCommunityDirectoryClick(event,community){
+ const pager=event.target.closest('[data-directory-page]');
+ if(pager&&!pager.disabled){
+  wiredDirectoryPage.page=Math.max(0,wiredDirectoryPage.page+(pager.dataset.directoryPage==='next'?1:-1));
+  const host=$('communityMemberDirectory');if(host)host.innerHTML=communityDirectoryMarkup();
+  return;
+ }
+
  const profile=event.target.closest('[data-directory-profile]');
  if(profile){void openCommunityMemberProfile(profile.dataset.directoryProfile);return;}
  if(event.target.closest('[data-directory-retry]')){void refreshCommunityDirectory(community);return;}
