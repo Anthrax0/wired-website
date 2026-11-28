@@ -5572,6 +5572,22 @@ function attachChatImages(panel,log,thread){
   draft=null;
   preview.hidden=true;
  };
+ const queue=new Set();
+ let activeDownloads=0;
+ function enqueue(node,priority=false){
+  if(!connected()||!node.isConnected)return;
+  if(priority){queue.delete(node);const rest=[...queue];queue.clear();queue.add(node);rest.forEach(item=>queue.add(item));}
+  else queue.add(node);
+  drain();
+ }
+ function drain(){
+  while(connected()&&activeDownloads<3&&queue.size){
+   const node=queue.values().next().value;queue.delete(node);
+   if(!node.isConnected)continue;
+   activeDownloads++;
+   void load(node).finally(()=>{activeDownloads--;drain();});
+  }
+ }
  const load=async node=>{
   const button=node.querySelector('button');
   const message=state.messages.find(item=>String(item.id)===node.dataset.chatImage);
@@ -5585,6 +5601,7 @@ function attachChatImages(panel,log,thread){
    if(error)throw error;
    if(!connected()||!node.isConnected)return;
    const received=document.createElement('img');
+   received.decoding='async';
    received.alt=label==='GIF'?'Animated GIF':'Photo attachment';
    received.addEventListener('error',()=>{
     URL.revokeObjectURL(received.src);
@@ -5596,7 +5613,7 @@ function attachChatImages(panel,log,thread){
    },{once:true});
    const nearBottom=log.scrollHeight-log.scrollTop-log.clientHeight<80;
    received.addEventListener('load',()=>{
-    if(nearBottom&&received.isConnected)log.scrollTop=log.scrollHeight;
+    if(nearBottom&&received.isConnected&&log.scrollHeight-log.scrollTop-log.clientHeight<received.offsetHeight+80)log.scrollTop=log.scrollHeight;
    },{once:true});
    received.src=URL.createObjectURL(data);
    button.replaceWith(received);
@@ -5607,7 +5624,7 @@ function attachChatImages(panel,log,thread){
  };
  const visible=new IntersectionObserver(entries=>{
   for(const entry of entries){
-   if(entry.isIntersecting){visible.unobserve(entry.target);void load(entry.target);}
+   if(entry.isIntersecting){visible.unobserve(entry.target);enqueue(entry.target);}
   }
  },{root:log});
  log.addEventListener('chat-images-rendered',()=>{
@@ -5618,12 +5635,13 @@ function attachChatImages(panel,log,thread){
  });
  log.addEventListener('click',event=>{
   const node=event.target.closest('[data-chat-image] button')?.parentElement;
-  if(node)void load(node);
+  if(node)enqueue(node,true);
  });
  const observer=new MutationObserver(()=>{
   if(panel.isConnected)return;
   observer.disconnect();
   visible.disconnect();
+  queue.clear();
   clearDraft();
   log.querySelectorAll('[data-chat-image]').forEach(releaseChatImage);
  });
