@@ -5722,6 +5722,26 @@ sb.auth.onAuthStateChange((event,session)=>{
 });
 const WIRED_ROUTE_KEY='wired:route:v2';
 let wiredRestoringRoute=true;
+let wiredBackBusy=false;
+let wiredRouteHistory=[];
+let wiredLastRoute=null;
+function wiredRouteIdentity(route){
+ return JSON.stringify([route.userId,route.page,route.communityId,route.communitySection,route.communityManagerOpen,route.communityLeaderboardOpen,route.communityProfileId,route.communityWikiId,route.communityProfilePane,route.communityThreadId,route.memberId,route.threadId,route.globalChatSection,route.discoveryMode,route.socialTab,route.editAccountOpen,route.storeSection,route.giftTarget,route.sanctuaryCompanionId,route.sanctuaryView]);
+}
+function updateWiredBackButton(){
+ const button=document.getElementById('wiredBackButton');
+ if(button)button.hidden=!wiredRouteHistory.length||wiredBackBusy;
+}
+async function wiredGoBack(){
+ if(wiredBackBusy||!wiredRouteHistory.length)return;
+ const route=wiredRouteHistory.pop();
+ if(route.userId!==(state.user?.id||null)){wiredRouteHistory=[];updateWiredBackButton();return;}
+ wiredBackBusy=true;updateWiredBackButton();
+ try{if(!await restoreWiredRoute(route))nav('home');}
+ catch(error){toast(errorText(error));}
+ finally{wiredLastRoute=null;wiredBackBusy=false;saveWiredRoute();updateWiredBackButton();}
+}
+
 function saveWiredRoute(){
  if(wiredRestoringRoute)return;
  const community=state.page==='community',communityProfileId=community?state.communityProfileId:null;
@@ -5747,6 +5767,12 @@ function saveWiredRoute(){
   sanctuaryCompanionId:state.page==='pets'?state.yokaiListingCompanionId:null,
   sanctuaryView:state.yokaiSanctuaryView
  };
+ if(wiredLastRoute&&wiredLastRoute.userId!==route.userId)wiredRouteHistory=[];
+ else if(!wiredBackBusy&&wiredLastRoute&&wiredRouteIdentity(wiredLastRoute)!==wiredRouteIdentity(route)){
+  wiredRouteHistory.push(wiredLastRoute);
+  if(wiredRouteHistory.length>40)wiredRouteHistory.shift();
+ }
+ wiredLastRoute=route;updateWiredBackButton();
  try{sessionStorage.setItem(WIRED_ROUTE_KEY,JSON.stringify(route));}
  catch(error){console.warn('Could not save WIRED route',error);}
 }
@@ -5862,6 +5888,8 @@ function installWiredGlobalDrawer(){
  const button=document.createElement('button');
  button.id='wiredGlobalMenuButton';button.type='button';button.className='ghost';button.textContent='☰';button.setAttribute('aria-label','Open WIRED navigation');button.setAttribute('aria-haspopup','dialog');button.setAttribute('aria-expanded','false');
  brand.before(button);
+ const back=document.createElement('button');back.id='wiredBackButton';back.type='button';back.className='ghost';back.textContent='←';back.setAttribute('aria-label','Go back');back.hidden=true;back.addEventListener('click',wiredGoBack);brand.before(back);
+
  const drawer=document.createElement('dialog');drawer.id='wiredGlobalMenu';drawer.setAttribute('aria-label','WIRED navigation');
  drawer.style.cssText='margin:0 auto 0 0;height:100%;max-height:100%;width:min(320px,85vw);max-width:85vw;border-radius:0;overflow:auto';
  document.body.append(drawer);
