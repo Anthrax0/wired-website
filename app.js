@@ -3339,11 +3339,14 @@ async function renderBugReports(){
  });
  await loadBugHistory();
 }
-async function loadBugHistory(){
+async function loadBugHistory(page=0){
  const host=$("wiredBugHistory");if(!host||!state.user)return;
  const uid=state.user.id;
- const {data,error}=await sb.from("bug_reports").select("id,title,category,status,created_at,fix_attempted_at,reporter_verified_at").eq("reporter_id",uid).order("created_at",{ascending:false}).limit(30);
+ const {data,error}=await sb.from("bug_reports").select("id,title,category,status,created_at,fix_attempted_at,reporter_verified_at").eq("reporter_id",uid).order("created_at",{ascending:false}).order("id",{ascending:false}).range(page*30,page*30+30);
+ if(!host.isConnected||!state.user||state.user.id!==uid)return;
  if(error){host.textContent="Could not load reports: "+errorText(error);return;}
+ const more=(data||[]).length>30;
+ if(more)data.pop();
  host.innerHTML=(data||[]).length?data.map(r=>{
   const pending=r.status==='investigating'&&r.fix_attempted_at;
   return '<article class="bug-report-entry"><strong>'+escapeHTML(r.title)+'</strong><span>'+escapeHTML(r.category)+' · '+escapeHTML(pending?'Awaiting your verification':r.status)+' · '+escapeHTML(new Date(r.created_at).toLocaleDateString())+'</span>'+(pending?'<p class="hint">Test the fix first, then tell us whether it worked.</p><div><button class="primary" data-bug-verify="'+escapeHTML(r.id)+'" data-result="resolved">✓ Issue resolved</button> <button class="ghost" data-bug-verify="'+escapeHTML(r.id)+'" data-result="open">✗ Issue persists</button></div>':'')+'</article>';
@@ -3359,6 +3362,13 @@ async function loadBugHistory(){
    await loadBugHistory();
   }catch(e){button.disabled=false;toast(errorText(e));}
  }));
+ const controls=document.createElement('div');controls.className='section-head';
+ const previous=document.createElement('button');previous.type='button';previous.className='ghost';previous.textContent='← Previous';previous.disabled=page===0;
+ const next=document.createElement('button');next.type='button';next.className='ghost';next.textContent='Next →';next.disabled=!more;
+ const label=document.createElement('span');label.textContent='Page '+(page+1);
+ function move(target){previous.disabled=next.disabled=true;void loadBugHistory(target).catch(error=>{toast(errorText(error));previous.disabled=page===0;next.disabled=!more;});}
+ previous.onclick=()=>move(page-1);next.onclick=()=>move(page+1);
+ controls.append(previous,label,next);host.append(controls);
 }
 async function renderFeatureRequests(){
  const v=$("view");if(!v)return;
@@ -3379,11 +3389,21 @@ async function renderFeatureRequests(){
  });
  await loadFeatureRequests();
 }
-async function loadFeatureRequests(){
+async function loadFeatureRequests(page=0){
  const host=$("wiredFeatureHistory");if(!host||!wiredStaffAccess)return;
- const {data,error}=await sb.from("feature_requests").select("id,title,request_type,priority,status,created_at").order("created_at",{ascending:false}).limit(50);
+ const {data,error}=await sb.from("feature_requests").select("id,title,request_type,priority,status,created_at").order("created_at",{ascending:false}).order("id",{ascending:false}).range(page*50,page*50+50);
+ if(!host.isConnected||!state.user||!wiredStaffAccess)return;
  if(error){host.textContent="Could not load requests: "+errorText(error);return;}
+ const more=(data||[]).length>50;
+ if(more)data.pop();
  host.innerHTML=(data||[]).length?data.map(r=>'<article class="bug-report-entry"><strong>'+escapeHTML(r.title)+'</strong><span>'+escapeHTML(r.request_type.replaceAll("_"," "))+' · '+escapeHTML(r.priority)+' priority · '+escapeHTML(r.status)+' · '+escapeHTML(new Date(r.created_at).toLocaleDateString())+'</span></article>').join(''):'<p class="hint">No feature requests submitted yet.</p>';
+ const controls=document.createElement('div');controls.className='section-head';
+ const previous=document.createElement('button');previous.type='button';previous.className='ghost';previous.textContent='← Previous';previous.disabled=page===0;
+ const next=document.createElement('button');next.type='button';next.className='ghost';next.textContent='Next →';next.disabled=!more;
+ const label=document.createElement('span');label.textContent='Page '+(page+1);
+ function move(target){previous.disabled=next.disabled=true;void loadFeatureRequests(target).catch(error=>{toast(errorText(error));previous.disabled=page===0;next.disabled=!more;});}
+ previous.onclick=()=>move(page-1);next.onclick=()=>move(page+1);
+ controls.append(previous,label,next);host.append(controls);
 }
 function render(){
  updateCommunityNavigation();
