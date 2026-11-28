@@ -4295,6 +4295,12 @@ window.setInterval(()=>void refreshCommunityActivity(),30000);
 document.addEventListener('visibilitychange',()=>{if(!document.hidden)void refreshCommunityActivity();});
 
 let wiredFeedPage={scope:'',page:0};
+function communityFeedPageScope(userId,communityId,section){
+ return JSON.stringify([userId,communityId,section]);
+}
+function restoredCommunityPage(value){
+ return Number.isSafeInteger(value)&&value>=0?value:0;
+}
 const COMMUNITY_POST_CHOICES=[
  ['public-chat','Public Chatroom','☏'],['image','Image','▧'],['quiz','Quiz','✓'],['question','Question','?'],
  ['poll','Poll','▥'],['wiki','Wiki Entry','◇'],['blog','Blog','✎'],['drafts','Drafts','▤'],['story','Story','✦']
@@ -4426,12 +4432,10 @@ function renderCommunity(){
   const [,title,empty]=COMMUNITY_SECTIONS[activeTab];
   const collections=state.communityPostCollections;
   const posts=communityFeedPosts(activeTab,state.posts,collections);
-  const scope=JSON.stringify([state.user?.id,c.id,activeTab]);
+  const scope=communityFeedPageScope(state.user?.id,c.id,activeTab);
   if(wiredFeedPage.scope!==scope)wiredFeedPage={scope,page:0};
   const size=20,last=Math.max(0,Math.ceil(posts.length/size)-1);
-  wiredFeedPage.page=Math.min(last,wiredFeedPage.page);
-  const page=wiredFeedPage.page,visible=posts.slice(page*size,(page+1)*size);
-
+ 
   html+='<div class="wired-feed-heading"><h2>'+title+'</h2></div>';
   const collectionFeed=['saved','featured'].includes(activeTab);
   if(state.communityFeedError||collectionFeed&&collections.error){
@@ -4439,6 +4443,8 @@ function renderCommunity(){
   }else if(collectionFeed&&collections.loading){
    html+='<p class="empty" role="status">Loading posts…</p>';
   }else{
+   wiredFeedPage.page=Math.min(last,wiredFeedPage.page);
+   const page=wiredFeedPage.page,visible=posts.slice(page*size,(page+1)*size);
    html+=(visible.length&&activeTab==='wiki'?'<div class="wiki-library">'+visible.map(wikiTileMarkup).join('')+'</div>':
     visible.map(renderPostCard).join(''))||'<div class="empty">'+empty+'</div>';
    if(last)html+='<div class="section-head"><button type="button" class="ghost" data-feed-page="prev" '+(page===0?'disabled':'')+'>← Previous</button><span>Page '+(page+1)+' of '+(last+1)+'</span><button type="button" class="ghost" data-feed-page="next" '+(page===last?'disabled':'')+'>Next →</button></div>';
@@ -6023,6 +6029,8 @@ function saveWiredRoute(){
   page:state.page,
   communityId:community?state.activeCommunity?.id:null,
   communitySection:community?state.communityTab:null,
+  communityFeedPage:community&&wiredFeedPage.scope===communityFeedPageScope(state.user?.id,state.activeCommunity?.id,state.communityTab)?wiredFeedPage.page:null,
+  communityDirectoryPage:community&&state.communityTab==='members'&&wiredDirectoryPage.scope===state.user?.id+':'+state.activeCommunity?.id?wiredDirectoryPage.page:null,
   communityManagerOpen:community&&state.managerOpen,
   communityLeaderboardOpen:community&&state.leaderboardOpen,
   communityProfileId,
@@ -6077,6 +6085,10 @@ async function restoreWiredRoute(route){
  if(route.page==='community'&&route.communityId){
   if(route.communityProfileId&&route.communityProfilePane)state.communityProfilePane={cid:route.communityId,userId:route.communityProfileId,pane:route.communityProfilePane};
   const section=route.communitySection||'latest';
+  wiredFeedPage={scope:communityFeedPageScope(state.user.id,route.communityId,section),page:restoredCommunityPage(route.communityFeedPage)};
+  if(section==='members'){
+   wiredDirectoryPage={scope:state.user.id+':'+route.communityId,page:restoredCommunityPage(route.communityDirectoryPage)};
+  }
   await openCommunity(route.communityId,section);
   if(!state.activeCommunityRole)return true;
   if(route.communityProfileId&&route.communityProfileId!==state.user.id){
