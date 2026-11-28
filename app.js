@@ -5845,4 +5845,42 @@ async function init(){
  }
 }
 if("serviceWorker" in navigator)window.addEventListener("load",()=>navigator.serviceWorker.register("./sw.js").catch(()=>{}));
+
+function installWiredGlobalDrawer(){
+ const brand=document.querySelector('.topbar .brand');
+ if(!brand||document.getElementById('wiredGlobalMenuButton'))return;
+ const button=document.createElement('button');
+ button.id='wiredGlobalMenuButton';button.type='button';button.className='ghost';button.textContent='☰';button.setAttribute('aria-label','Open WIRED navigation');button.setAttribute('aria-haspopup','dialog');button.setAttribute('aria-expanded','false');
+ brand.before(button);
+ const drawer=document.createElement('dialog');drawer.id='wiredGlobalMenu';drawer.setAttribute('aria-label','WIRED navigation');
+ drawer.style.cssText='margin:0 auto 0 0;height:100%;max-height:100%;width:min(320px,85vw);max-width:85vw;border-radius:0;overflow:auto';
+ document.body.append(drawer);
+ function open(){
+  if(drawer.open||document.querySelector('dialog[open]'))return;
+  const links=[['home','Global Home'],['discover','Discover'],['chats','My Chats'],['pets','Yokai Hollow'],['store','Store'],['profile','My Profile']];
+  drawer.innerHTML='<form method="dialog"><button class="ghost" aria-label="Close navigation">×</button></form><h2>WIRED</h2><nav class="community-side-links" aria-label="Global navigation">'+links.map(([key,label])=>'<button type="button" data-wired-drawer-page="'+key+'" '+(state.page===key?'aria-current="page"':'')+'>'+label+'</button>').join('')+'</nav>';
+  drawer.showModal();button.setAttribute('aria-expanded','true');
+ }
+ button.addEventListener('click',open);
+ drawer.addEventListener('close',()=>button.setAttribute('aria-expanded','false'));
+ drawer.addEventListener('click',event=>{
+  const target=event.target.closest('[data-wired-drawer-page]');
+  if(target){drawer.close();nav(target.dataset.wiredDrawerPage);return;}
+  if(event.target===drawer){const rect=drawer.getBoundingClientRect();if(event.clientX>rect.right)drawer.close();}
+ });
+ let start=null;
+ document.addEventListener('touchstart',event=>{const t=event.touches[0];start=event.touches.length===1&&t?{x:t.clientX,y:t.clientY}:null;},{passive:true});
+ document.addEventListener('touchend',event=>{
+  const origin=start;start=null;const t=event.changedTouches[0];if(!origin||!t)return;
+  const dx=t.clientX-origin.x,dy=t.clientY-origin.y;
+  if(Math.abs(dy)>55)return;
+  if(dx< -85){if(drawer.open)drawer.close();else if($('communityMenu')?.open)$('communityMenu').close();}
+  if(origin.x<22&&dx>85&&!document.querySelector('dialog[open]')){
+   if(state.page==='community'&&!$('communityMenuButton')?.hidden)$('communityMenuButton').click();else open();
+  }
+ },{passive:true});
+ document.addEventListener('touchcancel',()=>{start=null;},{passive:true});
+}
+installWiredGlobalDrawer();
+
 init().catch(e=>{console.error(e);render()});
