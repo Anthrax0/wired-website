@@ -5158,11 +5158,12 @@ async function openCommunityChat(id){try{const d=await api("/communities/"+encod
 async function deleteThread(id){const thread=state.threads.find(t=>String(t.id)===String(id));const name=thread?.title||"this chat";if(!await wiredDialog("Delete "+name+" from your chat list? This only removes it from your inbox; other participants keep their copies."))return;const btn=[...document.querySelectorAll("[data-delete-thread]")].find(b=>b.dataset.deleteThread===String(id));if(btn){btn.disabled=true;btn.textContent="Deleting…";}try{const result=await api("/threads/"+encodeURIComponent(id)+"/delete","POST",{});if(result.ok!==true)throw new Error("The server did not confirm chat deletion.");
   state.deletedThreadIds??=new Set();state.deletedThreadIds.add(String(id));
   ++inboxRefreshSequence;if(state.activeThread===id){if(state.realtimeChannel){await sb.removeChannel(state.realtimeChannel);state.realtimeChannel=null;}state.activeThread=null;}state.threads=state.threads.filter(t=>String(t.id)!==String(id));if(state.page==="chats")render();const {data:membership,error:membershipError}=await sb.from("thread_members").select("hidden_at").eq("thread_id",id).eq("user_id",state.user.id).maybeSingle();if(membershipError)throw membershipError;if(!membership?.hidden_at)throw new Error("The server did not persist the chat removal. Please try again.");await loadThreads();if(state.page==="chats")render();toast("Chat removed from your inbox.");}catch(e){state.deletedThreadIds?.delete(String(id));toast(errorText(e));if(btn&&btn.isConnected){btn.disabled=false;btn.textContent="Delete";}}}
-async function loadThreadMessages(thread,after){
+async function loadThreadMessages(thread,after,before){
  let query=sb.from('messages')
   .select('id,thread_id,author_id,body,created_at,unsent_at,edited_at,voice_path,image_path,profiles(username)')
   .eq('thread_id',thread).order('id',{ascending:after!=null}).limit(100);
  if(after!=null)query=query.gt('id',after);
+ if(before!=null)query=query.lt('id',before);
  const {data,error}=await query;
  if(error)throw error;
  if(after==null)data.reverse();
@@ -5177,6 +5178,20 @@ async function markGlobalThreadRead(id){
  await loadGlobalNotifications();
 }
 document.addEventListener("visibilitychange",()=>{if(!document.hidden&&state.activeThread)markGlobalThreadRead(state.activeThread);});
+let wiredOlderMessages={thread:null,more:false,busy:false};
+async function loadWiredOlderMessages(){
+ const context=wiredOlderMessages,id=state.activeThread,first=state.messages[0]?.id;
+ if(context.thread!==id||context.busy||!context.more||first==null)return;
+ context.busy=true;
+ const button=$('wiredOlderMessagesButton');if(button)button.disabled=true;
+ try{
+  const older=await loadThreadMessages(id,null,first);
+  if(wiredOlderMessages!==context||state.activeThread!==id)return;
+  context.more=older.length===100;
+  mergeThreadMessages(older);renderThreadMessages('prepend');
+ }catch(error){toast(errorText(error));}
+ finally{context.busy=false;const current=$('wiredOlderMessagesButton');if(wiredOlderMessages===context&&current)current.disabled=false;}
+}
 async function openThread(id){
  try{
   if(state.realtimeChannel){await sb.removeChannel(state.realtimeChannel);state.realtimeChannel=null;}
@@ -5186,6 +5201,7 @@ async function openThread(id){
   const messages=await loadThreadMessages(id);
   if(state.activeThread!==id)return;
   state.messages=messages;
+  wiredOlderMessages={thread:id,more:messages.length===100,busy:false};
   renderThread();
   await markGlobalThreadRead(id);
   const filter={schema:'public',table:'messages',filter:'thread_id=eq.'+id};
@@ -5227,9 +5243,12 @@ function messageIsMine(message){
  const author=message.author_id||message.user_id||message.sender_id;
  return !!state.user&&author===state.user.id;
 }
-function renderThreadMessages(){
+function renderThreadMessages(mode){
  const log=$('chatLog');
  if(!log)return;
+ const oldHeight=log.scrollHeight,oldTop=log.scrollTop;
+ const atBottom=oldHeight-oldTop-log.clientHeight<80;
+
  const playing=new Map(Array.from(log.querySelectorAll('audio[data-voice-message]'),audio=>[audio.dataset.voiceMessage,audio]));
  const images=new Map(Array.from(log.querySelectorAll('[data-chat-image]'),node=>[node.dataset.chatImage,node]));
  log.innerHTML=state.messages.map(message=>{
@@ -5248,7 +5267,12 @@ function renderThreadMessages(){
   if(placeholder)placeholder.replaceWith(node);
   else releaseChatImage(node);
  }
- log.scrollTop=log.scrollHeight;
+ if(wiredOlderMessages.thread===state.activeThread&&wiredOlderMessages.more){
+  const older=document.createElement('button');older.type='button';older.className='ghost small';older.id='wiredOlderMessagesButton';older.textContent='Load older messages';older.disabled=wiredOlderMessages.busy;older.onclick=loadWiredOlderMessages;log.prepend(older);
+ }
+ if(mode==='prepend')log.scrollTop=oldTop+log.scrollHeight-oldHeight;
+ else if(atBottom||mode==='bottom')log.scrollTop=log.scrollHeight;
+ else log.scrollTop=oldTop;
  log.dispatchEvent(new Event('chat-images-rendered'));
 }
 function markThreadMessageUnsent(id,at){
