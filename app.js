@@ -4347,7 +4347,33 @@ function bindCommunityPostPicker(community){
   updatePostComposer();
   $('postTitle').focus();
  }
- picker.addEventListener('click',event=>{
+ function showDraftList(){
+  const drafts=readDrafts();
+  const rows=COMMUNITY_POST_CHOICES.filter(([type])=>drafts[type]).map(([type,label])=>{
+   const title=escapeHTML(drafts[type].postTitle||label+' draft');
+   return '<div class="card-actions"><button type="button" class="ghost" data-open-community-draft="'+type+'">'+title+'</button>'+
+    '<button type="button" class="ghost small" data-delete-community-draft="'+type+'" aria-label="Delete draft: '+title+'">Delete</button></div>';
+  });
+  draftList.innerHTML='<h4>Drafts on this device</h4>'+(rows.join('')||'<p class="hint">No saved drafts yet.</p>');
+  draftList.hidden=false;
+  const focusTarget=draftList.querySelector('button')||picker.querySelector('[data-post-choice="drafts"]');
+  focusTarget?.focus();
+ }
+ picker.addEventListener('click',async event=>{
+  const deleteKind=event.target.closest('[data-delete-community-draft]')?.dataset.deleteCommunityDraft;
+  if(deleteKind){
+   const snapshot=JSON.stringify(readDrafts()[deleteKind]);
+   if(!snapshot||!await wiredDialog('Delete this saved draft from this device?')||!picker.isConnected)return;
+   const drafts=readDrafts();
+   if(JSON.stringify(drafts[deleteKind])!==snapshot)return;
+   delete drafts[deleteKind];
+   try{
+    localStorage.setItem(key,JSON.stringify(drafts));
+    showDraftList();
+    toast('Draft deleted.');
+   }catch(error){toast(errorText(error));}
+   return;
+  }
   const draftKind=event.target.closest('[data-open-community-draft]')?.dataset.openCommunityDraft;
   if(draftKind){
    const draft=readDrafts()[draftKind];
@@ -4358,12 +4384,7 @@ function bindCommunityPostPicker(community){
   if(!kind)return;
   if(kind==='public-chat'){void openCommunityChat(community.id);return;}
   if(kind!=='drafts'){showEditor(kind);return;}
-  const drafts=readDrafts();
-  const rows=COMMUNITY_POST_CHOICES.filter(([type])=>drafts[type]).map(([type,label])=>
-   '<button type="button" class="ghost" data-open-community-draft="'+type+'">'+escapeHTML(drafts[type].postTitle||label+' draft')+'</button>');
-  draftList.innerHTML='<h4>Drafts on this device</h4>'+(rows.join('')||'<p class="hint">No saved drafts yet.</p>');
-  draftList.hidden=false;
-  draftList.querySelector('button')?.focus();
+  showDraftList();
  });
  $('changeCommunityPostType').addEventListener('click',()=>{
   editor.hidden=true;
