@@ -6460,6 +6460,8 @@ sb.auth.onAuthStateChange((event,session)=>{
  setTimeout(()=>{if(!wiredRestoringRoute)refreshUser().catch(error=>console.warn(error));},0);
 });
 const WIRED_ROUTE_KEY='wired:route:v2';
+const WIRED_BACK_STACK_KEY='wired:back-stack:v1';
+const WIRED_BACK_STACK_LIMIT=40;
 let wiredRestoringRoute=true;
 let wiredBackBusy=false;
 let wiredRouteHistory=[];
@@ -6474,7 +6476,7 @@ function updateWiredBackButton(){
 async function wiredGoBack(){
  if(wiredBackBusy||!wiredRouteHistory.length)return;
  const route=wiredRouteHistory.pop();
- if(route.userId!==(state.user?.id||null)){wiredRouteHistory=[];updateWiredBackButton();return;}
+ if(route.userId!==(state.user?.id||null)){wiredRouteHistory=[];saveWiredRoute();return;}
  wiredBackBusy=true;updateWiredBackButton();
  try{if(!await restoreWiredRoute(route))nav('home');}
  catch(error){toast(errorText(error));}
@@ -6511,11 +6513,21 @@ function saveWiredRoute(){
  if(wiredLastRoute&&wiredLastRoute.userId!==route.userId)wiredRouteHistory=[];
  else if(!wiredBackBusy&&wiredLastRoute&&wiredRouteIdentity(wiredLastRoute)!==wiredRouteIdentity(route)){
   wiredRouteHistory.push(wiredLastRoute);
-  if(wiredRouteHistory.length>40)wiredRouteHistory.shift();
+  if(wiredRouteHistory.length>WIRED_BACK_STACK_LIMIT)wiredRouteHistory.shift();
  }
  wiredLastRoute=route;updateWiredBackButton();
- try{sessionStorage.setItem(WIRED_ROUTE_KEY,JSON.stringify(route));}
+ try{
+  sessionStorage.setItem(WIRED_ROUTE_KEY,JSON.stringify(route));
+  sessionStorage.setItem(WIRED_BACK_STACK_KEY,JSON.stringify(wiredRouteHistory));
+ }
  catch(error){console.warn('Could not save WIRED route',error);}
+}
+function readWiredBackStack(userId){
+ try{
+  const routes=JSON.parse(sessionStorage.getItem(WIRED_BACK_STACK_KEY)||'[]');
+  if(!Array.isArray(routes))return [];
+  return routes.filter(route=>route?.userId===userId&&typeof route.page==='string').slice(-WIRED_BACK_STACK_LIMIT);
+ }catch(error){return [];}
 }
 function readWiredRoute(){
  try{
@@ -6616,7 +6628,12 @@ async function init(){
  try{
   await refreshUser();
   updateCommunityNavigation();
-  if(!await openSharedCommunityWiki()&&!await restoreWiredRoute(route))nav('home');
+  const userId=state.user?.id||null;
+  if(!await openSharedCommunityWiki()){
+   if(await restoreWiredRoute(route)){
+    if(route.userId===userId)wiredRouteHistory=readWiredBackStack(userId);
+   }else nav('home');
+  }
  }catch(error){
   console.error('WIRED startup failed',error);
   render();
