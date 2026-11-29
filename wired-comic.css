@@ -545,3 +545,26 @@ body :is(.amino-community-icon,.wired-tile-icon) img {
  display:block;width:100%!important;height:100%!important;min-height:0;
  max-width:100%;max-height:100%;object-fit:cover!important;aspect-ratio:1 / 1;
 }
+
+/* Yokai Hollow portals: shared retro comic navigation. */
+body .yokai-sanctuary-choices {gap:12px;padding:4px 4px 12px;}
+body .yokai-sanctuary-choice {
+ position:relative;isolation:isolate;min-width:0;gap:10px;
+ background:radial-gradient(circle,#ca62ff28 1px,transparent 1.5px) 0 0/7px 7px,linear-gradient(150deg,#291335,#0e0713 75%)!important;
+ border:2px solid #9856bd!important;border-radius:5px!important;
+ box-shadow:4px 4px 0 #050307!important;color:#ffe4bd!important;
+ padding:18px 10px;overflow-wrap:anywhere;
+}
+body .yokai-sanctuary-choice strong {
+ display:block;max-width:100%;box-sizing:border-box;padding:6px 8px;
+ background:#ffe4bd;color:#0e0713;border:1px solid #0e0713;
+ box-shadow:3px 3px 0 #050307;font:italic 900 clamp(15px,3.5vw,23px)/1.15 "Arial Black",system-ui,sans-serif;
+ text-transform:uppercase;text-shadow:none;
+}
+body .yokai-sanctuary-choice .yokai-choice-symbol {color:#ffe4bd;text-shadow:2px 2px 0 #050307;font-size:34px;}
+body .yokai-sanctuary-choice>span:not(.yokai-choice-symbol) {color:#e5cce9;font-size:clamp(12px,2.8vw,14px);}
+body .yokai-sanctuary-choice small {color:#ffe4bd;font-weight:700;}
+body .yokai-sanctuary-choice:is(:hover,:focus-visible) {border-color:#ffe4bd!important;box-shadow:4px 4px 0 #9856bd!important;transform:translateY(-2px);}
+body .yokai-sanctuary-choice:active {transform:translate(2px,2px);box-shadow:2px 2px 0 #050307!important;}
+@media(max-width:650px){body .yokai-sanctuary-choice{min-height:205px;padding:14px 8px;}}
+@media(prefers-reduced-motion:reduce){body .yokai-sanctuary-choice{transition:none;}}
