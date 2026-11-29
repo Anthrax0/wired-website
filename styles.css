@@ -2918,8 +2918,9 @@ img.profile-portrait-photo {
 .profile-portrait:is(.glitched-frame,.emo-kitty-frame,.thorn-garden-frame)::after {
   content: "";
   position: absolute;
-  z-index: -1;
+  z-index: 1;
   inset: var(--frame-inset);
+  transform: translateY(var(--frame-offset-y, 0%));
   background: var(--frame-art) center / contain no-repeat;
   pointer-events: none;
 }
@@ -2927,17 +2928,18 @@ img.profile-portrait-photo {
   --portrait-rim: #60c8ff;
   --frame-art: url("assets/profile/glitched/frame.webp");
   --frame-inset: -29%;
-  --frame-clearance: 24px;
+  --frame-offset-y: 1.75%;
+  --frame-clearance: 26px;
 }
 .profile-portrait.emo-kitty-frame {
   --portrait-rim: #f15d79;
   --frame-art: url("assets/profile/emo-kitty/frame.webp");
-  --frame-inset: -22%;
-  --frame-clearance: 19px;
+  --frame-inset: -24%;
+  --frame-clearance: 23px;
 }
 .profile-portrait.thorn-garden-frame {
   --portrait-rim: #b4778d;
   --frame-art: url("assets/profile/thorn-garden/frame.webp");
-  --frame-inset: -10%;
-  --frame-clearance: 9px;
+  --frame-inset: -23%;
+  --frame-clearance: 23px;
 }
