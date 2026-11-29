@@ -6526,7 +6526,7 @@ function installWiredGlobalDrawer(){
   const accountLinks=state.user
    ? '<div class="community-side-links"><button type="button" data-wired-drawer-action="headerPoints">Points History · '+Number(state.globalStoreBalance||0).toLocaleString()+' points</button><button type="button" data-wired-drawer-action="headerLogoutBtn">Log Out</button></div>'
    : '';
-  drawer.innerHTML='<form method="dialog"><button class="ghost" aria-label="Close navigation">×</button></form><h2>WIRED</h2><nav class="community-side-links" aria-label="Global navigation">'+links.map(([key,label])=>'<button type="button" data-wired-drawer-page="'+key+'" '+(state.page===key?'aria-current="page"':'')+'>'+label+'</button>').join('')+'</nav>'+accountLinks;
+  drawer.innerHTML='<form method="dialog"><button class="ghost" aria-label="Close navigation">×</button></form><button class="wired-global-menu-brand" type="button" data-wired-drawer-page="home" aria-label="WIRED — Global Home">WIRED</button><nav class="community-side-links" aria-label="Global navigation">'+links.map(([key,label])=>'<button type="button" data-wired-drawer-page="'+key+'" '+(state.page===key?'aria-current="page"':'')+'>'+label+'</button>').join('')+'</nav>'+accountLinks;
   updateWiredChatBadges();drawer.showModal();button.setAttribute('aria-expanded','true');
  }
  button.addEventListener('click',open);

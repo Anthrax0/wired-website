@@ -362,12 +362,15 @@ body :is(#wiredGlobalMenu,#communityMenu) {
  overscroll-behavior:contain;
 }
 body :is(#wiredGlobalMenu,#communityMenu)::backdrop {background:#09050ed9;}
-body :is(#wiredGlobalMenu,#communityMenu,#communitySidebar) :is(h2,.community-side-identity) {
+body :is(#wiredGlobalMenu,#communityMenu,#communitySidebar) :is(h2,.community-side-identity,.wired-global-menu-brand) {
  background:var(--comic-paper);color:var(--comic-ink);
  border:2px solid var(--comic-ink);box-shadow:var(--comic-gutter);
  padding:10px 12px;margin:14px 0 18px;
  font:italic 900 clamp(18px,5vw,26px)/1.15 var(--comic-display);
  text-transform:uppercase;overflow-wrap:anywhere;
+}
+body #wiredGlobalMenu .wired-global-menu-brand {
+ display:block;width:100%;min-height:44px;border-radius:0;text-align:left;
 }
 body :is(#wiredGlobalMenu,#communityMenu,#communitySidebar) .community-side-links {
  display:grid;gap:6px;min-width:0;
