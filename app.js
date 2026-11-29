@@ -3346,6 +3346,29 @@ function updateYokaiDuelCountdowns(host) {
 }
 
 let yokaiDuelPolling = false;
+function renderYokaiDuelMatchList(list, matches, actor) {
+  const existing = new Map([...list.children].map(card => [card.dataset.duelId, card]));
+  matches.forEach((duel, index) => {
+    const card = existing.get(duel.id) || document.createElement('article');
+    existing.delete(duel.id);
+    card.className = 'card yokai-duel-card';
+    card.dataset.duelId = duel.id;
+    card.dataset.turn = duel.turn;
+    card.dataset.status = duel.status;
+    const markup = yokaiDuelCard(duel, actor);
+    if (card.duelMarkup !== markup && card.dataset.working !== 'true') {
+      const choice = card.querySelector('input[name="pet"]:checked')?.value;
+      card.duelMarkup = markup;
+      card.innerHTML = markup;
+      if (duel.status === 'active') animateYokaiDuelMoves(card, duel, card.duelRenderedRound);
+      card.duelRenderedRound = duel.history.at(-1)?.turn ?? 0;
+      for (const input of card.querySelectorAll('input[name="pet"]')) if (input.value === choice) input.checked = true;
+    }
+    if (list.children[index] !== card) list.insertBefore(card, list.children[index] || null);
+  });
+  for (const card of existing.values()) card.remove();
+}
+
 async function refreshYokaiDuels() {
   const actor = state.user?.id;
   if (!actor || document.hidden || yokaiDuelPolling) return;
@@ -3386,28 +3409,13 @@ async function refreshYokaiDuels() {
       botForm.querySelector('[data-resume-bot-duel]').hidden = !activeBot;
       botForm.querySelector('[data-active-bot-duel]').hidden = !activeBot;
     }
-    host.querySelector('[data-duel-status]').textContent = duels.length ? '' : 'No duels yet. Choose a bot above or challenge a member from their global profile.';
+    const current = duels.filter(duel => duel.status === 'pending' || duel.status === 'active');
+    const previous = duels.filter(duel => duel.status !== 'pending' && duel.status !== 'active');
+    host.querySelector('[data-duel-status]').textContent = current.length ? '' : 'No active matches or pending invitations.';
+    host.querySelector('[data-duel-history-status]').textContent = previous.length ? '' : 'No past matches yet.';
     const list = host.querySelector('[data-duel-list]');
-    const existing = new Map([...list.children].map(card => [card.dataset.duelId, card]));
-    duels.forEach((duel, index) => {
-      const card = existing.get(duel.id) || document.createElement('article');
-      existing.delete(duel.id);
-      card.className = 'card yokai-duel-card';
-      card.dataset.duelId = duel.id;
-      card.dataset.turn = duel.turn;
-      card.dataset.status = duel.status;
-      const markup = yokaiDuelCard(duel, actor);
-      if (card.duelMarkup !== markup && card.dataset.working !== 'true') {
-        const choice = card.querySelector('input[name="pet"]:checked')?.value;
-        card.duelMarkup = markup;
-        card.innerHTML = markup;
-        animateYokaiDuelMoves(card, duel, card.duelRenderedRound);
-        card.duelRenderedRound = duel.history.at(-1)?.turn ?? 0;
-        for (const input of card.querySelectorAll('input[name="pet"]')) if (input.value === choice) input.checked = true;
-      }
-      if (list.children[index] !== card) list.insertBefore(card, list.children[index] || null);
-    });
-    for (const card of existing.values()) card.remove();
+    renderYokaiDuelMatchList(list, current, actor);
+    renderYokaiDuelMatchList(host.querySelector('[data-duel-history]'), previous, actor);
     updateYokaiDuelCountdowns(host);
     if (activeDuelToFocus) {
       const target = duels.find(duel => duel.status === 'active' &&
@@ -3621,7 +3629,8 @@ function renderPetParadise(){
     </details>
     ${yokaiChallengeMarkup(pets, state.petSpecies)}
     ${yokaiChallengeMarkup(pets, state.petSpecies, true)}
-    <h3>Matches</h3><p data-duel-status role="status">Loading duels…</p><div data-duel-list></div></section>`;
+    <h3>Current Matches</h3><p data-duel-status role="status">Loading duels…</p><div data-duel-list></div>
+    <details class="card"><summary><strong>Battle History</strong></summary><p class="hint" data-duel-history-status>Loading past matches…</p><div data-duel-history></div></details></section>`;
   v.innerHTML=hero+(sanctuaryView==='owned'?back+owned:sanctuaryView==='summon'?back+summon:sanctuaryView==='pound'?back+pound:sanctuaryView==='exchange'?back+exchange:sanctuaryView==='duels'?back+arena:sanctuaryView==='compendium'?back+yokaiCompendiumMarkup(state.petSpecies):choices)+footer;
   if (sanctuaryView === 'compendium') bindYokaiCompendium(v.querySelector('[data-yokai-compendium]'));
   if (sanctuaryView === 'duels') bindYokaiDuelArena(v.querySelector('[data-duel-arena]'));
