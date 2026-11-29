@@ -1769,25 +1769,48 @@ async function purchaseFriendGift(event){
 }
 async function wiredTransaction_purchaseFriendGift(event){
  event.preventDefault();
+ const userId=state.user?.id;
+ if(!userId)return;
  const giftKey=document.getElementById('giftTypeSelect')?.value;
  const gift=WIRED_FRIEND_GIFTS.find(x=>x[0]===giftKey);
  if(!gift)return toast('Choose a gift.');
  if(gift[3]>state.globalStoreBalance)return toast('Not enough points.');
  const confirmed=await wiredDialog('Purchase '+gift[1]+' '+gift[2]+' for '+gift[3]+' points? It will be added to your gift inventory, ready to send later.',{danger:false});
- if(!confirmed)return;
+ if(!confirmed||state.user?.id!==userId)return;
  const button=document.querySelector('#purchaseFriendGiftForm button[type="submit"]');if(button)button.disabled=true;
  try{
-  const {data,error}=await sb.rpc('purchase_global_friend_gift',{p_gift_key:giftKey});
-  if(error)throw error;
-  if(!data?.gift_id)throw new Error('Purchase could not be confirmed. Please check your points history.');
-  await Promise.all([loadGlobalStore(),loadReturnedGiftInventory()]);
-  if(!wiredGiftInventory.some(item=>item.id===data.gift_id)){
-   const {data:verified,error:verifyError}=await sb.from('global_friend_gifts').select('id,gift_name,gift_emoji,base_points').eq('id',data.gift_id).eq('sender_id',state.user.id).eq('status','inventory').maybeSingle();
-   if(verifyError||!verified)throw new Error('Gift purchased, but inventory has not refreshed. Reload this page before purchasing again.');
-   wiredGiftInventory.unshift(verified);
+  let giftId;
+  try{
+   const {data,error}=await sb.rpc('purchase_global_friend_gift',{p_gift_key:giftKey});
+   if(error)throw error;
+   giftId=data?.gift_id;
+   if(!giftId)throw new Error('Purchase could not be confirmed. Please check your points history.');
+  }catch(error){
+   if(state.user?.id===userId)toast(errorText(error));
+   return;
   }
-  renderGlobalStore();toast(gift[2]+' saved to My Gift Inventory.');
- }catch(error){toast(errorText(error));if(button)button.disabled=false;}
+  if(state.user?.id!==userId)return;
+  const [wallet]=await Promise.allSettled([loadGlobalStore(),loadReturnedGiftInventory()]);
+  if(state.user?.id!==userId)return;
+  let visible=wiredGiftInventory.some(item=>item.id===giftId);
+  if(!visible){
+   try{
+    const {data,error}=await sb.from('global_friend_gifts').select('id,gift_name,gift_emoji,base_points')
+     .eq('id',giftId).eq('sender_id',userId).eq('status','inventory').maybeSingle();
+    if(state.user?.id!==userId)return;
+    if(!error&&data){
+     if(!wiredGiftInventory.some(item=>item.id===giftId))wiredGiftInventory.unshift(data);
+     visible=true;
+    }
+   }catch(error){console.warn('Gift inventory confirmation unavailable',error);}
+  }
+  if(state.user?.id!==userId)return;
+  if(state.page==='store'&&wiredStoreSection==='gifts')renderGlobalStore();
+  const message=visible?gift[2]+' saved to My Gift Inventory.':gift[2]+' purchased. Gift inventory could not refresh.';
+  toast(!visible||wallet.status==='rejected'?message+' Reopen Gifts to update your inventory and balance.':message);
+ }finally{
+  if(button)button.disabled=false;
+ }
 }
 function updateGiftPrice(){
  const gift=WIRED_FRIEND_GIFTS.find(x=>x[0]===document.getElementById('giftTypeSelect')?.value);
