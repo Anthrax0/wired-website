@@ -3556,6 +3556,12 @@ function bindYokaiCompendium(section){
  const rarity=section.querySelector('[data-compendium-rarity]');
  const status=section.querySelector('[data-compendium-status]');
  const entries=section.querySelectorAll('[data-compendium-entry]');
+ const storageKey='wired:yokaiCompendiumFilters';
+ try{
+  const saved=JSON.parse(sessionStorage.getItem(storageKey)||'null');
+  if(typeof saved?.query==='string')search.value=saved.query;
+  if(yokaiRarityLevels.includes(saved?.rarity))rarity.value=saved.rarity;
+ }catch(e){}
  const filter=()=>{
   const query=search.value.trim().toLowerCase();
   let count=0;
@@ -3566,8 +3572,12 @@ function bindYokaiCompendium(section){
   }
   status.textContent=count?count+' species found':entries.length?'No matching Yokai.':'No Yokai species available.';
  };
- search.addEventListener('input',filter);
- rarity.addEventListener('change',filter);
+ const update=()=>{
+  filter();
+  try{sessionStorage.setItem(storageKey,JSON.stringify({query:search.value,rarity:rarity.value}));}catch(e){}
+ };
+ search.addEventListener('input',update);
+ rarity.addEventListener('change',update);
  filter();
 }
 
