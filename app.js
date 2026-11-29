@@ -4988,6 +4988,24 @@ function communityPostPickerMarkup(){
   COMMUNITY_POST_CHOICES.map(([kind,label,icon])=>'<button type="button" data-post-choice="'+kind+'"><span aria-hidden="true">'+icon+'</span>'+label+'</button>').join('')+
   '</div><div id="communityDraftList" hidden></div></section>';
 }
+let wiredDraftMediaDB;
+function draftMediaDB(){
+ if(!wiredDraftMediaDB)wiredDraftMediaDB=new Promise((resolve,reject)=>{
+  const request=indexedDB.open('wired-post-draft-media',1);
+  request.onupgradeneeded=()=>request.result.createObjectStore('images');
+  request.onsuccess=()=>resolve(request.result);
+  request.onerror=()=>reject(request.error);
+ }).catch(error=>{wiredDraftMediaDB=null;throw error;});
+ return wiredDraftMediaDB;
+}
+async function draftMedia(key,files){
+ const db=await draftMediaDB();
+ return new Promise((resolve,reject)=>{
+  const tx=db.transaction('images',files===undefined?'readonly':'readwrite'),store=tx.objectStore('images');
+  const req=files===undefined?store.get(key):files.length?store.put(files,key):store.delete(key);
+  tx.oncomplete=()=>resolve(req.result);tx.onerror=()=>reject(tx.error);tx.onabort=()=>reject(tx.error);
+ });
+}
 function bindCommunityPostPicker(community){
  const picker=$('communityPostPicker'),editor=$('communityPostEditor');
  if(!picker||!editor)return;
@@ -4996,12 +5014,14 @@ function bindCommunityPostPicker(community){
  const fields=['postTitle','postBody','pollOptions'];
  const quizFields=['[data-quiz-prompt]','[data-quiz-options]','[data-quiz-correct]'];
  const builder=$('quizQuestionBuilder'),draftList=$('communityDraftList');
- let activeDraft=null;
+ let activeDraft=null,mediaSequence=0;
+ const mediaKey=kind=>key+':'+kind;
  function readDrafts(){
   try{return JSON.parse(localStorage.getItem(key)||'{}')||{};}
   catch{return {};}
  }
- function showEditor(kind,draft){
+ async function showEditor(kind,draft){
+  const sequence=++mediaSequence;
   if(editor.querySelector('[type="submit"]').disabled)return;
   draft=draft||readDrafts()[kind];
   if(draft)activeDraft={kind,snapshot:JSON.stringify(draft)};
@@ -5032,6 +5052,19 @@ function bindCommunityPostPicker(community){
   }
   updatePostComposer();
   $('postTitle').focus();
+  const input=$('postImage'),submit=editor.querySelector('[type="submit"]');
+  input.disabled=true;submit.disabled=true;
+  try{
+   const files=await draftMedia(mediaKey(kind));
+   if(sequence!==mediaSequence||!editor.isConnected||editor.hidden)return;
+   if(files?.length){
+    const transfer=new DataTransfer();
+    files.forEach(file=>transfer.items.add(file));
+    input.files=transfer.files;
+    $('postImagePreview').textContent=files.map(file=>file.name).join(' · ');
+   }
+  }catch(error){if(sequence===mediaSequence&&editor.isConnected)status.textContent='Saved images could not be restored.';}
+  finally{if(sequence===mediaSequence&&editor.isConnected){input.disabled=false;submit.disabled=false;}}
  }
  function showDraftList(){
   const drafts=readDrafts();
@@ -5057,6 +5090,7 @@ function bindCommunityPostPicker(community){
    delete drafts[deleteKind];
    try{
     localStorage.setItem(key,JSON.stringify(drafts));
+    await draftMedia(mediaKey(deleteKind),[]).catch(console.warn);
     showDraftList();
     toast('Draft deleted.');
    }catch(error){toast(errorText(error));}
@@ -5076,6 +5110,9 @@ function bindCommunityPostPicker(community){
  });
  $('changeCommunityPostType').addEventListener('click',()=>{
   try{localStorage.removeItem(resumeKey);}catch{}
+  mediaSequence++;
+  editor.querySelector('[type="submit"]').disabled=false;
+  $('postImage').disabled=false;
   editor.hidden=true;
   draftList.hidden=true;
   picker.hidden=false;
@@ -5087,6 +5124,7 @@ function bindCommunityPostPicker(community){
   const drafts=readDrafts();
   if(JSON.stringify(drafts[kind])!==activeDraft.snapshot)return;
   delete drafts[kind];
+  void draftMedia(mediaKey(kind),[]).catch(console.warn);
   try{localStorage.setItem(key,JSON.stringify(drafts));if(localStorage.getItem(resumeKey)===kind)localStorage.removeItem(resumeKey);}catch{}
  });
  const form=$('postForm');
@@ -5098,17 +5136,25 @@ function bindCommunityPostPicker(community){
   const kind=$('postType').value,drafts=readDrafts();
   const draft=Object.fromEntries(fields.map(id=>[id,$(id).value]));
   draft.questions=kind==='quiz'?Array.from(builder.children,card=>quizFields.map(selector=>card.querySelector(selector).value)):[];
-  if(!manual&&!fields.some(id=>draft[id].trim())&&!draft.questions.some(q=>q.some(v=>v!==''))&&!activeDraft)return;
+  if(!manual&&!fields.some(id=>draft[id].trim())&&!draft.questions.some(q=>q.some(v=>v!==''))&&!activeDraft&&!$('postImage').files.length)return;
   drafts[kind]=draft;
   try{
    localStorage.setItem(key,JSON.stringify(drafts));
    activeDraft={kind,snapshot:JSON.stringify(draft)};
-   status.textContent='Draft saved on this device.'+($('postImage').files.length?' Reattach images when reopening.':'');
+   status.textContent='Draft saved on this device.';
    if(manual)toast(status.textContent);
   }catch(error){status.textContent='Draft could not be saved.';if(manual)toast(errorText(error));}
  }
  form.addEventListener('input',()=>{saveDraft();if($('postType').value==='quiz')queueMicrotask(()=>saveDraft());});
- form.addEventListener('change',()=>saveDraft());
+ form.addEventListener('change',event=>{
+  saveDraft();
+  if(event.target.id!=='postImage')return;
+  const kind=$('postType').value,files=Array.from(event.target.files),sequence=mediaSequence;
+  status.textContent='Saving draft images…';
+  void draftMedia(mediaKey(kind),files).then(()=>{
+   if(sequence===mediaSequence&&editor.isConnected)status.textContent='Draft and images saved on this device.';
+  }).catch(()=>{if(sequence===mediaSequence&&editor.isConnected)status.textContent='Images could not be saved on this device.';});
+ });
  form.addEventListener('click',event=>{
   if(event.target.closest('#addQuizQuestion,[data-remove-quiz-question]'))queueMicrotask(()=>saveDraft());
  });
