@@ -3511,6 +3511,43 @@ function yokaiXpProgressMarkup(pet, level) {
   return `<div class="pet-xp"><div><span>XP to Level ${level + 1}</span><b>${progress} / ${required} XP</b></div><i><span style="width:${percent}%"></span></i></div>`;
 }
 
+function yokaiCompendiumMarkup(speciesList){
+ const rarities=yokaiRarityLevels.map(rarity=>'<option value="'+rarity+'">'+rarity[0].toUpperCase()+rarity.slice(1)+'</option>').join('');
+ const cards=groupYokaiByRarity(speciesList).flatMap(([rarity,group])=>group.map(species=>{
+  const name=yokaiTypeName(species.name);
+  const stages=[[Number(species.evolution_level)||15,species.evolved_name],[45,species.third_evolved_name],[90,species.fourth_evolved_name]].filter(([,form])=>form);
+  return '<article class="pet-adopt-card pet-rarity-'+escapeHTML(rarity)+'" data-compendium-entry data-species-name="'+escapeHTML(name)+'" data-species-rarity="'+escapeHTML(rarity)+'">'+
+   '<div class="pet-adopt-art"><img class="yokai-portrait-image" loading="lazy" decoding="async" src="'+escapeHTML(yokaiPortraitUrl(species.name,species.slug,false))+'" alt=""></div>'+
+   '<span class="pet-rarity">'+escapeHTML(rarity)+'</span><h3>'+escapeHTML(name)+'</h3>'+
+   (species.description?'<p>'+escapeHTML(species.description)+'</p>':'')+
+   (stages.length?'<details><summary>Growth stages</summary><ul>'+stages.map(([level,form])=>'<li>Level '+level+' · '+escapeHTML(yokaiTypeName(form))+'</li>').join('')+'</ul></details>':'')+'</article>';
+ })).join('');
+ return '<section class="pet-section" data-yokai-compendium><h2>Yokai Compendium</h2>'+
+  '<label class="field">Search by name<input type="search" data-compendium-search></label>'+
+  '<label class="field">Rarity<select data-compendium-rarity><option value="">All rarities</option>'+rarities+'</select></label>'+
+  '<p class="hint" role="status" data-compendium-status></p><div class="pet-adoption-grid">'+cards+'</div></section>';
+}
+
+function bindYokaiCompendium(section){
+ const search=section.querySelector('[data-compendium-search]');
+ const rarity=section.querySelector('[data-compendium-rarity]');
+ const status=section.querySelector('[data-compendium-status]');
+ const entries=section.querySelectorAll('[data-compendium-entry]');
+ const filter=()=>{
+  const query=search.value.trim().toLowerCase();
+  let count=0;
+  for(const entry of entries){
+   entry.hidden=!entry.dataset.speciesName.toLowerCase().includes(query)||(rarity.value!==''&&entry.dataset.speciesRarity!==rarity.value);
+   entry.style.display=entry.hidden?'none':'';
+   if(!entry.hidden)count++;
+  }
+  status.textContent=count?count+' species found':entries.length?'No matching Yokai.':'No Yokai species available.';
+ };
+ search.addEventListener('input',filter);
+ rarity.addEventListener('change',filter);
+ filter();
+}
+
 function renderPetParadise(){
   const v=$("view");
   if(!state.user){
@@ -3538,7 +3575,8 @@ function renderPetParadise(){
   const footer='<p class="pet-kindness">☾ Your yokai companions keep their powers while you’re away. In the hush of the sanctuary, they await your return.</p>';
   const owned='<section class="pet-section"><div class="section-head"><div><h2>My Yokai</h2><p class="hint">Feed their hunger. Sharpen their power. Awaken what lurks within.</p></div></div>'+(pets.length?petCards:'<div class="pet-empty"><div>☾</div><h3>No Spirits Bound to You</h3><p>Enter the summoning chamber to adopt your first yokai.</p></div>')+'</section>';
   const summon='<section class="pet-section"><div class="section-head"><div><h2>Summon a Yokai</h2><p class="hint">'+(atLimit?'You can own up to '+YOKAI_OWNERSHIP_LIMIT+' yokai companions. Free a spot before adopting another.':first?'Your first Common yokai is on us.':'Collect new companions with your WIRED points.')+'</p></div></div><div class="pet-adoption-grid">'+shop+'</div></section>';
-  const choices='<div class="yokai-sanctuary-choices"><button type="button" class="yokai-sanctuary-choice" data-yokai-view="owned"><span class="yokai-choice-symbol">☾</span><strong>My Yokai</strong><span>Enter your collection of bound spirits</span><small>'+pets.length+' '+(pets.length===1?'companion':'companions')+'</small></button><button type="button" class="yokai-sanctuary-choice" data-yokai-view="summon"><span class="yokai-choice-symbol">✧</span><strong>Summon a Yokai</strong><span>Explore the spirits awaiting adoption</span><small>Enter the summoning chamber</small></button><button type="button" class="yokai-sanctuary-choice" data-yokai-view="pound"><span class="yokai-choice-symbol" aria-hidden="true">⚿</span><strong>Yokai Pound</strong><span>Adopt or bid on companions listed by members</span></button><button type="button" class="yokai-sanctuary-choice" data-yokai-view="duels"><span class="yokai-choice-symbol" aria-hidden="true">⚔</span><strong>Duel Arena</strong><span>Challenge members or battle Yokai bots</span></button></div>';
+  const compendiumChoice='<button type="button" class="yokai-sanctuary-choice" data-yokai-view="compendium"><span class="yokai-choice-symbol" aria-hidden="true">☷</span><strong>Yokai Compendium</strong><span>Browse species and growth stages</span></button>';
+  const choices='<div class="yokai-sanctuary-choices"><button type="button" class="yokai-sanctuary-choice" data-yokai-view="owned"><span class="yokai-choice-symbol">☾</span><strong>My Yokai</strong><span>Enter your collection of bound spirits</span><small>'+pets.length+' '+(pets.length===1?'companion':'companions')+'</small></button><button type="button" class="yokai-sanctuary-choice" data-yokai-view="summon"><span class="yokai-choice-symbol">✧</span><strong>Summon a Yokai</strong><span>Explore the spirits awaiting adoption</span><small>Enter the summoning chamber</small></button><button type="button" class="yokai-sanctuary-choice" data-yokai-view="pound"><span class="yokai-choice-symbol" aria-hidden="true">⚿</span><strong>Yokai Pound</strong><span>Adopt or bid on companions listed by members</span></button><button type="button" class="yokai-sanctuary-choice" data-yokai-view="duels"><span class="yokai-choice-symbol" aria-hidden="true">⚔</span><strong>Duel Arena</strong><span>Challenge members or battle Yokai bots</span></button>'+compendiumChoice+'</div>';
   const back='<button type="button" class="ghost yokai-sanctuary-back" data-yokai-view="home">← Back to Yokai Hollow</button>';
   const listingDuration = '<label class="field">Listing duration<select name="hours"><option value="1">1 hour</option><option value="6">6 hours</option><option value="12">12 hours</option><option value="24" selected>1 day</option><option value="72">3 days</option><option value="168">7 days</option></select></label>';
   const poundHeader = `<h2>Yokai Pound</h2>
@@ -3584,7 +3622,8 @@ function renderPetParadise(){
     ${yokaiChallengeMarkup(pets, state.petSpecies)}
     ${yokaiChallengeMarkup(pets, state.petSpecies, true)}
     <h3>Matches</h3><p data-duel-status role="status">Loading duels…</p><div data-duel-list></div></section>`;
-  v.innerHTML=hero+(sanctuaryView==='owned'?back+owned:sanctuaryView==='summon'?back+summon:sanctuaryView==='pound'?back+pound:sanctuaryView==='exchange'?back+exchange:sanctuaryView==='duels'?back+arena:choices)+footer;
+  v.innerHTML=hero+(sanctuaryView==='owned'?back+owned:sanctuaryView==='summon'?back+summon:sanctuaryView==='pound'?back+pound:sanctuaryView==='exchange'?back+exchange:sanctuaryView==='duels'?back+arena:sanctuaryView==='compendium'?back+yokaiCompendiumMarkup(state.petSpecies):choices)+footer;
+  if (sanctuaryView === 'compendium') bindYokaiCompendium(v.querySelector('[data-yokai-compendium]'));
   if (sanctuaryView === 'duels') bindYokaiDuelArena(v.querySelector('[data-duel-arena]'));
   if (sanctuaryView === 'pound') void renderYokaiPound(v.querySelector('.yokai-pound'));
   if (sanctuaryView === 'exchange') void renderYokaiAdoptionExchanges(v.querySelector('.yokai-exchanges'));
@@ -6690,7 +6729,7 @@ async function restoreWiredRoute(route){
   storeSection:['profile','yokai','gifts'].includes(route.storeSection)?route.storeSection:'home',
   giftTarget:route.giftTarget||null,
   sanctuaryCompanionId:route.sanctuaryCompanionId,
-  sanctuaryView:['owned','summon','pound','exchange','duels'].includes(route.sanctuaryView)?route.sanctuaryView:route.sanctuaryView==='duel-results'?'duels':'home'
+  sanctuaryView:['owned','summon','pound','exchange','duels','compendium'].includes(route.sanctuaryView)?route.sanctuaryView:route.sanctuaryView==='duel-results'?'duels':'home'
  });
  return true;
 }
