@@ -1733,20 +1733,28 @@ async function recycleInventoryGift(giftId,button){
  return wiredRunTransaction('recycleInventoryGift',()=>wiredTransaction_recycleInventoryGift(giftId,button));
 }
 async function wiredTransaction_recycleInventoryGift(giftId,button){
+ const userId=state.user?.id;
+ if(!userId)return;
  const gift=wiredGiftInventory.find(item=>item.id===giftId);
  if(!gift)return toast('This gift is no longer in your inventory.');
  button.disabled=true;
  try{
   const refund=giftRecycleRefund(gift);
   if(!await wiredDialog('Recycle '+gift.gift_name+' for '+refund.toLocaleString()+' points (25% of its purchase price)? This permanently removes the gift.'))return;
-  const {data,error}=await sb.rpc('recycle_my_inventory_gift',{p_gift_id:giftId});
-  if(error)throw error;
+  if(state.user?.id!==userId)return;
+  let result;
+  try{
+   const {data,error}=await sb.rpc('recycle_my_inventory_gift',{p_gift_id:giftId});
+   if(error)throw error;
+   result=data;
+  }catch(error){
+   if(state.user?.id===userId)toast(errorText(error));
+   return;
+  }
+  if(state.user?.id!==userId)return;
   wiredGiftInventory=wiredGiftInventory.filter(item=>item.id!==giftId);
-  toast('Recycled '+gift.gift_name+'. +'+Number(data.refund).toLocaleString()+' points.');
-  await loadGlobalStore();
-  if(button.isConnected)renderGlobalStore();
- }catch(error){toast(errorText(error));}
- finally{button.disabled=false;}
+  await refreshAfterStoreTransaction(userId,'Recycled '+gift.gift_name+'. +'+Number(result?.refund??refund).toLocaleString()+' points.',[loadGlobalStore]);
+ }finally{button.disabled=false;}
 }
 async function resendReturnedGift(giftId){
  return wiredRunTransaction('resendReturnedGift',()=>wiredTransaction_resendReturnedGift(giftId));
