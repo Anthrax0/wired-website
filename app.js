@@ -1468,6 +1468,7 @@ async function purchaseGlobalStoreItem(id){
  return wiredRunTransaction('purchaseGlobalStoreItem',()=>wiredTransaction_purchaseGlobalStoreItem(id));
 }
 async function wiredTransaction_purchaseGlobalStoreItem(id){
+ const userId=state.user?.id;
  try{
   const item=(state.globalStoreItems||[]).find(x=>String(x.id)===String(id));
   if(!item)throw new Error('Store item not found. Refresh the store and try again.');
@@ -1479,8 +1480,16 @@ async function wiredTransaction_purchaseGlobalStoreItem(id){
    if(!itemKey)throw new Error('This store item has no purchase key.');
    await api('/store/purchase','POST',{itemKey});
   }
-  await loadGlobalStore();toast('Purchase complete. Your item is now in My purchases.');render();
- }catch(e){toast(errorText(e));}
+ }catch(error){toast(errorText(error));return;}
+ await refreshAfterStoreTransaction(userId,'Purchase complete. Your item is now in My purchases.',[loadGlobalStore]);
+}
+async function refreshAfterStoreTransaction(userId,message,loaders){
+ if(!userId||state.user?.id!==userId)return;
+ const results=await Promise.allSettled(loaders.map(load=>load()));
+ if(state.user?.id!==userId)return;
+ const refreshFailed=results.some(result=>result.status==='rejected');
+ if(state.page==='store')render();
+ toast(refreshFailed?message+' Some details could not refresh. Reopen the Store to update them.':message);
 }
 function storeCosmeticType(item){
  const key=String([item?.sku,item?.name].filter(Boolean).join(' ')).toLowerCase();
@@ -1631,18 +1640,21 @@ async function recycleStorePurchase(purchaseId){
  return wiredRunTransaction('recycleStorePurchase',()=>wiredTransaction_recycleStorePurchase(purchaseId));
 }
 async function wiredTransaction_recycleStorePurchase(purchaseId){
+ const userId=state.user?.id;
  const purchase=(state.globalStorePurchases||[]).find(p=>String(p.id)===String(purchaseId));
  if(!purchase)return toast('Purchase not found. Reload the store.');
  const refund=Math.floor(Math.max(0,Number(purchase.price_points)||0)*0.25);
  const name=purchase.global_store_items?.name||'this item';
  if(!await wiredDialog('Recycle '+name+' for '+refund.toLocaleString()+' points (25% of its original purchase price)? This permanently removes the item.'))return;
+ if(state.user?.id!==userId)return;
+ let result;
  try{
   const {data,error}=await sb.rpc('recycle_my_store_item',{p_purchase_id:purchaseId});
   if(error)throw error;
-  await Promise.all([loadGlobalStore(),loadProfile(),loadPetParadise()]);
-  render();
-  toast('Recycled '+name+'. +'+Number(data?.refund||0).toLocaleString()+' points.');
- }catch(e){toast(errorText(e));}
+  result=data;
+ }catch(error){toast(errorText(error));return;}
+ await refreshAfterStoreTransaction(userId,'Recycled '+name+'. +'+Number(result?.refund||0).toLocaleString()+' points.',
+  [loadGlobalStore,loadProfile,loadPetParadise]);
 }
 async function equipPetStoreItem(itemId,petId,button){
  if(!itemId||!petId){toast("Choose one of your yokai first.");return;}
