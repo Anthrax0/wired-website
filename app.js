@@ -3592,7 +3592,7 @@ function yokaiSummonRarityMarkup(items, renderCard, rarityLabel, collapsed){
 function renderPetParadise(){
   const v=$("view");
   if(!state.user){
-    v.innerHTML='<section class="pet-hero"><span class="pet-kicker">DARK FOLKLORE · GOTHIC SPIRITS</span><h2>Yokai Hollow</h2><p>Meet Japanese yokai, build bonds, and collect magical spirits.</p><button class="primary" id="petLoginBtn">Log in to meet a yokai</button></section>';
+    v.innerHTML='<section class="pet-hero"><span class="pet-kicker">WHERE MORTALS DARE NOT TREAD</span><h2>Yokai Hollow</h2><p>Encounter unnatural creatures from folklore and bond with a yokai companion.</p><button class="primary" id="petLoginBtn">Log in to meet a yokai</button></section>';
     $("petLoginBtn")?.addEventListener("click",openAuth);return;
   }
   const pets=state.userPets||[],first=state.freeFirstCommonAvailable===true;
