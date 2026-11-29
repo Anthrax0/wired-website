@@ -475,3 +475,36 @@ body .chat-composer textarea {background:var(--comic-ink);border-color:var(--com
 body .pet-release-action {color:#ffb0b5!important;border-color:#d85b72!important;background:#34121e!important;box-shadow:var(--comic-gutter)!important;}
 body .pet-release-action:is(:hover,:focus-visible) {background:#502030!important;border-color:#ff9a9e!important;box-shadow:var(--comic-gutter)!important;}
 body .global-chat-hub-panel:is(:hover,:focus-visible),body button.store-wallet-history:is(:hover,:focus-visible) {box-shadow:var(--comic-gutter)!important;}
+
+/* Unified comic popup surfaces, including custom non-native dialogs. */
+body :is(.wired-dialog-overlay,.relationship-end-overlay,.wired-points-overlay,.yokai-acquisition-overlay,#wiredFriendGiftPopup) {
+ background:#09050ee8!important;backdrop-filter:blur(4px);
+ padding:clamp(10px,4vw,22px);
+}
+body dialog:not(:is(#wiredGlobalMenu,#communityMenu,.wiki-reader)),
+body :is(.wired-dialog,.relationship-end-dialog,.wired-points-dialog,.yokai-acquisition-box),
+body #wiredFriendGiftPopup .wired-gift-dialog {
+ box-sizing:border-box;max-width:100%;max-height:85dvh;overflow-y:auto;
+ background:linear-gradient(145deg,#291335,var(--comic-panel) 48%,var(--comic-ink))!important;
+ color:var(--text)!important;border:2px solid var(--comic-line)!important;
+ border-radius:5px!important;box-shadow:5px 5px 0 #050307!important;
+ overflow-wrap:anywhere;
+}
+body :is(.wired-dialog,.relationship-end-dialog,.wired-points-dialog,.yokai-acquisition-box,dialog:not(:is(#wiredGlobalMenu,#communityMenu,.wiki-reader))) h2,
+body #wiredFriendGiftPopup .wired-gift-dialog h2 {
+ display:table;max-width:100%;padding:.25em .55em;
+ background:var(--comic-paper)!important;color:var(--comic-ink)!important;
+ font:italic 900 clamp(18px,5vw,25px)/1.2 var(--comic-display);
+ text-transform:uppercase;text-shadow:none!important;
+ border:1px solid var(--comic-ink);box-shadow:var(--comic-gutter);
+}
+body :is(.wired-dialog,.relationship-end-dialog,.wired-points-dialog,.yokai-acquisition-box) button {
+ min-height:44px;border-radius:4px;text-shadow:none;
+}
+body :is(.wired-dialog-accept,.relationship-end-dialog .primary,.yokai-acquisition-box .primary) {
+ background:var(--comic-paper)!important;color:var(--comic-ink)!important;
+ border:1px solid var(--comic-line)!important;box-shadow:var(--comic-gutter)!important;
+}
+body .wired-dialog-cancel {background:var(--comic-panel);color:var(--text);border-color:var(--comic-line);}
+body .wired-dialog-danger {background:#54182a!important;color:#ffe2ea!important;border-color:#e07789!important;}
+body .toast {background:var(--comic-panel)!important;color:var(--comic-paper);border:2px solid var(--comic-line);border-radius:4px;box-shadow:var(--comic-gutter)!important;max-width:calc(100vw - 28px);overflow-wrap:anywhere;}
