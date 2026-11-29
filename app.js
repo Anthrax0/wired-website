@@ -3742,9 +3742,31 @@ async function renderBugReports(){
 async function loadBugHistory(page=0){
  const host=$("wiredBugHistory");if(!host||!state.user)return;
  const uid=state.user.id;
- const {data,error}=await sb.from("bug_reports").select("id,title,category,status,created_at,fix_attempted_at,reporter_verified_at").eq("reporter_id",uid).order("created_at",{ascending:false}).order("id",{ascending:false}).range(page*30,page*30+30);
- if(!host.isConnected||!state.user||state.user.id!==uid)return;
- if(error){host.textContent="Could not load reports: "+errorText(error);return;}
+ const request=Symbol();
+ host.historyRequest=request;
+ const isCurrent=()=>host.historyRequest===request&&host.isConnected&&state.user?.id===uid;
+ let data;
+ try{
+  const result=await sb.from("bug_reports").select("id,title,category,status,created_at,fix_attempted_at,reporter_verified_at").eq("reporter_id",uid).order("created_at",{ascending:false}).order("id",{ascending:false}).range(page*30,page*30+30);
+  if(result.error)throw result.error;
+  data=result.data;
+ }catch(error){
+  if(!isCurrent())return;
+  const message="Could not load reports: "+errorText(error);
+  if(host.querySelector('[data-history-pagination]')){
+   toast(message);
+   return false;
+  }
+  const status=document.createElement('p');
+  status.setAttribute('role','status');
+  status.textContent=message;
+  const retry=document.createElement('button');
+  retry.type='button';retry.className='ghost';retry.textContent='Retry';
+  retry.onclick=()=>{retry.disabled=true;void loadBugHistory(page);};
+  host.replaceChildren(status,retry);
+  return false;
+ }
+ if(!isCurrent())return;
  const more=(data||[]).length>30;
  if(more)data.pop();
  host.innerHTML=(data||[]).length?data.map(r=>{
@@ -3762,11 +3784,18 @@ async function loadBugHistory(page=0){
    await loadBugHistory();
   }catch(e){button.disabled=false;toast(errorText(e));}
  }));
- const controls=document.createElement('div');controls.className='section-head';
+ const controls=document.createElement('div');controls.className='section-head';controls.dataset.historyPagination='';
  const previous=document.createElement('button');previous.type='button';previous.className='ghost';previous.textContent='← Previous';previous.disabled=page===0;
  const next=document.createElement('button');next.type='button';next.className='ghost';next.textContent='Next →';next.disabled=!more;
  const label=document.createElement('span');label.textContent='Page '+(page+1);
- function move(target){previous.disabled=next.disabled=true;void loadBugHistory(target).catch(error=>{toast(errorText(error));previous.disabled=page===0;next.disabled=!more;});}
+ async function move(target){
+  previous.disabled=next.disabled=true;
+  try{await loadBugHistory(target);}
+  finally{
+   previous.disabled=page===0;
+   next.disabled=!more;
+  }
+ }
  previous.onclick=()=>move(page-1);next.onclick=()=>move(page+1);
  controls.append(previous,label,next);host.append(controls);
 }
@@ -3790,18 +3819,48 @@ async function renderFeatureRequests(){
  await loadFeatureRequests();
 }
 async function loadFeatureRequests(page=0){
- const host=$("wiredFeatureHistory");if(!host||!wiredStaffAccess)return;
- const {data,error}=await sb.from("feature_requests").select("id,title,request_type,priority,status,created_at").order("created_at",{ascending:false}).order("id",{ascending:false}).range(page*50,page*50+50);
- if(!host.isConnected||!state.user||!wiredStaffAccess)return;
- if(error){host.textContent="Could not load requests: "+errorText(error);return;}
+ const host=$("wiredFeatureHistory");if(!host||!state.user||!wiredStaffAccess)return;
+ const uid=state.user.id;
+ const request=Symbol();
+ host.historyRequest=request;
+ const isCurrent=()=>host.historyRequest===request&&host.isConnected&&state.user?.id===uid&&wiredStaffAccess;
+ let data;
+ try{
+  const result=await sb.from("feature_requests").select("id,title,request_type,priority,status,created_at").order("created_at",{ascending:false}).order("id",{ascending:false}).range(page*50,page*50+50);
+  if(result.error)throw result.error;
+  data=result.data;
+ }catch(error){
+  if(!isCurrent())return;
+  const message="Could not load requests: "+errorText(error);
+  if(host.querySelector('[data-history-pagination]')){
+   toast(message);
+   return false;
+  }
+  const status=document.createElement('p');
+  status.setAttribute('role','status');
+  status.textContent=message;
+  const retry=document.createElement('button');
+  retry.type='button';retry.className='ghost';retry.textContent='Retry';
+  retry.onclick=()=>{retry.disabled=true;void loadFeatureRequests(page);};
+  host.replaceChildren(status,retry);
+  return false;
+ }
+ if(!isCurrent())return;
  const more=(data||[]).length>50;
  if(more)data.pop();
  host.innerHTML=(data||[]).length?data.map(r=>'<article class="bug-report-entry"><strong>'+escapeHTML(r.title)+'</strong><span>'+escapeHTML(r.request_type.replaceAll("_"," "))+' · '+escapeHTML(r.priority)+' priority · '+escapeHTML(r.status)+' · '+escapeHTML(new Date(r.created_at).toLocaleDateString())+'</span></article>').join(''):'<p class="hint">No feature requests submitted yet.</p>';
- const controls=document.createElement('div');controls.className='section-head';
+ const controls=document.createElement('div');controls.className='section-head';controls.dataset.historyPagination='';
  const previous=document.createElement('button');previous.type='button';previous.className='ghost';previous.textContent='← Previous';previous.disabled=page===0;
  const next=document.createElement('button');next.type='button';next.className='ghost';next.textContent='Next →';next.disabled=!more;
  const label=document.createElement('span');label.textContent='Page '+(page+1);
- function move(target){previous.disabled=next.disabled=true;void loadFeatureRequests(target).catch(error=>{toast(errorText(error));previous.disabled=page===0;next.disabled=!more;});}
+ async function move(target){
+  previous.disabled=next.disabled=true;
+  try{await loadFeatureRequests(target);}
+  finally{
+   previous.disabled=page===0;
+   next.disabled=!more;
+  }
+ }
  previous.onclick=()=>move(page-1);next.onclick=()=>move(page+1);
  controls.append(previous,label,next);host.append(controls);
 }
