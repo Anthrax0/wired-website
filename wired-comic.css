@@ -508,3 +508,28 @@ body :is(.wired-dialog-accept,.relationship-end-dialog .primary,.yokai-acquisiti
 body .wired-dialog-cancel {background:var(--comic-panel);color:var(--text);border-color:var(--comic-line);}
 body .wired-dialog-danger {background:#54182a!important;color:#ffe2ea!important;border-color:#e07789!important;}
 body .toast {background:var(--comic-panel)!important;color:var(--comic-paper);border:2px solid var(--comic-line);border-radius:4px;box-shadow:var(--comic-gutter)!important;max-width:calc(100vw - 28px);overflow-wrap:anywhere;}
+
+/* Profile chrome: retain equipped themes, frames, nameplates and companion art. */
+body :is(.profile-unified-card,.profile-custom-card,.profile-summary-card,.global-member-profile,.community-local-profile-detail):not(.equipped-profile-theme):not([class*="-theme"]) {
+ border-color:var(--comic-line);border-radius:5px;box-shadow:var(--comic-gutter);
+}
+body :is(.profile-about,.profile-comments,.profile-social-list,.profile-yokai-card,.wired-local-profile-stats,.wired-local-profile-post):not(:is(.equipped-profile-theme,[class*="-theme"],.store-preview-profile) *) {
+ background:var(--comic-panel)!important;border:1px solid var(--comic-line)!important;border-radius:5px;box-shadow:var(--comic-gutter);
+}
+body :is(.profile-yokai-card,.profile-about,.profile-comments) :is(h2,h3):not(.equipped-nameplate):not(:is(.equipped-profile-theme,[class*="-theme"],.store-preview-profile) *) {
+ color:var(--comic-paper);font-family:var(--comic-display);font-weight:900;font-style:italic;text-shadow:none;
+}
+body :is(.profile-social-count,.wired-local-profile-stats button,.wired-local-profile-tabs button) {
+ border-radius:4px;text-shadow:none;min-height:44px;
+}
+body :is(.profile-social-count.active,.wired-local-profile-tabs button[aria-current="page"]):not(:is(.equipped-profile-theme,[class*="-theme"]) *) {
+ background:var(--comic-paper)!important;color:var(--comic-ink)!important;border-color:var(--comic-line)!important;
+}
+body :is(.profile-comment-form,.profile-reply-form,.profile-bio-form) textarea:not(:is(.equipped-profile-theme,[class*="-theme"]) *) {
+ background:var(--comic-ink);border-color:var(--comic-line);border-radius:4px;
+}
+body :is(.profile-unified-card,.global-member-profile,.community-local-profile-detail,.people-card) button:is(.primary,.ghost):not(.danger):not(.destructive):not([data-profile-action="block"]) {
+ min-height:44px;border-radius:4px!important;font-weight:750;text-shadow:none!important;
+}
+body .profile-yokai-art {border-radius:4px;}
+body .profile-yokai-rarity {text-shadow:none;}
