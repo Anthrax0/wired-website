@@ -368,10 +368,11 @@ async function checkAdminPopupNotice(){
  if(!uid||state.adminNoticeLoading||document.getElementById('adminNoticeOverlay'))return;
  state.adminNoticeLoading=true;
  try{
-  const {data,error}=await sb.from('admin_popup_notices').select('id,title,body').eq('recipient_id',uid).is('acknowledged_at',null).order('created_at').limit(1).maybeSingle();
+  const {data,error}=await sb.from('admin_popup_notices').select('id,title,body,notice_kind').eq('recipient_id',uid).is('acknowledged_at',null).order('created_at').limit(1).maybeSingle();
   if(error)throw error;
   if(!data||state.user?.id!==uid)return;
-  document.body.insertAdjacentHTML('beforeend','<div class="relationship-end-overlay" id="adminNoticeOverlay"><section class="relationship-end-dialog" role="alertdialog" aria-modal="true" aria-labelledby="adminNoticeTitle"><p class="relationship-end-kicker">WIRED ADMINISTRATION</p><h2 id="adminNoticeTitle">'+escapeHTML(data.title)+'</h2><p>'+escapeHTML(data.body)+'</p><button type="button" class="primary" id="adminNoticeAck">OK</button></section></div>');
+  const kicker=data.notice_kind==='yokai_adoption_win'?'YOKAI POUND':'WIRED ADMINISTRATION';
+  document.body.insertAdjacentHTML('beforeend','<div class="relationship-end-overlay" id="adminNoticeOverlay"><section class="relationship-end-dialog" role="alertdialog" aria-modal="true" aria-labelledby="adminNoticeTitle"><p class="relationship-end-kicker">'+kicker+'</p><h2 id="adminNoticeTitle">'+escapeHTML(data.title)+'</h2><p>'+escapeHTML(data.body)+'</p><button type="button" class="primary" id="adminNoticeAck">OK</button></section></div>');
   const button=document.getElementById('adminNoticeAck');
   button.addEventListener('click',async()=>{
    if(state.user?.id!==uid){document.getElementById('adminNoticeOverlay')?.remove();return;}
@@ -386,6 +387,8 @@ async function checkAdminPopupNotice(){
  }catch(e){console.warn('Admin notice unavailable',e);}
  finally{state.adminNoticeLoading=false;}
 }
+window.setInterval(()=>{if(!document.hidden)void checkAdminPopupNotice();},30000);
+document.addEventListener('visibilitychange',()=>{if(!document.hidden)void checkAdminPopupNotice();});
 let notificationLoadSequence=0;
 let notificationAppliedSequence=0;
 async function loadGlobalNotifications(){
