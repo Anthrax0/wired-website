@@ -1431,7 +1431,12 @@ function handleCommunityNavigation(page){
 }
 function goGlobalHome(){if(state.page==='community'){state.page='home';try{sessionStorage.removeItem('wired:lastCommunityProfile');}catch{}}nav('home');window.scrollTo({top:0,behavior:'smooth'});}
 document.querySelector('.brand')?.addEventListener('click',event=>{event.preventDefault();goGlobalHome();});
-function nav(page,{chatSection="home",loadChatInbox=true,storeSection="home",sanctuaryView="home",sanctuaryCompanionId=null,discoveryMode=""}={}){try{sessionStorage.removeItem("wired:openedMember");sessionStorage.removeItem("wired:sanctuaryView");}catch(e){}if(page==="discover")state.discoveryMode=discoveryMode;if(page==="chats"){state.globalChatSection=chatSection;try{sessionStorage.setItem("wired:globalChatSection",chatSection);}catch(e){}}if(page==="pets"){state.yokaiSanctuaryView=sanctuaryView;state.yokaiListingCompanionId=sanctuaryCompanionId;}if(page==="store"){wiredGiftTarget=null;wiredStoreSection=storeSection;try{sessionStorage.setItem("wired:storeSection",storeSection);}catch(e){}}if(handleCommunityNavigation(page))return;if((page==="bugs"||page==="features")&&!wiredStaffAccess)return;if(page==="notifications"){openNotifications();return;}state.page=page;state.activeCommunity=null;state.communityProfileId=null;state.activeThread=null;updateCommunityNavigation();try{sessionStorage.setItem("wired:lastPage",page);sessionStorage.removeItem("wired:lastCommunity");sessionStorage.removeItem('wired:lastCommunityProfile');}catch(e){}document.querySelectorAll(".tab").forEach(b=>b.classList.toggle("active",b.dataset.page===page));saveWiredRoute();render();if(page==="discover"||page==="communities"||page==="all-communities")loadCommunities().then(render).catch(e=>toast(errorText(e)));if(page==="chats"&&loadChatInbox)loadThreads();if(page==="pets")loadPetParadise().then(render).catch(e=>toast(errorText(e)));if(page==="store"&&state.user)Promise.all([loadProfile(),loadGlobalStore(),loadPetParadise(),...(storeSection==="gifts"?[loadGiftFriends(),loadReturnedGiftInventory()]:[])]).then(()=>{if(state.page==="store")render();}).catch(e=>toast(errorText(e)));if(page==="people"||page==="discover")loadPeople().then(()=>{if(state.page==="discover")renderDiscoverPeople();});if(page==="profile"&&state.user)Promise.all([loadProfile(),loadProfileSocial(),loadRelationshipData(),loadPetParadise()]).then(()=>{if(state.page==="profile")render();}).catch(e=>toast(errorText(e)));}
+function nav(page,{chatSection="home",loadChatInbox=true,storeSection="home",giftTarget=null,sanctuaryView="home",sanctuaryCompanionId=null,discoveryMode=""}={}){try{sessionStorage.removeItem("wired:openedMember");sessionStorage.removeItem("wired:sanctuaryView");}catch(e){}if(page==="discover")state.discoveryMode=discoveryMode;if(page==="chats"){state.globalChatSection=chatSection;try{sessionStorage.setItem("wired:globalChatSection",chatSection);}catch(e){}}if(page==="pets"){state.yokaiSanctuaryView=sanctuaryView;state.yokaiListingCompanionId=sanctuaryCompanionId;}if(page==="store"){wiredGiftTarget=storeSection==="gifts"?giftTarget:null;wiredStoreSection=storeSection;try{sessionStorage.setItem("wired:storeSection",storeSection);}catch(e){}}if(handleCommunityNavigation(page))return;if((page==="bugs"||page==="features")&&!wiredStaffAccess)return;if(page==="notifications"){openNotifications();return;}state.page=page;state.activeCommunity=null;state.communityProfileId=null;state.activeThread=null;updateCommunityNavigation();try{sessionStorage.setItem("wired:lastPage",page);sessionStorage.removeItem("wired:lastCommunity");sessionStorage.removeItem('wired:lastCommunityProfile');}catch(e){}document.querySelectorAll(".tab").forEach(b=>b.classList.toggle("active",b.dataset.page===page));saveWiredRoute();render();if(page==="discover"||page==="communities"||page==="all-communities")loadCommunities().then(render).catch(e=>toast(errorText(e)));if(page==="chats"&&loadChatInbox)loadThreads();if(page==="pets")loadPetParadise().then(render).catch(e=>toast(errorText(e)));if(page==="store"&&state.user){
+ const userId=state.user.id;
+ const isCurrent=()=>state.user?.id===userId&&state.page==="store"&&wiredStoreSection===storeSection&&wiredGiftTarget===giftTarget;
+ Promise.all([loadProfile(),loadGlobalStore(),loadPetParadise(),...(storeSection==="gifts"?[loadGiftFriends(),loadReturnedGiftInventory()]:[])])
+  .then(()=>{if(isCurrent())render();}).catch(e=>{if(isCurrent())toast(errorText(e));});
+ }if(page==="people"||page==="discover")loadPeople().then(()=>{if(state.page==="discover")renderDiscoverPeople();});if(page==="profile"&&state.user)Promise.all([loadProfile(),loadProfileSocial(),loadRelationshipData(),loadPetParadise()]).then(()=>{if(state.page==="profile")render();}).catch(e=>toast(errorText(e)));}
 document.querySelectorAll("[data-page]").forEach(b=>b.addEventListener("click",()=>nav(b.dataset.page)));
 document.querySelectorAll("[data-go]").forEach(b=>b.addEventListener("click",()=>nav(b.dataset.go)));
 $("notificationsBtn")?.addEventListener("click",openNotifications);
@@ -1923,15 +1928,10 @@ async function toggleWiredBlock(userId){
  else if(state.page==='member-profile')await openMemberProfile(userId);
  else if(state.activeCommunity?.id)await openCommunityMemberProfile(userId);
 }
-async function openGiftShopForProfile(userId,name,communityId=null){
+function openGiftShopForProfile(userId,name,communityId=null){
  if(!state.user||userId===state.user.id)return;
- wiredGiftTarget={id:userId,username:name||'WIRED member',communityId};
- wiredStoreSection='gifts';state.page='store';state.activeCommunity=null;state.activeThread=null;
- saveWiredRoute();
- try{sessionStorage.setItem('wired:lastPage','store');sessionStorage.setItem('wired:storeSection','gifts');}catch(e){}
- document.querySelectorAll('.tab').forEach(b=>b.classList.toggle('active',b.dataset.page==='store'));
- await Promise.all([loadGlobalStore(),loadGiftFriends(),loadReturnedGiftInventory()]).catch(e=>toast(errorText(e)));
- renderGlobalStore();saveWiredRoute();window.scrollTo({top:0,behavior:'smooth'});
+ nav('store',{storeSection:'gifts',giftTarget:{id:userId,username:name||'WIRED member',communityId}});
+ window.scrollTo({top:0,behavior:'smooth'});
 }
 
 async function loadGiftFriends(){
@@ -6672,13 +6672,10 @@ async function restoreWiredRoute(route){
  nav(route.page,{
   discoveryMode:route.discoveryMode||'',
   storeSection:['profile','yokai','gifts'].includes(route.storeSection)?route.storeSection:'home',
+  giftTarget:route.giftTarget||null,
   sanctuaryCompanionId:route.sanctuaryCompanionId,
   sanctuaryView:['owned','summon','pound','exchange','duels'].includes(route.sanctuaryView)?route.sanctuaryView:route.sanctuaryView==='duel-results'?'duels':'home'
  });
- if(route.page==='store'&&wiredStoreSection==='gifts'&&route.giftTarget){
-  wiredGiftTarget=route.giftTarget;
-  renderGlobalStore();
- }
  return true;
 }
 async function init(){
