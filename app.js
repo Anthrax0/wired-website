@@ -5037,11 +5037,13 @@ function bindCommunityPostPicker(community){
   const drafts=readDrafts();
   const rows=COMMUNITY_POST_CHOICES.filter(([type])=>drafts[type]).map(([type,label])=>{
    const title=escapeHTML(drafts[type].postTitle||label+' draft');
-   return '<div class="card-actions"><button type="button" class="ghost" data-open-community-draft="'+type+'">'+title+'</button>'+
-    '<button type="button" class="ghost small" data-delete-community-draft="'+type+'" aria-label="Delete draft: '+title+'">Delete</button></div>';
+   const preview=escapeHTML(String(drafts[type].postBody||'').slice(0,160));
+   return '<article class="card" style="margin:10px 0;padding:12px"><button type="button" class="ghost" style="display:block;width:100%;text-align:left;white-space:normal" data-open-community-draft="'+type+'"><small class="hint">'+escapeHTML(label)+'</small><strong style="display:block;margin:5px 0">'+title+'</strong>'+(preview?'<span style="display:block;overflow-wrap:anywhere">'+preview+'</span>':'')+'<small style="display:block;margin-top:8px">Continue editing →</small></button>'+
+    '<button type="button" class="ghost small" data-delete-community-draft="'+type+'" aria-label="Delete draft: '+title+'">Delete</button></article>';
   });
   draftList.innerHTML='<h4>Drafts on this device</h4>'+(rows.join('')||'<p class="hint">No saved drafts yet.</p>');
   draftList.hidden=false;
+  draftList.scrollIntoView({block:'nearest',behavior:'smooth'});
   const focusTarget=draftList.querySelector('button')||picker.querySelector('[data-post-choice="drafts"]');
   focusTarget?.focus();
  }
