@@ -5042,13 +5042,38 @@ async function voteOnPost(id,optionIndex,button){
   for(const option of options)option.disabled=false;
  }
 }
-async function submitQuiz(e,id){
- e.preventDefault();
- const post=state.posts.find(p=>p.id===id),questions=post?.metadata?.questions||[],answers=[];
- for(let i=0;i<questions.length;i++){const choice=e.currentTarget.querySelector('input[name="quiz-answer-'+i+'"]:checked');if(!choice){toast('Answer every question before submitting.');return;}answers.push(Number(choice.value));}
- const button=e.currentTarget.querySelector('button[type="submit"]');if(button){button.disabled=true;button.textContent='Scoring…';}
- try{const result=await api('/posts/'+encodeURIComponent(id)+'/quiz-submit','POST',{answers});state.quizResults[id]=result;renderCommunity();}
- catch(err){if(button){button.disabled=false;button.textContent='Submit quiz';}toast(errorText(err));}
+const pendingQuizAttempts=new Set();
+async function submitQuiz(event,id){
+ event.preventDefault();
+ const form=event.currentTarget;
+ const userId=state.user?.id;
+ const community=state.activeCommunity;
+ const section=state.communityTab;
+ const post=state.posts.find(p=>p.id===id);
+ const questions=post?.metadata?.questions||[];
+ if(!userId||!community||!questions.length)return;
+ const key=userId+':'+id;
+ if(pendingQuizAttempts.has(key))return;
+ const answers=[];
+ for(let i=0;i<questions.length;i++){
+  const choice=form.querySelector('input[name="quiz-answer-'+i+'"]:checked');
+  if(!choice){toast('Answer every question before submitting.');return;}
+  answers.push(Number(choice.value));
+ }
+ const button=form.querySelector('button[type="submit"]');
+ pendingQuizAttempts.add(key);
+ if(button){button.disabled=true;button.textContent='Scoring…';}
+ try{
+  const result=await api('/posts/'+encodeURIComponent(id)+'/quiz-submit','POST',{answers});
+  if(state.user?.id!==userId||state.page!=='community'||state.activeCommunity!==community)return;
+  state.quizResults[id]=result;
+  if(state.communityTab===section&&!state.managerOpen&&!$('closeLocalProfile')&&!$('backChats'))renderCommunity();
+ }catch(error){
+  if(state.user?.id===userId)toast(errorText(error));
+ }finally{
+  pendingQuizAttempts.delete(key);
+  if(button){button.disabled=false;button.textContent='Submit quiz';}
+ }
 }
 
 function openMemberModeration(panel,community,userId,name){
