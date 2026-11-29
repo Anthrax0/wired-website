@@ -5493,24 +5493,28 @@ function directChatIdentity(t){
  return '<button type="button" data-chat-profile="'+escapeHTML(p.id)+'" style="display:flex;align-items:center;gap:10px;background:transparent;border:0;padding:0;color:inherit;text-align:left;font:inherit;cursor:pointer"><span style="width:42px;height:42px;flex-shrink:0;border-radius:50%;overflow:hidden;display:grid;place-items:center;background:#28183e">'+(p.avatar_url?'<img loading="lazy" decoding="async" src="'+escapeHTML(p.avatar_url)+'" alt="" style="width:100%;height:100%;object-fit:cover">':'W')+'</span><strong style="overflow-wrap:anywhere">'+escapeHTML(p.username)+'</strong></button>';
 }
 function bindChatProfiles(root){root.querySelectorAll('[data-chat-profile]').forEach(b=>b.onclick=()=>state.page==='community'?openCommunityMemberProfile(b.dataset.chatProfile):openMemberProfile(b.dataset.chatProfile));}
+let inboxThreadsUserId=null;
 async function loadThreads(){
  const sequence=++inboxRefreshSequence;
  const userId=state.user?.id;
- if(!userId){state.threads=[];return;}
+ if(!userId){inboxThreadsUserId=null;state.threads=[];return;}
  const isCurrent=()=>sequence===inboxRefreshSequence&&state.user?.id===userId;
  try{
   const [d,membership,unread]=await Promise.all([
    api("/threads?fresh="+Date.now()),
    sb.from("thread_members").select("thread_id").eq("user_id",userId).is("hidden_at",null),
-   sb.rpc("wired_global_unread_counts")
+   Promise.resolve().then(()=>sb.rpc("wired_global_unread_counts")).catch(error=>({error}))
   ]);
   if(membership.error)throw membership.error;
   if(!isCurrent())return;
   const visible=new Set((membership.data||[]).map(m=>String(m.thread_id)));
   const locallyDeleted=state.deletedThreadIds||new Set();
-  state.threads=(d.items||[]).filter(t=>visible.has(String(t.id))&&!locallyDeleted.has(String(t.id)));
-  const counts=new Map((unread.data||[]).map(x=>[String(x.thread_id),Number(x.unread_count)]));
+  const counts=new Map(unread.error?
+   (inboxThreadsUserId===userId?state.threads.map(t=>[String(t.id),t.unreadCount]):[]):
+   (unread.data||[]).map(x=>[String(x.thread_id),Number(x.unread_count)]));
   if(unread.error)console.warn("Unread counts unavailable",unread.error);
+  state.threads=(d.items||[]).filter(t=>visible.has(String(t.id))&&!locallyDeleted.has(String(t.id)));
+  inboxThreadsUserId=userId;
   for(const t of state.threads)t.unreadCount=counts.get(String(t.id))||0;
   updateWiredChatBadges();
   const paired=state.threads.filter(t=>t.direct_member_low===userId||t.direct_member_high===userId);
