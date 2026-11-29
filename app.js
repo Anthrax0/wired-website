@@ -4992,6 +4992,7 @@ function bindCommunityPostPicker(community){
  const picker=$('communityPostPicker'),editor=$('communityPostEditor');
  if(!picker||!editor)return;
  const key='wired:community-drafts:'+state.user.id+':'+community.id;
+ const resumeKey=key+':active';
  const fields=['postTitle','postBody','pollOptions'];
  const quizFields=['[data-quiz-prompt]','[data-quiz-options]','[data-quiz-correct]'];
  const builder=$('quizQuestionBuilder'),draftList=$('communityDraftList');
@@ -5010,6 +5011,7 @@ function bindCommunityPostPicker(community){
   $('postImage').value='';
   $('postImagePreview').replaceChildren();
   status.textContent=draft?'Saved draft restored.':'';
+  try{localStorage.setItem(resumeKey,kind);}catch{}
   $('postType').value=kind;
   $('communityPostEditorTitle').textContent=COMMUNITY_POST_CHOICES.find(choice=>choice[0]===kind)[1];
   picker.hidden=true;
@@ -5071,6 +5073,7 @@ function bindCommunityPostPicker(community){
   showDraftList();
  });
  $('changeCommunityPostType').addEventListener('click',()=>{
+  try{localStorage.removeItem(resumeKey);}catch{}
   editor.hidden=true;
   draftList.hidden=true;
   picker.hidden=false;
@@ -5082,7 +5085,7 @@ function bindCommunityPostPicker(community){
   const drafts=readDrafts();
   if(JSON.stringify(drafts[kind])!==activeDraft.snapshot)return;
   delete drafts[kind];
-  try{localStorage.setItem(key,JSON.stringify(drafts));}catch{}
+  try{localStorage.setItem(key,JSON.stringify(drafts));if(localStorage.getItem(resumeKey)===kind)localStorage.removeItem(resumeKey);}catch{}
  });
  const form=$('postForm');
  const status=document.createElement('p');
@@ -5102,12 +5105,16 @@ function bindCommunityPostPicker(community){
    if(manual)toast(status.textContent);
   }catch(error){status.textContent='Draft could not be saved.';if(manual)toast(errorText(error));}
  }
- form.addEventListener('input',()=>saveDraft());
+ form.addEventListener('input',()=>{saveDraft();if($('postType').value==='quiz')queueMicrotask(()=>saveDraft());});
  form.addEventListener('change',()=>saveDraft());
  form.addEventListener('click',event=>{
   if(event.target.closest('#addQuizQuestion,[data-remove-quiz-question]'))queueMicrotask(()=>saveDraft());
  });
  $('saveCommunityPostDraft').addEventListener('click',()=>saveDraft(true));
+ try{
+  const resume=localStorage.getItem(resumeKey);
+  if(resume&&readDrafts()[resume]&&COMMUNITY_POST_CHOICES.some(([kind])=>kind===resume))showEditor(resume,readDrafts()[resume]);
+ }catch(error){console.warn('Draft restore failed',error);}
 }
 
 function renderCommunity(){
