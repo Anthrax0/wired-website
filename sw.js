@@ -1,5 +1,5 @@
-const CACHE = "wired-pwa-v210";
-const FILES = ["./", "./index.html", "./styles.css?v=flexible-nameplates-1", "./app.js?v=community-chat-search-1", "./wired-comic.css?v=16", "./manifest.webmanifest?v=w-brand-2", "./assets/wired-retro-icon-192.png?v=w-brand-2", "./assets/wired-retro-icon-512.png?v=w-brand-2"];
+const CACHE = "wired-pwa-v211";
+const FILES = ["./", "./index.html", "./styles.css?v=flexible-nameplates-1", "./app.js?v=community-draft-restore-2", "./wired-comic.css?v=16", "./manifest.webmanifest?v=w-brand-3", "./assets/wired-retro-icon-192.png?v=w-brand-3", "./assets/wired-retro-icon-512.png?v=w-brand-3"];
 
 self.addEventListener("install", event => {
   event.waitUntil(caches.open(CACHE).then(cache => cache.addAll(FILES)).then(() => self.skipWaiting()));
@@ -16,7 +16,7 @@ self.addEventListener("fetch", event => {
   // Never cache authenticated or cross-origin API responses. Old cached /pets
   // responses caused released yokai to reappear in the owner's collection.
   if (url.origin !== self.location.origin || !url.href.startsWith(self.registration.scope) || request.headers.has("Authorization") || url.pathname.includes("/functions/v1/")) return;
-  const isAppAsset = /\/(?:index\.html|app\.js|styles\.css)$/.test(url.pathname);
+  const isAppAsset = /\/(?:index\.html|app\.js|styles\.css|manifest\.webmanifest)$/.test(url.pathname);
   if (request.mode === "navigate" || isAppAsset) {
     event.respondWith(fetch(request).then(response => {
       if (response && response.ok) {
