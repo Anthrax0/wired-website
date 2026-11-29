@@ -4012,16 +4012,39 @@ async function createCommunity(e){
  }catch(err){toast(errorText(err));}
 }
 async function joinCommunity(id){try{const result=await api(`/communities/${encodeURIComponent(id)}/join`,"POST",{});toast(result.pending?"Your join request has been sent.":"You joined the community.");await loadCommunities();if(state.page==="community"&&state.activeCommunity?.id===id){await openCommunity(id,state.communityTab)}else{render()}}catch(e){toast(errorText(e))}}
+const pendingCommunityCheckins=new Set();
+
 async function doCommunityCheckin(){
- if(!state.activeCommunity||!state.activeCommunityRole)return;
- const button=$('communityCheckinBtn');if(button)button.disabled=true;
+ const userId=state.user?.id;
+ const community=state.activeCommunity;
+ if(!userId||!community||!state.activeCommunityRole||state.communityCheckinState?.checked_in_today)return;
+ const key=userId+':'+community.id;
+ if(pendingCommunityCheckins.has(key))return;
+ const button=$('communityCheckinBtn');
+ if(button)button.disabled=true;
+ pendingCommunityCheckins.add(key);
  try{
-  const result=await api('/communities/'+encodeURIComponent(state.activeCommunity.id)+'/checkin','POST',{});
-  state.communityCheckinState=await api('/communities/'+encodeURIComponent(state.activeCommunity.id)+'/checkin');
-  toast('Check-in complete! You earned '+Number(result.checkin?.points||10)+' points.');
-  renderCommunity();
- }catch(e){toast(errorText(e));if(button)button.disabled=false;}
+  const result=await api('/communities/'+encodeURIComponent(community.id)+'/checkin','POST',{});
+  if(state.user?.id!==userId)return;
+  if(state.page==='community'&&state.activeCommunity?.id===community.id){
+   state.communityCheckinState={...state.communityCheckinState,checked_in_today:true};
+   const currentButton=$('communityCheckinBtn');
+   if(currentButton){
+    currentButton.disabled=true;
+    currentButton.textContent='Checked in today';
+   }
+  }
+  toast('Check-in complete! You earned '+Number(result.checkin?.points??10)+' points.');
+ }catch(error){
+  if(state.user?.id===userId)toast(errorText(error));
+ }finally{
+  pendingCommunityCheckins.delete(key);
+  if(button?.isConnected&&state.user?.id===userId&&state.activeCommunity?.id===community.id){
+   button.disabled=!!state.communityCheckinState?.checked_in_today;
+  }
+ }
 }
+
 async function openCommunityLeaderboard(){
  try{
   state.communityLeaderboard=(await api('/communities/'+encodeURIComponent(state.activeCommunity.id)+'/leaderboard')).items||[];
