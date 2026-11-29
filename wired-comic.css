@@ -594,94 +594,44 @@ body .pet-card .yokai-card-controls button {border-radius:3px;text-shadow:none!i
 body .pet-card .yokai-evolution-note {color:#cdb69a;}
 body .pet-card .pet-footnote {color:#b6a2bd;}
 
-/* Community cards share the cream lettering and hard borders of the comic navigation. */
+/* Community card colors follow the comic theme at the original card dimensions. */
 body #view :is(.amino-community-card,.wired-community-tile,.wired-join-tile) {
- border:2px solid var(--comic-line);
+ border-color:var(--comic-line);
  border-radius:4px;
- box-shadow:var(--comic-gutter);
+ box-shadow:inset 0 0 0 1px var(--comic-line),var(--comic-gutter);
  background-color:var(--comic-panel);
 }
 body #view :is(.amino-community-card,.wired-community-tile):is(:hover,:focus-within) {
  border-color:var(--comic-purple);
- box-shadow:var(--comic-gutter);
-}
-body #view .amino-community-card {
- display:grid;
- grid-template-columns:auto minmax(0,1fr);
- grid-template-rows:minmax(60px,1fr) auto;
- align-items:start;
- gap:0 6px;
- aspect-ratio:auto;
- min-height:210px;
- padding:0;
+ box-shadow:inset 0 0 0 1px var(--comic-purple),var(--comic-gutter);
 }
 body #view .amino-community-card::before {
- background:linear-gradient(180deg,#10081515,#10081580);
+ background:linear-gradient(180deg,#10081520 10%,#100815b8 58%,var(--comic-panel) 100%);
 }
 body #view :is(.amino-community-icon,.wired-tile-icon) {
- width:44px;
- height:44px;
- aspect-ratio:1;
- border:2px solid var(--comic-paper);
+ border-color:var(--comic-paper);
  border-radius:4px;
  background:var(--comic-panel);
  box-shadow:2px 2px 0 var(--comic-ink);
 }
-body #view .amino-community-icon {
- position:relative;
- top:auto;
- left:auto;
- margin:6px 0 6px 6px;
-}
 body #view .amino-community-card .amino-category {
- position:static;
- align-self:start;
- justify-self:end;
- max-width:calc(100% - 6px);
- margin:6px 6px 0 0;
- border:1px solid var(--comic-line);
  border-radius:3px;
  background:var(--comic-panel);
  color:var(--comic-paper);
 }
-body #view .amino-community-card .amino-card-content {
- grid-column:1 / -1;
- align-self:stretch;
- margin:0;
- padding:8px;
- border-top:2px solid var(--comic-line);
- background:var(--comic-panel);
-}
 body #view :is(.amino-card-content,.wired-tile-bottom) h3 {
- display:block;
  color:var(--comic-paper);
- font:italic 900 clamp(15px,2vw,19px)/1.18 var(--comic-display);
- overflow-wrap:anywhere;
+ font-style:italic;
  text-shadow:2px 2px 0 var(--comic-ink);
 }
-body #view .amino-card-content p {color:var(--muted);text-shadow:none;}
-body #view .amino-card-content p:empty {display:none;}
-body #view .amino-card-actions {align-items:stretch;flex-direction:column;}
+body #view .amino-card-content p {color:var(--muted);}
 body #view :is(.amino-enter,.amino-join,.wired-tile-enter) {
- min-height:44px;
- border:1px solid var(--comic-ink);
  border-radius:3px;
  background:var(--comic-paper);
  color:var(--comic-ink);
  box-shadow:2px 2px 0 var(--comic-line);
- font-size:11px;
- line-height:1.2;
- white-space:normal;
 }
 body #view .wired-community-tile::after {
- background:linear-gradient(180deg,transparent 25%,var(--comic-panel) 68%);
+ background:linear-gradient(180deg,transparent 25%,var(--comic-panel) 75%);
 }
-body #view .wired-tile-bottom {bottom:58px;}
 body #view .wired-join-tile {color:var(--comic-paper);}
-@media(max-width:700px) {
- body #view .discovery-shelf {grid-auto-columns:clamp(132px,43vw,210px);gap:12px;}
- body #view :is(.amino-community-grid,.wired-my-grid,.wired-recommended-grid) {
-  grid-template-columns:repeat(2,minmax(0,1fr));
-  gap:12px;
- }
-}
