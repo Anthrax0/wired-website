@@ -5494,16 +5494,18 @@ function directChatIdentity(t){
 }
 function bindChatProfiles(root){root.querySelectorAll('[data-chat-profile]').forEach(b=>b.onclick=()=>state.page==='community'?openCommunityMemberProfile(b.dataset.chatProfile):openMemberProfile(b.dataset.chatProfile));}
 async function loadThreads(){
- if(!state.user){state.threads=[];return;}
  const sequence=++inboxRefreshSequence;
+ const userId=state.user?.id;
+ if(!userId){state.threads=[];return;}
+ const isCurrent=()=>sequence===inboxRefreshSequence&&state.user?.id===userId;
  try{
   const [d,membership,unread]=await Promise.all([
    api("/threads?fresh="+Date.now()),
-   sb.from("thread_members").select("thread_id").eq("user_id",state.user.id).is("hidden_at",null),
+   sb.from("thread_members").select("thread_id").eq("user_id",userId).is("hidden_at",null),
    sb.rpc("wired_global_unread_counts")
   ]);
   if(membership.error)throw membership.error;
-  if(sequence!==inboxRefreshSequence)return;
+  if(!isCurrent())return;
   const visible=new Set((membership.data||[]).map(m=>String(m.thread_id)));
   const locallyDeleted=state.deletedThreadIds||new Set();
   state.threads=(d.items||[]).filter(t=>visible.has(String(t.id))&&!locallyDeleted.has(String(t.id)));
@@ -5511,24 +5513,25 @@ async function loadThreads(){
   if(unread.error)console.warn("Unread counts unavailable",unread.error);
   for(const t of state.threads)t.unreadCount=counts.get(String(t.id))||0;
   updateWiredChatBadges();
-  const paired=state.threads.filter(t=>t.direct_member_low===state.user.id||t.direct_member_high===state.user.id);
+  const paired=state.threads.filter(t=>t.direct_member_low===userId||t.direct_member_high===userId);
   if(paired.length){
    try{
-    const peerId=t=>t.direct_member_low===state.user.id?t.direct_member_high:t.direct_member_low;
+    const peerId=t=>t.direct_member_low===userId?t.direct_member_high:t.direct_member_low;
     const ids=[...new Set(paired.map(peerId))];
-    const [membership,profiles]=await Promise.all([
-     sb.from("thread_members").select("thread_id,user_id").in("thread_id",paired.filter(t=>!t.direct_archived).map(t=>t.id)).in("user_id",ids),
-     sb.from("profiles").select("id,username,avatar_url").in("id",ids)
+    const activeThreadIds=paired.filter(t=>!t.direct_archived).map(t=>t.id);
+    const scopes=[...new Set(paired.map(t=>t.community_id).filter(Boolean))];
+    const [membership,profiles,localProfiles]=await Promise.all([
+     activeThreadIds.length?sb.from("thread_members").select("thread_id,user_id").in("thread_id",activeThreadIds).in("user_id",ids):{data:[]},
+     sb.from("profiles").select("id,username,avatar_url").in("id",ids),
+     scopes.length?sb.from("community_profiles").select("community_id,user_id,nickname,avatar_url").in("community_id",scopes).in("user_id",ids):{data:[]}
     ]);
     if(membership.error)throw membership.error;
     if(profiles.error)throw profiles.error;
-    if(sequence!==inboxRefreshSequence)return;
+    if(!isCurrent())return;
     const members=new Set((membership.data||[]).map(m=>m.thread_id+":"+m.user_id));
     const byId=new Map((profiles.data||[]).map(p=>[p.id,p]));
-    const scopes=[...new Set(paired.map(t=>t.community_id).filter(Boolean))];
-    const {data:locals}=scopes.length?await sb.from("community_profiles").select("community_id,user_id,nickname,avatar_url").in("community_id",scopes).in("user_id",ids):{data:[]};
-    if(sequence!==inboxRefreshSequence)return;
-    const byScope=new Map((locals||[]).map(p=>[p.community_id+":"+p.user_id,p]));
+    if(localProfiles.error)console.warn("Community chat profiles unavailable",localProfiles.error);
+    const byScope=new Map((localProfiles.data||[]).map(p=>[p.community_id+":"+p.user_id,p]));
     for(const thread of paired){
      const id=peerId(thread),global=byId.get(id),local=byScope.get(thread.community_id+":"+id);
      const peer=global&&{id,username:local?.nickname||global.username,avatar_url:local?.avatar_url||global.avatar_url};
@@ -5537,11 +5540,11 @@ async function loadThreads(){
     }
    }catch(err){console.warn("Chat profile lookup failed",err);}
   }
-  if(sequence!==inboxRefreshSequence)return;
+  if(!isCurrent())return;
   if(state.activeThread)updateChatRejoinButton();
   else if(state.page==="chats")render();
   else if(isCommunitySection(state.activeCommunity?.id,'chats'))renderCommunityChatList(state.activeCommunity.id);
- }catch(e){if(sequence!==inboxRefreshSequence)return;console.warn("Chat inbox refresh failed",e);toast(errorText(e));}
+ }catch(e){if(!isCurrent())return;console.warn("Chat inbox refresh failed",e);toast(errorText(e));}
 }
 async function startDM(e){e.preventDefault();try{const d=await api("/threads/dm","POST",{username:$("dmUsername").value.trim()});await loadThreads();await openThread(d.id)}catch(err){toast(errorText(err))}}
 async function initDirectMemberPicker(){const list=$("dmMemberChoices"),search=$("dmMemberSearch");if(!list||!search||!state.user)return;try{const {data:f,error}=await sb.from("profile_follows").select("follower_id").eq("following_id",state.user.id);if(error)throw error;const ids=[...new Set((f||[]).map(x=>x.follower_id))].filter(x=>x!==state.user.id);let members=[];for(let i=0;i<ids.length;i+=100){const {data,error}=await sb.from("profiles").select("id,username,avatar_url").in("id",ids.slice(i,i+100));if(error)throw error;members.push(...(data||[]));}members.sort((a,b)=>String(a.username).localeCompare(String(b.username)));const sent=new Set();const draw=()=>{list.innerHTML=members.filter(m=>String(m.username).toLowerCase().includes(search.value.trim().toLowerCase())).map(m=>'<div style="display:flex;align-items:center;gap:10px;padding:10px 4px;border-bottom:1px solid #38234e"><span style="width:40px;height:40px;flex-shrink:0;border-radius:50%;overflow:hidden;display:grid;place-items:center;background:#28183e">'+(m.avatar_url?'<img loading="lazy" decoding="async" style="width:100%;height:100%;object-fit:cover" src="'+escapeHTML(m.avatar_url)+'" alt="">':'W')+'</span><strong style="flex:1;overflow-wrap:anywhere">'+escapeHTML(m.username)+'</strong><button type="button" class="primary small" data-dm-invite="'+escapeHTML(m.id)+'" '+(sent.has(m.id)?'disabled':'')+'>'+(sent.has(m.id)?'Invited':'Invite to chat')+'</button></div>').join('')||'<p class="hint">No matching followers.</p>';list.querySelectorAll('[data-dm-invite]').forEach(btn=>btn.onclick=async()=>{const m=members.find(x=>x.id===btn.dataset.dmInvite);btn.disabled=true;try{const d=await api('/threads/dm','POST',{username:m.username});if(d.id){state.deletedThreadIds?.delete(String(d.id));await loadThreads();await openThread(d.id);return;}sent.add(m.id);draw();toast(d.pending?'Chat request already pending.':'Chat request sent.');}catch(e){btn.disabled=false;toast(errorText(e));}});};search.oninput=draw;draw();}catch(e){list.textContent=errorText(e);}}
