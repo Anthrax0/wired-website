@@ -1583,11 +1583,12 @@ async function wiredTransaction_purchaseGlobalStoreItem(id){
 }
 async function refreshAfterStoreTransaction(userId,message,loaders){
  if(!userId||state.user?.id!==userId)return;
- const results=await Promise.allSettled(loaders.map(load=>load()));
+ const results=await Promise.allSettled(loaders.map(load=>Promise.resolve().then(load)));
  if(state.user?.id!==userId)return;
  const refreshFailed=results.some(result=>result.status==='rejected');
- if(state.page==='store')render();
- toast(refreshFailed?message+' Some details could not refresh. Reopen the Store to update them.':message);
+ let renderFailed=false;
+ if(state.page==='store'){try{render();}catch(error){renderFailed=true;console.warn('Store render after confirmed transaction failed',error);}}
+ toast(refreshFailed||renderFailed?message+' Some details could not refresh. Reopen the Store to update them.':message);
 }
 function storeCosmeticType(item){
  const key=String([item?.sku,item?.name].filter(Boolean).join(' ')).toLowerCase();
