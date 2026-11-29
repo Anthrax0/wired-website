@@ -4715,6 +4715,7 @@ async function refreshCommunityPosts(){
  if(!$('closeLocalProfile')&&!$('backChats'))renderCommunity();
 }
 const pendingCommunityPosts=new Set();
+const communityPostUploads=new WeakMap();
 function communityPostSubmissionKey(userId,communityId){
  return userId+':'+communityId;
 }
@@ -4743,15 +4744,28 @@ async function createPost(e){
   });
   if(kind==='poll'){metadata.options=postOptions();if(metadata.options.length<2)throw new Error('Add at least two poll options.');}
   if(kind==='quiz')metadata.questions=readQuizQuestions();
+  // Reuse completed uploads when the member retries from this composer.
+  let uploads=communityPostUploads.get(form);
+  if(uploads?.key!==submissionKey){
+   uploads={key:submissionKey,urls:new WeakMap()};
+   communityPostUploads.set(form,uploads);
+  }
   const urls=[];
+  const media=sb.storage.from('post-media');
   for(const {file,ext} of attachments){
-   const path=userId+'/'+crypto.randomUUID()+'.'+ext;
-   const {error:uploadError}=await sb.storage.from('post-media').upload(path,file,{cacheControl:'3600',upsert:false,contentType:file.type});
-   if(uploadError)throw uploadError;
-   urls.push(sb.storage.from('post-media').getPublicUrl(path).data.publicUrl);
+   let url=uploads.urls.get(file);
+   if(!url){
+    const path=userId+'/'+crypto.randomUUID()+'.'+ext;
+    const {error:uploadError}=await media.upload(path,file,{cacheControl:'3600',upsert:false,contentType:file.type});
+    if(uploadError)throw uploadError;
+    url=media.getPublicUrl(path).data.publicUrl;
+    uploads.urls.set(file,url);
+   }
+   urls.push(url);
   }
   if(urls.length){metadata.media_urls=urls;metadata.media_url=urls[0];}
   await api('/communities/'+encodeURIComponent(communityId)+'/posts','POST',{title,body,kind,metadata});
+  communityPostUploads.delete(form);
   form.dataset.published='true';
   form.dispatchEvent(new CustomEvent('community-post-published',{detail:kind}));
   toast('Your '+kind+' has been published.');
