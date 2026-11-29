@@ -2877,6 +2877,7 @@ body .wired-dialog-overlay .wired-dialog-danger {background:#54182a;color:#ffe2e
   flex: none;
   width: var(--portrait-size);
   height: var(--portrait-size);
+  margin: var(--frame-clearance, 0);
   border-radius: 50%;
   box-shadow: 0 0 0 2px var(--portrait-rim);
 }
@@ -2912,20 +2913,20 @@ img.profile-portrait-photo {
   outline-offset: 7px;
 }
 .profile-portrait.orange-fruit-frame img { border: 0; }
-.profile-portrait:is(.glitched-frame,.emo-kitty-frame,.thorn-garden-frame) {
-  margin: var(--frame-clearance);
-}
-.profile-portrait:is(.glitched-frame,.emo-kitty-frame,.thorn-garden-frame)::after {
-  content: "";
+/* Set the artwork and fit on each illustrated frame. The shared overlay sits
+   over the circular edge on both profile types. */
+:where(.profile-portrait)::after {
+  content: var(--frame-overlay-content, none);
   position: absolute;
   z-index: 1;
-  inset: var(--frame-inset);
+  inset: var(--frame-inset, 0);
   transform: translateY(var(--frame-offset-y, 0%));
-  background: var(--frame-art) center / contain no-repeat;
+  background: var(--frame-art, none) center / contain no-repeat;
   pointer-events: none;
 }
 .profile-portrait.glitched-frame {
   --portrait-rim: #60c8ff;
+  --frame-overlay-content: "";
   --frame-art: url("assets/profile/glitched/frame.webp");
   --frame-inset: -29%;
   --frame-offset-y: 1.75%;
@@ -2933,12 +2934,14 @@ img.profile-portrait-photo {
 }
 .profile-portrait.emo-kitty-frame {
   --portrait-rim: #f15d79;
+  --frame-overlay-content: "";
   --frame-art: url("assets/profile/emo-kitty/frame.webp");
   --frame-inset: -24%;
   --frame-clearance: 23px;
 }
 .profile-portrait.thorn-garden-frame {
   --portrait-rim: #b4778d;
+  --frame-overlay-content: "";
   --frame-art: url("assets/profile/thorn-garden/frame.webp");
   --frame-inset: -23%;
   --frame-clearance: 23px;
