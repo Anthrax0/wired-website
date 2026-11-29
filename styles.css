@@ -2886,3 +2886,12 @@ button.post-author:hover,button.post-author:focus-visible{color:var(--bright);te
 .community-post-option-buttons { display: flex; flex-wrap: wrap; gap: 8px; }
 #communityPostActionDialog { width: min(92vw, 480px); max-height: 90dvh; }
 #communityPostActionDialog::backdrop { background: #07040acc; }
+
+/* Action dialog foundation, also available before the comic stylesheet loads. */
+body .wired-dialog-overlay {background:#09050ee8;backdrop-filter:blur(4px);}
+body .wired-dialog-overlay > .wired-dialog {background:linear-gradient(145deg,#291335,#1a0e23 48%,#0e0713)!important;border:2px solid #9856bd!important;border-radius:5px!important;box-shadow:5px 5px 0 #050307!important;max-height:85dvh;overflow:auto;}
+body .wired-dialog-overlay > .wired-dialog > h2 {display:table;background:#ffe4bd!important;color:#0e0713!important;font:italic 900 clamp(18px,5vw,25px)/1.2 "Arial Black",system-ui,sans-serif;text-transform:uppercase;padding:.3em .55em;text-shadow:none!important;border:1px solid #0e0713;box-shadow:3px 3px 0 #050307;}
+body .wired-dialog-overlay .wired-dialog-actions button {border-radius:4px!important;min-height:44px;box-shadow:2px 2px 0 #050307;text-shadow:none;}
+body .wired-dialog-overlay .wired-dialog-cancel {background:#1a0e23;color:#ffe4bd;border-color:#9856bd;}
+body .wired-dialog-overlay .wired-dialog-accept {background:#ffe4bd;color:#0e0713;border-color:#9856bd;}
+body .wired-dialog-overlay .wired-dialog-danger {background:#54182a;color:#ffe2ea;border-color:#e07789;}
