@@ -568,3 +568,25 @@ body .yokai-sanctuary-choice:is(:hover,:focus-visible) {border-color:#ffe4bd!imp
 body .yokai-sanctuary-choice:active {transform:translate(2px,2px);box-shadow:2px 2px 0 #050307!important;}
 @media(max-width:650px){body .yokai-sanctuary-choice{min-height:205px;padding:14px 8px;}}
 @media(prefers-reduced-motion:reduce){body .yokai-sanctuary-choice{transition:none;}}
+
+/* Darker comic treatment for owned and adoptable Yokai; artwork untouched. */
+body :is(.pet-card,.pet-adopt-card) {
+ background:linear-gradient(155deg,#180f20,#0b080f 75%)!important;
+ border:2px solid #654575!important;border-radius:5px!important;
+ box-shadow:4px 4px 0 #030205!important;color:#e8d8c6;
+}
+body :is(.pet-card,.pet-adopt-card) h3 {
+ color:#ffe4bd;font-family:var(--comic-display, "Arial Black",sans-serif);
+ font-weight:900;font-style:italic;text-shadow:2px 2px 0 #030205;
+}
+body .pet-card-top {padding-bottom:10px;border-bottom:1px solid #654575;margin-bottom:10px;}
+body .pet-level {border-radius:3px;background:#24142d;border-color:#89619b;color:#ffe4bd;font-weight:800;}
+body :is(.pet-xp>i,.pet-stat-track) {border-radius:2px;background:#050307;border:1px solid #4e345d;box-sizing:border-box;height:9px;}
+body :is(.pet-xp>i span,.pet-stat-track i) {border-radius:0;background:linear-gradient(90deg,#62324d,#aa789d);}
+body .pet-card .yokai-whisper {background:#100b17;border-left:3px solid #89619b;padding:10px 12px;margin:12px 0;}
+body .pet-card .yokai-whisper b {color:#ffe4bd;font-weight:800;}
+body :is(.pet-card,.pet-adopt-card) :is(.pet-action,.yokai-skill-action) {background:#211327!important;border:1px solid #765285!important;border-radius:3px!important;color:#ffe4bd!important;box-shadow:2px 2px 0 #030205!important;min-height:44px;text-shadow:none!important;}
+body :is(.pet-card,.pet-adopt-card) :is(.pet-action,.yokai-skill-action):is(:disabled,[aria-disabled="true"]) {opacity:.55;}
+body .pet-card .yokai-card-controls button {border-radius:3px;text-shadow:none!important;}
+body .pet-card .yokai-evolution-note {color:#cdb69a;}
+body .pet-card .pet-footnote {color:#b6a2bd;}
