@@ -5487,7 +5487,33 @@ async function togglePostReaction(id,reaction){
  }catch(e){toast('Could not save reaction: '+errorText(e));}
  finally{if(button?.isConnected)button.disabled=false;}
 }
-async function submitPostComment(e,id){e.preventDefault();const input=e.currentTarget.elements.comment;try{await api('/posts/'+encodeURIComponent(id)+'/comments','POST',{body:input.value.trim()});await refreshCommunityPosts()}catch(err){toast(errorText(err))}}
+const pendingPostComments=new Set();
+async function submitPostComment(event,id){
+ event.preventDefault();
+ const form=event.currentTarget;
+ const input=form.elements.comment;
+ const body=input.value.trim();
+ const userId=state.user?.id;
+ const community=state.activeCommunity;
+ if(!body||!userId||!community)return;
+ const key=userId+':'+id;
+ if(pendingPostComments.has(key))return;
+ pendingPostComments.add(key);
+ const button=form.querySelector('button[type="submit"],button:not([type])');
+ if(button)button.disabled=true;
+ try{
+  await api('/posts/'+encodeURIComponent(id)+'/comments','POST',{body});
+  if(input.value.trim()===body)input.value='';
+  if(state.user?.id===userId&&state.page==='community'&&state.activeCommunity===community){
+   try{await refreshCommunityPosts();}
+   catch(error){toast('Comment posted. Could not refresh the community feed: '+errorText(error));}
+  }
+ }catch(error){toast(errorText(error));}
+ finally{
+  pendingPostComments.delete(key);
+  if(button)button.disabled=false;
+ }
+}
 async function deletePostComment(id){
  const author=state.user?.id,community=state.activeCommunity;
  if(!author||!community||!await wiredDialog('Delete this comment?')||state.user?.id!==author)return;
