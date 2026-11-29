@@ -1411,9 +1411,13 @@ async function deleteGalleryImage(id){
  const {error:storageError}=await sb.storage.from("profile-media").remove([item.storage_path]);if(storageError)console.warn(storageError);
  state.profileImages=state.profileImages.filter(x=>x.id!==id);toast("Photo removed.");render();}catch(err){toast(errorText(err));}
 }
+let communityListRequest=0;
 async function loadCommunities(){
-  if(!state.user){state.communities=[];return;}
-  const data=await api("/communities");state.communities=data.items||[];
+  const request=++communityListRequest;
+  const userId=state.user?.id;
+  if(!userId){state.communities=[];return;}
+  const data=await api("/communities");
+  if(request===communityListRequest&&state.user?.id===userId)state.communities=data.items||[];
 }
 let wiredStaffAccess=false;
 async function refreshWiredStaffAccess(){
@@ -4011,7 +4015,36 @@ async function createCommunity(e){
   await api("/communities","POST",{...item,cover_url:coverUrl});toast("Your community has been created!");coverFile=null;await loadCommunities();nav("discover");
  }catch(err){toast(errorText(err));}
 }
-async function joinCommunity(id){try{const result=await api(`/communities/${encodeURIComponent(id)}/join`,"POST",{});toast(result.pending?"Your join request has been sent.":"You joined the community.");await loadCommunities();if(state.page==="community"&&state.activeCommunity?.id===id){await openCommunity(id,state.communityTab)}else{render()}}catch(e){toast(errorText(e))}}
+const pendingCommunityJoins=new Set();
+
+async function joinCommunity(id,button){
+ const userId=state.user?.id;
+ if(!userId)return;
+ const key=userId+':'+id;
+ if(pendingCommunityJoins.has(key))return;
+ const community=state.activeCommunity;
+ const section=state.communityTab;
+ const isCurrent=()=>state.user?.id===userId&&state.activeCommunity===community&&isCommunitySection(id,section);
+ pendingCommunityJoins.add(key);
+ if(button)button.disabled=true;
+ let confirmed=false;
+ try{
+  const result=await api('/communities/'+encodeURIComponent(id)+'/join','POST',{});
+  confirmed=true;
+  if(state.user?.id!==userId)return;
+  if(button)button.textContent=result.pending?'Request sent':'Joined';
+  toast(result.pending?'Your join request has been sent.':'You joined the community.');
+  try{await loadCommunities();}
+  catch(error){console.warn('Community list refresh failed',error);}
+  if(isCurrent())await openCommunity(id,section);
+ }catch(error){
+  if(state.user?.id===userId)toast(confirmed?'Could not refresh the community: '+errorText(error):errorText(error));
+ }finally{
+  pendingCommunityJoins.delete(key);
+  if(!confirmed&&button?.isConnected)button.disabled=false;
+ }
+}
+
 const pendingCommunityCheckins=new Set();
 
 async function doCommunityCheckin(){
@@ -4843,7 +4876,7 @@ function renderCommunityOverview(community,view,joined){
   '<article class="card"><h2>Description</h2><p class="wired-community-description">'+escapeHTML(community.description?.trim()||'This community hasn’t added a description yet.')+'</p></article></section>';
  $('backDiscover')?.addEventListener('click',()=>nav('discover'));
  $('communityOverviewEnter')?.addEventListener('click',()=>openCommunitySection('featured'));
- $('communityOverviewJoin')?.addEventListener('click',()=>joinCommunity(community.id));
+ $('communityOverviewJoin')?.addEventListener('click',event=>joinCommunity(community.id,event.currentTarget));
  updateCommunityActivityDisplay(community);
 }
 
@@ -5069,7 +5102,7 @@ function renderCommunity(){
  $('communityCheckinBtn')?.addEventListener('click',doCommunityCheckin);
  $('communityLeaderboardBtn')?.addEventListener('click',openCommunityLeaderboard);
  $('closeCommunityLeaderboard')?.addEventListener('click',()=>{state.leaderboardOpen=false;saveWiredRoute();renderCommunity()});
- $('backDiscover')?.addEventListener('click',()=>nav('discover'));$('closeCommunityManager')?.addEventListener('click',()=>{state.managerOpen=false;renderCommunity()});$('managerSettingsForm')?.addEventListener('submit',saveCommunitySettings);$('communityRankForm')?.addEventListener('submit',saveCommunityRankTitles);$('resetCommunityRanks')?.addEventListener('click',resetCommunityRankTitles);$('joinFromCommunity')?.addEventListener('click',()=>joinCommunity(c.id));$('communityChatBtn')?.addEventListener('click',()=>openCommunityChat(c.id));$('postForm')?.addEventListener('submit',createPost);
+ $('backDiscover')?.addEventListener('click',()=>nav('discover'));$('closeCommunityManager')?.addEventListener('click',()=>{state.managerOpen=false;renderCommunity()});$('managerSettingsForm')?.addEventListener('submit',saveCommunitySettings);$('communityRankForm')?.addEventListener('submit',saveCommunityRankTitles);$('resetCommunityRanks')?.addEventListener('click',resetCommunityRankTitles);$('joinFromCommunity')?.addEventListener('click',event=>joinCommunity(c.id,event.currentTarget));$('communityChatBtn')?.addEventListener('click',()=>openCommunityChat(c.id));$('postForm')?.addEventListener('submit',createPost);
  bindCommunityPostPicker(c);$('addQuizQuestion')?.addEventListener('click',addQuizQuestion);$('quizQuestionBuilder')?.addEventListener('input',e=>{if(e.target.matches('[data-quiz-options]'))updateQuizQuestionOptions(e.target.closest('[data-quiz-question]'));});$('quizQuestionBuilder')?.addEventListener('click',e=>{const b=e.target.closest('[data-remove-quiz-question]');if(!b)return;const host=$('quizQuestionBuilder');b.closest('[data-quiz-question]')?.remove();Array.from(host.querySelectorAll('[data-quiz-question]')).forEach((card,i)=>{const heading=card.querySelector('.quiz-question-editor-head b');if(heading)heading.textContent='Question '+(i+1);});});$('postImage')?.addEventListener('change',e=>{const host=$('postImagePreview');if(!host)return;const files=Array.from(e.target.files||[]);host.innerHTML=files.slice(0,5).map(f=>'<span>'+escapeHTML(f.name)+'</span>').join(' · ');});updatePostComposer();
  v.querySelectorAll('[data-vote-post]').forEach(b=>b.addEventListener('click',()=>voteOnPost(b.dataset.votePost,Number(b.dataset.voteOption),b)));v.querySelectorAll('[data-quiz-submit]').forEach(form=>form.addEventListener('submit',e=>submitQuiz(e,form.dataset.quizSubmit)));v.querySelectorAll('[data-quiz-retake]').forEach(b=>b.addEventListener('click',()=>{delete state.quizResults[b.dataset.quizRetake];renderCommunity();}));
  loadCommunityLocalProfile();
