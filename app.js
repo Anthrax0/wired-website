@@ -3058,6 +3058,7 @@ function yokaiDuelCard(duel, actor) {
     }
   }
   const describe = (fighter, move, crit, damage, opposingMove) => {
+    if (move === -1) return `${escapeHTML(fighter.name)} ran out of time and skipped their move.`;
     const result = move === 0 ? '' : opposingMove === 0 && damage === 0 ? ' Guard blocked all damage.' : ` ${damage} damage.`;
     return `${escapeHTML(fighter.name)} used ${escapeHTML(yokaiDuelMoveName(fighter, move))}.${crit ? ' <strong>Critical Hit!</strong>' : ''}${result}`;
   };
@@ -3340,10 +3341,11 @@ function renderPetParadise(){
     <details class="card">
       <summary><strong>Duel Rules</strong></summary>
       <ul>
-        <li><strong>Daily limits</strong> · Start up to 5 bot duels and play up to 5 accepted member duels per day. Limits reset at midnight UTC. Draws, forfeits, and timeouts still count.</li>
+        <li><strong>Daily limits</strong> · Start up to 5 bot duels and play up to 5 accepted member duels per day. Limits reset at midnight UTC. Draws and forfeits still count.</li>
         <li><strong>Knockout wins</strong> · Member duels award 20 base XP and 10 points. Bot duels award 10 base XP and 5 points. Add or subtract 2 base XP per rarity tier the bot is above or below your Yokai (0–20 base XP total).</li>
         <li><strong>Draws</strong> · A double knockout or reaching the round limit without a winner earns half the usual win reward. Each member gets 10 base XP and 5 points in a member duel. Against a bot, you get half the rarity-adjusted base XP and 2 points.</li>
-        <li><strong>XP and rewards</strong> · Your Yokai’s rarity bonus applies to wins and draws. XP goes to the companion that fought if you still own it. Forfeits and timeouts earn nothing.</li>
+        <li><strong>XP and rewards</strong> · Your Yokai’s rarity bonus applies to wins and draws. XP goes to the companion that fought if you still own it. Forfeits earn nothing.</li>
+        <li><strong>Turn timer</strong> · You have 45 seconds to choose a move. If you run out of time, you skip your move and the opponent’s move resolves. If neither member chooses a move, the next round starts without damage.</li>
         <li><strong>Moves</strong> · Skills 1–4 take 1–4 rounds to recharge, respectively. You can use any ready move while they recharge. Guard blocks all damage for one round and can’t be used twice in a row.</li>
       </ul>
     </details>
