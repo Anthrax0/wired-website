@@ -1833,37 +1833,51 @@ function updateGiftPrice(){
  target.textContent='Purchase for '+gift[3]+' points. Send later from your inventory. Your friend receives '+(gift[3]+Math.ceil(gift[3]*.1))+' points when accepted, including the 10% gift bonus.';
 }
 function showFriendGiftPopup(gift,sender){
- if(wiredGiftPopupActive||wiredHandledGiftIds.has(gift.id))return;
+ const userId=state.user?.id;
+ if(!userId||wiredGiftPopupActive||wiredHandledGiftIds.has(gift.id))return;
  wiredGiftPopupActive=true;
  document.getElementById('wiredFriendGiftPopup')?.remove();
  const overlay=document.createElement('div');overlay.id='wiredFriendGiftPopup';overlay.className='wired-dialog-overlay';
  overlay.innerHTML='<section class="wired-dialog wired-gift-dialog" role="dialog" aria-modal="true" aria-labelledby="wiredGiftTitle"><div class="wired-gift-big-emoji">'+escapeHTML(gift.gift_emoji)+'</div><h2 id="wiredGiftTitle">You received a gift!</h2><p><strong>'+escapeHTML(sender||'A WIRED friend')+'</strong> sent you '+escapeHTML(gift.gift_name)+' '+escapeHTML(gift.gift_emoji)+'</p><p class="wired-gift-points">+'+Number(gift.total_points)+' points will be added to your account if accepted, including the 10% gift bonus.</p><div class="wired-gift-response-actions"><button type="button" class="primary" id="acceptWiredGift">Accept gift</button><button type="button" class="ghost" id="rejectWiredGift">Reject gift</button></div></section>';
  document.body.appendChild(overlay);
  const closeGiftPopup=()=>{wiredHandledGiftIds.add(gift.id);overlay.remove();if(!document.getElementById('wiredFriendGiftPopup'))wiredGiftPopupActive=false;};
+ const finishResponse=async message=>{
+  closeGiftPopup();
+  try{
+   await refreshAfterStoreTransaction(userId,message,[loadGlobalStore]);
+  }finally{
+   if(state.user?.id===userId)checkIncomingFriendGifts();
+  }
+ };
  const respond=async accept=>{
   const acceptButton=overlay.querySelector('#acceptWiredGift'),rejectButton=overlay.querySelector('#rejectWiredGift');
+  if(!overlay.isConnected||state.user?.id!==userId||acceptButton.disabled)return;
   acceptButton.disabled=true;rejectButton.disabled=true;
+  let message=accept?'Gift accepted! Points added to your account.':'Gift rejected. Returned to sender’s gift inventory.';
   try{
    const {error}=await sb.rpc('respond_global_friend_gift',{p_gift_id:gift.id,p_accept:accept});
+   if(state.user?.id!==userId)return;
    if(error){
     // An earlier request may have succeeded even when its response was lost.
-    const {data:current, error:statusError}=await sb.from('global_friend_gifts').select('status').eq('id',gift.id).maybeSingle();
+    const {data:current, error:statusError}=await sb.from('global_friend_gifts').select('status').eq('id',gift.id).eq('recipient_id',userId).maybeSingle();
+    if(state.user?.id!==userId)return;
     if(!statusError&&current&&current.status!=='pending'){
-     closeGiftPopup();toast(current.status==='accepted'?'Gift already accepted!':'Gift already handled.');
-     await loadGlobalStore().catch(()=>{});checkIncomingFriendGifts();return;
+     message=current.status==='accepted'?'Gift already accepted!':'Gift already handled.';
+    }else{
+     throw error;
     }
-    throw error;
    }
-   closeGiftPopup();
-   toast(accept?'Gift accepted! Points added to your account.':'Gift rejected. Returned to sender’s gift inventory.');
-   await loadGlobalStore().catch(()=>{});
-   if(state.page==='store')renderGlobalStore();
-   checkIncomingFriendGifts();
-  }catch(error){toast(errorText(error));acceptButton.disabled=false;rejectButton.disabled=false;}
+  }catch(error){
+   if(state.user?.id===userId&&overlay.isConnected){
+    toast(errorText(error));acceptButton.disabled=false;rejectButton.disabled=false;
+   }
+   return;
+  }
+  await finishResponse(message);
  };
  // Verify status before presenting actions: stale tabs must not trap members in an old popup.
- sb.from('global_friend_gifts').select('status').eq('id',gift.id).maybeSingle().then(({data})=>{
-  if(data&&data.status!=='pending'&&overlay.isConnected){closeGiftPopup();checkIncomingFriendGifts();}
+ sb.from('global_friend_gifts').select('status').eq('id',gift.id).eq('recipient_id',userId).maybeSingle().then(({data})=>{
+  if(state.user?.id===userId&&data&&data.status!=='pending'&&overlay.isConnected&&!overlay.querySelector('#acceptWiredGift').disabled){closeGiftPopup();checkIncomingFriendGifts();}
  }).catch(()=>{});
  overlay.querySelector('#acceptWiredGift').addEventListener('click',()=>respond(true));
  overlay.querySelector('#rejectWiredGift').addEventListener('click',()=>respond(false));
