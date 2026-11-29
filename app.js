@@ -6466,6 +6466,30 @@ let wiredRestoringRoute=true;
 let wiredBackBusy=false;
 let wiredRouteHistory=[];
 let wiredLastRoute=null;
+let wiredBrowserDepth=0;
+let wiredBrowserHistoryReady=false;
+let wiredBrowserRestore=Promise.resolve();
+let wiredBrowserRestoreSequence=0;
+function wiredBrowserEntry(userId,entry=history.state?.wiredRoute){
+ return entry?.route?.userId===userId&&typeof entry.route.page==='string'&&
+  Number.isSafeInteger(entry.depth)&&entry.depth>=0?entry:null;
+}
+function writeWiredBrowserRoute(route,push){
+ const depth=push?wiredBrowserDepth+1:wiredBrowserDepth;
+ const entry={route,depth,backStack:wiredRouteHistory};
+ try{
+  if(!push&&wiredBrowserHistoryReady&&JSON.stringify(history.state?.wiredRoute)===JSON.stringify(entry))return;
+  const next={...history.state,wiredRoute:entry};
+  if(push)history.pushState(next,'');
+  else history.replaceState(next,'');
+  wiredBrowserDepth=depth;
+  wiredBrowserHistoryReady=true;
+ }catch(error){
+  wiredBrowserDepth=0;
+  wiredBrowserHistoryReady=false;
+  console.warn('Could not save WIRED browser history',error);
+ }
+}
 function wiredRouteIdentity(route){
  return JSON.stringify([route.userId,route.page,route.communityId,route.communitySection,route.communityManagerOpen,route.communityLeaderboardOpen,route.communityProfileId,route.communityWikiId,route.communityProfilePane,route.communityThreadId,route.memberId,route.threadId,route.globalChatSection,route.discoveryMode,route.socialTab,route.editAccountOpen,route.storeSection,route.giftTarget,route.sanctuaryCompanionId,route.sanctuaryView]);
 }
@@ -6475,6 +6499,10 @@ function updateWiredBackButton(){
 }
 async function wiredGoBack(){
  if(wiredBackBusy||!wiredRouteHistory.length)return;
+ if(wiredBrowserHistoryReady&&wiredBrowserDepth>0){
+  history.back();
+  return;
+ }
  const route=wiredRouteHistory.pop();
  if(route.userId!==(state.user?.id||null)){wiredRouteHistory=[];saveWiredRoute();return;}
  wiredBackBusy=true;updateWiredBackButton();
@@ -6484,7 +6512,7 @@ async function wiredGoBack(){
 }
 
 function saveWiredRoute(){
- if(wiredRestoringRoute)return;
+ if(wiredRestoringRoute||wiredBackBusy)return;
  const community=state.page==='community',communityProfileId=community?state.communityProfileId:null;
  const route={
   userId:state.user?.id||null,
@@ -6510,23 +6538,28 @@ function saveWiredRoute(){
   sanctuaryCompanionId:state.page==='pets'?state.yokaiListingCompanionId:null,
   sanctuaryView:state.yokaiSanctuaryView
  };
- if(wiredLastRoute&&wiredLastRoute.userId!==route.userId)wiredRouteHistory=[];
- else if(!wiredBackBusy&&wiredLastRoute&&wiredRouteIdentity(wiredLastRoute)!==wiredRouteIdentity(route)){
+ const accountChanged=wiredLastRoute&&wiredLastRoute.userId!==route.userId;
+ const changed=wiredLastRoute&&!accountChanged&&wiredRouteIdentity(wiredLastRoute)!==wiredRouteIdentity(route);
+ if(accountChanged){wiredRouteHistory=[];wiredBrowserDepth=0;}
+ else if(changed){
   wiredRouteHistory.push(wiredLastRoute);
   if(wiredRouteHistory.length>WIRED_BACK_STACK_LIMIT)wiredRouteHistory.shift();
  }
  wiredLastRoute=route;updateWiredBackButton();
+ writeWiredBrowserRoute(route,changed&&wiredBrowserHistoryReady);
  try{
   sessionStorage.setItem(WIRED_ROUTE_KEY,JSON.stringify(route));
   sessionStorage.setItem(WIRED_BACK_STACK_KEY,JSON.stringify(wiredRouteHistory));
  }
  catch(error){console.warn('Could not save WIRED route',error);}
 }
+function validWiredBackStack(routes,userId){
+ return Array.isArray(routes)?routes.filter(route=>route?.userId===userId&&typeof route.page==='string').slice(-WIRED_BACK_STACK_LIMIT):[];
+}
 function readWiredBackStack(userId){
  try{
   const routes=JSON.parse(sessionStorage.getItem(WIRED_BACK_STACK_KEY)||'[]');
-  if(!Array.isArray(routes))return [];
-  return routes.filter(route=>route?.userId===userId&&typeof route.page==='string').slice(-WIRED_BACK_STACK_LIMIT);
+  return validWiredBackStack(routes,userId);
  }catch(error){return [];}
 }
 function readWiredRoute(){
@@ -6544,6 +6577,31 @@ function readWiredRoute(){
   };
  }catch(error){return {page:'home'};}
 }
+window.addEventListener('popstate',event=>{
+ if(wiredRestoringRoute)return;
+ const sequence=++wiredBrowserRestoreSequence;
+ const entry=event.state?.wiredRoute;
+ wiredBackBusy=true;updateWiredBackButton();
+ wiredBrowserRestore=wiredBrowserRestore.then(async()=>{
+  if(sequence!==wiredBrowserRestoreSequence)return;
+  const userId=state.user?.id||null;
+  const target=wiredBrowserEntry(userId,entry??{});
+  wiredBrowserDepth=target?.depth||0;
+  wiredRouteHistory=validWiredBackStack(target?.backStack,userId);
+  try{
+   if(!target||!await restoreWiredRoute(target.route))nav('home');
+  }catch(error){
+   toast(errorText(error));
+   nav('home');
+  }finally{
+   if(sequence===wiredBrowserRestoreSequence){
+    wiredLastRoute=null;
+    wiredBackBusy=false;
+    saveWiredRoute();
+   }
+  }
+ });
+});
 window.addEventListener('pagehide',saveWiredRoute);
 document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='hidden')saveWiredRoute();});
 document.addEventListener('click',()=>queueMicrotask(saveWiredRoute),true);
@@ -6630,8 +6688,12 @@ async function init(){
   updateCommunityNavigation();
   const userId=state.user?.id||null;
   if(!await openSharedCommunityWiki()){
-   if(await restoreWiredRoute(route)){
-    if(route.userId===userId)wiredRouteHistory=readWiredBackStack(userId);
+   const entry=wiredBrowserEntry(userId);
+   if(await restoreWiredRoute(entry?.route||route)){
+    if(entry){
+     wiredBrowserDepth=entry.depth;
+     wiredRouteHistory=validWiredBackStack(entry.backStack,userId);
+    }else if(route.userId===userId)wiredRouteHistory=readWiredBackStack(userId);
    }else nav('home');
   }
  }catch(error){
