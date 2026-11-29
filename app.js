@@ -4697,7 +4697,7 @@ function renderCommunity(){
  $('closeCommunityLeaderboard')?.addEventListener('click',()=>{state.leaderboardOpen=false;renderCommunity()});
  $('backDiscover')?.addEventListener('click',()=>nav('discover'));$('closeCommunityManager')?.addEventListener('click',()=>{state.managerOpen=false;renderCommunity()});$('managerSettingsForm')?.addEventListener('submit',saveCommunitySettings);$('communityRankForm')?.addEventListener('submit',saveCommunityRankTitles);$('resetCommunityRanks')?.addEventListener('click',resetCommunityRankTitles);$('joinFromCommunity')?.addEventListener('click',()=>joinCommunity(c.id));$('communityChatBtn')?.addEventListener('click',()=>openCommunityChat(c.id));$('postForm')?.addEventListener('submit',createPost);
  bindCommunityPostPicker(c);$('addQuizQuestion')?.addEventListener('click',addQuizQuestion);$('quizQuestionBuilder')?.addEventListener('input',e=>{if(e.target.matches('[data-quiz-options]'))updateQuizQuestionOptions(e.target.closest('[data-quiz-question]'));});$('quizQuestionBuilder')?.addEventListener('click',e=>{const b=e.target.closest('[data-remove-quiz-question]');if(!b)return;const host=$('quizQuestionBuilder');b.closest('[data-quiz-question]')?.remove();Array.from(host.querySelectorAll('[data-quiz-question]')).forEach((card,i)=>{const heading=card.querySelector('.quiz-question-editor-head b');if(heading)heading.textContent='Question '+(i+1);});});$('postImage')?.addEventListener('change',e=>{const host=$('postImagePreview');if(!host)return;const files=Array.from(e.target.files||[]);host.innerHTML=files.slice(0,5).map(f=>'<span>'+escapeHTML(f.name)+'</span>').join(' · ');});updatePostComposer();
- v.querySelectorAll('[data-vote-post]').forEach(b=>b.addEventListener('click',()=>voteOnPost(b.dataset.votePost,Number(b.dataset.voteOption))));v.querySelectorAll('[data-quiz-submit]').forEach(form=>form.addEventListener('submit',e=>submitQuiz(e,form.dataset.quizSubmit)));v.querySelectorAll('[data-quiz-retake]').forEach(b=>b.addEventListener('click',()=>{delete state.quizResults[b.dataset.quizRetake];renderCommunity();}));
+ v.querySelectorAll('[data-vote-post]').forEach(b=>b.addEventListener('click',()=>voteOnPost(b.dataset.votePost,Number(b.dataset.voteOption),b)));v.querySelectorAll('[data-quiz-submit]').forEach(form=>form.addEventListener('submit',e=>submitQuiz(e,form.dataset.quizSubmit)));v.querySelectorAll('[data-quiz-retake]').forEach(b=>b.addEventListener('click',()=>{delete state.quizResults[b.dataset.quizRetake];renderCommunity();}));
  loadCommunityLocalProfile();
  v.querySelectorAll('[data-react-post]').forEach(b=>b.addEventListener('click',()=>togglePostReaction(b.dataset.reactPost,b.dataset.reaction)));
  v.querySelectorAll('[data-comment-form]').forEach(form=>form.addEventListener('submit',e=>submitPostComment(e,form.dataset.commentForm)));
@@ -5017,7 +5017,31 @@ async function createPost(e){
  }
 }
 
-async function voteOnPost(id,option_index){try{const post=state.posts.find(p=>p.id===id);const result=await api('/posts/'+encodeURIComponent(id)+'/vote','POST',{option_index});if(post?.kind==='quiz')toast(result.correct?'Correct answer!':'Not quite — try another answer.');await refreshCommunityPosts()}catch(e){toast(errorText(e))}}
+const pendingPostVotes=new Set();
+async function voteOnPost(id,optionIndex,button){
+ const userId=state.user?.id;
+ const community=state.activeCommunity;
+ if(!userId||!community)return;
+ const key=userId+':'+id;
+ if(pendingPostVotes.has(key))return;
+ pendingPostVotes.add(key);
+ const options=Array.from(button.closest('.poll-options')?.querySelectorAll('[data-vote-post]:enabled')||[]);
+ for(const option of options)option.disabled=true;
+ const post=state.posts.find(p=>p.id===id);
+ try{
+  const result=await api('/posts/'+encodeURIComponent(id)+'/vote','POST',{option_index:optionIndex});
+  const isQuiz=post?.kind==='quiz';
+  if(isQuiz)toast(result.correct?'Correct answer!':'Not quite — try another answer.');
+  if(state.user?.id===userId&&state.page==='community'&&state.activeCommunity===community){
+   try{await refreshCommunityPosts();}
+   catch(error){toast((isQuiz?'Answer submitted.':'Vote recorded.')+' Could not refresh the community feed: '+errorText(error));}
+  }
+ }catch(error){toast(errorText(error));}
+ finally{
+  pendingPostVotes.delete(key);
+  for(const option of options)option.disabled=false;
+ }
+}
 async function submitQuiz(e,id){
  e.preventDefault();
  const post=state.posts.find(p=>p.id===id),questions=post?.metadata?.questions||[],answers=[];
