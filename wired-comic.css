@@ -461,3 +461,17 @@ body :is(#view,dialog) :is(.empty,.hint) {text-shadow:none;}
 body :is(#view,dialog) :is(.section-head,.manager-panel,.global-chat-hub-panel) {min-width:0;}
 body :is(#view,dialog) :is(.card,.manager-panel,.manager-tile):not([class*="theme"]):not(:is(.equipped-profile-theme,.store-preview-profile) *) {border-radius:5px;}
 body :is(button,summary):focus-visible {outline:2px solid var(--comic-paper);outline-offset:2px;}
+
+/* Legacy component alignment, retaining community covers and battle effects. */
+body .wired-community-tabs {border-bottom:2px solid var(--comic-line);gap:4px;}
+body .wired-community-tabs button {min-height:44px;padding:10px 12px;color:var(--comic-paper);font-size:clamp(13px,3.8vw,18px);border:1px solid var(--comic-line);background:var(--comic-panel);text-shadow:none!important;}
+body .wired-community-tabs button.active {background:var(--comic-paper);color:var(--comic-ink);text-shadow:none!important;}
+body .wired-community-tabs button.active:after {background:var(--comic-purple);box-shadow:none;height:3px;border-radius:0;}
+body .wired-community-header {border-radius:5px;box-shadow:var(--comic-gutter)!important;}
+body .wired-community-header-glow {opacity:.25;}
+body .wired-community-header-icon {box-shadow:2px 2px 0 var(--comic-ink);border-radius:5px;}
+body .chat-composer {background:var(--comic-panel);border-top:2px solid var(--comic-line);}
+body .chat-composer textarea {background:var(--comic-ink);border-color:var(--comic-line);border-radius:4px;}
+body .pet-release-action {color:#ffb0b5!important;border-color:#d85b72!important;background:#34121e!important;box-shadow:var(--comic-gutter)!important;}
+body .pet-release-action:is(:hover,:focus-visible) {background:#502030!important;border-color:#ff9a9e!important;box-shadow:var(--comic-gutter)!important;}
+body .global-chat-hub-panel:is(:hover,:focus-visible),body button.store-wallet-history:is(:hover,:focus-visible) {box-shadow:var(--comic-gutter)!important;}
