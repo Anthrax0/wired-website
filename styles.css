@@ -2725,15 +2725,26 @@ button.post-author:hover,button.post-author:focus-visible{color:var(--bright);te
 :is(.profile-avatar,.profile-summary-avatar).glitched-frame {
   position: relative;
   border: 0 !important;
+  border-radius: 50%;
   overflow: visible;
-  box-shadow: none !important;
-  margin: 33px;
+  box-shadow: 0 0 8px #25d9ff66 !important;
+  margin: 24px;
+}
+:is(.profile-avatar,.profile-summary-avatar).glitched-frame::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border: 2px solid transparent;
+  border-radius: inherit;
+  background: linear-gradient(135deg, #29dcff, #ca3cff 55%, #ff3c84) border-box;
+  mask: linear-gradient(#000 0 0) padding-box exclude, linear-gradient(#000 0 0);
+  pointer-events: none;
 }
 .profile-person:has(.glitched-frame) > :last-child { min-width: 0; }
 :is(.profile-avatar,.profile-summary-avatar).glitched-frame::after {
   content: "";
   position: absolute;
-  inset: -40%;
+  inset: -29%;
   background: url("assets/profile/glitched/frame.webp") center / contain no-repeat;
   pointer-events: none;
 }
