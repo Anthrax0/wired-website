@@ -4264,6 +4264,7 @@ function renderPostCard(p){
  return '<article class="card post" data-community-post="'+escapeHTML(p.id)+'"><div class="post-author-row">'+author+(p.id_verified?'<span class="hint">✓ Verified</span>':'')+ownCommunityPostActions(p)+'</div><div class="meta"><span class="pill">'+escapeHTML(p.kind||'blog')+'</span> · '+new Date(p.created_at).toLocaleString()+'</div>'+(isCommunityWiki(p)?'':'<h3>'+escapeHTML(p.title||'Post')+'</h3>'+(p.body?'<p>'+escapeHTML(p.body)+'</p>':''))+media+interactive+'<div class="post-reactions">'+reactions+'</div>'+actions+'<div class="comments comment-section">'+commentHeading((p.comments||[]).length,'h4')+'<details class="comment-disclosure"><summary>Comment</summary><form class="comment-form" data-comment-form="'+escapeHTML(p.id)+'"><input name="comment" aria-label="Write a comment" required maxlength="4000" placeholder="Write a comment…"><button class="primary small">Send</button></form></details><div class="post-comment-list">'+comments+'</div></div></article>';
 }
 let communityDirectoryResult=null;
+let communityDirectoryRequest=null;
 
 function communityDirectoryRows(){
  const result=communityDirectoryResult;
@@ -4279,19 +4280,15 @@ function communityDirectoryOnlineMarkup(rows,levels){
    '<p class="hint">No members are online.</p>');
 }
 
-let wiredDirectoryPage={scope:'',page:0};
 function communityDirectoryMarkup(){
  const rows=communityDirectoryRows();
  if(rows===undefined)return '<p class="empty" role="status">Loading community members…</p>';
  if(rows===null)return '<div class="empty"><p>Could not load community members.</p><button type="button" class="ghost" data-directory-retry>Retry</button></div>';
  const levels=new Map(state.moderationMembers.map(member=>[member.user_id,member]));
  const leaders=rows.filter(member=>['owner','mod'].includes(member.role)).sort((a,b)=>Number(b.role==='owner')-Number(a.role==='owner'));
- const recent=rows.filter(member=>!['owner','mod'].includes(member.role));
- const scope=state.user.id+':'+state.activeCommunity.id;
- if(wiredDirectoryPage.scope!==scope)wiredDirectoryPage={scope,page:0};
- const size=30,last=Math.max(0,Math.ceil(recent.length/size)-1);
- wiredDirectoryPage.page=Math.min(last,wiredDirectoryPage.page);
- const page=wiredDirectoryPage.page;
+ const recent=rows.filter(member=>member.on_page);
+ const {page,memberCount,recentCount}=communityDirectoryResult;
+ const last=Math.max(0,Math.ceil(recentCount/30)-1);
  const paging=last?'<div class="section-head"><button type="button" class="ghost" data-directory-page="prev" '+(page===0?'disabled':'')+'>← Previous</button><span>Page '+(page+1)+' of '+(last+1)+'</span><button type="button" class="ghost" data-directory-page="next" '+(page===last?'disabled':'')+'>Next →</button></div>':'';
 
  const group=(label,members)=>members.length?'<h3>'+label+'</h3><ul>'+members.map(member=>{
@@ -4305,29 +4302,42 @@ function communityDirectoryMarkup(){
  }).join('')+'</ul>':'';
  return '<details class="community-directory-activity" open><summary>Who’s online</summary>'+
   '<div data-directory-online>'+communityDirectoryOnlineMarkup(rows,levels)+'</div></details>'+
-  '<h2>All Members ('+rows.length+')</h2>'+group('Leaders',leaders)+group('Recently Joined',recent.slice(page*size,(page+1)*size))+paging+
+  '<h2>All Members ('+memberCount+')</h2>'+group('Leaders',leaders)+group('Recently Joined',recent)+paging+
   (rows.length?'':'<p class="hint">No members yet.</p>');
 }
 
-async function refreshCommunityDirectory(community,periodic=false){
+async function refreshCommunityDirectory(community,periodic=false,requestedPage){
  const userId=state.user?.id;
  if(!userId||!state.activeCommunityRole||state.communityTab!=='members'||state.managerOpen)return;
- const {data,error}=await sb.rpc('get_community_member_directory',{p_community_id:community.id});
- if(state.page!=='community'||state.activeCommunity!==community||state.user?.id!==userId)return;
+ const current=communityDirectoryRows()===undefined?null:communityDirectoryResult;
+ if(periodic&&communityDirectoryRequest?.community===community&&communityDirectoryRequest.userId===userId)return;
+ const request={community,userId};
+ communityDirectoryRequest=request;
+ let data,error;
+ try{
+  ({data,error}=await sb.rpc('get_community_member_directory_page',{p_community_id:community.id,p_page:requestedPage??current?.page??0}));
+ }catch(failure){error=failure;}
+ if(communityDirectoryRequest!==request)return;
+ communityDirectoryRequest=null;
+ if(state.page!=='community'||state.activeCommunity!==community||state.user?.id!==userId||state.communityTab!=='members'||state.managerOpen)return;
  const directory=$('communityMemberDirectory');
  if(!directory)return;
  const previous=communityDirectoryRows();
- if(error&&periodic&&previous)return;
- const rows=!error&&Array.isArray(data)?data:null;
+ const rows=!error&&Array.isArray(data?.rows)?data.rows:null;
+ if(!rows&&previous){
+  if(!periodic)toast('Could not load community members. Try again.');
+  return;
+ }
+ const result={communityId:community.id,userId,rows,page:data?.page??0,memberCount:data?.member_count??0,recentCount:data?.recent_count??0};
  if(periodic&&previous&&rows){
   // Preserve in-flight Follow actions and keyboard focus during presence updates.
   const previousById=new Map(previous.map(member=>[member.user_id,member]));
   const updated=rows.map(member=>({...member,following:previousById.get(member.user_id)?.following??member.following}));
-  const rosterChanged=updated.length!==previous.length||updated.some((member,index)=>{
+  const rosterChanged=result.page!==current?.page||result.memberCount!==current?.memberCount||result.recentCount!==current?.recentCount||updated.length!==previous.length||updated.some((member,index)=>{
    const old=previous[index];
-   return !old||['user_id','role','username','avatar_url'].some(key=>member[key]!==old[key]);
+   return !old||['user_id','role','username','avatar_url','on_page'].some(key=>member[key]!==old[key]);
   });
-  communityDirectoryResult={communityId:community.id,userId,rows:updated};
+  communityDirectoryResult={...result,rows:updated};
   if(rosterChanged){directory.innerHTML=communityDirectoryMarkup();return;}
   const host=directory.querySelector('[data-directory-online]');
   if(host&&!host.contains(document.activeElement)){
@@ -4337,7 +4347,7 @@ async function refreshCommunityDirectory(community,periodic=false){
   }
   return;
  }
- communityDirectoryResult={communityId:community.id,userId,rows};
+ communityDirectoryResult=result;
  directory.innerHTML=communityDirectoryMarkup();
 }
 
@@ -4353,8 +4363,10 @@ async function setCommunityProfileFollow(communityId,userId,memberId,following){
 async function handleCommunityDirectoryClick(event,community){
  const pager=event.target.closest('[data-directory-page]');
  if(pager&&!pager.disabled){
-  wiredDirectoryPage.page=Math.max(0,wiredDirectoryPage.page+(pager.dataset.directoryPage==='next'?1:-1));
-  const host=$('communityMemberDirectory');if(host)host.innerHTML=communityDirectoryMarkup();
+  const page=communityDirectoryResult.page+(pager.dataset.directoryPage==='next'?1:-1);
+  pager.disabled=true;
+  try{await refreshCommunityDirectory(community,false,page);}
+  finally{if(pager.isConnected)pager.disabled=false;}
   return;
  }
 
