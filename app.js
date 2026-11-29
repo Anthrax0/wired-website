@@ -5020,6 +5020,16 @@ function bindCommunityPostPicker(community){
   try{return JSON.parse(localStorage.getItem(key)||'{}')||{};}
   catch{return {};}
  }
+ function updateDraftCount(){
+  const button=picker.querySelector('[data-post-choice="drafts"]');
+  if(!button)return;
+  let count=button.querySelector('[data-draft-count]');
+  if(!count){count=document.createElement('small');count.dataset.draftCount='';count.style.cssText='display:block;color:#dfa5ff;font-weight:700;margin-top:4px';button.append(count);}
+  const total=Object.keys(readDrafts()).length;
+  count.textContent=total+' saved';
+  button.setAttribute('aria-label','Drafts, '+total+' saved');
+ }
+ updateDraftCount();
  async function showEditor(kind,draft){
   const sequence=++mediaSequence;
   if(editor.querySelector('[type="submit"]').disabled)return;
@@ -5067,6 +5077,7 @@ function bindCommunityPostPicker(community){
   finally{if(sequence===mediaSequence&&editor.isConnected){input.disabled=false;submit.disabled=false;}}
  }
  function showDraftList(){
+  updateDraftCount();
   const drafts=readDrafts();
   const rows=COMMUNITY_POST_CHOICES.filter(([type])=>drafts[type]).map(([type,label])=>{
    const title=escapeHTML(drafts[type].postTitle||label+' draft');
@@ -5141,6 +5152,7 @@ function bindCommunityPostPicker(community){
   try{
    localStorage.setItem(key,JSON.stringify(drafts));
    activeDraft={kind,snapshot:JSON.stringify(draft)};
+   updateDraftCount();
    status.textContent='Draft saved on this device.';
    if(manual)toast(status.textContent);
   }catch(error){status.textContent='Draft could not be saved.';if(manual)toast(errorText(error));}
