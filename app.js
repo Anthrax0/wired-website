@@ -489,14 +489,26 @@ function subscribeGlobalNotifications(){
   .subscribe();
 }
 async function openNotifications(){
- state.notificationUnread=0;updateNotificationBell();
- state.page="notifications";updateCommunityNavigation();try{sessionStorage.setItem("wired:lastPage","notifications");}catch(e){}document.querySelectorAll(".tab").forEach(b=>b.classList.remove("active"));
+ state.page="notifications";updateCommunityNavigation();
+ try{sessionStorage.setItem("wired:lastPage","notifications");}catch(e){}
+ document.querySelectorAll(".tab").forEach(b=>b.classList.remove("active"));
  const userId=state.user?.id;
+ const view=$("view");
+ view.innerHTML='<div class="section-head"><h2>Notifications</h2></div><p class="hint" role="status" data-notification-loading>Loading notifications…</p>';
+ const status=view.querySelector("[data-notification-loading]");
+ const stillOpening=()=>state.page==="notifications"&&state.user?.id===userId&&view.contains(status);
  try{
   await loadGlobalNotifications();
-  if(state.page==="notifications"&&state.user?.id===userId)renderNotifications();
+  if(stillOpening())renderNotifications();
  }catch(e){
-  if(state.page==="notifications"&&state.user?.id===userId)toast(errorText(e));
+  if(!stillOpening())return;
+  status.textContent="Could not load notifications: "+errorText(e);
+  const retry=document.createElement("button");
+  retry.type="button";
+  retry.className="ghost";
+  retry.textContent="Retry";
+  retry.addEventListener("click",openNotifications);
+  status.after(retry);
  }
 }
 function renderNotifications(communityId=null,host=$("view")){
