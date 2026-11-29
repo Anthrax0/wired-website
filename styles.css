@@ -1855,6 +1855,20 @@ button.post-author:hover,button.post-author:focus-visible{color:var(--bright);te
 
 .wired-profile-heading{display:flex;justify-content:flex-start;align-items:center;gap:.8rem}
 .wired-profile-heading>.ghost{display:grid;place-items:center;min-width:44px;min-height:44px;padding:.5rem}
+.profile-unified-content:has(> .wired-profile-menu-button) {
+  position: relative;
+  padding-block-start: 48px;
+}
+.profile-unified-content > .wired-profile-menu-button {
+  position: absolute;
+  inset-block-start: 4px;
+  inset-inline-end: 12px;
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+}
 .wired-profile-menu-button span{display:block;width:18px;height:2px;border-radius:2px;background:currentColor;box-shadow:0 -5px currentColor,0 5px currentColor}
 .wired-profile-page{max-width:720px;margin-inline:auto}
 .wired-profile-page .wired-profile-rows{padding:0;overflow:hidden}
