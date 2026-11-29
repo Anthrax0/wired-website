@@ -2683,14 +2683,14 @@ button.post-author:hover,button.post-author:focus-visible{color:var(--bright);te
 :is(.profile-cover,.store-preview-cover).thorn-garden-cover {
   background: #180b23 url("assets/profile/thorn-garden/banner.webp") center / cover no-repeat !important;
 }
-:is(.profile-avatar,.profile-summary-avatar,.store-preview-avatar).thorn-garden-frame {
+.store-preview-avatar.thorn-garden-frame {
   position: relative;
   border-color: transparent !important;
   overflow: visible;
   box-shadow: none !important;
 }
 .thorn-garden-frame img { border-radius: 50%; }
-:is(.profile-avatar,.profile-summary-avatar,.store-preview-avatar).thorn-garden-frame::after {
+.store-preview-avatar.thorn-garden-frame::after {
   content: "";
   position: absolute;
   inset: -10%;
@@ -2722,40 +2722,6 @@ button.post-author:hover,button.post-author:focus-visible{color:var(--bright);te
 :is(.profile-cover,.store-preview-cover).glitched-cover {
   background: #10071b url("assets/profile/glitched/banner.webp") center / cover no-repeat !important;
 }
-:is(.profile-avatar,.profile-summary-avatar).glitched-frame {
-  position: relative;
-  isolation: isolate;
-  border: 0 !important;
-  border-radius: 50%;
-  overflow: visible;
-  box-shadow: 0 0 8px #25d9ff66 !important;
-  margin: 24px;
-}
-:is(.profile-avatar,.profile-summary-avatar).glitched-frame img {
-  /* A square at 70% of the circle's diameter fits without clipping its corners. */
-  padding: 15%;
-  object-fit: contain;
-  background: #10091b;
-}
-:is(.profile-avatar,.profile-summary-avatar).glitched-frame::before {
-  content: "";
-  position: absolute;
-  inset: -2px;
-  border: 2px solid transparent;
-  border-radius: inherit;
-  background: linear-gradient(135deg, #29dcff, #ca3cff 55%, #ff3c84) border-box;
-  mask: linear-gradient(#000 0 0) padding-box exclude, linear-gradient(#000 0 0);
-  pointer-events: none;
-}
-.profile-person:has(.glitched-frame) > :last-child { min-width: 0; }
-:is(.profile-avatar,.profile-summary-avatar).glitched-frame::after {
-  content: "";
-  position: absolute;
-  z-index: -1;
-  inset: -29%;
-  background: url("assets/profile/glitched/frame.webp") center / contain no-repeat;
-  pointer-events: none;
-}
 .store-preview-avatar.glitched-frame {
   background: url("assets/profile/glitched/frame.webp") center / contain no-repeat !important;
 }
@@ -2779,21 +2745,6 @@ button.post-author:hover,button.post-author:focus-visible{color:var(--bright);te
 }
 :is(.profile-cover,.store-preview-cover).emo-kitty-cover {
   background: #110f10 url("assets/profile/emo-kitty/banner.webp") center / 100% 100% no-repeat !important;
-}
-:is(.profile-avatar,.profile-summary-avatar).emo-kitty-frame {
-  position: relative;
-  border: 0 !important;
-  overflow: visible;
-  box-shadow: none !important;
-  margin: 20px;
-}
-.profile-person:has(.emo-kitty-frame) > :last-child { min-width: 0; }
-:is(.profile-avatar,.profile-summary-avatar).emo-kitty-frame::after {
-  content: "";
-  position: absolute;
-  inset: -22%;
-  background: url("assets/profile/emo-kitty/frame.webp") center / contain no-repeat;
-  pointer-events: none;
 }
 .store-preview-avatar.emo-kitty-frame {
   background: url("assets/profile/emo-kitty/frame.webp") center / contain no-repeat !important;
@@ -2914,3 +2865,79 @@ body .wired-dialog-overlay .wired-dialog-actions button {border-radius:4px!impor
 body .wired-dialog-overlay .wired-dialog-cancel {background:#1a0e23;color:#ffe4bd;border-color:#9856bd;}
 body .wired-dialog-overlay .wired-dialog-accept {background:#ffe4bd;color:#0e0713;border-color:#9856bd;}
 body .wired-dialog-overlay .wired-dialog-danger {background:#54182a;color:#ffe2ea;border-color:#e07789;}
+
+/* The photo is the same circular aperture on global and community profiles. */
+.profile-portrait {
+  --portrait-size: 82px;
+  --portrait-rim: #c69aff;
+  position: relative;
+  isolation: isolate;
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: var(--portrait-size);
+  height: var(--portrait-size);
+  border-radius: 50%;
+  box-shadow: 0 0 0 2px var(--portrait-rim);
+}
+.profile-portrait-photo {
+  display: grid;
+  place-items: center;
+  width: 100%;
+  height: 100%;
+  min-width: 0;
+  min-height: 0;
+  border-radius: 50%;
+  background: #2e1945;
+  color: #fff;
+  font-size: 2rem;
+  font-weight: 800;
+}
+img.profile-portrait-photo {
+  /* A square at 70% of the diameter fits within the circular aperture. */
+  padding: 15%;
+  object-fit: contain;
+}
+.profile-person > .profile-portrait + div { min-width: 0; }
+.profile-portrait.equipped-neon-frame {
+  border: 0 !important;
+  box-shadow: 0 0 0 3px #d45bff, 0 0 0 5px #842dff, 0 0 16px #cb42ff !important;
+}
+.profile-portrait.black-rose-frame {
+  box-shadow: 0 0 0 3px #b4778d, 0 0 0 5px #1a0b14, 0 0 0 7px #653449, 0 0 18px #9c365958;
+}
+.profile-portrait.orange-fruit-frame {
+  border: 0 !important;
+  box-shadow: 0 0 0 3px #ff941f, 0 0 0 5px #ffe2a0, 0 0 0 7px #e85a0a, 0 0 20px #ff841980 !important;
+  outline-offset: 7px;
+}
+.profile-portrait.orange-fruit-frame img { border: 0; }
+.profile-portrait:is(.glitched-frame,.emo-kitty-frame,.thorn-garden-frame) {
+  margin: var(--frame-clearance);
+}
+.profile-portrait:is(.glitched-frame,.emo-kitty-frame,.thorn-garden-frame)::after {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  inset: var(--frame-inset);
+  background: var(--frame-art) center / contain no-repeat;
+  pointer-events: none;
+}
+.profile-portrait.glitched-frame {
+  --portrait-rim: #60c8ff;
+  --frame-art: url("assets/profile/glitched/frame.webp");
+  --frame-inset: -29%;
+  --frame-clearance: 24px;
+}
+.profile-portrait.emo-kitty-frame {
+  --portrait-rim: #f15d79;
+  --frame-art: url("assets/profile/emo-kitty/frame.webp");
+  --frame-inset: -22%;
+  --frame-clearance: 19px;
+}
+.profile-portrait.thorn-garden-frame {
+  --portrait-rim: #b4778d;
+  --frame-art: url("assets/profile/thorn-garden/frame.webp");
+  --frame-inset: -10%;
+  --frame-clearance: 9px;
+}
