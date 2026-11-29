@@ -2724,16 +2724,23 @@ button.post-author:hover,button.post-author:focus-visible{color:var(--bright);te
 }
 :is(.profile-avatar,.profile-summary-avatar).glitched-frame {
   position: relative;
+  isolation: isolate;
   border: 0 !important;
   border-radius: 50%;
   overflow: visible;
   box-shadow: 0 0 8px #25d9ff66 !important;
   margin: 24px;
 }
+:is(.profile-avatar,.profile-summary-avatar).glitched-frame img {
+  /* A square at 70% of the circle's diameter fits without clipping its corners. */
+  padding: 15%;
+  object-fit: contain;
+  background: #10091b;
+}
 :is(.profile-avatar,.profile-summary-avatar).glitched-frame::before {
   content: "";
   position: absolute;
-  inset: 0;
+  inset: -2px;
   border: 2px solid transparent;
   border-radius: inherit;
   background: linear-gradient(135deg, #29dcff, #ca3cff 55%, #ff3c84) border-box;
@@ -2744,6 +2751,7 @@ button.post-author:hover,button.post-author:focus-visible{color:var(--bright);te
 :is(.profile-avatar,.profile-summary-avatar).glitched-frame::after {
   content: "";
   position: absolute;
+  z-index: -1;
   inset: -29%;
   background: url("assets/profile/glitched/frame.webp") center / contain no-repeat;
   pointer-events: none;
