@@ -533,3 +533,15 @@ body :is(.profile-unified-card,.global-member-profile,.community-local-profile-d
 }
 body .profile-yokai-art {border-radius:4px;}
 body .profile-yokai-rarity {text-shadow:none;}
+
+/* Keep community thumbnails square regardless of source image dimensions. */
+body :is(.amino-community-grid,.discovery-shelf) .amino-community-icon,
+body :is(.wired-my-grid,.wired-recommended-grid) .wired-tile-icon {
+ box-sizing:border-box;display:grid;grid-template: minmax(0,1fr) / minmax(0,1fr);
+ width:34%;height:auto!important;aspect-ratio:1 / 1!important;
+ min-height:0;min-width:0;overflow:hidden;align-self:start;
+}
+body :is(.amino-community-icon,.wired-tile-icon) img {
+ display:block;width:100%!important;height:100%!important;min-height:0;
+ max-width:100%;max-height:100%;object-fit:cover!important;aspect-ratio:1 / 1;
+}
