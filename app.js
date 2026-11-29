@@ -3898,11 +3898,28 @@ async function loadFeatureRequests(page=0){
  controls.append(previous,label,next);host.append(controls);
 }
 const GLOBAL_CHAT_PAGE_SIZE=20;
+const GLOBAL_CHAT_LIST_STORAGE='wired:globalChatListLimits';
 let globalChatListView={userId:null,limits:{}};
+
+function restoreGlobalChatListView(userId){
+ const limits={};
+ if(userId){
+  try{
+   const saved=JSON.parse(sessionStorage.getItem(GLOBAL_CHAT_LIST_STORAGE)||'null');
+   if(saved?.userId===userId){
+    for(const list of ['direct','groups','archived']){
+     const limit=saved.limits?.[list];
+     if(Number.isSafeInteger(limit)&&limit>GLOBAL_CHAT_PAGE_SIZE&&limit%GLOBAL_CHAT_PAGE_SIZE===0)limits[list]=limit;
+    }
+   }
+  }catch{}
+ }
+ return {userId,limits};
+}
 
 function globalChatListMarkup(list,items,empty,renderCards){
  const userId=state.user?.id;
- if(globalChatListView.userId!==userId)globalChatListView={userId,limits:{}};
+ if(globalChatListView.userId!==userId)globalChatListView=restoreGlobalChatListView(userId);
  const limit=globalChatListView.limits[list]||GLOBAL_CHAT_PAGE_SIZE;
  return `<div class="grid" data-global-chat-list="${list}">${renderCards(items.slice(0,limit))||empty}</div>`+
   (items.length>limit?`<button type="button" class="ghost small" data-more-global-chats="${list}">Load more conversations</button>`:'');
@@ -3929,6 +3946,7 @@ function bindGlobalChatPagination(view,lists,renderCards){
   bindGlobalChatCards(template.content);
   host.append(template.content);
   listView.limits[list]=end;
+  try{sessionStorage.setItem(GLOBAL_CHAT_LIST_STORAGE,JSON.stringify(listView));}catch{}
   if(end>=items.length)button.remove();
   firstButton?.focus({preventScroll:true});
  }));
