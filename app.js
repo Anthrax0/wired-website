@@ -2033,7 +2033,7 @@ function renderGlobalStore(){
  v.querySelector('#giftTypeSelect')?.addEventListener('change',updateGiftPrice);
  v.querySelectorAll('[data-select-gift]').forEach(button=>button.addEventListener('click',()=>{const select=v.querySelector('#giftTypeSelect');if(select){select.value=button.dataset.selectGift;updateGiftPrice();}v.querySelectorAll('[data-select-gift]').forEach(tile=>tile.classList.toggle('selected',tile===button));}));
  if(wiredStoreSection==='gifts')updateGiftPrice();
- v.querySelector('.store-wallet-history')?.addEventListener('click',openPointsHistory);
+ v.querySelector('.store-wallet-history')?.addEventListener('click',()=>void openPointsHistory());
  v.querySelectorAll('[data-store-section]').forEach(b=>b.addEventListener('click',()=>{wiredStoreSection=b.dataset.storeSection;if(wiredStoreSection!=='gifts')wiredGiftTarget=null;try{sessionStorage.setItem('wired:storeSection',wiredStoreSection);}catch(e){}saveWiredRoute();if(wiredStoreSection==='gifts')Promise.all([loadGiftFriends(),loadReturnedGiftInventory()]).then(()=>{if(state.page==='store'&&wiredStoreSection==='gifts')renderGlobalStore()}).catch(e=>toast(errorText(e)));renderGlobalStore();}));
 
 
