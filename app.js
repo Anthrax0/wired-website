@@ -639,25 +639,54 @@ function renderNotifications(communityId=null,host=$("view")){
  }));
  v.querySelectorAll("[data-chat-request]").forEach(b=>b.addEventListener("click",()=>respondToGlobalChatRequest(b.dataset.chatRequest,b.dataset.thread,b.dataset.status,b)));
 }
+const pendingChatRequestResponses=new Set();
+
 async function respondToGlobalChatRequest(notificationId,threadId,status,button){
- if(!notificationId||!threadId||!['accepted','declined'].includes(status))return;
+ const userId=state.user?.id;
+ if(!userId||!notificationId||!threadId||!['accepted','declined'].includes(status))return;
+ const key=userId+':'+notificationId;
+ if(pendingChatRequestResponses.has(key))return;
+ const sourcePage=state.page;
+ const sourceCommunity=state.activeCommunity?.id;
+ const stillViewingRequest=()=>state.page===sourcePage&&state.activeCommunity?.id===sourceCommunity&&
+  (sourcePage!=='community'||isCommunitySection(sourceCommunity,'notifications'));
+ pendingChatRequestResponses.add(key);
  if(button){button.disabled=true;button.textContent=status==='accepted'?'Accepting…':'Declining…';}
+ let confirmed=false;
+ let refresh;
  try{
   const result=await api('/threads/'+encodeURIComponent(threadId)+'/request','POST',{notification_id:notificationId,status});
-  await loadGlobalNotifications();
-  if(status==='accepted'){
+  confirmed=true;
+  if(state.user?.id!==userId)return;
+  const refreshNotifications=async()=>{
+   try{
+    await loadGlobalNotifications({preserveOlder:true});
+    if(state.user?.id!==userId||!stillViewingRequest())return;
+    if(sourcePage==='community')renderCommunityNotifications();
+    else renderNotifications();
+   }catch(error){console.warn('Chat request notification refresh failed',error);}
+  };
+  refresh=refreshNotifications();
+  toast(status==='accepted'?'You joined the chat.':'Chat request declined.');
+  if(status==='accepted'&&stillViewingRequest()){
    state.deletedThreadIds?.delete(String(threadId));
-   if(result.community_id){await openCommunity(result.community_id,'chats');}
-   else{state.page='chats';state.activeThread=null;}
+   if(result.community_id)await openCommunity(result.community_id,'chats');
+   else nav('chats',{loadChatInbox:false});
+   const stillViewingChats=()=>state.user?.id===userId&&!state.activeThread&&
+    (result.community_id?isCommunitySection(result.community_id,'chats'):state.page==='chats');
+   if(!stillViewingChats())return;
    await loadThreads();
+   if(!stillViewingChats())return;
    if(state.threads.some(thread=>thread.id===threadId))await openThread(threadId);
-   toast('You joined the chat.');
-  }else{
-   if(state.page==='community')renderCommunityNotifications();else renderNotifications();
-   toast('Chat request declined.');
+   else toast('You can open the accepted invitation from Chats when it appears.');
   }
+ }catch(error){
+  if(state.user?.id===userId)toast(confirmed?'Chat joined. Could not open the conversation: '+errorText(error):errorText(error));
+ }finally{
+  await refresh;
+  pendingChatRequestResponses.delete(key);
+  if(!confirmed&&button){button.disabled=false;button.textContent=status==='accepted'?'Accept':'Decline';}
  }
- catch(e){if(button){button.disabled=false;button.textContent=status==='accepted'?'Accept':'Decline';}toast(errorText(e));}
 }
 
 async function markAllNotificationsRead(button){
