@@ -440,3 +440,24 @@ body #app > .tabs .notification-count:not([hidden]) {
  body #app > .tabs {gap:3px!important;}
  body #app > .tabs .tab {min-height:50px;padding:4px 0!important;}
 }
+
+/* Shared interface foundations; preserve artwork and equipped cosmetics. */
+body :is(dialog,input,textarea,select) {
+ color:var(--text);background-color:var(--comic-panel);
+ border-color:var(--comic-line);border-radius:4px;
+}
+body dialog {box-shadow:var(--comic-gutter);}
+body dialog::backdrop {background:#09050ed9;}
+body :is(input,textarea,select)::placeholder {color:var(--muted);}
+body :is(input[type="checkbox"],input[type="radio"],input[type="range"]) {accent-color:var(--comic-purple);}
+body :is(#view,dialog) :is(button,summary):not(.link):not([class*="cosmetic"]):not([class*="preview"]):not([class*="avatar"]):not([class*="nameplate"]):not([class*="theme"]):not([class*="frame"]):not(:is(.equipped-profile-theme,.store-preview-profile) *) {
+ text-shadow:none; border-radius:4px;
+}
+body :is(#view,dialog) :is(button,summary)[aria-pressed="true"]:not(:is(.equipped-profile-theme,.store-preview-profile) *) {
+ outline:2px solid var(--comic-purple);outline-offset:-2px;
+}
+body :is(#view,dialog) :is(.danger,.destructive) {color:#ff9a9e!important;border-color:#d85b72!important;}
+body :is(#view,dialog) :is(.empty,.hint) {text-shadow:none;}
+body :is(#view,dialog) :is(.section-head,.manager-panel,.global-chat-hub-panel) {min-width:0;}
+body :is(#view,dialog) :is(.card,.manager-panel,.manager-tile):not([class*="theme"]):not(:is(.equipped-profile-theme,.store-preview-profile) *) {border-radius:5px;}
+body :is(button,summary):focus-visible {outline:2px solid var(--comic-paper);outline-offset:2px;}
