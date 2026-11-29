@@ -4402,7 +4402,7 @@ function renderCommunity(){
  if(joined&&!state.managerOpen&&activeTab==='latest'&&c.welcome_message)html+='<article class="card"><h3>Welcome</h3><p>'+escapeHTML(c.welcome_message)+'</p></article>';
  if(joined&&!state.managerOpen&&activeTab==='compose'){
   const publishing=pendingCommunityPosts.has(communityPostSubmissionKey(state.user.id,c.id));
-  html+=communityPostPickerMarkup()+'<div class="card form-card" id="communityPostEditor" hidden><div class="section-head"><h3 id="communityPostEditorTitle"></h3><button type="button" class="ghost small" id="changeCommunityPostType">Post types</button></div><form id="postForm"><input type="hidden" id="postType" value="blog"><label class="field">Title<input id="postTitle" required maxlength="120" placeholder="Give your post a title"></label><label class="field">Content<textarea id="postBody" maxlength="10000" placeholder="Share with your community"></textarea></label><p class="hint" id="wikiCoverHint" hidden>The first image becomes the wiki cover. Other images appear under About.</p><div id="pollFields" hidden><label class="field">Poll options (one per line)<textarea id="pollOptions" rows="4" placeholder="Option one&#10;Option two&#10;Option three"></textarea></label></div><div id="quizFields" hidden><div class="quiz-builder-intro"><b>Build a multi-question quiz</b><p class="hint">Add up to 20 questions, each with 2–6 answers. Correct answers stay private until a member submits.</p></div><div id="quizQuestionBuilder"></div><button type="button" class="ghost small" id="addQuizQuestion">＋ Add question</button></div><div id="postImageWrap"><label class="field">Add images (optional)<input id="postImage" type="file" accept="image/jpeg,image/png,image/webp,image/gif" multiple></label><p class="hint">Attach up to 5 images · JPG, PNG, WEBP, or GIF · up to 10 MB each</p><div id="postImagePreview" class="post-image-preview"></div></div><button type="submit" class="primary" '+(publishing?'disabled':'')+'>'+(publishing?'Publishing…':'Publish to community')+'</button> <button type="button" class="ghost" id="saveCommunityPostDraft">Save draft</button></form></div>';}
+  html+=communityPostPickerMarkup()+'<div class="card form-card" id="communityPostEditor" hidden><div class="section-head"><h3 id="communityPostEditorTitle"></h3><button type="button" class="ghost small" id="changeCommunityPostType">Post types</button></div><form id="postForm"><input type="hidden" id="postType" value="blog"><label class="field">Title<input id="postTitle" required maxlength="120" placeholder="Give your post a title"></label><label class="field">Content<textarea id="postBody" maxlength="10000" placeholder="Share with your community"></textarea></label><p class="hint" id="wikiCoverHint" hidden>The first image becomes the wiki cover. Other images appear under About.</p><div id="pollFields" hidden><label class="field">Poll options (one per line)<textarea id="pollOptions" rows="4" placeholder="Option one&#10;Option two&#10;Option three"></textarea></label></div><div id="quizFields" hidden><div class="quiz-builder-intro"><b>Build a multi-question quiz</b><p class="hint">Add up to 20 questions, each with 2–6 answers. Correct answers stay private until a member submits.</p></div><div id="quizQuestionBuilder"></div><button type="button" class="ghost small" id="addQuizQuestion">＋ Add question</button></div><div id="postImageWrap"><label class="field">Add images (optional)<input id="postImage" type="file" accept="image/jpeg,image/png,image/webp,image/gif" multiple></label><p class="hint">Attach up to 5 images · JPG, PNG, WEBP, or GIF · up to 10 MB each</p><div id="postImagePreview" class="post-image-preview"></div></div><p class="hint" role="alert" data-post-publish-error></p><button type="submit" class="primary" '+(publishing?'disabled':'')+'>'+(publishing?'Publishing…':'Publish to community')+'</button> <button type="button" class="ghost" id="saveCommunityPostDraft">Save draft</button></form></div>';}
  else if(!joined&&c.is_banned)html+='<p class="empty">You are banned from this community.</p>';
  else if(!joined&&c.join_request_status==='pending')html+='<div class="empty">Your request to join is waiting for approval.</div>';
  else if(!joined)html+='<button class="primary" id="joinFromCommunity">'+(c.visibility==='private'?'Request to join':'Join this community')+'</button>';
@@ -4732,6 +4732,8 @@ async function createPost(e){
  const form=e.currentTarget;
  if(pendingCommunityPosts.has(submissionKey)||form.dataset.published)return;
  const button=form.querySelector('[type="submit"]');
+ const publishError=form.querySelector('[data-post-publish-error]');
+ publishError.textContent='';
  pendingCommunityPosts.add(submissionKey);
  button.disabled=true;
  button.textContent='Publishing…';
@@ -4779,8 +4781,10 @@ async function createPost(e){
   form.dispatchEvent(new CustomEvent('community-post-published',{detail:kind}));
   toast('Your '+kind+' has been published.');
   if(state.page==='community'&&state.activeCommunity?.id===communityId&&state.user?.id===userId){
-   if(state.communityTab==='compose')await openCommunitySection('latest');
-   try{await refreshCommunityPosts();}
+   try{
+    if(state.communityTab==='compose')await openCommunitySection('latest');
+    await refreshCommunityPosts();
+   }
    catch(error){
     console.warn('Published post; community feed refresh failed',error);
     if(state.page==='community'&&state.activeCommunity?.id===communityId&&state.user?.id===userId&&state.communityTab==='latest'){
@@ -4789,7 +4793,10 @@ async function createPost(e){
     }
    }
   }
- }catch(err){toast(errorText(err));}
+ }catch(error){
+  if(form.isConnected)publishError.textContent=errorText(error);
+  else toast(errorText(error));
+ }
  finally{
   pendingCommunityPosts.delete(submissionKey);
   if(state.page==='community'&&state.activeCommunity?.id===communityId&&state.user?.id===userId){
