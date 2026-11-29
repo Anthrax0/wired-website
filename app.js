@@ -514,6 +514,7 @@ async function openNotifications(){
   status.after(retry);
  }
 }
+let mobileNotificationSection="global";
 function renderNotifications(communityId=null,host=$("view")){
  const v=host,rows=communityId?(state.notifications||[]).filter(n=>n.community_id===communityId&&(!n.read_at||n.request_status==="pending")):(state.notifications||[]).filter(n=>!n.read_at||n.request_status==="pending");
  const heading='<div class="section-head"><h2>'+(communityId?'Community notifications':'Notifications')+'</h2><button class="ghost" id="markAllNotificationsRead" '+(rows.length?'':'disabled')+'>Mark all read</button></div>';
@@ -527,10 +528,15 @@ function renderNotifications(communityId=null,host=$("view")){
  }).join(''):'<div class="empty">'+empty+'</div>')+'</div>';
  const isCommunityNotification=n=>Boolean(n.isCommunity||n.community_id);
  v.innerHTML=heading+(communityId ? renderList(rows,'No unread notifications in this community.') :
-  '<div class="notification-columns"><section aria-labelledby="global-notifications-heading"><h3 id="global-notifications-heading">Global Notifications</h3>'+
+  '<div class="wired-notification-switch" role="group" aria-label="Notification categories"><button type="button" class="ghost" data-notification-section="global" aria-pressed="'+(mobileNotificationSection==="global")+'">Global</button><button type="button" class="ghost" data-notification-section="community" aria-pressed="'+(mobileNotificationSection==="community")+'">Community</button></div><div class="notification-columns" data-mobile-notification-section="'+mobileNotificationSection+'"><section aria-labelledby="global-notifications-heading"><h3 id="global-notifications-heading">Global Notifications</h3>'+
   renderList(rows.filter(n=>!isCommunityNotification(n)),'No unread global notifications.')+'</section>'+
   '<section aria-labelledby="community-notifications-heading"><h3 id="community-notifications-heading">Community Notifications</h3>'+
   renderList(rows.filter(isCommunityNotification),'No unread community notifications.')+'</section></div>');
+ v.querySelectorAll("[data-notification-section]").forEach(button=>button.addEventListener("click",()=>{
+  mobileNotificationSection=button.dataset.notificationSection;
+  v.querySelector(".notification-columns").dataset.mobileNotificationSection=mobileNotificationSection;
+  v.querySelectorAll("[data-notification-section]").forEach(option=>option.setAttribute("aria-pressed",String(option===button)));
+ }));
  v.querySelector("#markAllNotificationsRead")?.addEventListener("click",event=>communityId?markCommunityNotificationsRead(communityId):markAllNotificationsRead(event.currentTarget));
  v.querySelectorAll(".notification-open[data-notification-id]").forEach(b=>b.addEventListener("click",()=>openNotification(b.dataset.notificationId,b.dataset.notificationActor,b.dataset.notificationType,b.dataset.notificationComment,b.dataset.notificationCommunity)));
  v.querySelectorAll("[data-chat-request]").forEach(b=>b.addEventListener("click",()=>respondToGlobalChatRequest(b.dataset.chatRequest,b.dataset.thread,b.dataset.status,b)));
@@ -3583,7 +3589,10 @@ async function loadFeatureRequests(page=0){
 function render(){
  updateCommunityNavigation();
  const hero=document.querySelector("#app > .hero");
- if(hero)hero.hidden=!(state.page==="home"||state.page==="discover");
+ if(hero){
+  hero.hidden=!(state.page==="home"||state.page==="discover");
+  hero.classList.toggle("hero-discover",state.page==="discover");
+ }
  if(state.activeThread&&$("backChats")&&(state.page==="chats"||state.page==="community"))return;
  const v=$("view");
  if(Object.hasOwn(PROFILE_PAGES,state.page)){renderProfilePage(v);return;}
@@ -6501,6 +6510,7 @@ if("serviceWorker" in navigator)window.addEventListener("load",()=>navigator.ser
 function installWiredGlobalDrawer(){
  const brand=document.querySelector('.topbar .brand');
  if(!brand||document.getElementById('wiredGlobalMenuButton'))return;
+ document.body.classList.add('wired-has-global-menu');
  const button=document.createElement('button');
  button.id='wiredGlobalMenuButton';button.type='button';button.className='ghost';button.textContent='☰';button.setAttribute('aria-label','Open WIRED navigation');button.setAttribute('aria-haspopup','dialog');button.setAttribute('aria-expanded','false');
  brand.before(button);
@@ -6512,7 +6522,11 @@ function installWiredGlobalDrawer(){
  function open(){
   if(drawer.open||document.querySelector('dialog[open]'))return;
   const links=[['home','Global Home'],['discover','Discover'],['chats','My Chats'],['pets','Yokai Hollow'],['store','Store'],['profile','My Profile']];
-  drawer.innerHTML='<form method="dialog"><button class="ghost" aria-label="Close navigation">×</button></form><h2>WIRED</h2><nav class="community-side-links" aria-label="Global navigation">'+links.map(([key,label])=>'<button type="button" data-wired-drawer-page="'+key+'" '+(state.page===key?'aria-current="page"':'')+'>'+label+'</button>').join('')+'</nav>';
+  if(wiredStaffAccess)links.push(['features','Add Features'],['bugs','Report a Bug']);
+  const accountLinks=state.user
+   ? '<div class="community-side-links"><button type="button" data-wired-drawer-action="headerPoints">Points History · '+Number(state.globalStoreBalance||0).toLocaleString()+' points</button><button type="button" data-wired-drawer-action="headerLogoutBtn">Log Out</button></div>'
+   : '';
+  drawer.innerHTML='<form method="dialog"><button class="ghost" aria-label="Close navigation">×</button></form><h2>WIRED</h2><nav class="community-side-links" aria-label="Global navigation">'+links.map(([key,label])=>'<button type="button" data-wired-drawer-page="'+key+'" '+(state.page===key?'aria-current="page"':'')+'>'+label+'</button>').join('')+'</nav>'+accountLinks;
   updateWiredChatBadges();drawer.showModal();button.setAttribute('aria-expanded','true');
  }
  button.addEventListener('click',open);
@@ -6520,6 +6534,8 @@ function installWiredGlobalDrawer(){
  drawer.addEventListener('click',event=>{
   const target=event.target.closest('[data-wired-drawer-page]');
   if(target){drawer.close();nav(target.dataset.wiredDrawerPage);return;}
+  const action=event.target.closest('[data-wired-drawer-action]');
+  if(action){drawer.close();$(action.dataset.wiredDrawerAction)?.click();return;}
   if(event.target===drawer){const rect=drawer.getBoundingClientRect();if(event.clientX>rect.right)drawer.close();}
  });
  let start=null;
