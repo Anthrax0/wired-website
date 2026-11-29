@@ -349,3 +349,49 @@ body :is(button, a, input, select, textarea):focus-visible {
     display: none;
   }
 }
+
+/* Comic navigation panels and contextual menus */
+body :is(#wiredGlobalMenu,#communityMenu,#communitySidebar,.wired-profile-action-panel,.community-post-option-buttons) {
+ color:var(--text);
+ background:linear-gradient(145deg,#241031,var(--comic-panel) 45%,var(--comic-ink)) !important;
+ border:2px solid var(--comic-line) !important;
+ box-shadow:var(--comic-gutter) !important;
+}
+body :is(#wiredGlobalMenu,#communityMenu) {
+ padding:16px 14px max(20px,env(safe-area-inset-bottom));
+ overscroll-behavior:contain;
+}
+body :is(#wiredGlobalMenu,#communityMenu)::backdrop {background:#09050ed9;}
+body :is(#wiredGlobalMenu,#communityMenu,#communitySidebar) :is(h2,.community-side-identity) {
+ background:var(--comic-paper);color:var(--comic-ink);
+ border:2px solid var(--comic-ink);box-shadow:var(--comic-gutter);
+ padding:10px 12px;margin:14px 0 18px;
+ font:italic 900 clamp(18px,5vw,26px)/1.15 var(--comic-display);
+ text-transform:uppercase;overflow-wrap:anywhere;
+}
+body :is(#wiredGlobalMenu,#communityMenu,#communitySidebar) .community-side-links {
+ display:grid;gap:6px;min-width:0;
+}
+body :is(#wiredGlobalMenu,#communityMenu,#communitySidebar) .community-side-group {
+ display:grid;gap:6px;min-width:0;padding-block:8px;
+ border-color:var(--comic-line);
+}
+body :is(#wiredGlobalMenu,#communityMenu,#communitySidebar) .community-side-links button {
+ display:flex;align-items:center;gap:8px;width:100%;min-width:0;min-height:44px;
+ padding:9px 12px;text-align:left;white-space:normal;overflow-wrap:anywhere;
+ color:var(--text);background:#21102e;border:1px solid var(--comic-line);
+ border-radius:4px;box-shadow:2px 2px 0 var(--comic-ink);
+ font:700 .95rem/1.3 system-ui,sans-serif;
+}
+body :is(#wiredGlobalMenu,#communityMenu,#communitySidebar) .community-side-links button[aria-current="page"] {
+ background:var(--comic-paper);color:var(--comic-ink);border-color:var(--comic-purple);
+ font-weight:900;box-shadow:3px 3px 0 var(--comic-purple);
+}
+body :is(#wiredGlobalMenu,#communityMenu) form[method="dialog"] button {
+ min-width:44px;min-height:44px;border:2px solid var(--comic-line);
+ border-radius:4px;background:var(--comic-paper);color:var(--comic-ink);
+ box-shadow:var(--comic-gutter);font-size:1.35rem;font-weight:900;
+}
+body .wired-profile-action-panel {border-radius:4px;}
+body .wired-profile-action-panel button {min-height:44px;border-color:var(--comic-line);}
+body :is(#wiredGlobalMenu,#communityMenu,#communitySidebar) .notification-count[hidden] {display:none!important;}
