@@ -3931,6 +3931,40 @@ function bindGlobalChatCards(root){
  root.querySelectorAll("[data-delete-thread]").forEach(button=>button.addEventListener("click",()=>deleteThread(button.dataset.deleteThread)));
 }
 
+function globalChatSearchMarkup(lists){
+ return '<label class="field">Find a conversation<input type="search" data-global-chat-search placeholder="Search by member or chat name"></label>'+
+  '<div data-global-chat-search-results hidden></div><div data-global-chat-unfiltered>'+lists+'</div>';
+}
+
+function bindGlobalChatSearch(view,items,renderCards){
+ const input=view.querySelector('[data-global-chat-search]');
+ if(!input)return;
+ const results=view.querySelector('[data-global-chat-search-results]');
+ const unfiltered=view.querySelector('[data-global-chat-unfiltered]');
+ const userId=state.user?.id;
+ let limit=GLOBAL_CHAT_PAGE_SIZE;
+ function draw(){
+  if(!input.isConnected||state.user?.id!==userId)return;
+  const query=input.value.trim().toLowerCase();
+  results.hidden=!query;
+  unfiltered.hidden=!!query;
+  if(!query){results.replaceChildren();return;}
+  const matches=items.filter(thread=>[thread.directPeer?.username,thread.title||'Conversation']
+   .some(name=>name?.toLowerCase().includes(query)));
+  results.innerHTML='<p class="hint" role="status">'+matches.length+' matching conversation'+(matches.length===1?'':'s')+'</p>'+
+   '<div class="grid">'+renderCards(matches.slice(0,limit))+'</div>'+
+   (matches.length>limit?'<button type="button" class="ghost small" data-more-chat-matches>Load more matches</button>':'');
+  bindGlobalChatCards(results);
+  results.querySelector('[data-more-chat-matches]')?.addEventListener('click',()=>{
+   const previousLimit=limit;
+   limit+=GLOBAL_CHAT_PAGE_SIZE;
+   draw();
+   results.querySelectorAll('[data-open-thread]')[previousLimit]?.focus({preventScroll:true});
+  });
+ }
+ input.addEventListener('input',()=>{limit=GLOBAL_CHAT_PAGE_SIZE;draw();});
+}
+
 function bindGlobalChatPagination(view,lists,renderCards){
  const listView=globalChatListView;
  view.querySelectorAll('[data-more-global-chats]').forEach(button=>button.addEventListener('click',()=>{
@@ -4005,10 +4039,11 @@ function render(){
   const mode=state.globalChatSection||'home';
   const hub=`<div class="global-chat-hub"><button type="button" class="global-chat-hub-panel" data-global-chat-section="direct"><span class="global-chat-hub-icon" aria-hidden="true">☕</span><strong>Global Direct Chats</strong><span>Private conversations with WIRED members</span><small>${directThreads.length} conversation${directThreads.length===1?'':'s'}</small></button><button type="button" class="global-chat-hub-panel" data-global-chat-section="groups"><span class="global-chat-hub-icon" aria-hidden="true">♧</span><strong>Global Group Chats</strong><span>Conversations with multiple members</span><small>${groupThreads.length} group${groupThreads.length===1?'':'s'}</small></button></div>`;
   const back=`<button type="button" class="ghost small" data-global-chat-section="home">← Back to Global Chats</button>`;
-  const direct=`<section class="global-chat-section"><div class="section-head"><h2>Global Direct Chats</h2>${back}</div>${globalChatListMarkup('direct',directThreads,'<div class="empty">No direct chats yet.</div>',chatCards)}${archivedDirectThreads.length?`<h3>Archived Conversations</h3>${globalChatListMarkup('archived',archivedDirectThreads,'',chatCards)}`:''}<div class="card form-card"><h3>New Direct Chat</h3><label class="field">Invite a member<input id="dmMemberSearch" type="search" placeholder="Search your followers"></label><div id="dmMemberChoices" style="max-height:320px;overflow:auto">Loading followers…</div><p class="hint">Invite one member to a private chat. They must accept your request.</p></div></section>`;
-  const groups=`<section class="global-chat-section"><div class="section-head"><h2>Global Group Chats</h2>${back}</div>${globalChatListMarkup('groups',groupThreads,'<div class="empty">No global group chats yet.</div>',chatCards)}<div class="card form-card"><form id="groupForm"><h3>New Group Chat</h3><label class="field">Invite members<input id="groupMemberSearch" type="search" placeholder="Search your followers"></label><div id="groupMemberChoices" style="max-height:320px;overflow:auto" aria-live="polite">Loading followers…</div><p id="groupSelectedCount" class="hint">0 selected · 998 available spaces</p><p class="hint">Members join after accepting your invitation.</p><button class="primary" id="groupSendInvites" disabled>Send chat requests</button></form></div></section>`;
+  const direct=`<section class="global-chat-section"><div class="section-head"><h2>Global Direct Chats</h2>${back}</div>${globalChatSearchMarkup(globalChatListMarkup('direct',directThreads,'<div class="empty">No direct chats yet.</div>',chatCards)+(archivedDirectThreads.length?'<h3>Archived Conversations</h3>'+globalChatListMarkup('archived',archivedDirectThreads,'',chatCards):''))}<div class="card form-card"><h3>New Direct Chat</h3><label class="field">Invite a member<input id="dmMemberSearch" type="search" placeholder="Search your followers"></label><div id="dmMemberChoices" style="max-height:320px;overflow:auto">Loading followers…</div><p class="hint">Invite one member to a private chat. They must accept your request.</p></div></section>`;
+  const groups=`<section class="global-chat-section"><div class="section-head"><h2>Global Group Chats</h2>${back}</div>${globalChatSearchMarkup(globalChatListMarkup('groups',groupThreads,'<div class="empty">No global group chats yet.</div>',chatCards))}<div class="card form-card"><form id="groupForm"><h3>New Group Chat</h3><label class="field">Invite members<input id="groupMemberSearch" type="search" placeholder="Search your followers"></label><div id="groupMemberChoices" style="max-height:320px;overflow:auto" aria-live="polite">Loading followers…</div><p id="groupSelectedCount" class="hint">0 selected · 998 available spaces</p><p class="hint">Members join after accepting your invitation.</p><button class="primary" id="groupSendInvites" disabled>Send chat requests</button></form></div></section>`;
   v.innerHTML=`<div class="section-head"><h2>Global Chats</h2></div>${state.user?(mode==='direct'?direct:mode==='groups'?groups:hub):'<div class="empty">Log in to use WIRED messages.</div>'}`;
   bindGlobalChatPagination(v,{direct:directThreads,archived:archivedDirectThreads,groups:groupThreads},chatCards);
+  bindGlobalChatSearch(v,mode==='groups'?groupThreads:[...directThreads,...archivedDirectThreads],chatCards);
  }
  if(state.page==="member-profile"){renderMemberProfile();return;}
   if(state.page==="profile-social"){renderProfileSocialPage();return;}
