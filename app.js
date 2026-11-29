@@ -5002,8 +5002,14 @@ function bindCommunityPostPicker(community){
  }
  function showEditor(kind,draft){
   if(editor.querySelector('[type="submit"]').disabled)return;
+  draft=draft||readDrafts()[kind];
   if(draft)activeDraft={kind,snapshot:JSON.stringify(draft)};
-  else if(activeDraft?.kind!==kind)activeDraft=null;
+  else activeDraft=null;
+  fields.forEach(id=>{$(id).value='';});
+  builder.replaceChildren();
+  $('postImage').value='';
+  $('postImagePreview').replaceChildren();
+  status.textContent=draft?'Saved draft restored.':'';
   $('postType').value=kind;
   $('communityPostEditorTitle').textContent=COMMUNITY_POST_CHOICES.find(choice=>choice[0]===kind)[1];
   picker.hidden=true;
@@ -5078,18 +5084,30 @@ function bindCommunityPostPicker(community){
   delete drafts[kind];
   try{localStorage.setItem(key,JSON.stringify(drafts));}catch{}
  });
- $('saveCommunityPostDraft').addEventListener('click',()=>{
-  if(editor.querySelector('[type="submit"]').disabled)return;
+ const form=$('postForm');
+ const status=document.createElement('p');
+ status.className='hint';status.setAttribute('role','status');
+ $('saveCommunityPostDraft').after(status);
+ function saveDraft(manual=false){
+  if(!form.isConnected||editor.hidden||form.dataset.published||editor.querySelector('[type="submit"]').disabled)return;
   const kind=$('postType').value,drafts=readDrafts();
   const draft=Object.fromEntries(fields.map(id=>[id,$(id).value]));
   draft.questions=kind==='quiz'?Array.from(builder.children,card=>quizFields.map(selector=>card.querySelector(selector).value)):[];
+  if(!manual&&!fields.some(id=>draft[id].trim())&&!draft.questions.some(q=>q.some(v=>v!==''))&&!activeDraft)return;
   drafts[kind]=draft;
   try{
    localStorage.setItem(key,JSON.stringify(drafts));
    activeDraft={kind,snapshot:JSON.stringify(draft)};
-   toast($('postImage').files.length?'Draft saved. Add your images again when you reopen it.':'Draft saved on this device.');
-  }catch(error){toast(errorText(error));}
+   status.textContent='Draft saved on this device.'+($('postImage').files.length?' Reattach images when reopening.':'');
+   if(manual)toast(status.textContent);
+  }catch(error){status.textContent='Draft could not be saved.';if(manual)toast(errorText(error));}
+ }
+ form.addEventListener('input',()=>saveDraft());
+ form.addEventListener('change',()=>saveDraft());
+ form.addEventListener('click',event=>{
+  if(event.target.closest('#addQuizQuestion,[data-remove-quiz-question]'))queueMicrotask(()=>saveDraft());
  });
+ $('saveCommunityPostDraft').addEventListener('click',()=>saveDraft(true));
 }
 
 function renderCommunity(){
