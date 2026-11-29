@@ -4732,15 +4732,19 @@ async function createPost(e){
  try{
   const title=$('postTitle').value.trim(),body=$('postBody').value.trim();
   const kind=$('postType').value,metadata={},files=Array.from($('postImage')?.files||[]);
+  if(!title)throw new Error('Enter a title.');
   if(files.length>5)throw new Error('You can attach up to 5 images to one post.');
   if(kind==='image'&&!files.length)throw new Error('Choose at least one image for an image post.');
-  if(kind==='poll'){metadata.options=postOptions();if(metadata.options.length<2)throw new Error('Add at least two poll options.');}
-  if(kind==='quiz')metadata.questions=readQuizQuestions();
-  const urls=[];
-  for(const file of files){
+  const attachments=files.map(file=>{
    if(file.size>10*1024*1024)throw new Error('Each image must be under 10 MB.');
    const ext=({'image/jpeg':'jpg','image/png':'png','image/webp':'webp','image/gif':'gif'})[file.type];
    if(!ext)throw new Error('Choose JPG, PNG, WEBP, or GIF images.');
+   return {file,ext};
+  });
+  if(kind==='poll'){metadata.options=postOptions();if(metadata.options.length<2)throw new Error('Add at least two poll options.');}
+  if(kind==='quiz')metadata.questions=readQuizQuestions();
+  const urls=[];
+  for(const {file,ext} of attachments){
    const path=userId+'/'+crypto.randomUUID()+'.'+ext;
    const {error:uploadError}=await sb.storage.from('post-media').upload(path,file,{cacheControl:'3600',upsert:false,contentType:file.type});
    if(uploadError)throw uploadError;
