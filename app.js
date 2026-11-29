@@ -6784,6 +6784,30 @@ async function init(){
 }
 if("serviceWorker" in navigator)window.addEventListener("load",()=>navigator.serviceWorker.register("./sw.js").catch(()=>{}));
 
+const wiredReleaseNotes=[
+ {date:'2026-11-29',label:'November 29, 2026',entries:[
+  ['Yokai Hollow','Browse the Yokai Compendium by name or rarity and see each species’ growth stages.'],
+  ['Duel Arena','Open Battle History to review results and round logs, or filter by bot and member duels.'],
+  ['Profiles','Profile photos use circular frames, illustrated name badges fit longer names, and usernames have a 20-character limit.'],
+  ['Navigation','Browser Back and Forward restore WIRED screens, including Store gift pages.'],
+  ['Notifications','Load older global and community notifications while new ones arrive.']
+ ]}
+];
+
+function openWiredChangelog(returnFocus){
+ if(document.querySelector('dialog[open]'))return;
+ const dialog=document.createElement('dialog');
+ dialog.className='wired-dialog';
+ dialog.setAttribute('aria-labelledby','wiredChangelogTitle');
+ dialog.innerHTML='<h2 id="wiredChangelogTitle">What’s New in WIRED</h2>'+
+  wiredReleaseNotes.map(release=>'<section><h3><time datetime="'+escapeHTML(release.date)+'">'+escapeHTML(release.label)+'</time></h3><ul>'+
+   release.entries.map(([title,detail])=>'<li><strong>'+escapeHTML(title)+'</strong> · '+escapeHTML(detail)+'</li>').join('')+'</ul></section>').join('')+
+  '<form method="dialog"><button type="submit" class="primary" autofocus>Close</button></form>';
+ dialog.addEventListener('close',()=>{dialog.remove();returnFocus.focus();},{once:true});
+ document.body.append(dialog);
+ dialog.showModal();
+}
+
 function installWiredGlobalDrawer(){
  const brand=document.querySelector('.topbar .brand');
  if(!brand||document.getElementById('wiredGlobalMenuButton'))return;
@@ -6803,7 +6827,7 @@ function installWiredGlobalDrawer(){
   const accountLinks=state.user
    ? '<div class="community-side-links"><button type="button" data-wired-drawer-action="headerPoints">Points History · '+Number(state.globalStoreBalance||0).toLocaleString()+' points</button><button type="button" data-wired-drawer-action="headerLogoutBtn">Log Out</button></div>'
    : '';
-  drawer.innerHTML='<form method="dialog"><button class="ghost" aria-label="Close navigation">×</button></form><button class="wired-global-menu-brand" type="button" data-wired-drawer-page="home" aria-label="WIRED — Global Home">WIRED</button><nav class="community-side-links" aria-label="Global navigation">'+links.map(([key,label])=>'<button type="button" data-wired-drawer-page="'+key+'" '+(state.page===key?'aria-current="page"':'')+'>'+label+'</button>').join('')+'</nav>'+accountLinks;
+  drawer.innerHTML='<form method="dialog"><button class="ghost" aria-label="Close navigation">×</button></form><button class="wired-global-menu-brand" type="button" data-wired-drawer-page="home" aria-label="WIRED — Global Home">WIRED</button><nav class="community-side-links" aria-label="Global navigation">'+links.map(([key,label])=>'<button type="button" data-wired-drawer-page="'+key+'" '+(state.page===key?'aria-current="page"':'')+'>'+label+'</button>').join('')+'</nav><div class="community-side-links"><button type="button" data-wired-changelog>What’s New</button></div>'+accountLinks;
   updateWiredChatBadges();drawer.showModal();button.setAttribute('aria-expanded','true');
  }
  button.addEventListener('click',open);
@@ -6811,6 +6835,7 @@ function installWiredGlobalDrawer(){
  drawer.addEventListener('click',event=>{
   const target=event.target.closest('[data-wired-drawer-page]');
   if(target){drawer.close();nav(target.dataset.wiredDrawerPage);return;}
+  if(event.target.closest('[data-wired-changelog]')){drawer.close();openWiredChangelog(button);return;}
   const action=event.target.closest('[data-wired-drawer-action]');
   if(action){drawer.close();$(action.dataset.wiredDrawerAction)?.click();return;}
   if(event.target===drawer){const rect=drawer.getBoundingClientRect();if(event.clientX>rect.right)drawer.close();}
