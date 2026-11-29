@@ -395,3 +395,48 @@ body :is(#wiredGlobalMenu,#communityMenu) form[method="dialog"] button {
 body .wired-profile-action-panel {border-radius:4px;}
 body .wired-profile-action-panel button {min-height:44px;border-color:var(--comic-line);}
 body :is(#wiredGlobalMenu,#communityMenu,#communitySidebar) .notification-count[hidden] {display:none!important;}
+
+/* Shared comic controls: remove legacy neon glow without changing actions. */
+body #app > .tabs {
+ background:var(--comic-ink)!important;border-top:2px solid var(--comic-line)!important;
+ box-shadow:0 -3px 0 #050307!important;
+}
+body #app > .tabs .tab,
+body #communityDock button {
+ background:var(--comic-panel)!important;color:var(--comic-paper)!important;
+ border:1px solid var(--comic-line)!important;border-radius:3px!important;
+ box-shadow:2px 2px 0 #050307!important;text-shadow:none!important;
+ min-width:0;min-height:44px;
+}
+body #app > .tabs .tab.active,
+body #communityDock button[aria-current="page"] {
+ background:var(--comic-paper)!important;color:var(--comic-ink)!important;
+ border-color:var(--comic-purple)!important;box-shadow:inset 0 -3px 0 var(--comic-purple)!important;
+}
+body #app > .tabs .tab::before,
+body #app > .tabs .tab :is(.me-tab-symbol,.discover-tab-symbol),
+body #communityDock button :is(span,svg) {
+ color:inherit!important;text-shadow:none!important;filter:none!important;
+}
+body :is(#view,.topbar,dialog) button:is(.primary,.ghost):not(.link) {
+ border-radius:4px!important;text-shadow:none!important;
+ box-shadow:2px 2px 0 var(--comic-ink)!important;
+}
+body :is(#view,.topbar,dialog) button.primary:not(.link) {
+ background:var(--comic-paper)!important;color:var(--comic-ink)!important;
+ border:1px solid var(--comic-line)!important;font-weight:800;
+}
+body :is(#view,.topbar,dialog) button.ghost:not(.link):not([data-profile-action="block"]):not(.danger):not(.destructive) {
+ background:var(--comic-panel)!important;border-color:var(--comic-line)!important;
+}
+body :is(#view,.topbar,dialog) button:is(.primary,.ghost):disabled {opacity:.55;cursor:default;}
+body .notification-count[hidden] {display:none!important;}
+body #app > .tabs .notification-count:not([hidden]) {
+ position:absolute;inset:2px 2px auto auto;margin:0;
+ background:var(--comic-purple);color:var(--comic-ink);border:1px solid var(--comic-ink);
+ font-size:10px;text-shadow:none!important;
+}
+@media(max-width:650px){
+ body #app > .tabs {gap:3px!important;}
+ body #app > .tabs .tab {min-height:50px;padding:4px 0!important;}
+}
