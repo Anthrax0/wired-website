@@ -4833,7 +4833,7 @@ function renderCommunity(){
  bindCommunityPostPicker(c);$('addQuizQuestion')?.addEventListener('click',addQuizQuestion);$('quizQuestionBuilder')?.addEventListener('input',e=>{if(e.target.matches('[data-quiz-options]'))updateQuizQuestionOptions(e.target.closest('[data-quiz-question]'));});$('quizQuestionBuilder')?.addEventListener('click',e=>{const b=e.target.closest('[data-remove-quiz-question]');if(!b)return;const host=$('quizQuestionBuilder');b.closest('[data-quiz-question]')?.remove();Array.from(host.querySelectorAll('[data-quiz-question]')).forEach((card,i)=>{const heading=card.querySelector('.quiz-question-editor-head b');if(heading)heading.textContent='Question '+(i+1);});});$('postImage')?.addEventListener('change',e=>{const host=$('postImagePreview');if(!host)return;const files=Array.from(e.target.files||[]);host.innerHTML=files.slice(0,5).map(f=>'<span>'+escapeHTML(f.name)+'</span>').join(' · ');});updatePostComposer();
  v.querySelectorAll('[data-vote-post]').forEach(b=>b.addEventListener('click',()=>voteOnPost(b.dataset.votePost,Number(b.dataset.voteOption),b)));v.querySelectorAll('[data-quiz-submit]').forEach(form=>form.addEventListener('submit',e=>submitQuiz(e,form.dataset.quizSubmit)));v.querySelectorAll('[data-quiz-retake]').forEach(b=>b.addEventListener('click',()=>{delete state.quizResults[b.dataset.quizRetake];renderCommunity();}));
  loadCommunityLocalProfile();
- v.querySelectorAll('[data-react-post]').forEach(b=>b.addEventListener('click',()=>togglePostReaction(b.dataset.reactPost,b.dataset.reaction)));
+ v.querySelectorAll('[data-react-post]').forEach(b=>b.addEventListener('click',()=>togglePostReaction(b.dataset.reactPost,b.dataset.reaction,b)));
  v.querySelectorAll('[data-comment-form]').forEach(form=>form.addEventListener('submit',e=>submitPostComment(e,form.dataset.commentForm)));
  v.querySelectorAll('[data-community-post] [data-own-post-action]').forEach(button=>button.addEventListener('click',()=>{
   const post=state.posts.find(item=>item.id===button.closest('[data-community-post]').dataset.communityPost);
@@ -5661,12 +5661,18 @@ async function loadCommunityLocalProfile(){
   });
  }catch(e){el.textContent='Community profile unavailable: '+errorText(e);}
 }
-async function togglePostReaction(id,reaction){
- const button=Array.from(document.querySelectorAll('[data-react-post]')).find(el=>el.dataset.reactPost===id&&el.dataset.reaction===reaction);
- if(button?.disabled)return;
- if(button)button.disabled=true;
+const pendingPostReactions=new Set();
+async function togglePostReaction(id,reaction,button){
+ const userId=state.user?.id;
+ const community=state.activeCommunity;
+ if(!userId||!community)return;
+ const key=JSON.stringify([userId,id,reaction]);
+ if(pendingPostReactions.has(key))return;
+ pendingPostReactions.add(key);
+ button.disabled=true;
  try{
   const result=await api('/posts/'+encodeURIComponent(id)+'/reactions','POST',{reaction});
+  if(state.user?.id!==userId||state.page!=='community'||state.activeCommunity!==community)return;
   const post=(state.posts||[]).find(p=>String(p.id)===String(id));
   if(post){
    const active=!!result.active;
@@ -5675,9 +5681,10 @@ async function togglePostReaction(id,reaction){
    post.reaction_counts={...(post.reaction_counts||{})};
    if(active!==oldActive)post.reaction_counts[reaction]=Math.max(0,Number(post.reaction_counts[reaction]||0)+(active?1:-1));
   }
-  await refreshCommunityPosts();
+  try{await refreshCommunityPosts();}
+  catch(error){toast('Reaction saved. Could not refresh the community feed: '+errorText(error));}
  }catch(e){toast('Could not save reaction: '+errorText(e));}
- finally{if(button?.isConnected)button.disabled=false;}
+ finally{pendingPostReactions.delete(key);button.disabled=false;}
 }
 const pendingPostComments=new Set();
 async function submitPostComment(event,id){
