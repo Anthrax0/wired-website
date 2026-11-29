@@ -4320,12 +4320,15 @@ function bindCommunityPostPicker(community){
  const fields=['postTitle','postBody','pollOptions'];
  const quizFields=['[data-quiz-prompt]','[data-quiz-options]','[data-quiz-correct]'];
  const builder=$('quizQuestionBuilder'),draftList=$('communityDraftList');
+ let activeDraft=null;
  function readDrafts(){
   try{return JSON.parse(localStorage.getItem(key)||'{}')||{};}
   catch{return {};}
  }
  function showEditor(kind,draft){
   if(editor.querySelector('[type="submit"]').disabled)return;
+  if(draft)activeDraft={kind,snapshot:JSON.stringify(draft)};
+  else if(activeDraft?.kind!==kind)activeDraft=null;
   $('postType').value=kind;
   $('communityPostEditorTitle').textContent=COMMUNITY_POST_CHOICES.find(choice=>choice[0]===kind)[1];
   picker.hidden=true;
@@ -4393,8 +4396,11 @@ function bindCommunityPostPicker(community){
   picker.querySelector('[data-post-choice="'+$('postType').value+'"]').focus();
  });
  $('postForm').addEventListener('community-post-published',event=>{
+  const kind=event.detail;
+  if(activeDraft?.kind!==kind)return;
   const drafts=readDrafts();
-  delete drafts[event.detail];
+  if(JSON.stringify(drafts[kind])!==activeDraft.snapshot)return;
+  delete drafts[kind];
   try{localStorage.setItem(key,JSON.stringify(drafts));}catch{}
  });
  $('saveCommunityPostDraft').addEventListener('click',()=>{
@@ -4405,6 +4411,7 @@ function bindCommunityPostPicker(community){
   drafts[kind]=draft;
   try{
    localStorage.setItem(key,JSON.stringify(drafts));
+   activeDraft={kind,snapshot:JSON.stringify(draft)};
    toast($('postImage').files.length?'Draft saved. Add your images again when you reopen it.':'Draft saved on this device.');
   }catch(error){toast(errorText(error));}
  });
