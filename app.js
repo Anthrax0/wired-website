@@ -3374,6 +3374,13 @@ function renderYokaiDuelMatchList(list, matches, actor) {
   for (const card of existing.values()) card.remove();
 }
 
+function renderYokaiDuelHistory(host, matches, actor, filter) {
+  const visible = filter === 'all' ? matches : matches.filter(duel => Boolean(duel.is_bot) === (filter === 'bot'));
+  host.querySelector('[data-duel-history-status]').textContent = visible.length ? '' :
+    matches.length ? 'No past matches for this filter.' : 'No past matches yet.';
+  renderYokaiDuelMatchList(host.querySelector('[data-duel-history]'), visible, actor);
+}
+
 async function refreshYokaiDuels() {
   const actor = state.user?.id;
   if (!actor || document.hidden || yokaiDuelPolling) return;
@@ -3417,10 +3424,13 @@ async function refreshYokaiDuels() {
     const current = duels.filter(duel => duel.status === 'pending' || duel.status === 'active');
     const previous = duels.filter(duel => duel.status !== 'pending' && duel.status !== 'active');
     host.querySelector('[data-duel-status]').textContent = current.length ? '' : 'No active matches or pending invitations.';
-    host.querySelector('[data-duel-history-status]').textContent = previous.length ? '' : 'No past matches yet.';
     const list = host.querySelector('[data-duel-list]');
     renderYokaiDuelMatchList(list, current, actor);
-    renderYokaiDuelMatchList(host.querySelector('[data-duel-history]'), previous, actor);
+    const historyFilter = host.querySelector('[data-duel-history-filter]');
+    historyFilter.onchange = () => {
+      if (state.user?.id === actor) renderYokaiDuelHistory(host, previous, actor, historyFilter.value);
+    };
+    historyFilter.onchange();
     updateYokaiDuelCountdowns(host);
     if (activeDuelToFocus) {
       const target = duels.find(duel => duel.status === 'active' &&
@@ -3635,7 +3645,9 @@ function renderPetParadise(){
     ${yokaiChallengeMarkup(pets, state.petSpecies)}
     ${yokaiChallengeMarkup(pets, state.petSpecies, true)}
     <h3>Current Matches</h3><p data-duel-status role="status">Loading duels…</p><div data-duel-list></div>
-    <details class="card"><summary><strong>Battle History</strong></summary><p class="hint" data-duel-history-status>Loading past matches…</p><div data-duel-history></div></details></section>`;
+    <details class="card"><summary><strong>Battle History</strong></summary>
+      <label class="field">Match type<select data-duel-history-filter><option value="all">All matches</option><option value="bot">Bot duels</option><option value="member">Member duels</option></select></label>
+      <p class="hint" role="status" data-duel-history-status>Loading past matches…</p><div data-duel-history></div></details></section>`;
   v.innerHTML=hero+(sanctuaryView==='owned'?back+owned:sanctuaryView==='summon'?back+summon:sanctuaryView==='pound'?back+pound:sanctuaryView==='exchange'?back+exchange:sanctuaryView==='duels'?back+arena:sanctuaryView==='compendium'?back+yokaiCompendiumMarkup(state.petSpecies):choices)+footer;
   if (sanctuaryView === 'compendium') bindYokaiCompendium(v.querySelector('[data-yokai-compendium]'));
   if (sanctuaryView === 'duels') bindYokaiDuelArena(v.querySelector('[data-duel-arena]'));
