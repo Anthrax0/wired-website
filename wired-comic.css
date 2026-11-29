@@ -183,12 +183,23 @@ body :is(button, a, input, select, textarea):focus-visible {
 
 @media (max-width: 650px) {
   #app > .hero {
-    min-height: 248px;
+    --hero-padding: clamp(14px, 4vw, 22px);
+    min-height: 0;
     margin-top: 10px;
-    background-position: 64% center;
+    padding: 0 var(--hero-padding) var(--hero-padding);
+    background: #1a0e23;
   }
 
-  #app > .hero p { max-width: 25ch; }
+  #app > .hero::before {
+    content: "";
+    display: block;
+    aspect-ratio: 3 / 1;
+    margin: 0 calc(-1 * var(--hero-padding)) 14px;
+    background: #24112f url("./assets/wired-comic-city.webp") center / contain no-repeat;
+    border-bottom: 2px solid var(--comic-line);
+  }
+
+  #app > .hero p { max-width: 38ch; }
 }
 
 @media (max-width: 380px) {
