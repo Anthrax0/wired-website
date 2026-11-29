@@ -4638,15 +4638,18 @@ async function saveCommunitySettings(e){
 }
 async function reviewJoinRequest(id,status){try{await api('/communities/'+encodeURIComponent(state.activeCommunity.id)+'/requests/'+encodeURIComponent(id),'PATCH',{status});toast(status==='approved'?'Member approved.':'Request declined.');await openCommunity(state.activeCommunity.id);}catch(e){toast(errorText(e));}}
 let postMediaFile=null;
-function postOptions(){return ($('pollOptions')?.value||'').split(String.fromCharCode(10)).map(x=>x.trim()).filter(Boolean).slice(0,8)}
+function postOptions(){return ($('pollOptions')?.value||'').split(String.fromCharCode(10)).map(x=>x.trim()).filter(Boolean)}
 function quizQuestionEditor(index){
  return '<article class="quiz-question-editor" data-quiz-question><div class="quiz-question-editor-head"><b>Question '+(index+1)+'</b><button type="button" class="ghost small" data-remove-quiz-question>Remove</button></div><label class="field">Question prompt<input data-quiz-prompt maxlength="300" required placeholder="Enter the question"></label><label class="field">Answer options (one per line)<textarea data-quiz-options rows="4" placeholder="Answer one&#10;Answer two&#10;Answer three"></textarea></label><label class="field">Correct answer<select data-quiz-correct><option value="">Add answer options first</option></select></label></article>';
 }
 function updateQuizQuestionOptions(card){
  const select=card?.querySelector('[data-quiz-correct]'),area=card?.querySelector('[data-quiz-options]');if(!select||!area)return;
  const options=area.value.split(String.fromCharCode(10)).map(x=>x.trim()).filter(Boolean).slice(0,6),prior=select.value;
- select.innerHTML=options.length?options.map((x,i)=>'<option value="'+i+'">'+(i+1)+'. '+escapeHTML(x)+'</option>').join(''):'<option value="">Add answer options first</option>';
- if(prior!==''&&Number(prior)<options.length)select.value=prior;
+ const priorAnswer=select.selectedOptions[0]?.dataset.answer;
+ select.innerHTML='<option value="">'+(options.length?'Choose the correct answer':'Add answer options first')+'</option>'+
+  options.map((x,i)=>'<option value="'+i+'" data-answer="'+escapeHTML(x)+'">'+(i+1)+'. '+escapeHTML(x)+'</option>').join('');
+ const matching=options.indexOf(priorAnswer);
+ if(prior!==''&&matching!==-1&&matching===options.lastIndexOf(priorAnswer))select.value=String(matching);
 }
 function addQuizQuestion(){
  const host=$('quizQuestionBuilder');if(!host)return;
@@ -4658,8 +4661,9 @@ function readQuizQuestions(){
  if(!cards.length)throw new Error('Add at least one quiz question.');
  return cards.map((card,i)=>{
   const prompt=card.querySelector('[data-quiz-prompt]')?.value.trim()||'';
-  const options=(card.querySelector('[data-quiz-options]')?.value||'').split(String.fromCharCode(10)).map(x=>x.trim()).filter(Boolean).slice(0,6);
-  const correct=Number(card.querySelector('[data-quiz-correct]')?.value);
+  const options=(card.querySelector('[data-quiz-options]')?.value||'').split(String.fromCharCode(10)).map(x=>x.trim()).filter(Boolean);
+  const selected=card.querySelector('[data-quiz-correct]')?.value;
+  const correct=selected?Number(selected):NaN;
   if(!prompt)throw new Error('Add a prompt for question '+(i+1)+'.');
   if(options.length<2)throw new Error('Question '+(i+1)+' needs at least two answer options.');
   if(options.length>6)throw new Error('Each question can have up to six answer options.');
@@ -4674,6 +4678,7 @@ function updatePostComposer(){
  if($('postImageWrap'))$('postImageWrap').hidden=false;
  if($('wikiCoverHint'))$('wikiCoverHint').hidden=type!=='wiki';
  if(type==='quiz'&&!$('quizQuestionBuilder')?.querySelector('[data-quiz-question]'))addQuizQuestion();
+ $('quizFields')?.querySelectorAll('input, textarea, select, button').forEach(control=>{control.disabled=type!=='quiz';});
 }
 async function loadCommunityFeed(communityId){
  const result=await api('/communities/'+encodeURIComponent(communityId)+'/posts');
@@ -4742,7 +4747,11 @@ async function createPost(e){
    if(!ext)throw new Error('Choose JPG, PNG, WEBP, or GIF images.');
    return {file,ext};
   });
-  if(kind==='poll'){metadata.options=postOptions();if(metadata.options.length<2)throw new Error('Add at least two poll options.');}
+  if(kind==='poll'){
+   metadata.options=postOptions();
+   if(metadata.options.length<2)throw new Error('Add at least two poll options.');
+   if(metadata.options.length>8)throw new Error('A poll can have up to eight options.');
+  }
   if(kind==='quiz')metadata.questions=readQuizQuestions();
   // Reuse completed uploads when the member retries from this composer.
   let uploads=communityPostUploads.get(form);
