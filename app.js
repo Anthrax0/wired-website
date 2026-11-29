@@ -434,7 +434,24 @@ async function enrichNotifications(rows){
  return rows.map(n=>({...n,actor:actorMap.get(n.actor_id)||{username:"WIRED member"},comment:commentMap.get(n.profile_comment_id),communityName:communityMap.get(n.community_id)?.name||"Community",communityIcon:communityMap.get(n.community_id)?.icon_url}));
 }
 function notificationRowKey(row){return (row.isCommunity?"community:":"global:")+row.id;}
-async function loadGlobalNotifications(){
+function preserveOlderNotificationRows(fresh, previous){
+ if(!fresh||!previous?.expanded)return fresh;
+ const freshKeys=new Set(fresh.rows.map(notificationRowKey));
+ const rows=[...fresh.rows];
+ const cursors={...fresh.cursors};
+ for(const source of Object.keys(cursors)){
+  const isCommunity=source==="community";
+  const priorRows=previous.rows.filter(row=>Boolean(row.isCommunity)===isCommunity);
+  // When the new first page no longer overlaps, keep its cursor so no gap is skipped.
+  if(!cursors[source])continue;
+  const boundaryIndex=priorRows.findIndex(row=>row.id===cursors[source].id);
+  if(boundaryIndex<0)continue;
+  rows.push(...priorRows.slice(boundaryIndex+1).filter(row=>!freshKeys.has(notificationRowKey(row))));
+  cursors[source]=previous.cursors[source];
+ }
+ return {...fresh,rows,cursors,expanded:true};
+}
+async function loadGlobalNotifications({preserveOlder=false}={}){
  void checkAdminPopupNotice();
  const sequence=++notificationLoadSequence;
  const userId=state.user?.id;
@@ -455,7 +472,13 @@ async function loadGlobalNotifications(){
  const byKey=new Map(enriched.map(row=>[notificationRowKey(row),row]));
  for(const page of [global,community,local].filter(Boolean))page.rows=page.rows.map(row=>byKey.get(notificationRowKey(row)));
  notificationAppliedSequence=sequence;
- notificationPages={userId,global,community,local,communityId};
+ const previous=preserveOlder&&notificationPages?.userId===userId?notificationPages:null;
+ notificationPages={
+  userId,communityId,
+  global:preserveOlderNotificationRows(global,previous?.global),
+  community:preserveOlderNotificationRows(community,previous?.community),
+  local:preserveOlderNotificationRows(local,previous?.communityId===communityId?previous?.local:null)
+ };
  state.notifications=enriched;
  state.notificationUnread=(globalUnread.count||0)+(communityUnread.count||0);
  updateNotificationBell();
@@ -474,6 +497,7 @@ async function loadOlderNotifications(button, scope, communityId, host){
   if(!stillCurrent())return;
   page.rows=[...new Map([...page.rows,...enriched].map(row=>[notificationRowKey(row),row])).values()];
   page.cursors=older.cursors;
+  page.expanded=true;
   renderNotifications(communityId,host);
   host.querySelector('[data-older-notifications="'+scope+'"]')?.focus();
  }catch(error){
@@ -545,7 +569,7 @@ function subscribeGlobalNotifications(){
  if(state.notificationChannel){sb.removeChannel(state.notificationChannel);state.notificationChannel=null;}
  if(!state.user)return;
  const recipient="recipient_id=eq."+state.user.id;
- const refresh=payload=>loadGlobalNotifications().then(()=>{
+ const refresh=payload=>loadGlobalNotifications({preserveOlder:true}).then(()=>{
   if(state.page==="chats"&&(!state.activeThread||payload?.new?.notification_type==="global_chat_leave"))loadThreads();
   if(state.page==="community"&&state.communityTab==="chats"&&payload?.new?.community_id===state.activeCommunity?.id)loadThreads();
   if(state.page==='notifications')renderNotifications();
