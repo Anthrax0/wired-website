@@ -386,24 +386,33 @@ async function checkAdminPopupNotice(){
  }catch(e){console.warn('Admin notice unavailable',e);}
  finally{state.adminNoticeLoading=false;}
 }
+let notificationLoadSequence=0;
+let notificationAppliedSequence=0;
 async function loadGlobalNotifications(){
  void checkAdminPopupNotice();
- if(!state.user){state.notifications=[];state.notificationUnread=0;updateNotificationBell();return;}
- const {data,error}=await sb.from("global_notifications").select("id,recipient_id,actor_id,notification_type,profile_comment_id,thread_id,community_id,request_status,created_at,read_at").eq("recipient_id",state.user.id).order("created_at",{ascending:false}).limit(100);
- if(error)throw error;
- const {data:communityRows,error:communityError}=await sb.from('community_notifications').select('id,community_id,recipient_id,actor_id,post_id,thread_id,comment_id,details,notification_type,created_at,read_at').eq('recipient_id',state.user.id).order('created_at',{ascending:false}).limit(100);
- if(communityError)throw communityError;
- const combined=[...(data||[]),...(communityRows||[]).map(n=>({...n,isCommunity:true}))].sort((a,b)=>new Date(b.created_at)-new Date(a.created_at)).slice(0,150);
+ const sequence=++notificationLoadSequence;
+ const userId=state.user?.id;
+ if(!userId){notificationAppliedSequence=sequence;state.notifications=[];state.notificationUnread=0;updateNotificationBell();return;}
+ const [global,community]=await Promise.all([
+  sb.from("global_notifications").select("id,recipient_id,actor_id,notification_type,profile_comment_id,thread_id,community_id,request_status,created_at,read_at").eq("recipient_id",userId).order("created_at",{ascending:false}).order("id",{ascending:false}).limit(100),
+  sb.from('community_notifications').select('id,community_id,recipient_id,actor_id,post_id,thread_id,comment_id,details,notification_type,created_at,read_at').eq('recipient_id',userId).order('created_at',{ascending:false}).order('id',{ascending:false}).limit(100)
+ ]);
+ if(state.user?.id!==userId||sequence<notificationAppliedSequence)return;
+ if(global.error||community.error)throw global.error||community.error;
+ const combined=[...(global.data||[]),...(community.data||[]).map(n=>({...n,isCommunity:true}))].sort((a,b)=>new Date(b.created_at)-new Date(a.created_at)).slice(0,150);
  const communityIds=[...new Set(combined.map(n=>n.community_id).filter(Boolean))];
- const {data:communities,error:communityNameError}=communityIds.length?await sb.from('communities').select('id,name,icon_url').in('id',communityIds):{data:[],error:null};
- if(communityNameError)throw communityNameError;
- const communityMap=new Map((communities||[]).map(c=>[c.id,c]));
- const rows=combined,actorIds=[...new Set(rows.map(x=>x.actor_id))],commentIds=[...new Set(rows.map(x=>x.profile_comment_id).filter(Boolean))];
- const [actors,comments]=await Promise.all([
+ const rows=combined;
+ const actorIds=[...new Set(rows.map(x=>x.actor_id).filter(Boolean))];
+ const commentIds=[...new Set(rows.map(x=>x.profile_comment_id).filter(Boolean))];
+ const [communities,actors,comments]=await Promise.all([
+  communityIds.length?sb.from('communities').select('id,name,icon_url').in('id',communityIds):{data:[],error:null},
   actorIds.length?sb.from("profiles").select("id,username,avatar_url").in("id",actorIds):{data:[],error:null},
   commentIds.length?sb.from("profile_comments").select("id,body").in("id",commentIds):{data:[],error:null}
  ]);
- if(actors.error)throw actors.error;if(comments.error)throw comments.error;
+ if(state.user?.id!==userId||sequence<notificationAppliedSequence)return;
+ if(communities.error||actors.error||comments.error)throw communities.error||actors.error||comments.error;
+ const communityMap=new Map((communities.data||[]).map(c=>[c.id,c]));
+ notificationAppliedSequence=sequence;
  const actorMap=new Map((actors.data||[]).map(x=>[x.id,x])),commentMap=new Map((comments.data||[]).map(x=>[x.id,x]));
  state.notifications=rows.map(n=>({...n,actor:actorMap.get(n.actor_id)||{username:"WIRED member"},comment:commentMap.get(n.profile_comment_id),communityName:communityMap.get(n.community_id)?.name||"Community",communityIcon:communityMap.get(n.community_id)?.icon_url}));
  state.notificationUnread=rows.filter(n=>!n.read_at).length;updateNotificationBell();
@@ -482,7 +491,13 @@ function subscribeGlobalNotifications(){
 async function openNotifications(){
  state.notificationUnread=0;updateNotificationBell();
  state.page="notifications";updateCommunityNavigation();try{sessionStorage.setItem("wired:lastPage","notifications");}catch(e){}document.querySelectorAll(".tab").forEach(b=>b.classList.remove("active"));
- try{await loadGlobalNotifications();renderNotifications();}catch(e){toast(errorText(e));}
+ const userId=state.user?.id;
+ try{
+  await loadGlobalNotifications();
+  if(state.page==="notifications"&&state.user?.id===userId)renderNotifications();
+ }catch(e){
+  if(state.page==="notifications"&&state.user?.id===userId)toast(errorText(e));
+ }
 }
 function renderNotifications(communityId=null,host=$("view")){
  const v=host,rows=communityId?(state.notifications||[]).filter(n=>n.community_id===communityId&&(!n.read_at||n.request_status==="pending")):(state.notifications||[]).filter(n=>!n.read_at||n.request_status==="pending");
