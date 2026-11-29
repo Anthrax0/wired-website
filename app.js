@@ -527,7 +527,7 @@ function renderNotifications(communityId=null,host=$("view")){
   renderList(rows.filter(n=>!isCommunityNotification(n)),'No unread global notifications.')+'</section>'+
   '<section aria-labelledby="community-notifications-heading"><h3 id="community-notifications-heading">Community Notifications</h3>'+
   renderList(rows.filter(isCommunityNotification),'No unread community notifications.')+'</section></div>');
- v.querySelector("#markAllNotificationsRead")?.addEventListener("click",()=>communityId?markCommunityNotificationsRead(communityId):markAllNotificationsRead());
+ v.querySelector("#markAllNotificationsRead")?.addEventListener("click",event=>communityId?markCommunityNotificationsRead(communityId):markAllNotificationsRead(event.currentTarget));
  v.querySelectorAll(".notification-open[data-notification-id]").forEach(b=>b.addEventListener("click",()=>openNotification(b.dataset.notificationId,b.dataset.notificationActor,b.dataset.notificationType,b.dataset.notificationComment,b.dataset.notificationCommunity)));
  v.querySelectorAll("[data-chat-request]").forEach(b=>b.addEventListener("click",()=>respondToGlobalChatRequest(b.dataset.chatRequest,b.dataset.thread,b.dataset.status,b)));
 }
@@ -552,12 +552,31 @@ async function respondToGlobalChatRequest(notificationId,threadId,status,button)
  catch(e){if(button){button.disabled=false;button.textContent=status==='accepted'?'Accept':'Decline';}toast(errorText(e));}
 }
 
-async function markAllNotificationsRead(){
- if(!state.user)return;
- const {error}=await sb.from("global_notifications").update({read_at:new Date().toISOString()}).eq("recipient_id",state.user.id).is("read_at",null);
- if(error){toast(errorText(error));return;}
- const {error:communityError}=await sb.from("community_notifications").update({read_at:new Date().toISOString()}).eq("recipient_id",state.user.id).is("read_at",null);
- if(communityError){toast(errorText(communityError));return;}state.notifications=state.notifications.map(n=>({...n,read_at:n.read_at||new Date().toISOString()}));state.notificationUnread=0;updateNotificationBell();await loadGlobalNotifications();renderNotifications();
+async function markAllNotificationsRead(button){
+ const userId=state.user?.id;
+ if(!userId||button.disabled)return;
+ button.disabled=true;
+ const readAt=new Date().toISOString();
+ const snapshot=new Set(state.notifications.map(n=>(n.isCommunity?'community:':'global:')+n.id));
+ try{
+  const results=await Promise.allSettled(['global_notifications','community_notifications'].map(table=>
+   sb.from(table).update({read_at:readAt}).eq('recipient_id',userId).is('read_at',null)
+  ));
+  if(state.user?.id!==userId)return;
+  const errors=results.map(result=>result.status==='rejected'?result.reason:result.value.error);
+  state.notifications=state.notifications.map(n=>{
+   const key=(n.isCommunity?'community:':'global:')+n.id;
+   return !n.read_at&&snapshot.has(key)&&!errors[n.isCommunity?1:0]?{...n,read_at:readAt}:n;
+  });
+  state.notificationUnread=state.notifications.filter(n=>!n.read_at).length;
+  updateNotificationBell();
+  if(errors.some(Boolean))toast('Could not mark all notifications as read: '+errorText(errors.find(Boolean)));
+  try{await loadGlobalNotifications();}
+  catch(e){if(state.user?.id===userId&&!errors.some(Boolean))toast('Marked as read. Could not refresh notifications: '+errorText(e));}
+  if(state.user?.id===userId&&state.page==='notifications'&&button.isConnected)renderNotifications();
+ }finally{
+  if(button.isConnected)button.disabled=false;
+ }
 }
 async function openNotification(id,actorId,type,commentId,communityId){
  const row=state.notifications.find(n=>n.id===id&&(!communityId||n.community_id===communityId));
