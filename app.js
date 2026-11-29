@@ -3949,7 +3949,7 @@ function bindGlobalChatSearch(view,items,renderCards){
   results.hidden=!query;
   unfiltered.hidden=!!query;
   if(!query){results.replaceChildren();return;}
-  const matches=items.filter(thread=>[thread.directPeer?.username,thread.title||'Conversation']
+  const matches=items.filter(thread=>[thread.directPeer?.username,thread.title||(thread.community_id||thread.communityId?'Community conversation':'Conversation')]
    .some(name=>name?.toLowerCase().includes(query)));
   results.innerHTML='<p class="hint" role="status">'+matches.length+' matching conversation'+(matches.length===1?'':'s')+'</p>'+
    '<div class="grid">'+renderCards(matches.slice(0,limit))+'</div>'+
@@ -4321,8 +4321,9 @@ function renderCommunityChatList(communityId){
  const host=$('communityChatList');
  if(!host)return;
  const threads=(state.threads||[]).filter(thread=>thread.kind!=='community'&&String(thread.community_id||thread.communityId||'')===String(communityId));
+ const renderCards=items=>items.map(thread=>'<button type="button" class="ghost" style="width:100%;display:flex;align-items:center;gap:12px;text-align:left;padding:12px" data-open-thread="'+escapeHTML(thread.id)+'"><span style="width:42px;height:42px;display:grid;place-items:center;border-radius:50%;background:#38234e">☕</span><span style="min-width:0;flex:1"><strong>'+escapeHTML(thread.directPeer?.username||thread.title||'Community conversation')+'</strong><br><small style="display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">'+escapeHTML(thread.last_body||'No messages yet')+'</small></span><span>›</span></button>').join('');
  host.innerHTML='<div class="section-head"><h2>Community Chats</h2></div><button type="button" class="ghost" style="width:100%;display:flex;align-items:center;gap:12px;text-align:left;padding:16px" id="openPublicCommunityChat"><span style="font-size:26px">☏</span><span><strong>Public chat</strong><br><small>Join the community conversation</small></span></button><h3 style="margin:20px 0 8px">My Chats</h3><button type="button" class="ghost small" id="communityChatMembers">Find a member to chat with</button>'+
- (threads.length?'<div class="community-chat-rows">'+threads.map(thread=>'<button type="button" class="ghost" style="width:100%;display:flex;align-items:center;gap:12px;text-align:left;padding:12px" data-community-thread="'+escapeHTML(thread.id)+'"><span style="width:42px;height:42px;display:grid;place-items:center;border-radius:50%;background:#38234e">☕</span><span style="min-width:0;flex:1"><strong>'+escapeHTML(thread.directPeer?.username||thread.title||'Community conversation')+'</strong><br><small style="display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">'+escapeHTML(thread.last_body||'No messages yet')+'</small></span><span>›</span></button>').join('')+'</div>':'<p class="hint">No community conversations yet.</p>');
+ globalChatSearchMarkup(threads.length?'<div class="community-chat-rows">'+renderCards(threads)+'</div>':'<p class="hint">No community conversations yet.</p>');
  host.querySelector('#communityChatMembers').addEventListener('click',()=>openCommunitySection('members'));
  host.querySelector('#openPublicCommunityChat').addEventListener('click',()=>openCommunityChat(communityId));
  if(['owner','mod'].includes(state.activeCommunityRole)){
@@ -4334,7 +4335,8 @@ function renderCommunityChatList(communityId){
    try{const result=await api('/communities/'+encodeURIComponent(communityId)+'/delete-public-chat','POST',{});if(!result.ok)throw new Error('Deletion not confirmed.');const deleted=new Set(result.deleted||[]);state.threads=state.threads.filter(t=>!deleted.has(t.id));if(deleted.has(state.activeThread))state.activeThread=null;await loadThreads();if(String(state.activeCommunity?.id)===String(communityId))renderCommunityChatList(communityId);toast('Public chat deleted.');}catch(e){toast(errorText(e));}finally{remove.disabled=false;}
   };
  }
- host.querySelectorAll('[data-community-thread]').forEach(button=>button.addEventListener('click',()=>openThread(button.dataset.communityThread)));
+ bindGlobalChatCards(host);
+ bindGlobalChatSearch(host,threads,renderCards);
 }
 function renderCommunityNotifications(){
  const host=$('communityNotificationList');
