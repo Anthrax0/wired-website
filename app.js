@@ -1195,18 +1195,26 @@ function searchDiscoverPeople(query){
  renderDiscoverPeople();
  if(userId&&term)discoverPeopleSearchTimer=setTimeout(()=>loadDiscoverPeopleSearch(search),250);
 }
-async function loadDiscoverPeopleSearch(search){
- if(state.discoverPeopleSearch!==search||state.user?.id!==search.userId)return;
+async function loadDiscoverPeopleSearch(search, more=false){
+ if(state.discoverPeopleSearch!==search||state.user?.id!==search.userId||search.pending)return;
+ search.pending=true;
+ const offset=more?search.offset||0:0;
  try{
   const {data,error}=await sb.from("profiles").select("id,username,bio,avatar_url,id_verified")
-    .neq("id",search.userId).ilike("username","%"+search.term+"%").order("username").order("id").limit(50);
+    .neq("id",search.userId).ilike("username","%"+search.term+"%").order("username").order("id").range(offset,offset+24);
   if(error)throw error;
-  search.results=data||[];
-  search.status="ready";
+  if(state.discoverPeopleSearch!==search||state.user?.id!==search.userId)return;
+  const rows=data||[], page=rows.slice(0,24);
+  search.results=more?[...new Map([...search.results,...page].map(p=>[p.id,p])).values()]:page;
+  search.offset=offset+page.length;
+  search.hasMore=rows.length>24;
+  search.status="ready";search.moreError=false;
  }catch{
-  search.status="error";
+  if(more)search.moreError=true;else search.status="error";
+ }finally{
+  search.pending=false;
+  if(state.discoverPeopleSearch===search&&state.user?.id===search.userId)renderDiscoverPeople();
  }
- if(state.discoverPeopleSearch===search&&state.user?.id===search.userId)renderDiscoverPeople();
 }
 async function loadPeople(){
  if(!state.user)return;
@@ -1466,7 +1474,11 @@ function renderDiscoverPeople(){
   return;
  }
  const matches=q?search.results.filter(p=>String(p.username||"").toLowerCase().includes(q)):[];
- host.innerHTML=q?(matches.slice(0,24).map(p=>'<button class="card discover-person-result" type="button" data-discover-person="'+escapeHTML(p.id)+'"><span class="profile-avatar">'+(p.avatar_url?'<img loading="lazy" decoding="async" src="'+escapeHTML(p.avatar_url)+'" alt="">':'W')+'</span><span><b>'+escapeHTML(p.username||"WIRED member")+'</b><small>'+escapeHTML(p.bio||"WIRED member")+'</small></span><span class="discover-person-open">View profile →</span></button>').join("")||'<div class="empty">No profiles found for that username.</div>'):'<div class="empty">Search for a username to find WIRED members.</div>';
+ host.innerHTML=q?(matches.map(p=>'<button class="card discover-person-result" type="button" data-discover-person="'+escapeHTML(p.id)+'"><span class="profile-avatar">'+(p.avatar_url?'<img loading="lazy" decoding="async" src="'+escapeHTML(p.avatar_url)+'" alt="">':'W')+'</span><span><b>'+escapeHTML(p.username||"WIRED member")+'</b><small>'+escapeHTML(p.bio||"WIRED member")+'</small></span><span class="discover-person-open">View profile →</span></button>').join("")||'<div class="empty">No profiles found for that username.</div>'):'<div class="empty">Search for a username to find WIRED members.</div>';
+ if(q&&search.hasMore){
+  host.insertAdjacentHTML("beforeend",'<button type="button" class="ghost" id="moreDiscoverPeople" '+(search.pending?'disabled':'')+'>'+(search.pending?'Loading…':search.moreError?'Retry loading more':'Load more members')+'</button>');
+  $("moreDiscoverPeople").addEventListener("click",()=>{void loadDiscoverPeopleSearch(search,true);renderDiscoverPeople();});
+ }
  host.querySelectorAll("[data-discover-person]").forEach(b=>b.addEventListener("click",()=>openMemberProfile(b.dataset.discoverPerson)));
 }
 function renderDiscoveryResults(){
