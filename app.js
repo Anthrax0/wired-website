@@ -1722,9 +1722,11 @@ async function loadGiftFriends(){
  if(error||blockError)throw error||blockError;const excluded=new Set((blocks||[]).map(b=>b.blocked_id));wiredGiftFriends=(data||[]).filter(p=>!excluded.has(p.id));
 }
 async function loadReturnedGiftInventory(){
- if(!state.user)return;
- const {data,error}=await sb.from('global_friend_gifts').select('id,gift_name,gift_emoji,base_points').eq('sender_id',state.user.id) .in('status',['rejected','inventory']).order('created_at',{ascending:false});
- if(error)throw error;wiredGiftInventory=data||[];
+ const userId=state.user?.id;
+ if(!userId)return;
+ const {data,error}=await sb.from('global_friend_gifts').select('id,gift_name,gift_emoji,base_points').eq('sender_id',userId).in('status',['rejected','inventory']).order('created_at',{ascending:false});
+ if(error)throw error;
+ if(state.user?.id===userId)wiredGiftInventory=data||[];
 }
 function giftRecycleRefund(gift){
  return Math.floor(Number(gift.base_points)/4);
@@ -1760,6 +1762,9 @@ async function resendReturnedGift(giftId){
  return wiredRunTransaction('resendReturnedGift',()=>wiredTransaction_resendReturnedGift(giftId));
 }
 async function wiredTransaction_resendReturnedGift(giftId){
+ const userId=state.user?.id;
+ if(!userId)return;
+ if(!wiredGiftInventory.some(item=>item.id===giftId))return toast('This gift is no longer in your inventory.');
  const recipient=document.getElementById('giftFriendRecipient')?.value;
  if(!recipient)return toast('Choose a WIRED member to receive this gift.');
  const friend=wiredGiftFriends.find(x=>x.id===recipient)||(wiredGiftTarget?.id===recipient?wiredGiftTarget:null);
@@ -1767,10 +1772,12 @@ async function wiredTransaction_resendReturnedGift(giftId){
  const {data:allowed,error:allowedError}=await sb.rpc('wired_gift_sender_allowed',{p_sender:recipient});
  if(allowedError||!allowed)return toast('Gifts are unavailable between blocked accounts.');
  const confirmed=await wiredDialog('Send this gift to '+friend.username+'? No additional points will be charged.',{danger:false});
- if(!confirmed)return;
+ if(!confirmed||state.user?.id!==userId)return;
  const {error}=await sb.rpc('resend_global_friend_gift',{p_gift_id:giftId,p_recipient_id:recipient,p_sender_community_id:(wiredGiftTarget?.id===recipient?wiredGiftTarget.communityId:null)});
+ if(state.user?.id!==userId)return;
  if(error)return toast(errorText(error));
- await loadReturnedGiftInventory();renderGlobalStore();toast('Gift sent to '+friend.username+'.');
+ wiredGiftInventory=wiredGiftInventory.filter(item=>item.id!==giftId);
+ await refreshAfterStoreTransaction(userId,'Gift sent to '+friend.username+'.',[loadReturnedGiftInventory]);
 }
 async function purchaseFriendGift(event){
  return wiredRunTransaction('gift-purchase',()=>wiredTransaction_purchaseFriendGift(event));
