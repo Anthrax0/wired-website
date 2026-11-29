@@ -1,0 +1,200 @@
+/* Retro anime comic treatment for the shared WIRED interface. */
+:root {
+  --comic-paper: #ffe4bd;
+  --comic-ink: #0e0713;
+  --comic-purple: #ca62ff;
+  --comic-panel: #1a0e23;
+  --comic-line: #9856bd;
+  --comic-gutter: 4px 4px 0 #050307;
+  --comic-dots: radial-gradient(circle, #d47dff69 1px, transparent 1.5px);
+  --comic-display: "Arial Black", "Arial-BoldMT", system-ui, sans-serif;
+  --bg: #100815;
+  --panel: #191020;
+  --line: #743c8e;
+  --text: #fff4e8;
+  --muted: #d3bee0;
+  --bright: #ebc5ff;
+}
+
+body {
+  background: linear-gradient(145deg, #241031, #100815 48%, #160b20) !important;
+}
+
+body::before {
+  background-image: var(--comic-dots) !important;
+  background-size: 7px 7px !important;
+  opacity: .2 !important;
+  mask-image: linear-gradient(135deg, #000, transparent 63%);
+}
+
+body::after { opacity: 0 !important; }
+
+body .topbar {
+  background: #100817 !important;
+  border-bottom: 2px solid var(--comic-line) !important;
+  box-shadow: 0 4px 0 #050307 !important;
+}
+
+body .tabs {
+  background: #130a1a !important;
+  border-color: var(--comic-line) !important;
+  box-shadow: 0 -3px 0 #050307 !important;
+}
+
+body .tabs .tab.active {
+  background: #42185b !important;
+  border-color: var(--comic-purple) !important;
+  box-shadow: inset 0 -3px 0 var(--comic-purple) !important;
+  text-shadow: none;
+}
+
+body .primary {
+  background: #7025a4 !important;
+  border: 1px solid #e6acff;
+  border-radius: 7px;
+  box-shadow: 3px 3px 0 #07040a !important;
+}
+
+body .ghost { border-radius: 7px; }
+
+body :is(button, a, input, select, textarea):focus-visible {
+  outline: 2px solid var(--comic-paper);
+  outline-offset: 3px;
+}
+
+#app > .hero {
+  margin: 14px auto 22px;
+  width: calc(100% - 28px);
+  min-height: clamp(250px, 35vw, 380px);
+  padding: clamp(22px, 5vw, 62px);
+  background:
+    linear-gradient(90deg, #100815f2, #100815a8 48%, #10081518 92%),
+    #24112f url("./assets/wired-comic-city.webp") center 48% / cover no-repeat;
+  border: 2px solid var(--comic-line);
+  box-shadow: var(--comic-gutter);
+}
+
+#app > .hero .eyebrow {
+  color: var(--comic-paper);
+  text-shadow: 1px 1px #000;
+}
+
+#app > .hero h1 {
+  width: fit-content;
+  max-width: 100%;
+  margin: 12px 0 14px;
+  padding: .18em .42em .23em;
+  color: var(--comic-ink);
+  background: var(--comic-paper);
+  border: 2px solid #100715;
+  box-shadow: 4px 4px 0 #100715;
+  font: italic 900 clamp(29px, 5vw, 57px)/1 var(--comic-display);
+  text-transform: uppercase;
+}
+
+#app > .hero h1 span {
+  background: none;
+  color: inherit;
+}
+
+#app > .hero p {
+  color: #fff0e6;
+  max-width: 34ch;
+  text-shadow: 0 1px 3px #000;
+}
+
+#view :is(.section-head h2, #global-notifications-heading, #community-notifications-heading, .pet-hero h2, [data-duel-arena] > h2) {
+  display: inline-block;
+  width: fit-content;
+  max-width: 100%;
+  padding: .2em .64em .26em .45em;
+  background: var(--comic-paper) !important;
+  color: var(--comic-ink) !important;
+  -webkit-text-fill-color: var(--comic-ink);
+  clip-path: polygon(0 0, 100% 0, calc(100% - .33em) 100%, 0 100%);
+  overflow-wrap: anywhere;
+  font-family: var(--comic-display);
+  font-weight: 900;
+  font-style: italic;
+  line-height: 1.15;
+  text-shadow: none;
+  text-transform: uppercase;
+}
+
+#view :is(.card, .global-chat-hub-panel, .pet-card, .pet-adopt-card, .notification-item, .manager-panel, .manager-tile):not(.equipped-profile-theme, .orange-fruit-theme, .emo-kitty-theme, .glitched-theme, .thorn-garden-theme, .black-rose-theme) {
+  background: var(--comic-panel) !important;
+  border-color: var(--comic-line) !important;
+  border-radius: 8px;
+  box-shadow: var(--comic-gutter) !important;
+}
+
+#view .notification-item.unread {
+  border-color: var(--comic-purple) !important;
+  background: #2c123e !important;
+}
+
+#view .pet-hero {
+  background:
+    var(--comic-dots) right top / 7px 7px,
+    linear-gradient(110deg, #1d0d25, #361743) !important;
+  border: 2px solid var(--comic-line) !important;
+  border-radius: 8px !important;
+  box-shadow: var(--comic-gutter) !important;
+}
+
+#view .pet-hero :is(p, .pet-kicker) { color: #fae7ff !important; text-shadow: 1px 1px 2px #100815; }
+#view .pet-hero h2 span { -webkit-text-fill-color: currentColor; color: inherit; }
+
+#view .wired-store-choices {
+  grid-template-columns: minmax(0, 1fr);
+  gap: 12px;
+}
+
+#view .wired-store-choice,
+#view .wired-store-choice:hover {
+  display: grid;
+  grid-template-columns: 2.5rem minmax(0, 1fr) auto;
+  grid-template-areas: "icon title browse" "icon description browse";
+  justify-content: stretch;
+  justify-items: start;
+  align-content: center;
+  gap: 3px 12px;
+  min-height: 82px;
+  padding: 12px 14px;
+  text-align: left;
+  color: var(--comic-ink);
+  background: var(--comic-paper);
+  border: 2px solid var(--comic-line);
+  border-radius: 7px;
+  box-shadow: var(--comic-gutter);
+}
+
+#view .wired-store-choice-icon { grid-area: icon; color: #491164; font-size: 1.6rem; }
+#view .wired-store-choice strong { grid-area: title; font: italic 900 1rem/1.25 var(--comic-display); }
+#view .wired-store-choice small { grid-area: description; color: #3f2a42; }
+#view .wired-store-choice > span:last-child { grid-area: browse; color: #491164; }
+#view .wired-store-choice:focus-visible { outline-color: var(--comic-paper); }
+
+#view .store-wallet-history {
+  border: 2px solid var(--comic-purple);
+  border-radius: 7px;
+  box-shadow: var(--comic-gutter);
+}
+
+@media (max-width: 650px) {
+  #app > .hero {
+    min-height: 248px;
+    margin-top: 10px;
+    background-position: 64% center;
+  }
+
+  #app > .hero p { max-width: 25ch; }
+}
+
+@media (max-width: 380px) {
+  #view .wired-store-choice {
+    grid-template-columns: 1.75rem minmax(0, 1fr) auto;
+    gap: 3px 8px;
+    padding-inline: 9px;
+  }
+}
