@@ -2919,7 +2919,7 @@ img.profile-portrait-photo {
   content: var(--frame-overlay-content, none);
   position: absolute;
   z-index: 1;
-  inset: var(--frame-inset, 0);
+  inset: var(--frame-inset, auto);
   transform: translateY(var(--frame-offset-y, 0%));
   background: var(--frame-art, none) center / contain no-repeat;
   pointer-events: none;
