@@ -391,20 +391,36 @@ window.setInterval(()=>{if(!document.hidden)void checkAdminPopupNotice();},30000
 document.addEventListener('visibilitychange',()=>{if(!document.hidden)void checkAdminPopupNotice();});
 let notificationLoadSequence=0;
 let notificationAppliedSequence=0;
-async function loadGlobalNotifications(){
- void checkAdminPopupNotice();
- const sequence=++notificationLoadSequence;
- const userId=state.user?.id;
- if(!userId){notificationAppliedSequence=sequence;state.notifications=[];state.notificationUnread=0;updateNotificationBell();return;}
- const [global,community]=await Promise.all([
-  sb.from("global_notifications").select("id,recipient_id,actor_id,notification_type,profile_comment_id,thread_id,community_id,request_status,details,created_at,read_at").eq("recipient_id",userId).order("created_at",{ascending:false}).order("id",{ascending:false}).limit(100),
-  sb.from('community_notifications').select('id,community_id,recipient_id,actor_id,post_id,thread_id,comment_id,details,notification_type,created_at,read_at').eq('recipient_id',userId).order('created_at',{ascending:false}).order('id',{ascending:false}).limit(100)
- ]);
- if(state.user?.id!==userId||sequence<notificationAppliedSequence)return;
- if(global.error||community.error)throw global.error||community.error;
- const combined=[...(global.data||[]),...(community.data||[]).map(n=>({...n,isCommunity:true}))].sort((a,b)=>new Date(b.created_at)-new Date(a.created_at)).slice(0,150);
- const communityIds=[...new Set(combined.map(n=>n.community_id).filter(Boolean))];
- const rows=combined;
+const notificationPageSize=40;
+const notificationSources={
+ global:{table:"global_notifications",columns:"id,recipient_id,actor_id,notification_type,profile_comment_id,thread_id,community_id,request_status,details,created_at,read_at"},
+ community:{table:"community_notifications",columns:"id,community_id,recipient_id,actor_id,post_id,thread_id,comment_id,details,notification_type,created_at,read_at"}
+};
+let notificationPages=null;
+function notificationPageQuery(userId, source, scope, communityId, cursor){
+ const {table,columns}=notificationSources[source];
+ let query=sb.from(table).select(columns).eq("recipient_id",userId);
+ query=source==="global"?query.or("read_at.is.null,request_status.eq.pending"):query.is("read_at",null);
+ if(scope==="global")query=query.is("community_id",null);
+ else if(communityId)query=query.eq("community_id",communityId);
+ else if(source==="global")query=query.not("community_id","is",null);
+ if(cursor)query=query.or("created_at.lt."+cursor.created_at+",and(created_at.eq."+cursor.created_at+",id.lt."+cursor.id+")");
+ return query.order("created_at",{ascending:false}).order("id",{ascending:false}).limit(notificationPageSize+1);
+}
+async function fetchNotificationPage(userId, scope, communityId, cursors={}){
+ const sources=scope==="global"?["global"]:["global","community"];
+ const pages=await Promise.all(sources.map(async source=>{
+  if(cursors[source]===null)return {source,rows:[],next:null};
+  const {data,error}=await notificationPageQuery(userId,source,scope,communityId,cursors[source]);
+  if(error)throw error;
+  const rows=(data||[]).slice(0,notificationPageSize);
+  return {source,rows,next:data?.length>notificationPageSize?rows.at(-1):null};
+ }));
+ const rows=pages.flatMap(({source,rows})=>source==="community"?rows.map(row=>({...row,isCommunity:true})):rows);
+ return {rows,cursors:Object.fromEntries(pages.map(({source,next})=>[source,next]))};
+}
+async function enrichNotifications(rows){
+ const communityIds=[...new Set(rows.map(n=>n.community_id).filter(Boolean))];
  const actorIds=[...new Set(rows.map(x=>x.actor_id).filter(Boolean))];
  const commentIds=[...new Set(rows.map(x=>x.profile_comment_id).filter(Boolean))];
  const [communities,actors,comments]=await Promise.all([
@@ -412,13 +428,62 @@ async function loadGlobalNotifications(){
   actorIds.length?sb.from("profiles").select("id,username,avatar_url").in("id",actorIds):{data:[],error:null},
   commentIds.length?sb.from("profile_comments").select("id,body").in("id",commentIds):{data:[],error:null}
  ]);
- if(state.user?.id!==userId||sequence<notificationAppliedSequence)return;
  if(communities.error||actors.error||comments.error)throw communities.error||actors.error||comments.error;
  const communityMap=new Map((communities.data||[]).map(c=>[c.id,c]));
- notificationAppliedSequence=sequence;
  const actorMap=new Map((actors.data||[]).map(x=>[x.id,x])),commentMap=new Map((comments.data||[]).map(x=>[x.id,x]));
- state.notifications=rows.map(n=>({...n,actor:actorMap.get(n.actor_id)||{username:"WIRED member"},comment:commentMap.get(n.profile_comment_id),communityName:communityMap.get(n.community_id)?.name||"Community",communityIcon:communityMap.get(n.community_id)?.icon_url}));
- state.notificationUnread=rows.filter(n=>!n.read_at).length;updateNotificationBell();
+ return rows.map(n=>({...n,actor:actorMap.get(n.actor_id)||{username:"WIRED member"},comment:commentMap.get(n.profile_comment_id),communityName:communityMap.get(n.community_id)?.name||"Community",communityIcon:communityMap.get(n.community_id)?.icon_url}));
+}
+function notificationRowKey(row){return (row.isCommunity?"community:":"global:")+row.id;}
+async function loadGlobalNotifications(){
+ void checkAdminPopupNotice();
+ const sequence=++notificationLoadSequence;
+ const userId=state.user?.id;
+ if(!userId){notificationAppliedSequence=sequence;notificationPages=null;state.notifications=[];state.notificationUnread=0;updateNotificationBell();return;}
+ const activeId=state.activeCommunity?.id;
+ const communityId=isCommunitySection(activeId,"notifications")?activeId:null;
+ const [global,community,local,globalUnread,communityUnread]=await Promise.all([
+  fetchNotificationPage(userId,"global"),
+  fetchNotificationPage(userId,"community"),
+  communityId?fetchNotificationPage(userId,"community",communityId):null,
+  ...Object.values(notificationSources).map(({table})=>sb.from(table).select("id",{count:"exact",head:true}).eq("recipient_id",userId).is("read_at",null))
+ ]);
+ if(state.user?.id!==userId||sequence<notificationAppliedSequence)return;
+ if(globalUnread.error||communityUnread.error)throw globalUnread.error||communityUnread.error;
+ const uniqueRows=[...new Map([...global.rows,...community.rows,...(local?.rows||[])].map(row=>[notificationRowKey(row),row])).values()];
+ const enriched=await enrichNotifications(uniqueRows);
+ if(state.user?.id!==userId||sequence<notificationAppliedSequence)return;
+ const byKey=new Map(enriched.map(row=>[notificationRowKey(row),row]));
+ for(const page of [global,community,local].filter(Boolean))page.rows=page.rows.map(row=>byKey.get(notificationRowKey(row)));
+ notificationAppliedSequence=sequence;
+ notificationPages={userId,global,community,local,communityId};
+ state.notifications=enriched;
+ state.notificationUnread=(globalUnread.count||0)+(communityUnread.count||0);
+ updateNotificationBell();
+}
+async function loadOlderNotifications(button, scope, communityId, host){
+ const pages=notificationPages;
+ const page=pages?.[scope];
+ if(!page||button.disabled||pages.userId!==state.user?.id)return;
+ const stillCurrent=()=>notificationPages===pages&&pages.userId===state.user?.id&&host.isConnected&&
+  (communityId?isCommunitySection(communityId,"notifications"):state.page==="notifications");
+ button.disabled=true;
+ button.textContent="Loading…";
+ try{
+  const older=await fetchNotificationPage(pages.userId,scope,communityId,page.cursors);
+  const enriched=await enrichNotifications(older.rows);
+  if(!stillCurrent())return;
+  page.rows=[...new Map([...page.rows,...enriched].map(row=>[notificationRowKey(row),row])).values()];
+  page.cursors=older.cursors;
+  renderNotifications(communityId,host);
+  host.querySelector('[data-older-notifications="'+scope+'"]')?.focus();
+ }catch(error){
+  if(!stillCurrent())return;
+  button.disabled=false;
+  button.textContent="Retry loading older notifications";
+  toast(errorText(error));
+ }finally{
+  if(button.isConnected&&button.disabled){button.disabled=false;button.textContent="Load older notifications";}
+ }
 }
 async function openPointsHistory(pageHost=null){
  if(!state.user)return;
@@ -516,7 +581,11 @@ async function openNotifications(){
 }
 let mobileNotificationSection="global";
 function renderNotifications(communityId=null,host=$("view")){
- const v=host,rows=communityId?(state.notifications||[]).filter(n=>n.community_id===communityId&&(!n.read_at||n.request_status==="pending")):(state.notifications||[]).filter(n=>!n.read_at||n.request_status==="pending");
+ const v=host,pages=notificationPages?.userId===state.user?.id?notificationPages:null;
+ const local=pages?.communityId===communityId?pages?.local:null;
+ const items=communityId?(local?.rows||[]):[...(pages?.global.rows||[]),...(pages?.community.rows||[])];
+ const rows=items.filter(n=>!n.read_at||n.request_status==="pending").sort((a,b)=>new Date(b.created_at)-new Date(a.created_at));
+ const olderButton=(scope,page)=>page&&Object.values(page.cursors).some(Boolean)?'<button type="button" class="ghost" data-older-notifications="'+scope+'">Load older notifications</button>':'';
  const heading='<div class="section-head"><h2>'+(communityId?'Community notifications':'Notifications')+'</h2><button class="ghost" id="markAllNotificationsRead" '+(rows.length?'':'disabled')+'>Mark all read</button></div>';
  const renderList=(items,empty)=>'<div class="notification-list">'+(items.length?items.map(n=>{
   const who=escapeHTML(n.actor?.username||"WIRED member"),isComment=n.notification_type==="profile_comment";
@@ -524,21 +593,26 @@ function renderNotifications(communityId=null,host=$("view")){
   const isAdoption=n.notification_type==="global_yokai_adoption";
   const communityIcon=n.communityIcon?'<img loading="lazy" decoding="async" src="'+escapeHTML(n.communityIcon)+'" alt="">':'W';
   const detail=n.community_id?'<span class="notification-excerpt notification-community"><span class="notification-community-icon" aria-hidden="true">'+communityIcon+'</span><span>'+escapeHTML(n.communityName)+(n.details?' · '+escapeHTML(n.details):'')+'</span></span>':isComment&&n.comment?.body?'<span class="notification-excerpt">'+escapeHTML(n.comment.body)+'</span>':'';
-  return '<div class="notification-item '+(n.read_at?'':'unread')+'"><button type="button" class="notification-open" data-notification-id="'+escapeHTML(n.id)+'" data-notification-actor="'+escapeHTML(n.actor_id)+'" data-notification-type="'+escapeHTML(n.notification_type)+'" data-notification-comment="'+escapeHTML(n.profile_comment_id||'')+'" data-notification-community="'+escapeHTML(n.community_id||'')+'"><span class="notification-avatar">'+(n.actor?.avatar_url?'<img loading="lazy" decoding="async" src="'+escapeHTML(n.actor.avatar_url)+'" alt="">':'W')+'</span><span class="notification-copy">'+(isAdoption?'<strong>'+escapeHTML(n.details||'Yokai adoption completed.')+'</strong>':'<strong>'+who+'</strong> '+(isLeave?'has left the chat':isCommunity?({'community_chat':'sent a community chat message in ','community_reply':'replied to you in ','community_mention':'mentioned you in ','community_relationship':'sent a relationship update from ','community_moderation':'sent a moderation notice from ','community_post':'posted in '}[n.notification_type]||'updated ')+escapeHTML(n.communityName):isChat?(n.community_id?'invited you to a chat in '+escapeHTML(n.communityName):'invited you to a global chat'):n.notification_type==="global_chat_message"?'sent you a global chat message':isComment?'commented on your profile':'started following you'))+detail+'<time>'+escapeHTML(new Date(n.created_at).toLocaleString())+'</time></span><span class="notification-kind">'+(isAdoption?'YOKAI ADOPTION':isLeave?'CHAT DEPARTURE':isCommunity?({'community_chat':'CHAT','community_reply':'REPLY','community_mention':'MENTION','community_relationship':'RELATIONSHIP','community_moderation':'MODERATION','community_post':'COMMUNITY'}[n.notification_type]||'COMMUNITY'):isChat?'CHAT REQUEST':n.notification_type==="global_chat_message"?'CHAT MESSAGE':isComment?'COMMENT':'FOLLOW')+'</span>'+(n.read_at?'':'<i class="notification-unread-dot"></i>')+'</button>'+(isChat&&n.request_status==='pending'?'<div class="chat-request-actions"><button type="button" class="primary" data-chat-request="'+escapeHTML(n.id)+'" data-thread="'+escapeHTML(n.thread_id)+'" data-status="accepted">Accept</button><button type="button" class="ghost" data-chat-request="'+escapeHTML(n.id)+'" data-thread="'+escapeHTML(n.thread_id)+'" data-status="declined">Decline</button></div>':isChat?'<span class="chat-request-status">'+escapeHTML(n.request_status||'closed')+'</span>':'')+'</div>';
+  return '<div class="notification-item '+(n.read_at?'':'unread')+'"><button type="button" class="notification-open" data-notification-key="'+escapeHTML(notificationRowKey(n))+'" data-notification-id="'+escapeHTML(n.id)+'" data-notification-actor="'+escapeHTML(n.actor_id)+'" data-notification-type="'+escapeHTML(n.notification_type)+'" data-notification-comment="'+escapeHTML(n.profile_comment_id||'')+'" data-notification-community="'+escapeHTML(n.community_id||'')+'"><span class="notification-avatar">'+(n.actor?.avatar_url?'<img loading="lazy" decoding="async" src="'+escapeHTML(n.actor.avatar_url)+'" alt="">':'W')+'</span><span class="notification-copy">'+(isAdoption?'<strong>'+escapeHTML(n.details||'Yokai adoption completed.')+'</strong>':'<strong>'+who+'</strong> '+(isLeave?'has left the chat':isCommunity?({'community_chat':'sent a community chat message in ','community_reply':'replied to you in ','community_mention':'mentioned you in ','community_relationship':'sent a relationship update from ','community_moderation':'sent a moderation notice from ','community_post':'posted in '}[n.notification_type]||'updated ')+escapeHTML(n.communityName):isChat?(n.community_id?'invited you to a chat in '+escapeHTML(n.communityName):'invited you to a global chat'):n.notification_type==="global_chat_message"?'sent you a global chat message':isComment?'commented on your profile':'started following you'))+detail+'<time>'+escapeHTML(new Date(n.created_at).toLocaleString())+'</time></span><span class="notification-kind">'+(isAdoption?'YOKAI ADOPTION':isLeave?'CHAT DEPARTURE':isCommunity?({'community_chat':'CHAT','community_reply':'REPLY','community_mention':'MENTION','community_relationship':'RELATIONSHIP','community_moderation':'MODERATION','community_post':'COMMUNITY'}[n.notification_type]||'COMMUNITY'):isChat?'CHAT REQUEST':n.notification_type==="global_chat_message"?'CHAT MESSAGE':isComment?'COMMENT':'FOLLOW')+'</span>'+(n.read_at?'':'<i class="notification-unread-dot"></i>')+'</button>'+(isChat&&n.request_status==='pending'?'<div class="chat-request-actions"><button type="button" class="primary" data-chat-request="'+escapeHTML(n.id)+'" data-thread="'+escapeHTML(n.thread_id)+'" data-status="accepted">Accept</button><button type="button" class="ghost" data-chat-request="'+escapeHTML(n.id)+'" data-thread="'+escapeHTML(n.thread_id)+'" data-status="declined">Decline</button></div>':isChat?'<span class="chat-request-status">'+escapeHTML(n.request_status||'closed')+'</span>':'')+'</div>';
  }).join(''):'<div class="empty">'+empty+'</div>')+'</div>';
  const isCommunityNotification=n=>Boolean(n.isCommunity||n.community_id);
- v.innerHTML=heading+(communityId ? renderList(rows,'No unread notifications in this community.') :
+ v.innerHTML=heading+(communityId ? renderList(rows,'No unread notifications in this community.')+olderButton('local',local) :
   '<div class="wired-notification-switch" role="group" aria-label="Notification categories"><button type="button" class="ghost" data-notification-section="global" aria-pressed="'+(mobileNotificationSection==="global")+'">Global</button><button type="button" class="ghost" data-notification-section="community" aria-pressed="'+(mobileNotificationSection==="community")+'">Community</button></div><div class="notification-columns" data-mobile-notification-section="'+mobileNotificationSection+'"><section aria-labelledby="global-notifications-heading"><h3 id="global-notifications-heading">Global Notifications</h3>'+
-  renderList(rows.filter(n=>!isCommunityNotification(n)),'No unread global notifications.')+'</section>'+
+  renderList(rows.filter(n=>!isCommunityNotification(n)),'No unread global notifications.')+olderButton('global',pages?.global)+'</section>'+
   '<section aria-labelledby="community-notifications-heading"><h3 id="community-notifications-heading">Community Notifications</h3>'+
-  renderList(rows.filter(isCommunityNotification),'No unread community notifications.')+'</section></div>');
+  renderList(rows.filter(isCommunityNotification),'No unread community notifications.')+olderButton('community',pages?.community)+'</section></div>');
  v.querySelectorAll("[data-notification-section]").forEach(button=>button.addEventListener("click",()=>{
   mobileNotificationSection=button.dataset.notificationSection;
   v.querySelector(".notification-columns").dataset.mobileNotificationSection=mobileNotificationSection;
   v.querySelectorAll("[data-notification-section]").forEach(option=>option.setAttribute("aria-pressed",String(option===button)));
  }));
  v.querySelector("#markAllNotificationsRead")?.addEventListener("click",event=>communityId?markCommunityNotificationsRead(communityId):markAllNotificationsRead(event.currentTarget));
- v.querySelectorAll(".notification-open[data-notification-id]").forEach(b=>b.addEventListener("click",()=>openNotification(b.dataset.notificationId,b.dataset.notificationActor,b.dataset.notificationType,b.dataset.notificationComment,b.dataset.notificationCommunity)));
+ v.querySelectorAll("[data-older-notifications]").forEach(button=>button.addEventListener("click",()=>loadOlderNotifications(button,button.dataset.olderNotifications,communityId,host)));
+ const rowsByKey=new Map(rows.map(row=>[notificationRowKey(row),row]));
+ v.querySelectorAll(".notification-open[data-notification-key]").forEach(button=>button.addEventListener("click",()=>{
+  const row=rowsByKey.get(button.dataset.notificationKey);
+  if(row)void openNotification(row);
+ }));
  v.querySelectorAll("[data-chat-request]").forEach(b=>b.addEventListener("click",()=>respondToGlobalChatRequest(b.dataset.chatRequest,b.dataset.thread,b.dataset.status,b)));
 }
 async function respondToGlobalChatRequest(notificationId,threadId,status,button){
@@ -567,18 +641,20 @@ async function markAllNotificationsRead(button){
  if(!userId||button.disabled)return;
  button.disabled=true;
  const readAt=new Date().toISOString();
- const snapshot=new Set(state.notifications.map(n=>(n.isCommunity?'community:':'global:')+n.id));
+ const startingPages=notificationPages;
+ const snapshot=new Set(state.notifications.map(notificationRowKey));
  try{
   const results=await Promise.allSettled(['global_notifications','community_notifications'].map(table=>
    sb.from(table).update({read_at:readAt}).eq('recipient_id',userId).is('read_at',null)
   ));
   if(state.user?.id!==userId)return;
   const errors=results.map(result=>result.status==='rejected'?result.reason:result.value.error);
-  state.notifications=state.notifications.map(n=>{
-   const key=(n.isCommunity?'community:':'global:')+n.id;
-   return !n.read_at&&snapshot.has(key)&&!errors[n.isCommunity?1:0]?{...n,read_at:readAt}:n;
-  });
-  state.notificationUnread=state.notifications.filter(n=>!n.read_at).length;
+  const pages=notificationPages;
+  const loaded=[...new Set([...state.notifications,...(pages?.global.rows||[]),...(pages?.community.rows||[]),...(pages?.local?.rows||[])])];
+  for(const row of loaded){
+   if(!row.read_at&&(snapshot.has(notificationRowKey(row))||pages===startingPages)&&!errors[row.isCommunity?1:0])row.read_at=readAt;
+  }
+  if(!errors.some(Boolean))state.notificationUnread=0;
   updateNotificationBell();
   if(errors.some(Boolean))toast('Could not mark all notifications as read: '+errorText(errors.find(Boolean)));
   try{await loadGlobalNotifications();}
@@ -588,8 +664,8 @@ async function markAllNotificationsRead(button){
   if(button.isConnected)button.disabled=false;
  }
 }
-async function openNotification(id,actorId,type,commentId,communityId){
- const row=state.notifications.find(n=>n.id===id&&(!communityId||n.community_id===communityId));
+async function openNotification(row){
+ const {id,actor_id:actorId,notification_type:type,profile_comment_id:commentId,community_id:communityId}=row;
  if(row?.request_status==='pending')return;
  if(row&&!row.read_at){const {error}=await sb.from(row.isCommunity?"community_notifications":"global_notifications").update({read_at:new Date().toISOString()}).eq("id",id);if(error){toast(errorText(error));return;}await loadGlobalNotifications();}
  if(communityId){
