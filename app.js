@@ -1128,20 +1128,28 @@ async function startCommunityDM(memberId,communityId){
   await openThread(result.id);
  }catch(error){toast(errorText(error));}
 }
-async function searchGlobalPeople(query,scope="people"){
- const key=scope==="discover"?"discoverPeopleSearchRequest":"peopleSearchRequest";
- const token=(state[key]||0)+1;state[key]=token;
- const term=String(query||"").trim();
- if(scope==="discover"&&!term){state.discoverPeopleResults=[];renderDiscoverPeople();return;}
+let discoverPeopleSearchTimer;
+function searchDiscoverPeople(query){
+ clearTimeout(discoverPeopleSearchTimer);
+ const userId=state.user?.id;
+ const term=query.trim();
+ const search={userId,term,status:term?"loading":"idle",results:[]};
+ state.discoverPeopleSearch=search;
+ renderDiscoverPeople();
+ if(userId&&term)discoverPeopleSearchTimer=setTimeout(()=>loadDiscoverPeopleSearch(search),250);
+}
+async function loadDiscoverPeopleSearch(search){
+ if(state.discoverPeopleSearch!==search||state.user?.id!==search.userId)return;
  try{
-  const {data,error}=await sb.from("profiles").select("id,username,bio,avatar_url,id_verified").neq("id",state.user.id).ilike("username","%"+term+"%").order("username").limit(50);
+  const {data,error}=await sb.from("profiles").select("id,username,bio,avatar_url,id_verified")
+    .neq("id",search.userId).ilike("username","%"+search.term+"%").order("username").order("id").limit(50);
   if(error)throw error;
-  if(state[key]!==token)return;
-  if(scope==="discover"){state.discoverPeopleResults=data||[];renderDiscoverPeople();}
-  else{state.peopleSearchResults=data||[];renderPeople();}
-  const input=$(scope==="discover"?"discoverPeopleSearch":"peopleSearch");
-  if(input){input.focus();input.setSelectionRange(input.value.length,input.value.length);}
- }catch(e){toast(errorText(e));}
+  search.results=data||[];
+  search.status="ready";
+ }catch{
+  search.status="error";
+ }
+ if(state.discoverPeopleSearch===search&&state.user?.id===search.userId)renderDiscoverPeople();
 }
 async function loadPeople(){
  if(!state.user)return;
@@ -1391,7 +1399,16 @@ function renderDiscoverPeople(){
  const host=$("discoverPeopleResults");if(!host)return;
  if(!state.user){host.innerHTML='<div class="empty">Log in to search WIRED profiles.</div>';return;}
  const q=state.discoverPeopleQuery.trim().toLowerCase();
- const matches=q?(state.discoverPeopleResults||[]).filter(p=>String(p.username||"").toLowerCase().includes(q)):[];
+ const search=state.discoverPeopleSearch;
+ const current=search?.userId===state.user.id&&search.term.toLowerCase()===q;
+ if(q&&!current){searchDiscoverPeople(state.discoverPeopleQuery);return;}
+ if(q&&search.status==="loading"){host.innerHTML='<div class="empty">Searching members…</div>';return;}
+ if(q&&search.status==="error"){
+  host.innerHTML='<div class="empty">Member search couldn’t load. <button type="button" class="ghost" id="retryDiscoverPeople">Retry</button></div>';
+  $("retryDiscoverPeople").addEventListener("click",()=>searchDiscoverPeople(state.discoverPeopleQuery));
+  return;
+ }
+ const matches=q?search.results.filter(p=>String(p.username||"").toLowerCase().includes(q)):[];
  host.innerHTML=q?(matches.slice(0,24).map(p=>'<button class="card discover-person-result" type="button" data-discover-person="'+escapeHTML(p.id)+'"><span class="profile-avatar">'+(p.avatar_url?'<img loading="lazy" decoding="async" src="'+escapeHTML(p.avatar_url)+'" alt="">':'W')+'</span><span><b>'+escapeHTML(p.username||"WIRED member")+'</b><small>'+escapeHTML(p.bio||"WIRED member")+'</small></span><span class="discover-person-open">View profile →</span></button>').join("")||'<div class="empty">No profiles found for that username.</div>'):'<div class="empty">Search for a username to find WIRED members.</div>';
  host.querySelectorAll("[data-discover-person]").forEach(b=>b.addEventListener("click",()=>openMemberProfile(b.dataset.discoverPerson)));
 }
@@ -3534,7 +3551,7 @@ function render(){
  if(state.page==="global-members"){renderGlobalMemberDirectory();return;}
  if(state.page==="discover"){
   const mode=state.discoveryMode||"";
-  v.innerHTML=`<div class="discovery-topline"><div><h2>Discover</h2><p>Explore WIRED communities and members</p></div></div>${state.user?(mode? `<button class="discovery-back" id="discoveryBack" type="button">← Back to Discovery</button>${mode==="communities"?`<div class="discovery-topline"><h2>Communities</h2><button class="discovery-create" data-go="create">＋ Create Community</button></div><div class="discovery-tools"><label class="field">Search communities<input id="communitySearch" type="search" value="${escapeHTML(state.discoveryQuery)}" placeholder="Search names, topics, descriptions…"></label><label class="field">Category<select id="communityCategory"><option value="all">All categories</option>${[...new Set(state.communities.map(c=>c.category).filter(Boolean))].sort().map(x=>`<option value="${escapeHTML(x)}" ${state.discoveryCategory===x?"selected":""}>${escapeHTML(x)}</option>`).join("")}</select></label></div><section class="discovery-section"><div class="discovery-section-head"><h2>Featured Communities</h2><span>Handpicked spaces to explore</span></div><div class="discovery-shelf" id="featuredCommunities"></div></section><section class="discovery-section"><div class="discovery-section-head"><h2>New Communities</h2><span>Recently created</span></div><div class="discovery-shelf" id="newCommunities"></div></section><section class="discovery-section"><div class="discovery-section-head"><h2>My Communities</h2><span>Your joined spaces</span></div><div class="discovery-shelf" id="myCommunities"></div></section><div class="discovery-all"><div class="section-head"><h2>Explore All Communities</h2><label class="field">Sort<select id="communitySort"><option value="newest" ${state.discoverySort==="newest"?"selected":""}>Recently added</option><option value="name" ${state.discoverySort==="name"?"selected":""}>Name A–Z</option></select></label></div><p class="hint" id="discoveryCount"></p><div class="grid" id="discoveryResults"></div></div>`:`<h2>Global Members</h2><section class="discovery-people-search"><div class="section-head"><h2>Find Members</h2><span>Search WIRED profiles</span></div><label class="field">Search profiles<input id="discoverPeopleSearch" type="search" value="${escapeHTML(state.discoverPeopleQuery)}" placeholder="Search by username…"></label><div id="discoverPeopleResults" class="people-grid"></div><button class="primary" id="viewAllGlobalMembers" type="button">View All Global Members →</button></section>`}`:`<div class="discovery-hub"><button type="button" class="discovery-hub-panel" data-discovery-mode="communities"><span class="discovery-hub-icon">◈</span><strong>Communities</strong><span>Featured, new, joined and all communities</span></button><button type="button" class="discovery-hub-panel" data-discovery-mode="people"><span class="discovery-hub-icon">♙</span><strong>Global Members</strong><span>Find profiles and browse all WIRED members</span></button></div>`):`<div class="empty">Log in to discover communities and members.</div>`}`;
+  v.innerHTML=`<div class="discovery-topline"><div><h2>Discover</h2><p>Explore WIRED communities and members</p></div></div>${state.user?(mode? `<button class="discovery-back" id="discoveryBack" type="button">← Back to Discovery</button>${mode==="communities"?`<div class="discovery-topline"><h2>Communities</h2><button class="discovery-create" data-go="create">＋ Create Community</button></div><div class="discovery-tools"><label class="field">Search communities<input id="communitySearch" type="search" value="${escapeHTML(state.discoveryQuery)}" placeholder="Search names, topics, descriptions…"></label><label class="field">Category<select id="communityCategory"><option value="all">All categories</option>${[...new Set(state.communities.map(c=>c.category).filter(Boolean))].sort().map(x=>`<option value="${escapeHTML(x)}" ${state.discoveryCategory===x?"selected":""}>${escapeHTML(x)}</option>`).join("")}</select></label></div><section class="discovery-section"><div class="discovery-section-head"><h2>Featured Communities</h2><span>Handpicked spaces to explore</span></div><div class="discovery-shelf" id="featuredCommunities"></div></section><section class="discovery-section"><div class="discovery-section-head"><h2>New Communities</h2><span>Recently created</span></div><div class="discovery-shelf" id="newCommunities"></div></section><section class="discovery-section"><div class="discovery-section-head"><h2>My Communities</h2><span>Your joined spaces</span></div><div class="discovery-shelf" id="myCommunities"></div></section><div class="discovery-all"><div class="section-head"><h2>Explore All Communities</h2><label class="field">Sort<select id="communitySort"><option value="newest" ${state.discoverySort==="newest"?"selected":""}>Recently added</option><option value="name" ${state.discoverySort==="name"?"selected":""}>Name A–Z</option></select></label></div><p class="hint" id="discoveryCount"></p><div class="grid" id="discoveryResults"></div></div>`:`<h2>Global Members</h2><section class="discovery-people-search"><div class="section-head"><h2>Find Members</h2><span>Search WIRED profiles</span></div><label class="field">Search profiles<input id="discoverPeopleSearch" type="search" value="${escapeHTML(state.discoverPeopleQuery)}" placeholder="Search by username…"></label><div id="discoverPeopleResults" class="people-grid" aria-live="polite"></div><button class="primary" id="viewAllGlobalMembers" type="button">View All Global Members →</button></section>`}`:`<div class="discovery-hub"><button type="button" class="discovery-hub-panel" data-discovery-mode="communities"><span class="discovery-hub-icon">◈</span><strong>Communities</strong><span>Featured, new, joined and all communities</span></button><button type="button" class="discovery-hub-panel" data-discovery-mode="people"><span class="discovery-hub-icon">♙</span><strong>Global Members</strong><span>Find profiles and browse all WIRED members</span></button></div>`):`<div class="empty">Log in to discover communities and members.</div>`}`;
  }
  if(state.page==="create"){
   v.innerHTML=`<div class="section-head"><h2>Create a Community</h2></div><div class="card form-card"><form id="communityForm"><label class="field">Community name<input id="cName" required maxlength="50" placeholder="e.g. Anime After Dark"></label><label class="field">Description<textarea id="cDesc" required maxlength="500" placeholder="What is your community about?"></textarea></label><label class="field">Community rules<textarea id="cRules" maxlength="3000" placeholder="Set expectations and guidelines for members"></textarea></label><label class="field">Welcome message<textarea id="cWelcome" maxlength="1000" placeholder="A message new members will see"></textarea></label><label class="field">Cover image<input id="cImage" type="file" accept="image/jpeg,image/png,image/webp,image/gif"><img id="coverPreview" class="preview" alt="Cover preview"></label><label class="field">Category<select id="cCategory" required><option value="">Choose a category</option>${["Anime","Art","Books","Gaming","Lifestyle","Music","Technology","Other"].map(x=>`<option>${x}</option>`).join("")}</select></label><div class="field">Visibility<div class="radio-row"><label><input type="radio" name="visibility" value="public" checked> Public</label><label><input type="radio" name="visibility" value="private"> Private</label></div><p class="hint">Private communities appear in Discovery, but members must be approved before they can view posts.</p></div><button class="primary full">Create community</button><p class="hint">Community details and cover images are saved to your WIRED Supabase project.</p></form></div>`;
@@ -3582,7 +3599,7 @@ function render(){
  v.querySelectorAll("[data-delete-thread]").forEach(b=>b.addEventListener("click",()=>deleteThread(b.dataset.deleteThread)));
  v.querySelectorAll("[data-discovery-mode]").forEach(button=>button.addEventListener("click",()=>{state.discoveryMode=button.dataset.discoveryMode;render();}));
  $("discoveryBack")?.addEventListener("click",()=>{state.discoveryMode="";render();});
- $("discoverPeopleSearch")?.addEventListener("input",e=>{state.discoverPeopleQuery=e.target.value;searchGlobalPeople(state.discoverPeopleQuery,"discover");});
+ $("discoverPeopleSearch")?.addEventListener("input",e=>{state.discoverPeopleQuery=e.target.value;searchDiscoverPeople(state.discoverPeopleQuery);});
  $("viewAllGlobalMembers")?.addEventListener("click",()=>{state.page="global-members";try{sessionStorage.setItem("wired:lastPage","global-members");}catch(e){}renderGlobalMemberDirectory();loadGlobalMemberDirectory(true);});
  $("communitySearch")?.addEventListener("input",e=>{state.discoveryQuery=e.target.value;renderDiscoveryResults()});
  $("communityCategory")?.addEventListener("change",e=>{state.discoveryCategory=e.target.value;renderDiscoveryResults()});
