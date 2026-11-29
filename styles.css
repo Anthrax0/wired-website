@@ -2868,7 +2868,7 @@ body .wired-dialog-overlay .wired-dialog-danger {background:#54182a;color:#ffe2e
 
 /* The photo is the same circular aperture on global and community profiles. */
 .profile-portrait {
-  --portrait-size: 82px;
+  --portrait-size: clamp(88px, 24vw, 96px);
   --portrait-rim: #c69aff;
   position: relative;
   isolation: isolate;
@@ -2894,9 +2894,9 @@ body .wired-dialog-overlay .wired-dialog-danger {background:#54182a;color:#ffe2e
   font-weight: 800;
 }
 img.profile-portrait-photo {
-  /* A square at 70% of the diameter fits within the circular aperture. */
-  padding: 15%;
-  object-fit: contain;
+  display: block;
+  object-fit: cover;
+  object-position: center;
 }
 .profile-person > .profile-portrait + div { min-width: 0; }
 .profile-portrait.equipped-neon-frame {
