@@ -5052,13 +5052,22 @@ async function loadCommunityFeed(communityId){
   return posts;
  }
 }
+let communityFeedRefreshSequence=0;
+let communityFeedAppliedSequence=0;
 async function refreshCommunityPosts(){
  const community=state.activeCommunity;
- const posts=await loadCommunityFeed(community.id);
- if(state.page!=='community'||state.activeCommunity!==community)return;
+ const userId=state.user?.id;
+ if(!community||!userId||state.page!=='community')return;
+ const sequence=++communityFeedRefreshSequence;
+ const isCurrent=()=>state.page==='community'&&state.activeCommunity===community&&state.user?.id===userId&&sequence>=communityFeedAppliedSequence;
+ let posts;
+ try{posts=await loadCommunityFeed(community.id);}
+ catch(error){if(isCurrent())throw error;return;}
+ if(!isCurrent())return;
+ communityFeedAppliedSequence=sequence;
  state.posts=posts;
  state.communityFeedError=null;
- if(!$('closeLocalProfile')&&!$('backChats'))renderCommunity();
+ if(!['compose','profile'].includes(state.communityTab)&&!state.managerOpen&&!$('closeLocalProfile')&&!$('backChats'))renderCommunity();
 }
 const pendingCommunityPosts=new Set();
 const communityPostUploads=new WeakMap();
