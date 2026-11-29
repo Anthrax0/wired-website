@@ -1,5 +1,5 @@
-const CACHE = "wired-pwa-v191";
-const FILES = ["./", "./index.html", "./styles.css?v=profile-purchase-layout-1", "./app.js?v=duel-turn-skip-1", "./manifest.webmanifest?v=w-brand-2", "./assets/wired-retro-icon-192.png?v=w-brand-2", "./assets/wired-retro-icon-512.png?v=w-brand-2"];
+const CACHE = "wired-pwa-v192";
+const FILES = ["./", "./index.html", "./styles.css?v=profile-purchase-layout-1", "./app.js?v=global-member-pages-1", "./manifest.webmanifest?v=w-brand-2", "./assets/wired-retro-icon-192.png?v=w-brand-2", "./assets/wired-retro-icon-512.png?v=w-brand-2"];
 
 self.addEventListener("install", event => {
   event.waitUntil(caches.open(CACHE).then(cache => cache.addAll(FILES)).then(() => self.skipWaiting()));

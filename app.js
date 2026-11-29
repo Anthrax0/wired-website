@@ -1273,22 +1273,44 @@ function communityCards(items){
    return '<article class="amino-community-card" style="'+(cover?'--community-cover:url(&quot;'+escapeHTML(cover)+'&quot;)':'')+'"><div class="amino-card-shade"></div><div class="amino-community-icon">'+(icon?'<img loading="lazy" decoding="async" src="'+escapeHTML(icon)+'" alt="">':'<span>W</span>')+'</div><span class="amino-category">'+escapeHTML(c.category||'Community')+'</span><div class="amino-card-content"><h3>'+escapeHTML(c.name)+'</h3><p>'+escapeHTML(c.description||'')+'</p><div class="amino-card-actions"><button class="'+(joined?'amino-enter':'amino-join')+'" data-open-community="'+escapeHTML(c.id)+'">'+action+'</button>'+(status?'<span class="amino-status">'+escapeHTML(status)+'</span>':'')+'</div></div></article>';
   }).join('')+'</div>';
 }
+const globalMemberPageSize=50;
+let globalMemberDirectoryRequest=null;
 async function loadGlobalMemberDirectory(reset=false){
- if(!state.user)return;
- if(reset){state.globalMemberDirectory=[];state.globalMemberOffset=0;state.globalMemberHasMore=true;}
- if(state.globalMemberLoading||state.globalMemberHasMore===false)return;
- state.globalMemberLoading=true;
+ const userId=state.user?.id;
+ if(!userId||globalMemberDirectoryRequest?.userId===userId)return;
+ if(reset||state.globalMemberDirectoryUser!==userId){
+  state.globalMemberDirectoryUser=userId;
+  state.globalMemberDirectory=[];
+  state.globalMemberOffset=0;
+  state.globalMemberHasMore=true;
+  state.globalMemberFollowing=new Set();
+  state.globalMemberFollowers=new Set();
+  state.globalMemberFriends=new Set();
+ }
+ if(state.globalMemberHasMore===false)return;
+ const request={userId};
+ globalMemberDirectoryRequest=request;
  if(state.page==="global-members")renderGlobalMemberDirectory();
  try{
-  const offset=state.globalMemberOffset||0;
-  const {data,error}=await sb.from("profiles").select("id,username,bio,avatar_url,id_verified").order("username",{ascending:true}).range(offset,offset+49);
+  const offset=state.globalMemberOffset;
+  const {data,error}=await sb.from("profiles").select("id,username,bio,avatar_url,id_verified")
+    .order("username",{ascending:true}).order("id",{ascending:true}).range(offset,offset+globalMemberPageSize);
+  if(state.user?.id!==userId||globalMemberDirectoryRequest!==request)return;
   if(error)throw error;
-  state.globalMemberDirectory=[...(state.globalMemberDirectory||[]),...(data||[])];
-  state.globalMemberOffset=offset+(data||[]).length;
-  state.globalMemberHasMore=(data||[]).length===50;
+  const page=(data||[]).slice(0,globalMemberPageSize);
+  const existingIds=new Set(state.globalMemberDirectory.map(member=>member.id));
+  state.globalMemberDirectory.push(...page.filter(member=>!existingIds.has(member.id)));
+  state.globalMemberOffset=offset+page.length;
+  state.globalMemberHasMore=(data||[]).length>globalMemberPageSize;
   await refreshGlobalMemberConnections();
- }catch(e){toast(errorText(e));}
- finally{state.globalMemberLoading=false;if(state.page==="global-members")renderGlobalMemberDirectory();}
+ }catch(e){
+  if(state.user?.id===userId&&globalMemberDirectoryRequest===request)toast(errorText(e));
+ }finally{
+  if(globalMemberDirectoryRequest===request){
+   globalMemberDirectoryRequest=null;
+   if(state.page==="global-members")renderGlobalMemberDirectory();
+  }
+ }
 }
 async function refreshGlobalMemberConnections(){
  if(!state.user)return;
@@ -1298,6 +1320,7 @@ async function refreshGlobalMemberConnections(){
   sb.from("profile_follows").select("follower_id").eq("following_id",id),
   sb.from("friend_requests").select("sender_id,recipient_id").eq("status","accepted").or("sender_id.eq."+id+",recipient_id.eq."+id)
  ]);
+ if(state.user?.id!==id)return;
  if(outgoing.error)throw outgoing.error;
  if(incoming.error)throw incoming.error;
  // Friend-request records are optional; they must not corrupt follow status.
@@ -1345,7 +1368,8 @@ async function toggleDirectoryFollow(userId){
 }
 function renderGlobalMemberDirectory(){
  const v=$("view");if(!v)return;
- const members=state.globalMemberDirectory||[];
+ const directoryIsCurrent=!!state.user&&state.globalMemberDirectoryUser===state.user.id;
+ const members=directoryIsCurrent?state.globalMemberDirectory:[];
  v.innerHTML='<div class="section-head"><div><h2>All Global Members</h2><p>Explore WIRED-wide profiles.</p></div></div><button class="ghost" id="globalMembersBack">← Back to Discover</button><div class="people-grid">'+members.map(p=>{
  const self=p.id===state.user?.id;
  const following=state.globalMemberFollowing?.has(String(p.id));
@@ -1353,7 +1377,7 @@ function renderGlobalMemberDirectory(){
  const friend=state.globalMemberFriends?.has(String(p.id))||(following&&followsMe);
  const canChat=!self&&(followsMe||friend);
  return '<article class="card global-member-card"><button class="discover-person-result global-member-profile" type="button" data-global-member="'+escapeHTML(p.id)+'"><span class="profile-avatar">'+(p.avatar_url?'<img loading="lazy" decoding="async" src="'+escapeHTML(p.avatar_url)+'" alt="">':'W')+'</span><span><b>'+escapeHTML(p.username||"WIRED member")+'</b><small>'+escapeHTML(p.bio||"WIRED member")+'</small></span><span class="discover-person-open">View profile →</span></button><div class="global-member-actions">'+(self?'<span class="hint">Your profile</span>':'<button class="ghost" type="button" data-directory-follow="'+escapeHTML(p.id)+'">'+(following?'Unfollow':'Follow')+'</button><button class="ghost" type="button" data-directory-chat="'+escapeHTML(p.id)+'" '+(canChat?'':'disabled title="Only followers or friends can chat"')+'>Chat</button>')+'</div></article>';
- }).join("")+'</div>'+(state.globalMemberLoading?'<div class="empty">Loading members…</div>':state.globalMemberHasMore?'<button class="ghost" id="globalMembersMore">Load more members</button>':members.length?'':'<div class="empty">No global profiles found.</div>');
+ }).join("")+'</div>'+(state.user&&globalMemberDirectoryRequest?.userId===state.user.id?'<div class="empty">Loading members…</div>':directoryIsCurrent&&state.globalMemberHasMore?'<button class="ghost" id="globalMembersMore">Load more members</button>':members.length?'':'<div class="empty">No global profiles found.</div>');
  $("globalMembersBack")?.addEventListener("click",()=>nav("discover"));
  $("globalMembersMore")?.addEventListener("click",()=>loadGlobalMemberDirectory());
  v.querySelectorAll("[data-global-member]").forEach(b=>b.addEventListener("click",()=>openMemberProfile(b.dataset.globalMember)));
