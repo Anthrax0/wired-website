@@ -2714,9 +2714,11 @@ button.post-author:hover,button.post-author:focus-visible{color:var(--bright);te
 :is(h2,h3,.store-preview-nameplate).thorn-garden-nameplate {
   display: inline-block;
   max-width: 100%;
-  padding: .55em 2.15em !important;
+  padding: .55em 1.8em !important;
   border: 0 !important;
-  background: url("assets/profile/thorn-garden/nameplate.webp") center / 100% 100% no-repeat !important;
+  --nameplate-art: url("assets/profile/thorn-garden/nameplate.webp");
+  --nameplate-slices: 77 150;
+  --nameplate-edges: .85em 1.656em;
   box-shadow: none !important;
   color: #f8e5ff !important;
   text-align: center;
@@ -2743,9 +2745,11 @@ button.post-author:hover,button.post-author:focus-visible{color:var(--bright);te
   display: inline-block;
   min-width: 0;
   max-width: 100%;
-  padding: .65em 1.5em !important;
+  padding: .55em 1.55em !important;
   border: 0 !important;
-  background: url("assets/profile/glitched/nameplate.webp") center / 100% 100% no-repeat !important;
+  --nameplate-art: url("assets/profile/glitched/nameplate.webp");
+  --nameplate-slices: 140 220;
+  --nameplate-edges: .9em 1.414em;
   box-shadow: none !important;
   color: #f9edff !important;
   text-align: center;
@@ -2767,9 +2771,11 @@ button.post-author:hover,button.post-author:focus-visible{color:var(--bright);te
   display: inline-block;
   min-width: 0;
   max-width: 100%;
-  padding: 1.2em 2em !important;
+  padding: .6em 1.55em !important;
   border: 0 !important;
-  background: url("assets/profile/emo-kitty/nameplate.webp") center / 100% 100% no-repeat !important;
+  --nameplate-art: url("assets/profile/emo-kitty/nameplate.webp");
+  --nameplate-slices: 140 220;
+  --nameplate-edges: .9em 1.414em;
   box-shadow: none !important;
   color: #fff2e3 !important;
   line-height: 1.1;
@@ -2959,4 +2965,27 @@ img.profile-portrait-photo {
   --frame-art: url("assets/profile/thorn-garden/frame.webp");
   --frame-inset: -23%;
   --frame-clearance: 23px;
+}
+
+/* Preserve illustrated end caps and repeat the rails as the label grows. */
+:is(h2,h3,.store-preview-nameplate):is(.glitched-nameplate,.emo-kitty-nameplate,.thorn-garden-nameplate) {
+  position: relative;
+  isolation: isolate;
+  background: transparent !important;
+}
+:is(h2,h3,.store-preview-nameplate):is(.glitched-nameplate,.emo-kitty-nameplate,.thorn-garden-nameplate)::after {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  inset: 0;
+  border: 1px solid transparent;
+  border-image-source: var(--nameplate-art);
+  border-image-slice: var(--nameplate-slices);
+  border-image-width: var(--nameplate-edges);
+  border-image-repeat: repeat;
+  pointer-events: none;
+}
+.profile-person :is(h2,h3).equipped-nameplate {
+  max-width: 100%;
+  overflow-wrap: anywhere;
 }
