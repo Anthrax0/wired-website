@@ -3294,6 +3294,13 @@ function yokaiDuelCard(duel, actor) {
     const result = move === 0 ? '' : opposingMove === 0 && damage === 0 ? ' Guard blocked all damage.' : ` ${damage} damage.`;
     return `${escapeHTML(fighter.name)} used ${escapeHTML(yokaiDuelMoveName(fighter, move))}.${crit ? ' <strong>Critical Hit!</strong>' : ''}${result}`;
   };
+  const roundMarkup = round => `<strong>Round ${escapeHTML(round.turn)}</strong><br>
+    ${describe(duel.challenger_fighter,round.a,round.a_crit,round.a_damage,round.b)}<br>
+    ${describe(duel.opponent_fighter,round.b,round.b_crit,round.b_damage,round.a)}`;
+  const rounds = !last || !duel.challenger_fighter || !duel.opponent_fighter ? '' :
+    duel.status === 'finished'
+      ? `<details><summary>Round Log (${duel.history.length})</summary><ol>${duel.history.map(round => `<li>${roundMarkup(round)}</li>`).join('')}</ol></details>`
+      : `<p aria-live="polite">${roundMarkup(last)}</p>`;
   const finishedAt = duel.status === 'finished' && duel.finished_at ? new Date(duel.finished_at) : null;
   const timestamp = finishedAt && Number.isFinite(finishedAt.getTime())
     ? `<p class="hint"><time datetime="${finishedAt.toISOString()}">${escapeHTML(finishedAt.toLocaleString(undefined, {dateStyle:'medium', timeStyle:'short'}))}</time></p>`
@@ -3301,9 +3308,7 @@ function yokaiDuelCard(duel, actor) {
   return `<h3>Duel with ${escapeHTML(opponent)}</h3>${timestamp}<div class="yokai-duel-fighters">
     ${yokaiDuelFighterMarkup(duel.challenger_fighter, duel.challenger_hp, duel.challenger_name)}
     ${yokaiDuelFighterMarkup(duel.opponent_fighter, duel.opponent_hp, duel.opponent_name)}
-    </div>${last ? `<p aria-live="polite">Round ${last.turn}<br>
-    ${describe(duel.challenger_fighter,last.a,last.a_crit,last.a_damage,last.b)}<br>
-    ${describe(duel.opponent_fighter,last.b,last.b_crit,last.b_damage,last.a)}</p>` : ''}
+    </div>${rounds}
     ${controls}`;
 }
 
