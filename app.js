@@ -113,7 +113,7 @@ async function api(path,method="GET",body=null){
 async function loadProfile(){
   if(!state.user){state.profile=null;return;}
   const [profileResult,companionResult]=await Promise.all([
-    sb.from("profiles").select("username,display_name,nickname_color,id_verified,bio,avatar_url,cover_url,equipped_frame_item_id,equipped_nameplate_item_id,equipped_theme_item_id").eq("id",state.user.id).maybeSingle(),
+    sb.from("profiles").select("username,display_name,nickname_color,comment_permission,id_verified,bio,avatar_url,cover_url,equipped_frame_item_id,equipped_nameplate_item_id,equipped_theme_item_id").eq("id",state.user.id).maybeSingle(),
     sb.rpc("my_bonded_companion")
   ]);
   if(profileResult.error)throw profileResult.error;
@@ -277,6 +277,9 @@ function commentAuthorMarkup(name,createdAt){
  return '<div class="profile-comment-top"><strong>'+escapeHTML(name||'WIRED member')+'</strong>'+time+'</div>';
 }
 function profileCommentsMarkup(profileId,comments,kind='profile'){
+ const p=state.viewingProfile;
+ const restricted=kind==="profile"&&state.user&&state.user.id!==profileId&&p?.id===profileId&&(p.comment_permission==="nobody"||(p.comment_permission==="friends"&&!(p.isFollowing&&p.followsMe)));
+ const canComment=!!state.user&&!restricted;
  const rows=comments||[],roots=rows.filter(x=>!x.parent_comment_id);
  const byParent=new Map(),byId=new Map(rows.map(x=>[String(x.id),x]));
  for(const item of rows){const parent=item.parent_comment_id?String(item.parent_comment_id):null;if(!byParent.has(parent))byParent.set(parent,[]);byParent.get(parent).push(item);}
@@ -292,9 +295,9 @@ function profileCommentsMarkup(profileId,comments,kind='profile'){
   const id=escapeHTML(x.id),canDelete=state.user&&(state.user.id===x.author_id||state.user.id===profileId);
   const parent=depth&&x.parent_comment_id?byId.get(String(x.parent_comment_id)):null;
   const replyLabel=depth?'<div class="profile-reply-context">↳ Reply to '+escapeHTML(parent?.author?.username||'comment')+'</div>':'';
-  return '<article class="profile-comment'+(depth?' profile-comment-reply-item':'')+'" style="'+(depth?'margin-left:'+Math.min(depth*12,36)+'px;':'')+'" id="profile-comment-'+id+'"'+commentActionAttributes(kind,x.id,!!state.user&&state.user.id===x.author_id,canDelete)+'>'+replyLabel+commentAuthorMarkup(x.author?.username,x.created_at)+editableTextMarkup(x)+(x.has_image?'<img class="wired-comment-image" data-comment-image="'+escapeHTML(profileCommentImagePath(kind,x.author_id,x.id))+'" alt="Comment attachment" loading="lazy">':'')+(state.user?'<button type="button" class="profile-comment-reply" data-show-reply="'+id+'">Reply</button><form class="profile-reply-form" data-reply-form="'+id+'" hidden><textarea name="body" maxlength="1000" rows="2" aria-label="Write a reply" placeholder="Write a reply…"></textarea>'+profileCommentImagePicker()+'<div class="profile-comment-footer"><button class="primary small" type="submit">Send reply</button></div></form>':'')+'</article>';
+  return '<article class="profile-comment'+(depth?' profile-comment-reply-item':'')+'" style="'+(depth?'margin-left:'+Math.min(depth*12,36)+'px;':'')+'" id="profile-comment-'+id+'"'+commentActionAttributes(kind,x.id,!!state.user&&state.user.id===x.author_id,canDelete)+'>'+replyLabel+commentAuthorMarkup(x.author?.username,x.created_at)+editableTextMarkup(x)+(x.has_image?'<img class="wired-comment-image" data-comment-image="'+escapeHTML(profileCommentImagePath(kind,x.author_id,x.id))+'" alt="Comment attachment" loading="lazy">':'')+(canComment?'<button type="button" class="profile-comment-reply" data-show-reply="'+id+'">Reply</button><form class="profile-reply-form" data-reply-form="'+id+'" hidden><textarea name="body" maxlength="1000" rows="2" aria-label="Write a reply" placeholder="Write a reply…"></textarea>'+profileCommentImagePicker()+'<div class="profile-comment-footer"><button class="primary small" type="submit">Send reply</button></div></form>':'')+'</article>';
  };
- return '<section class="profile-comments comment-section" aria-label="Profile comments">'+commentHeading(rows.length,'h3')+(state.user?'<details class="comment-disclosure"><summary>Comment</summary><form id="profileCommentForm" class="profile-comment-form"><label class="field"><span class="sr-only">Write a comment</span><textarea id="profileCommentBody" maxlength="1000" rows="3" placeholder="Write a comment on this profile…"></textarea></label>'+profileCommentImagePicker()+'<div class="profile-comment-footer"><button class="primary small" type="submit">Post comment</button></div></form></details>':'<p class="hint">Log in to leave a comment.</p>')+'<div class="profile-comment-list">'+(ordered.length?ordered.map(({item,depth})=>renderOne(item,depth)).join(''):'<p class="empty">No comments yet.</p>')+'</div></section>';
+ return '<section class="profile-comments comment-section" aria-label="Profile comments">'+commentHeading(rows.length,'h3')+(canComment?'<details class="comment-disclosure"><summary>Comment</summary><form id="profileCommentForm" class="profile-comment-form"><label class="field"><span class="sr-only">Write a comment</span><textarea id="profileCommentBody" maxlength="1000" rows="3" placeholder="Write a comment on this profile…"></textarea></label>'+profileCommentImagePicker()+'<div class="profile-comment-footer"><button class="primary small" type="submit">Post comment</button></div></form></details>':'<p class="hint">'+(restricted?'This member restricts profile comments.':'Log in to leave a comment.')+'</p>')+'<div class="profile-comment-list">'+(ordered.length?ordered.map(({item,depth})=>renderOne(item,depth)).join(''):'<p class="empty">No comments yet.</p>')+'</div></section>';
 }
 function attachProfileCommentHandlers(profileId){
  void loadProfileCommentImages(document.querySelector(".profile-comments"));
@@ -963,6 +966,11 @@ function renderProfilePage(view){
   }
  }else if(page==="profile-edit"){
   body.innerHTML=`<div class="profile-person">${profilePortraitMarkup(state.profile?.avatar_url,state.profile?.equipped_frame_item_id,"Your profile photo")}</div><div class="profile-upload-row"><label class="profile-upload">Change profile photo<input id="wiredAvatarUpload" type="file" accept="image/jpeg,image/png,image/webp,image/gif"></label><label class="profile-upload">Change cover image<input id="wiredCoverUpload" type="file" accept="image/jpeg,image/png,image/webp,image/gif"></label></div><form id="usernameForm" class="settings-form"><label class="field">Username<input id="settingsUsername" required minlength="3" maxlength="20" value="${escapeHTML(state.profile?.username||"")}"></label><button class="primary">Save username</button></form><form id="bioForm" class="profile-bio-form"><label class="field">Edit Bio<textarea id="profileBio" maxlength="1000" rows="4">${escapeHTML(state.profile?.bio||"")}</textarea></label><button class="primary" type="submit">Save biography</button></form><p id="settingsStatus" role="status"></p>`;
+  const privacy=document.createElement("form");privacy.className="settings-form";
+  privacy.innerHTML='<label class="field">Comment Permission<select name="permission"><option value="everyone">Everyone</option><option value="friends">Friends Only</option><option value="nobody">Nobody</option></select></label><button type="submit" class="primary">Save comment permission</button>';
+  privacy.elements.permission.value=state.profile?.comment_permission||"everyone";
+  privacy.onsubmit=async e=>{e.preventDefault();const userId=state.user?.id;if(!userId)return;const button=privacy.querySelector("button");button.disabled=true;try{const {data,error}=await sb.from("profiles").update({comment_permission:privacy.elements.permission.value}).eq("id",userId).select("comment_permission").single();if(error)throw error;if(state.user?.id===userId){state.profile.comment_permission=data.comment_permission;toast("Comment permission saved.");}}catch(err){toast(errorText(err));}finally{button.disabled=false;}};
+  body.append(privacy);
   mountLinkedCommunities(body,state.user.id,true);
   const identity=document.createElement("form");
   identity.className="settings-form";
@@ -1098,7 +1106,7 @@ async function openMemberProfile(userId){
  try{
   state.profileReturnPage=state.page;
   const [profileResult,companionResult]=await Promise.all([
-   sb.from('profiles').select('id,username,display_name,nickname_color,bio,avatar_url,cover_url,id_verified,is_test_bot,equipped_frame_item_id,equipped_nameplate_item_id,equipped_theme_item_id').eq('id',userId).maybeSingle(),
+   sb.from('profiles').select('id,username,display_name,nickname_color,comment_permission,bio,avatar_url,cover_url,id_verified,is_test_bot,equipped_frame_item_id,equipped_nameplate_item_id,equipped_theme_item_id').eq('id',userId).maybeSingle(),
    sb.rpc('profile_bonded_companion',{p_profile_id:userId})
   ]);
   const {data,error}=profileResult;
