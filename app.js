@@ -3382,15 +3382,14 @@ function showOnlineDuelNotice(duel, actor) {
   dialog.setAttribute('aria-labelledby', 'online-duel-notice-title');
   const fighter = duel.challenger_fighter;
   const targetPet = duel.challenged_pet_id || duel.matching_pet_id;
-  const skills = duelMoveDisplayOrder.filter(move => move >= 2 && move <= fighter.tier + 1)
-    .map(move => escapeHTML(yokaiDuelMoveName(fighter, move))).join(' · ');
+  const ownPet = (state.userPets||[]).find(p=>String(p.id)===String(targetPet));
+  const species = ownPet?.pet_species || (state.petSpecies||[]).find(p=>String(p.id)===String(duel.requested_species));
+  const opponent = duel.opponent_fighter || (species ? {name:ownPet?.nickname||species.name,species:species.name,slug:species.slug,level:ownPet?.level||duel.requested_level,rarity:species.rarity,tier:Number(ownPet?.level||duel.requested_level)>=15?2:1} : null);
+  const preview = (f,member,label) => `<div style="min-width:0;text-align:center;overflow-wrap:anywhere"><small>${label}</small>${f ? `<img src="${escapeHTML(yokaiPortraitUrl(f.species,f.slug,f.tier>1))}" alt="" style="display:block;width:100%;height:clamp(90px,30vw,160px);object-fit:contain"><strong>${escapeHTML(f.name)}</strong><div>${escapeHTML(member||"")}</div><small>Level ${Number(f.level)} · ${escapeHTML(f.rarity||"")}</small>` : '<p>Matching Yokai unavailable</p>'}</div>`;
   dialog.innerHTML = incoming ? `
     <h2 id="online-duel-notice-title">Yokai Duel Invitation</h2>
     <p><strong>${escapeHTML(duel.challenger_name)}</strong> challenged you to a duel.</p>
-    ${yokaiDuelFighterMarkup(fighter, duel.challenger_hp, duel.challenger_name)}
-    <p>Evolution Tier ${Number(fighter.tier)} · Attack ${Number(fighter.attack)} · Skill critical chance ${Number(fighter.crit)}%</p>
-    <p>${skills}</p>
-    ${duel.challenged_pet_id ? `<p>Challenged companion: <strong>${escapeHTML(duel.opponent_fighter?.name || "Yokai")}</strong> · Level ${Number(duel.opponent_fighter?.level)} · ${escapeHTML(duel.opponent_fighter?.rarity || "")}</p>` : `<p>Accept with your matching Lv. ${Number(duel.requested_level)} Yokai.</p>`}
+    <div style="display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:12px;align-items:start;margin:12px 0">${preview(fighter,duel.challenger_name,"Challenger")}${preview(opponent,duel.opponent_name,"Challenged Yokai")}</div>
     <form><button type="submit" class="primary" ${targetPet ? '' : 'disabled'}>Accept</button>
     <button type="button" class="ghost" data-online-decline>Decline</button></form>
     <p role="status">${targetPet ? '' : 'You no longer have a matching companion.'}</p>`
