@@ -1712,6 +1712,19 @@ async function wiredRunTransaction(action,run){
  wiredPendingTransactions.add(key);
  try{return await run();}catch(error){toast(errorText(error));}finally{wiredPendingTransactions.delete(key);}
 }
+// Keep uncertain purchase requests across reloads; never retry with a fresh ID.
+async function wiredPurchaseOnce(operation,payload){
+ const userId=state.user?.id;
+ if(!userId)throw new Error('Please log in first.');
+ const key='wired:purchase:v1:'+userId+':'+operation+':'+JSON.stringify(payload);
+ let requestId=localStorage.getItem(key);
+ if(!requestId){requestId=crypto.randomUUID();localStorage.setItem(key,requestId);}
+ const {data,error}=await sb.rpc('wired_purchase_once',{p_request_id:requestId,p_operation:operation,p_payload:payload});
+ if(error)throw error;
+ if(!data||(operation==='gift'&&!data.gift_id)||(operation==='adoption'&&!data.pet_id))throw new Error('Transaction not confirmed. Retry the same request.');
+ localStorage.removeItem(key);
+ return data;
+}
 async function purchaseGlobalStoreItem(id){
  return wiredRunTransaction('purchaseGlobalStoreItem',()=>wiredTransaction_purchaseGlobalStoreItem(id));
 }
@@ -1721,8 +1734,7 @@ async function wiredTransaction_purchaseGlobalStoreItem(id){
   const item=(state.globalStoreItems||[]).find(x=>String(x.id)===String(id));
   if(!item)throw new Error('Store item not found. Refresh the store and try again.');
   if(item.category==='Yokai Backgrounds'){
-   const {error}=await sb.rpc('purchase_my_yokai_background',{p_item_id:id});
-   if(error)throw error;
+   await wiredPurchaseOnce('background',{item_id:id});
   }else{
    const itemKey=item.item_key||item.sku;
    if(!itemKey)throw new Error('This store item has no purchase key.');
@@ -2047,8 +2059,7 @@ async function wiredTransaction_purchaseFriendGift(event){
  try{
   let giftId;
   try{
-   const {data,error}=await sb.rpc('purchase_global_friend_gift',{p_gift_key:giftKey});
-   if(error)throw error;
+   const data=await wiredPurchaseOnce('gift',{gift_key:giftKey});
    giftId=data?.gift_id;
    if(!giftId)throw new Error('Purchase could not be confirmed. Please check your points history.');
   }catch(error){
@@ -2325,9 +2336,8 @@ async function wiredTransaction_adoptPet(slug){
  if(button){button.disabled=true;button.textContent="Adopting…";}
  let petId;
  try{
-  const {data,error}=await sb.rpc("adopt_pet",{p_species_slug:slug,p_nickname:species.name});
-  if(error)throw error;
-  petId=data;
+  const data=await wiredPurchaseOnce('adoption',{species_slug:slug,nickname:species.name});
+  petId=data.pet_id;
  }catch(e){
   if(state.user?.id===userId)toast(errorText(e)+" Check My Yokai and your points history before retrying.");
   if(button){button.disabled=false;button.textContent=species.adoption_cost?"Adopt · "+species.adoption_cost+" pts":"Adopt for free";}
