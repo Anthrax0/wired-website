@@ -2639,8 +2639,9 @@ function yokaiRechargeLabel(readyAt){
  if(!remaining)return null;
  return String(Math.floor(remaining/3600)).padStart(2,"0")+":"+String(Math.floor(remaining%3600/60)).padStart(2,"0")+":"+String(remaining%60).padStart(2,"0");
 }
-const yokaiSpeciesSkillNames = {"aka manto": ["Scarlet Deception", "Curse of the Red Cloak", "Final Choice"], "aka-manto": ["Scarlet Deception", "Curse of the Red Cloak", "Final Choice"]};
+const yokaiSpeciesSkillNames = {"jinmenken": ["Toxic Flatulence", "Unholy Howl", "Pestilent Miasma"], "aka manto": ["Scarlet Deception", "Curse of the Red Cloak", "Final Choice"], "aka-manto": ["Scarlet Deception", "Curse of the Red Cloak", "Final Choice"]};
 const yokaiEvolutionSkillDescriptions = {
+  "jinmenken": ["Releases a foul green cloud that overwhelms its opponent.", "Unleashes a chilling human-like howl.", "Engulfs its opponent in a devastating cloud of pestilent vapor."],
   "aka manto": ["Conjures deceptive crimson and blue illusions to strike from an unexpected direction.", "Unfurls its cursed mantle in a powerful wave of crimson energy.", "Unleashes the full power of its final awakening in a devastating crimson strike."],
   "betobeto-san": ["A second pair of footsteps joins its own, tracking whoever dares look back.", "The whole road goes quiet except for a single step that lands just behind you.", "It folds the road into an endless procession of footsteps, then walks out alone."],
   "kappa": ["It stirs the pond into a tight whirlpool and reels the current in with its webbed hands.", "The river bends to its will, sweeping past the banks it guards.", "It opens a path into the riverbed and sends the drowned current surging back through it."],
@@ -3106,6 +3107,7 @@ const duelRewardsSeen = new Set();
 const duelMoves = ['Guard', 'Attack', 'Skill 1', 'Skill 2', 'Skill 3', 'Skill 4'];
 const duelMoveDisplayOrder = [1, 2, 3, 4, 5, 0];
 const yokaiBasicAttacks = {
+  "jinmenken": ["Savage Snap", "low", "bite", "#a8c65a"],
   "aka manto": ["Crimson Swipe", "feint", "swipe", "#ef354e"],
   "aka-manto": ["Crimson Swipe", "feint", "swipe", "#ef354e"],
   "betobeto-san": ["Heel Tap", "stalk", "step", "#b8a2ed"],
