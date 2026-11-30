@@ -910,6 +910,30 @@ function profilePageRow(label,detail=""){
 function profilePageAvatar(url){
  return `<span class="profile-social-avatar">${url?`<img loading="lazy" decoding="async" src="${escapeHTML(url)}" alt="">`:"W"}</span>`;
 }
+async function renderLinkedCommunities(host,profileId,editing=false){
+ try{
+  const {data:links,error}=await sb.from("profile_linked_communities").select("community_id").eq("profile_id",profileId);if(error)throw error;
+  const selected=new Set((links||[]).map(x=>x.community_id));
+  let query=sb.from("communities").select("id,name,cover_url").eq("owner_id",profileId).eq("visibility","public").eq("discoverable",true).order("name");
+  if(!editing){if(!selected.size){if(host.isConnected)host.remove();return;}query=query.in("id",[...selected]);}
+  const {data:items,error:err}=await query;if(err)throw err;if(!host.isConnected)return;
+  host.replaceChildren();
+  if(!items?.length){if(!editing){host.remove();return;}host.textContent="No eligible public communities to link.";return;}
+  const title=document.createElement("h3");title.textContent="Linked Communities";host.append(title);
+  for(const c of items){
+   const row=document.createElement("div");row.className="wired-profile-row";
+   const name=document.createElement("button");name.type="button";name.className="ghost";name.innerHTML=profilePageAvatar(c.cover_url)+profilePageRow(c.name);name.onclick=()=>openCommunity(c.id,"overview");row.append(name);
+   if(editing){
+    const toggle=document.createElement("button");toggle.type="button";toggle.className="ghost";toggle.textContent=selected.has(c.id)?"Unlink":"Link";
+    toggle.onclick=async()=>{if(state.user?.id!==profileId)return;toggle.disabled=true;try{const result=selected.has(c.id)?await sb.from("profile_linked_communities").delete().eq("profile_id",profileId).eq("community_id",c.id):await sb.from("profile_linked_communities").insert({profile_id:profileId,community_id:c.id});if(result.error)throw result.error;await renderLinkedCommunities(host,profileId,true);}catch(e){toast(errorText(e));toggle.disabled=false;}};row.append(toggle);
+   }host.append(row);
+  }
+ }catch(e){if(host.isConnected)host.textContent="Unable to load linked communities.";}
+}
+function mountLinkedCommunities(root,profileId,editing=false){
+ const host=document.createElement("section");host.className="card wired-profile-rows";host.textContent="Loading linked communities…";
+ root.append(host);void renderLinkedCommunities(host,profileId,editing);
+}
 function renderProfilePage(view){
  if(!state.user){nav("home");return;}
  const page=state.page;
@@ -939,6 +963,7 @@ function renderProfilePage(view){
   }
  }else if(page==="profile-edit"){
   body.innerHTML=`<div class="profile-person">${profilePortraitMarkup(state.profile?.avatar_url,state.profile?.equipped_frame_item_id,"Your profile photo")}</div><div class="profile-upload-row"><label class="profile-upload">Change profile photo<input id="wiredAvatarUpload" type="file" accept="image/jpeg,image/png,image/webp,image/gif"></label><label class="profile-upload">Change cover image<input id="wiredCoverUpload" type="file" accept="image/jpeg,image/png,image/webp,image/gif"></label></div><form id="usernameForm" class="settings-form"><label class="field">Username<input id="settingsUsername" required minlength="3" maxlength="20" value="${escapeHTML(state.profile?.username||"")}"></label><button class="primary">Save username</button></form><form id="bioForm" class="profile-bio-form"><label class="field">Edit Bio<textarea id="profileBio" maxlength="1000" rows="4">${escapeHTML(state.profile?.bio||"")}</textarea></label><button class="primary" type="submit">Save biography</button></form><p id="settingsStatus" role="status"></p>`;
+  mountLinkedCommunities(body,state.user.id,true);
   const identity=document.createElement("form");
   identity.className="settings-form";
   identity.innerHTML=`<label class="field">Display Name<input name="display" maxlength="20" value="${escapeHTML(state.profile?.display_name||state.profile?.username||"")}"></label><label class="field">Nickname Color<input name="color" type="color" value="${/^#[0-9a-f]{6}$/i.test(state.profile?.nickname_color||"")?state.profile.nickname_color:"#ffffff"}"></label><label><input name="defaultColor" type="checkbox" ${state.profile?.nickname_color?"":"checked"}> Use default nickname color</label><button class="primary" type="submit">Save appearance</button>`;
@@ -1299,6 +1324,7 @@ function renderMemberProfile(){
  const avatar=profilePortraitMarkup(p.avatar_url,p.equipped_frame_item_id,'Profile photo');
  const fr=p.friendRequest;const isMutualFriend=!!(p.isFollowing&&p.followsMe);const friendLabel=isMutualFriend?'Friends':'Follow each other to become friends';
  v.innerHTML='<div class="wired-global-profile-toolbar"><button type="button" class="link" id="backMemberProfile">← Back</button></div>'+coverMarkup+'<section class="card profile-custom-card '+(p.equipped_theme_item_id?'equipped-profile-theme ':'')+theme+' '+(blackRose?'black-rose-theme':'')+'"><div class="wired-global-profile-card-actions">'+profileActionsMarkup(false,false)+'</div><div class="profile-person">'+avatar+'<div><h2 class="'+(p.equipped_nameplate_item_id?'equipped-nameplate':'')+' '+equippedCosmeticClass(p.equipped_nameplate_item_id,'nameplate')+' '+(p.equipped_nameplate_item_id==='8028d5a4-d964-45e8-8241-fb00c652a42a'?'orange-fruit-nameplate':'')+' '+(p.equipped_theme_item_id?'equipped-violet-theme':'')+'">'+'<span style="color:'+(/^#[0-9a-f]{6}$/i.test(p.nickname_color||'')?p.nickname_color:'inherit')+'">'+escapeHTML(p.display_name||p.username||'WIRED member')+'</span>'+(p.is_test_bot?' <span class="pill" style="color:#dfa5ff">☣︎ Test Bot</span>':'')+(p.id_verified?' <span class="pill">✓ Verified</span>':'')+'</h2>'+relationshipSubtitleMarkup(p.displayRelationship,false)+'</div></div>'+relationshipMarkup(p)+profileYokaiMarkup(p.companion)+'<section class="profile-about"><h3>About Me</h3><p>'+escapeHTML(p.bio||'This member hasn’t added a biography yet.')+'</p></section><div class="profile-social-actions"><button class="primary" id="profileFollowBtn">'+(p.isFollowing?'Following':'＋ Follow')+'</button><span class="profile-friend-status">'+friendLabel+'</span>' +'<button type="button" class="ghost" id="profileSendGiftBtn">🎁 Send Gift</button></div>'+profileCommentsMarkup(p.id,p.comments)+'</section>';
+ mountLinkedCommunities(v,p.id);
  attachProfileCommentHandlers(p.id);
  const quick=document.createElement('div');quick.className='profile-social-actions';quick.style.cssText='display:flex;flex-wrap:wrap;gap:8px;margin:12px 0';
  quick.innerHTML=['Followers','Following','Friends'].map((label,i)=>'<button type="button" class="ghost small" data-member-social="'+['followers','following','friends'][i]+'">'+label+'</button>').join('');
@@ -4122,6 +4148,7 @@ function render(){
   v.querySelectorAll("[data-social-person]").forEach(b=>b.addEventListener("click",()=>openMemberProfile(b.dataset.socialPerson)));
   $("wiredAvatarUpload")?.addEventListener("change",e=>uploadProfileImage(e,"avatar"));
   $("wiredCoverUpload")?.addEventListener("change",e=>uploadProfileImage(e,"cover"));
+  mountLinkedCommunities(v,state.user.id);
   attachProfileCommentHandlers(state.user.id);
  }
  v.querySelectorAll("[data-go]").forEach(b=>b.addEventListener("click",()=>nav(b.dataset.go)));
