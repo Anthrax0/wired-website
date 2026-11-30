@@ -939,6 +939,33 @@ function renderProfilePage(view){
   }
  }else if(page==="profile-edit"){
   body.innerHTML=`<div class="profile-person">${profilePortraitMarkup(state.profile?.avatar_url,state.profile?.equipped_frame_item_id,"Your profile photo")}</div><div class="profile-upload-row"><label class="profile-upload">Change profile photo<input id="wiredAvatarUpload" type="file" accept="image/jpeg,image/png,image/webp,image/gif"></label><label class="profile-upload">Change cover image<input id="wiredCoverUpload" type="file" accept="image/jpeg,image/png,image/webp,image/gif"></label></div><form id="usernameForm" class="settings-form"><label class="field">Username<input id="settingsUsername" required minlength="3" maxlength="20" value="${escapeHTML(state.profile?.username||"")}"></label><button class="primary">Save username</button></form><form id="bioForm" class="profile-bio-form"><label class="field">Edit Bio<textarea id="profileBio" maxlength="1000" rows="4">${escapeHTML(state.profile?.bio||"")}</textarea></label><button class="primary" type="submit">Save biography</button></form><p id="settingsStatus" role="status"></p>`;
+  const cosmetics=document.createElement("section");
+  cosmetics.className="wired-profile-rows";
+  cosmetics.innerHTML='<h3>Profile Cosmetics</h3><div id="profileOwnedCosmetics">Loading owned cosmetics…</div><button type="button" class="ghost" id="profileCosmeticStore">Browse cosmetics</button>';
+  body.prepend(cosmetics);
+  cosmetics.querySelector("#profileCosmeticStore").onclick=()=>nav("store",{storeSection:"profile"});
+  const host=cosmetics.querySelector("#profileOwnedCosmetics");
+  const userId=state.user.id;
+  void loadGlobalStore().then(()=>{
+   if(!host.isConnected||state.user?.id!==userId||state.page!=="profile-edit")return;
+   host.replaceChildren();
+   const owned=new Set((state.globalStorePurchases||[]).map(p=>String(p.item_id)));
+   for(const [slot,label] of [["frame","Profile Frame"],["theme","Profile Background"],["nameplate","Name Badge"]]){
+    const section=document.createElement("details");
+    const summary=document.createElement("summary");summary.textContent=label;section.append(summary);
+    const items=(state.globalStoreItems||[]).filter(item=>owned.has(String(item.id))&&new RegExp(slot,"i").test(String(item.sku||"")+" "+String(item.name||"")));
+    if(!items.length){const p=document.createElement("p");p.textContent="No owned cosmetics in this category.";section.append(p);}
+    for(const item of items){
+     const row=document.createElement("div");row.className="wired-profile-row";
+     const name=document.createElement("span");name.textContent=item.name;
+     const button=document.createElement("button");button.type="button";button.className="ghost";
+     button.textContent=String(state.profile?.["equipped_"+slot+"_item_id"])===String(item.id)?"Unequip":"Equip";
+     button.onclick=()=>toggleGlobalStoreCosmetic(item.id,button);
+     row.append(name,button);section.append(row);
+    }
+    host.append(section);
+   }
+  }).catch(e=>{if(host.isConnected)host.textContent="Unable to load cosmetics. Reopen Edit Profile to retry.";});
   body.querySelector("#usernameForm").onsubmit=saveUsername;
   body.querySelector("#bioForm").onsubmit=saveBiography;
   body.querySelector("#wiredAvatarUpload").onchange=e=>uploadProfileImage(e,"avatar");
