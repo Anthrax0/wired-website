@@ -1,7 +1,7 @@
 {
-  "name": "WIRED — Stay connected.",
+  "name": "Wired. Get connected",
   "short_name": "WIRED",
-  "description": "Discover communities and stay connected.",
+  "description": "Discover communities and get connected.",
   "start_url": "./",
   "display": "standalone",
   "background_color": "#090711",
