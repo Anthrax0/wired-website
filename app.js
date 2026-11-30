@@ -983,6 +983,8 @@ function renderProfilePage(view){
   identity.className="settings-form";
   identity.innerHTML=`<label class="field">Display Name<input name="display" maxlength="20" value="${escapeHTML(state.profile?.display_name||state.profile?.username||"")}"></label><label class="field">Nickname Color<input name="color" type="color" value="${/^#[0-9a-f]{6}$/i.test(state.profile?.nickname_color||"")?state.profile.nickname_color:"#ffffff"}"></label><label><input name="defaultColor" type="checkbox" ${state.profile?.nickname_color?"":"checked"}> Use default nickname color</label><button class="primary" type="submit">Save appearance</button>`;
   body.prepend(identity);
+  identity.elements.color.addEventListener("input",()=>{identity.elements.defaultColor.checked=false;});
+  identity.elements.color.addEventListener("change",()=>{identity.elements.defaultColor.checked=false;});
   identity.onsubmit=async e=>{
    e.preventDefault();const userId=state.user?.id;if(!userId)return;
    const values=new FormData(identity);
