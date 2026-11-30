@@ -5294,7 +5294,7 @@ function renderCommunity(){
  v.innerHTML=toolbar+communityHeader+feedActions+(feedVisible?communityFeedNavigation(activeTab):'')+'<div class="community-main">'+html+memberDirectory+'</div>';
  v.dataset.feedScrollKey=communityFeedScrollKey();
  restoreCommunityFeedScroll();
- if($('communityEventsPanel'))void bindCommunityEvents(c.id);
+ if($('communityEventsPanel')){const panel=$('communityEventsPanel');const key='wired.events.collapsed.'+c.id;try{panel.open=localStorage.getItem(key)!=='1';}catch{}panel.addEventListener('toggle',()=>{try{localStorage.setItem(key,panel.open?'0':'1');}catch{}});void bindCommunityEvents(c.id);}
  $('communityMemberDirectory')?.addEventListener('click',event=>void handleCommunityDirectoryClick(event,c));
  updateNotificationBell();
  if(activeTab==='online')updateCommunityActivityDisplay(c);
