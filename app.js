@@ -4289,6 +4289,7 @@ function updateCommunitySidebar(){
  updateNotificationBell();
 }
 async function openCommunitySection(section){
+ rememberCommunityFeedScroll();
  const cid=state.activeCommunity?.id;
  if(!cid)return;
  if(!state.activeCommunityRole&&section!=='overview')return;
@@ -4315,7 +4316,7 @@ async function openCommunitySection(section){
   return;
  }
  renderCommunity();
- window.scrollTo({top:0});
+ if(communityFeedScrollPositions.has(communityFeedScrollKey()))restoreCommunityFeedScroll();else window.scrollTo({top:0});
  if(['online','overview','members'].includes(section))void refreshCommunityActivity(false);
  if(section==='chats'){
   await loadThreads();
@@ -4986,6 +4987,24 @@ window.setInterval(()=>void refreshCommunityActivity(),30000);
 document.addEventListener('visibilitychange',()=>{if(!document.hidden)void refreshCommunityActivity();});
 
 let wiredFeedPage={scope:'',page:0};
+const communityFeedScrollPositions=new Map();
+function communityFeedScrollKey(){
+ if(state.page!=='community'||!state.user?.id||!state.activeCommunityRole||state.managerOpen||!['latest','featured','wiki','activities','saved'].includes(state.communityTab))return '';
+ return JSON.stringify([state.user.id,state.activeCommunity?.id,state.communityTab,wiredFeedPage.page]);
+}
+function rememberCommunityFeedScroll(){
+ const key=communityFeedScrollKey(),view=$('view');
+ if(!key||view?.dataset.feedScrollKey!==key||state.communityFeedLoading||!view.querySelector('[data-community-post],.wiki-library'))return;
+ communityFeedScrollPositions.delete(key);communityFeedScrollPositions.set(key,window.scrollY);
+ if(communityFeedScrollPositions.size>100)communityFeedScrollPositions.delete(communityFeedScrollPositions.keys().next().value);
+}
+function restoreCommunityFeedScroll(){
+ const key=communityFeedScrollKey(),view=$('view');
+ if(!key||view?.dataset.feedScrollKey!==key||state.communityFeedLoading||!view.querySelector('[data-community-post],.wiki-library'))return;
+ const top=communityFeedScrollPositions.get(key);
+ if(Number.isFinite(top))window.scrollTo({top,behavior:'instant'});
+}
+window.addEventListener('scroll',rememberCommunityFeedScroll,{passive:true});
 function communityFeedPageScope(userId,communityId,section){
  return JSON.stringify([userId,communityId,section]);
 }
@@ -5191,6 +5210,7 @@ function bindCommunityPostPicker(community){
 }
 
 function renderCommunity(){
+ rememberCommunityFeedScroll();
  updateCommunitySidebar();
  const globalHero=document.querySelector('#app > .hero');if(globalHero)globalHero.hidden=true;
  const c=state.activeCommunity,v=$('view'),joined=!!state.activeCommunityRole,manager=['owner','mod'].includes(state.activeCommunityRole);
@@ -5267,6 +5287,8 @@ function renderCommunity(){
  if(joined&&!state.managerOpen&&activeTab==='chats')html+='<section id="communityChatList"></section>';
  if(joined&&!state.managerOpen&&activeTab==='notifications')html+='<section id="communityNotificationList"></section>';
  v.innerHTML=toolbar+communityHeader+feedActions+(feedVisible?communityFeedNavigation(activeTab):'')+'<div class="community-main">'+html+memberDirectory+'</div>';
+ v.dataset.feedScrollKey=communityFeedScrollKey();
+ restoreCommunityFeedScroll();
  $('communityMemberDirectory')?.addEventListener('click',event=>void handleCommunityDirectoryClick(event,c));
  updateNotificationBell();
  if(activeTab==='online')updateCommunityActivityDisplay(c);
