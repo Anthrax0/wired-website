@@ -1976,8 +1976,11 @@ button.post-author:hover,button.post-author:focus-visible{color:var(--bright);te
 
 /* Yokai Pound and the Yokai Hollow shortcuts */
 .yokai-sanctuary-choices {
-  grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-auto-flow: row;
+  min-width: 0;
 }
+.yokai-sanctuary-choice { min-width: 0; }
 .yokai-pound {
   display: grid;
   gap: 14px;
@@ -2014,15 +2017,9 @@ button.post-author:hover,button.post-author:focus-visible{color:var(--bright);te
 }
 @media (max-width: 620px) {
   .yokai-sanctuary-choices {
-    grid-template-columns: none;
-    grid-auto-flow: column;
-    grid-auto-columns: 44%;
-    overflow-x: auto;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    grid-auto-flow: row;
     padding-bottom: 8px;
-    scroll-snap-type: x proximity;
-  }
-  .yokai-sanctuary-choice {
-    scroll-snap-align: start;
   }
 }
 
