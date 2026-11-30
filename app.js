@@ -917,7 +917,14 @@ async function renderLinkedCommunities(host,profileId,editing=false){
  try{
   const {data:links,error}=await sb.from("profile_linked_communities").select("community_id").eq("profile_id",profileId);if(error)throw error;
   const selected=new Set((links||[]).map(x=>x.community_id));
-  let query=sb.from("communities").select("id,name,cover_url").eq("owner_id",profileId).eq("visibility","public").eq("discoverable",true).order("name");
+  let query=sb.from("communities").select("id,name,cover_url").eq("visibility","public").eq("discoverable",true).order("name");
+  if(editing){
+   const [memberships,owned]=await Promise.all([sb.from("community_members").select("community_id,banned,banned_until").eq("user_id",profileId),sb.from("communities").select("id").eq("owner_id",profileId).eq("visibility","public").eq("discoverable",true)]);
+   if(memberships.error)throw memberships.error;if(owned.error)throw owned.error;
+   const eligible=[...new Set([...(memberships.data||[]).filter(m=>!m.banned&&(!m.banned_until||new Date(m.banned_until)<=new Date())).map(m=>m.community_id),...(owned.data||[]).map(c=>c.id)])];
+   if(!eligible.length){if(host.isConnected)host.textContent="Join a public community to link it here.";return;}
+   query=query.in("id",eligible);
+  }
   if(!editing){if(!selected.size){if(host.isConnected)host.remove();return;}query=query.in("id",[...selected]);}
   const {data:items,error:err}=await query;if(err)throw err;if(!host.isConnected)return;
   host.replaceChildren();
