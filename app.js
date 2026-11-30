@@ -3323,14 +3323,18 @@ function yokaiDuelFighterMarkup(fighter, hp, member) {
 }
 
 function hasYokaiDuelReward(duel, actor) {
-  return duel.reward_points > 0 && (!duel.winner || duel.winner === actor);
+  return duel.status === 'finished' && (Number(duel.reward_points) > 0 || Number(duel.reward_xp) > 0);
 }
 
 const duelVictoryCandidates = new Set();
+function isYokaiDuelDefeat(duel, actor) {
+  return duel.status === 'finished' && (duel.winner ? duel.winner !== actor : duel.is_bot && (duel.reason === 'Forfeit' || duel.reason === 'Turn timed out' || (duel.reason === 'Knockout' && duel.challenger_hp === 0 && duel.opponent_hp > 0)));
+}
 
 function showYokaiDuelVictory(duel, actor) {
   const fighter = duel.challenger === actor ? duel.challenger_fighter : duel.opponent_fighter;
   const opponent = duel.challenger === actor ? duel.opponent_fighter : duel.challenger_fighter;
+  const defeated = isYokaiDuelDefeat(duel, actor);
   const rewards = [];
   if (duel.reward_xp > 0) rewards.push(`+${Number(duel.reward_xp)} XP`);
   if (duel.reward_points > 0) rewards.push(`+${Number(duel.reward_points)} points`);
@@ -3338,9 +3342,9 @@ function showYokaiDuelVictory(duel, actor) {
   dialog.className = 'wired-dialog wired-gift-dialog';
   dialog.setAttribute('aria-labelledby', 'yokai-duel-victory-title');
   dialog.innerHTML = `<p class="eyebrow">YOKAI DUEL</p>
-    <h2 id="yokai-duel-victory-title">Congratulations! You won!</h2>
-    <p>${escapeHTML(fighter?.name || 'Your Yokai')} won the duel against ${escapeHTML(opponent?.name || 'your opponent')}.</p>
-    ${rewards.length ? `<p class="wired-gift-points">${rewards.join(' · ')}</p>` : ''}
+    <h2 id="yokai-duel-victory-title">${defeated ? 'Defeat — You lost!' : 'Congratulations! You won!'}</h2>
+    <p>${escapeHTML(fighter?.name || 'Your Yokai')} ${defeated ? 'lost the duel against' : 'won the duel against'} ${escapeHTML(opponent?.name || 'your opponent')}.</p>
+    ${rewards.length ? `<p class="wired-gift-points">${rewards.join(' · ')}</p>` : defeated ? '<p>+0 XP · +0 points</p>' : ''}
     <form method="dialog"><button class="primary" autofocus>Continue</button></form>`;
   dialog.addEventListener('close', () => dialog.remove(), {once:true});
   document.body.append(dialog);
@@ -3447,7 +3451,7 @@ function yokaiDuelCard(duel, actor) {
     const botWon = duel.is_bot && (duel.reason === 'Forfeit' || duel.reason === 'Turn timed out' || (!duel.challenger_hp && duel.opponent_hp > 0));
     const outcome = duel.winner ? duel.winner === actor ? 'You won' : 'You lost' : botWon ? 'You lost' : duel.opponent_fighter ? 'Draw' : 'Invitation closed';
     controls = `<p><strong>${outcome}</strong> · ${escapeHTML(duel.reason || 'Duel ended')}</p>`;
-    if (hasYokaiDuelReward(duel, actor)) {
+    if (hasYokaiDuelReward(duel, actor) || isYokaiDuelDefeat(duel, actor)) {
       controls += `<p>+${Number(duel.reward_xp)} XP · +${Number(duel.reward_points)} points</p>`;
     }
   }
@@ -3556,7 +3560,7 @@ async function refreshYokaiDuels() {
       const rewardKey = actor + ':' + duel.id;
       if (duel.status === 'active') duelVictoryCandidates.add(rewardKey);
       if (duel.status === 'finished' && duelVictoryCandidates.has(rewardKey)) {
-        if (duel.winner !== actor) {
+        if (duel.winner !== actor && !isYokaiDuelDefeat(duel, actor)) {
           duelVictoryCandidates.delete(rewardKey);
         } else if (!document.querySelector('dialog[open]')) {
           duelVictoryCandidates.delete(rewardKey);
