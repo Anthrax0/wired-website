@@ -4450,6 +4450,7 @@ async function openCommunity(id,section='latest'){
   saveWiredRoute();
   state.communityPostCollections={featured:new Map(),saved:new Map(),loading:true,error:null};
   state.communityFeedError=null;
+  state.communityFeedLoading=true;
   state.posts=[];
   state.moderationMembers=[];
   state.moderationWarnings=[];
@@ -4463,6 +4464,7 @@ async function openCommunity(id,section='latest'){
   if(!isCurrent())return;
   state.activeCommunityAppOwner=role.app_owner===true;c.is_banned=!!role.is_banned;state.activeCommunityRole=role.role||((c.owner_id&&state.user?.id===c.owner_id)?'owner':null);state.communityCheckinState={checked_in_today:false,points:0,streak:0};state.communityLeaderboard=[];state.leaderboardOpen=false;
   if(state.communityTab==='overview'){renderCommunity();window.scrollTo({top:0});}
+  else if(state.activeCommunityRole&&['latest','featured','wiki','activities','saved'].includes(state.communityTab))renderCommunity();
   void refreshCommunityActivity(false);
   await loadCommunityRankTitles(id);if(!isCurrent())return;
   if(state.activeCommunityRole){
@@ -4483,6 +4485,7 @@ async function openCommunity(id,section='latest'){
     state.communityFeedError=error;
    }
   }
+  state.communityFeedLoading=false;
   renderCommunity();
   if(!state.activeCommunityRole)return;
   void loadCommunityPostCollections(id).catch(error=>({...collections,error})).then(result=>{
@@ -5241,8 +5244,8 @@ function renderCommunity(){
   const collectionFeed=['saved','featured'].includes(activeTab);
   if(state.communityFeedError||collectionFeed&&collections.error){
    html+='<div class="empty"><p>Could not load this feed.</p><button type="button" class="ghost" id="retryCommunityFeed">Retry</button></div>';
-  }else if(collectionFeed&&collections.loading){
-   html+='<p class="empty" role="status">Loading posts…</p>';
+  }else if(state.communityFeedLoading||collectionFeed&&collections.loading){
+   html+='<div role="status" aria-label="Loading posts"><p class="hint">Loading posts…</p>'+Array.from({length:3},()=>'<article class="card post" aria-hidden="true"><div style="height:12px;width:35%;background:currentColor;opacity:.12;border-radius:4px;margin-bottom:16px"></div><div style="height:18px;width:70%;background:currentColor;opacity:.12;border-radius:4px;margin-bottom:12px"></div><div style="height:12px;width:90%;background:currentColor;opacity:.08;border-radius:4px"></div></article>').join('')+'</div>';
   }else{
    wiredFeedPage.page=Math.min(last,wiredFeedPage.page);
    const page=wiredFeedPage.page,visible=posts.slice(page*size,(page+1)*size);
