@@ -3340,6 +3340,7 @@ function showYokaiDuelVictory(duel, actor) {
 }
 
 function matchingOnlineDuelPets(duel, pets) {
+  if (duel.challenged_pet_id) return pets.filter(pet => pet.id === duel.challenged_pet_id);
   return duel.requested_species ? pets.filter(pet =>
     (pet.species_id || pet.pet_species?.id) === duel.requested_species && Number(pet.level) === duel.requested_level
   ) : pets;
@@ -3349,7 +3350,7 @@ const onlineDuelNotices = new Set();
 let activeDuelToFocus = null;
 
 function showOnlineDuelNotice(duel, actor) {
-  if (!duel.requested_species) return;
+  if (!duel.requested_species && !duel.challenged_pet_id) return;
   const incoming = duel.status === 'pending' && duel.opponent === actor;
   const accepted = duel.status === 'active';
   const declined = duel.challenger === actor && duel.reason === 'Invitation declined'
@@ -3372,6 +3373,7 @@ function showOnlineDuelNotice(duel, actor) {
   dialog.className = 'wired-dialog';
   dialog.setAttribute('aria-labelledby', 'online-duel-notice-title');
   const fighter = duel.challenger_fighter;
+  const targetPet = duel.challenged_pet_id || duel.matching_pet_id;
   const skills = duelMoveDisplayOrder.filter(move => move >= 2 && move <= fighter.tier + 1)
     .map(move => escapeHTML(yokaiDuelMoveName(fighter, move))).join(' · ');
   dialog.innerHTML = incoming ? `
@@ -3380,10 +3382,10 @@ function showOnlineDuelNotice(duel, actor) {
     ${yokaiDuelFighterMarkup(fighter, duel.challenger_hp, duel.challenger_name)}
     <p>Evolution Tier ${Number(fighter.tier)} · Attack ${Number(fighter.attack)} · Skill critical chance ${Number(fighter.crit)}%</p>
     <p>${skills}</p>
-    <p>Accept with your matching Lv. ${Number(duel.requested_level)} Yokai.</p>
-    <form><button type="submit" class="primary" ${duel.matching_pet_id ? '' : 'disabled'}>Accept</button>
+    ${duel.challenged_pet_id ? `<p>Challenged companion: <strong>${escapeHTML(duel.opponent_fighter?.name || "Yokai")}</strong> · Level ${Number(duel.opponent_fighter?.level)} · ${escapeHTML(duel.opponent_fighter?.rarity || "")}</p>` : `<p>Accept with your matching Lv. ${Number(duel.requested_level)} Yokai.</p>`}
+    <form><button type="submit" class="primary" ${targetPet ? '' : 'disabled'}>Accept</button>
     <button type="button" class="ghost" data-online-decline>Decline</button></form>
-    <p role="status">${duel.matching_pet_id ? '' : 'You no longer have a matching companion.'}</p>`
+    <p role="status">${targetPet ? '' : 'You no longer have a matching companion.'}</p>`
     : `<h2 id="online-duel-notice-title">Duel Invitation Declined</h2>
     <p>${escapeHTML(duel.opponent_name)} declined your duel invitation.</p>
     <form method="dialog"><button class="primary" autofocus>Continue</button></form>`;
@@ -3393,8 +3395,12 @@ function showOnlineDuelNotice(duel, actor) {
       const buttons = [...dialog.querySelectorAll('button')].filter(button => !button.disabled);
       buttons.forEach(button => { button.disabled = true; });
       try {
-        await yokaiDuelRequest(action, {p_id:duel.id, ...(action === 'accept' ? {p_pet:duel.matching_pet_id} : {})});
+        await yokaiDuelRequest(action, {p_id:duel.id, ...(action === 'accept' ? {p_pet:targetPet} : {})});
         dialog.close();
+        if (action === 'accept') {
+          activeDuelToFocus = {id:duel.id};
+          if (!document.querySelector('[data-duel-arena]')) nav('pets', {sanctuaryView:'duels'});
+        }
         void refreshYokaiDuels();
       } catch (error) {
         dialog.querySelector('[role="status"]').textContent = errorText(error);
@@ -3555,7 +3561,7 @@ async function refreshYokaiDuels() {
         earnedReward = true;
       }
       showOnlineDuelNotice(duel, actor);
-      if (duel.requested_species || duel.status !== 'pending' || duel.opponent !== actor || duelInvitesSeen.has(duel.id)) continue;
+      if (duel.requested_species || duel.challenged_pet_id || duel.status !== 'pending' || duel.opponent !== actor || duelInvitesSeen.has(duel.id)) continue;
       duelInvitesSeen.add(duel.id);
       if (!host) toast(duel.challenger_name + ' challenged you. Open Yokai → Duel Arena.');
     }
