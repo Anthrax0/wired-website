@@ -2638,7 +2638,9 @@ function yokaiRechargeLabel(readyAt){
  if(!remaining)return null;
  return String(Math.floor(remaining/3600)).padStart(2,"0")+":"+String(Math.floor(remaining%3600/60)).padStart(2,"0")+":"+String(remaining%60).padStart(2,"0");
 }
+const yokaiSpeciesSkillNames = {"aka manto": ["Scarlet Deception", "Curse of the Red Cloak", "Final Choice"], "aka-manto": ["Scarlet Deception", "Curse of the Red Cloak", "Final Choice"]};
 const yokaiEvolutionSkillDescriptions = {
+  "aka manto": ["Conjures deceptive crimson and blue illusions to strike from an unexpected direction.", "Unfurls its cursed mantle in a powerful wave of crimson energy.", "Unleashes the full power of its final awakening in a devastating crimson strike."],
   "betobeto-san": ["A second pair of footsteps joins its own, tracking whoever dares look back.", "The whole road goes quiet except for a single step that lands just behind you.", "It folds the road into an endless procession of footsteps, then walks out alone."],
   "kappa": ["It stirs the pond into a tight whirlpool and reels the current in with its webbed hands.", "The river bends to its will, sweeping past the banks it guards.", "It opens a path into the riverbed and sends the drowned current surging back through it."],
   "kasa-obake": ["It spins on its one foot and whips up a gust beneath its open canopy.", "It calls down a shower of phantom umbrellas that snap shut in unison.", "Its canopy opens onto a midnight storm, and every raindrop echoes with laughter."],
@@ -2697,7 +2699,7 @@ function yokaiCareSkillDetails(pet, index) {
   const points = Object.hasOwn(yokaiEvolutionSkillPoints, rarity) ? yokaiEvolutionSkillPoints[rarity][index - 1] : undefined;
   return {
     ...skill, unlock, points,
-    name: index === 0 ? species.ability_name || skill.name : skill.name,
+    name: index === 0 ? species.ability_name || skill.name : (Object.hasOwn(yokaiSpeciesSkillNames, speciesKey) ? yokaiSpeciesSkillNames[speciesKey][index - 1] : skill.name),
     description: index === 0 ? species.ability_description || 'A unique gift that grows with your bond.' : descriptions[index - 1],
     form: [species.name, species.evolved_name, species.third_evolved_name, species.fourth_evolved_name][index]
   };
@@ -3156,7 +3158,9 @@ function yokaiBasicAttack(fighter) {
 function yokaiDuelMoveName(fighter, move) {
   if (move === 1) return yokaiBasicAttack(fighter)[0];
   if (move >= 2 && move < duelMoves.length) {
-    const name = (move === 2 && fighter.skill) || yokaiCareSkills[move - 2].name;
+    const key = yokaiSpeciesKey(fighter.species || fighter.slug || '');
+    const custom = Object.hasOwn(yokaiSpeciesSkillNames, key) ? yokaiSpeciesSkillNames[key] : [];
+    const name = (move === 2 && fighter.skill) || custom[move - 3] || yokaiCareSkills[move - 2].name;
     return `${duelMoves[move]}: ${name}`;
   }
   return duelMoves[move];
