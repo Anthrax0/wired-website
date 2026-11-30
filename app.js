@@ -7349,7 +7349,11 @@ async function bindCommunityEvents(cid){
   const {data,error}=await sb.from('community_events').select('id,title,description,starts_at').eq('community_id',cid).gte('starts_at',new Date().toISOString()).order('starts_at').limit(50);
   if(!current())return;
   if(error){list.textContent='Could not load events.';return;}
-  list.innerHTML=(data||[]).map(e=>'<article class="moderation-row"><div><b>'+escapeHTML(e.title)+'</b><p class="hint">'+escapeHTML(new Date(e.starts_at).toLocaleString())+'</p><p>'+escapeHTML(e.description)+'</p></div>'+(form?'<button type="button" class="ghost small" data-cancel-event="'+escapeHTML(e.id)+'">Cancel event</button>':'')+'</article>').join('')||'<p class="hint">No upcoming events.</p>';
+  const ids=(data||[]).map(e=>e.id);
+  const response=ids.length?await sb.from('community_event_rsvps').select('event_id').eq('user_id',uid).in('event_id',ids):{data:[],error:null};
+  if(!current())return;
+  const attending=new Set((response.data||[]).map(r=>r.event_id));
+  list.innerHTML=(data||[]).map(e=>'<article class="moderation-row"><div><b>'+escapeHTML(e.title)+'</b><p class="hint">'+escapeHTML(new Date(e.starts_at).toLocaleString())+'</p><p>'+escapeHTML(e.description)+'</p></div>'+(!response.error?'<button type="button" class="ghost small" data-rsvp="'+escapeHTML(e.id)+'" data-attending="'+(attending.has(e.id)?'yes':'no')+'">'+(attending.has(e.id)?'Withdraw RSVP':'RSVP')+'</button>':'')+(form?'<button type="button" class="ghost small" data-cancel-event="'+escapeHTML(e.id)+'">Cancel event</button>':'')+'</article>').join('')||'<p class="hint">No upcoming events.</p>';
  }
  form?.addEventListener('submit',async e=>{
   e.preventDefault();const b=form.querySelector('button');if(b.disabled||!current())return;b.disabled=true;
@@ -7359,5 +7363,9 @@ async function bindCommunityEvents(cid){
   }catch(e){if(current())toast(errorText(e));}finally{b.disabled=false;}
  });
  list.addEventListener('click',async e=>{const b=e.target.closest('[data-cancel-event]');if(!b||b.disabled||!current())return;b.disabled=true;try{if(!await wiredDialog('Cancel this event?')||!current())return;const {data,error}=await sb.from('community_events').delete().eq('community_id',cid).eq('id',b.dataset.cancelEvent).select('id');if(error||!data?.length)throw error||new Error('Event not removed.');if(current())await load();}catch(e){if(current())toast(errorText(e));}finally{b.disabled=false;}});
+ list.addEventListener('click',async e=>{
+  const b=e.target.closest('[data-rsvp]');if(!b||b.disabled||!current())return;b.disabled=true;
+  try{const id=b.dataset.rsvp;const result=b.dataset.attending==='yes'?await sb.from('community_event_rsvps').delete().eq('event_id',id).eq('user_id',uid):await sb.from('community_event_rsvps').insert({event_id:id,user_id:uid});if(result.error)throw result.error;if(current())await load();}catch(err){if(current())toast(errorText(err));}finally{b.disabled=false;}
+ });
  await load();
 }
