@@ -3271,14 +3271,22 @@ async function yokaiDuelRequest(action, params = {}) {
   return data;
 }
 
-function openYokaiDuelChallenge(member) {
+async function openYokaiDuelChallenge(member) {
   const pets = state.userPets || [];
   if (!pets.length) { toast('Adopt a Yokai before challenging a member.'); return; }
+  let opponents;
+  try {
+    const {data,error}=await sb.rpc('available_duel_pets',{p_target:member.id});
+    if(error)throw error;
+    opponents=Array.isArray(data)?data:[];
+  } catch(error){toast(errorText(error));return;}
+  if(!opponents.length){toast('This member has no Yokai accepting duel invitations.');return;}
   const dialog = document.createElement('dialog');
   dialog.className = 'card yokai-duel-dialog';
   dialog.setAttribute('aria-labelledby', 'duelChallengeTitle');
   dialog.innerHTML = `<h2 id="duelChallengeTitle">Challenge ${escapeHTML(member.username || 'this member')}</h2>
     <form>${yokaiCompanionPicker(pets, {name:'pet', label:'Choose your companion', selected:pets[0].id, showLevel:true, showRarity:true})}
+    ${yokaiCompanionPicker(opponents,{name:'targetPet',label:'Choose opponent companion',selected:opponents[0].id,showLevel:true,showRarity:true})}
     <p role="status"></p><button class="primary" type="submit">Send Challenge</button>
     <button class="ghost" type="button" data-cancel>Cancel</button></form>`;
   const form = dialog.querySelector('form');
@@ -3289,7 +3297,7 @@ function openYokaiDuelChallenge(member) {
     const submit = form.querySelector('[type="submit"]');
     submit.disabled = true;
     try {
-      await yokaiDuelRequest('invite', {p_target:member.id, p_pet:new FormData(form).get('pet')});
+      await yokaiDuelRequest('invite_pet', {p_target:member.id, p_pet:new FormData(form).get('pet'),p_id:new FormData(form).get('targetPet')});
       if (!dialog.open) return;
       dialog.close();
       nav('pets', {sanctuaryView:'duels'});
