@@ -2558,6 +2558,7 @@ function yokaiPortraitUrl(name,slug,evolved){
   const keys=[slug,name].filter(Boolean).map(value=>String(value).toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g,"").replace(/[^a-z0-9]/g,""));
   const base="./assets/yokai/";
   const gifs={
+    "akamanto":"aka manto.GIF",
     "betobetosan":"betobeto-san.GIF",
     "dodomeki":"dodomeki.GIF",
     "nureonna":"nure-onna.GIF",
