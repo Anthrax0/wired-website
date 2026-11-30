@@ -5282,6 +5282,7 @@ function renderCommunity(){
   html+='<section class="wired-guidelines"><h2>Community Guidelines</h2><p>'+escapeHTML(c.rules||'Be respectful, stay on topic, and help keep this community welcoming for everyone.')+'</p></section>';
  }
  const memberDirectory=joined&&activeTab==='members'&&!state.managerOpen?'<section id="communityMemberDirectory" class="community-directory" aria-label="Community members">'+communityDirectoryMarkup()+'</section>':'';
+ if(joined&&!state.managerOpen&&activeTab==='latest')html='<section class="card" id="communityEventsPanel"><h3>Community Events</h3><div data-event-list role="status">Loading events…</div>'+(manager?'<form data-event-form><label class="field">Event title<input name="title" required maxlength="120"></label><label class="field">Description<textarea name="description" maxlength="3000"></textarea></label><label class="field">Date and time (local)<input name="starts" type="datetime-local" required></label><button class="primary" type="submit">Create event</button></form>':'')+'</section>'+html;
  const communityHeader=communityHeaderMarkup(c,joined,state.moderationMembers.length);
  const feedVisible=joined&&!state.managerOpen;
  const toolbar=joined?'<nav class="wired-community-tools" aria-label="Community shortcuts"><button type="button" data-community-destination="overview">← Overview</button><div><button type="button" data-community-destination="points">Points</button><button type="button" data-community-destination="store">Store</button><button type="button" data-community-destination="notifications">Notifications <span class="notification-count" data-community-unread hidden></span></button></div></nav>':'';
@@ -5293,6 +5294,7 @@ function renderCommunity(){
  v.innerHTML=toolbar+communityHeader+feedActions+(feedVisible?communityFeedNavigation(activeTab):'')+'<div class="community-main">'+html+memberDirectory+'</div>';
  v.dataset.feedScrollKey=communityFeedScrollKey();
  restoreCommunityFeedScroll();
+ if($('communityEventsPanel'))void bindCommunityEvents(c.id);
  $('communityMemberDirectory')?.addEventListener('click',event=>void handleCommunityDirectoryClick(event,c));
  updateNotificationBell();
  if(activeTab==='online')updateCommunityActivityDisplay(c);
@@ -7338,3 +7340,24 @@ function installWiredGlobalDrawer(){
 installWiredGlobalDrawer();
 
 init().catch(e=>{console.error(e);render()});
+async function bindCommunityEvents(cid){
+ const panel=$('communityEventsPanel'),uid=state.user?.id;
+ if(!panel||!uid)return;
+ const list=panel.querySelector('[data-event-list]'),form=panel.querySelector('[data-event-form]');
+ const current=()=>panel.isConnected&&state.activeCommunity?.id===cid&&state.user?.id===uid;
+ async function load(){
+  const {data,error}=await sb.from('community_events').select('id,title,description,starts_at').eq('community_id',cid).gte('starts_at',new Date().toISOString()).order('starts_at').limit(50);
+  if(!current())return;
+  if(error){list.textContent='Could not load events.';return;}
+  list.innerHTML=(data||[]).map(e=>'<article class="moderation-row"><div><b>'+escapeHTML(e.title)+'</b><p class="hint">'+escapeHTML(new Date(e.starts_at).toLocaleString())+'</p><p>'+escapeHTML(e.description)+'</p></div>'+(form?'<button type="button" class="ghost small" data-cancel-event="'+escapeHTML(e.id)+'">Cancel event</button>':'')+'</article>').join('')||'<p class="hint">No upcoming events.</p>';
+ }
+ form?.addEventListener('submit',async e=>{
+  e.preventDefault();const b=form.querySelector('button');if(b.disabled||!current())return;b.disabled=true;
+  try{const f=new FormData(form),date=new Date(f.get('starts'));if(!Number.isFinite(date.getTime())||date<=new Date())throw new Error('Choose a future date.');
+   const {error}=await sb.from('community_events').insert({community_id:cid,title:String(f.get('title')).trim(),description:String(f.get('description')),starts_at:date.toISOString()});if(error)throw error;
+   if(current()){form.reset();await load();toast('Event created.');}
+  }catch(e){if(current())toast(errorText(e));}finally{b.disabled=false;}
+ });
+ list.addEventListener('click',async e=>{const b=e.target.closest('[data-cancel-event]');if(!b||b.disabled||!current())return;b.disabled=true;try{if(!await wiredDialog('Cancel this event?')||!current())return;const {data,error}=await sb.from('community_events').delete().eq('community_id',cid).eq('id',b.dataset.cancelEvent).select('id');if(error||!data?.length)throw error||new Error('Event not removed.');if(current())await load();}catch(e){if(current())toast(errorText(e));}finally{b.disabled=false;}});
+ await load();
+}
