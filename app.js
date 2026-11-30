@@ -3106,6 +3106,8 @@ const duelRewardsSeen = new Set();
 const duelMoves = ['Guard', 'Attack', 'Skill 1', 'Skill 2', 'Skill 3', 'Skill 4'];
 const duelMoveDisplayOrder = [1, 2, 3, 4, 5, 0];
 const yokaiBasicAttacks = {
+  "aka manto": ["Crimson Swipe", "feint", "swipe", "#ef354e"],
+  "aka-manto": ["Crimson Swipe", "feint", "swipe", "#ef354e"],
   "betobeto-san": ["Heel Tap", "stalk", "step", "#b8a2ed"],
   "kappa": ["Pond Hook", "low", "water", "#69dcad"],
   "kasa-obake": ["Umbrella Jab", "hop", "jab", "#f7849d"],
@@ -3174,6 +3176,13 @@ const yokaiDuelSkillEffects = [
   {motion:'cast', duration:990, scale:2.05}
 ];
 
+const akaMantoDuelEffects = [
+  {motion:"cast", duration:660, scale:1.2, effect:"arc", color:"#ef354e"},
+  {motion:"feint", duration:760, scale:1.45, effect:"spark", color:"#528dff"},
+  {motion:"charge", duration:870, scale:1.7, effect:"swipe", color:"#c51b43"},
+  {motion:"cast", duration:990, scale:2.05, effect:"fire", color:"#ff244b"}
+];
+
 function addYokaiDuelEffect(stage, className, x, color, frames, options, effect) {
   const graphic = document.createElement('span');
   graphic.className = className;
@@ -3211,8 +3220,11 @@ function animateYokaiDuelMoves(card, duel, previousRound) {
   }
   let delay = 0;
   moves.filter(([move]) => move > 0 && move < duelMoves.length).forEach(([move, fighter, side, critical]) => {
-    const [, basicMotion, effect, color] = yokaiBasicAttack(fighter);
-    const skill = yokaiDuelSkillEffects[move - 2];
+    const [, basicMotion, basicEffect, basicColor] = yokaiBasicAttack(fighter);
+    const isAkaManto = /^aka[ -]?manto$/i.test(fighter.species || fighter.slug || "");
+    const skill = (isAkaManto ? akaMantoDuelEffects : yokaiDuelSkillEffects)[move - 2];
+    const effect = skill?.effect || basicEffect;
+    const color = skill?.color || basicColor;
     const motion = skill?.motion || basicMotion;
     const duration = skill?.duration || 560;
     const [distance, lift, rotation] = yokaiAttackMotion[motion];
