@@ -3387,10 +3387,10 @@ function showOnlineDuelNotice(duel, actor) {
   const opponent = duel.opponent_fighter || (species ? {name:ownPet?.nickname||species.name,species:species.name,slug:species.slug,level:ownPet?.level||duel.requested_level,rarity:species.rarity,tier:Number(ownPet?.level||duel.requested_level)>=15?2:1} : null);
   const preview = (f,member,label) => `<div style="min-width:0;text-align:center;overflow-wrap:anywhere"><small>${label}</small>${f ? `<img src="${escapeHTML(yokaiPortraitUrl(f.species,f.slug,f.tier>1))}" alt="" style="display:block;width:100%;height:clamp(90px,30vw,160px);object-fit:contain"><strong>${escapeHTML(f.name)}</strong><div>${escapeHTML(member||"")}</div><small>Level ${Number(f.level)} · ${escapeHTML(f.rarity||"")}</small>${Number(f.hp)>0?`<progress style="display:block;width:100%;margin-top:8px" value="${Number(f.hp)}" max="${Number(f.hp)}" aria-label="Health"></progress><small>${Number(f.hp)} / ${Number(f.hp)} HP</small>`:""}` : '<p>Matching Yokai unavailable</p>'}</div>`;
   dialog.innerHTML = incoming ? `
-    <h2 id="online-duel-notice-title">Yokai Duel Invitation</h2>
-    <p><strong>${escapeHTML(duel.challenger_name)}</strong> challenged you to a duel.</p>
+    <h2 id="online-duel-notice-title" style="display:table;margin-inline:auto;text-align:center">Yokai Duel Invitation</h2>
+    <p style="text-align:center"><strong>${escapeHTML(duel.challenger_name)}</strong> challenged you to a duel.</p>
     <div style="display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:12px;align-items:start;margin:12px 0">${preview(fighter,duel.challenger_name,"Challenger")}${preview(opponent,duel.opponent_name,"Challenged Yokai")}</div>
-    <form><button type="submit" class="primary" ${targetPet ? '' : 'disabled'}>Accept</button>
+    <form style="display:flex;justify-content:center;gap:8px;flex-wrap:wrap"><button type="submit" class="primary" ${targetPet ? '' : 'disabled'}>Accept</button>
     <button type="button" class="ghost" data-online-decline>Decline</button></form>
     <p role="status">${targetPet ? '' : 'You no longer have a matching companion.'}</p>`
     : `<h2 id="online-duel-notice-title">Duel Invitation Declined</h2>
