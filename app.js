@@ -4777,7 +4777,7 @@ function renderPostCard(p){
  const actions=collections&&!collections.loading&&!collections.error?'<div class="community-post-actions">'+
   '<button type="button" class="ghost small" data-post-collection="saved" data-post-id="'+escapeHTML(p.id)+'" aria-pressed="'+collections.saved.has(p.id)+'">'+(collections.saved.has(p.id)?'Unsave':'Save post')+'</button>'+
   (['owner','mod'].includes(state.activeCommunityRole)?
-   '<button type="button" class="ghost small" data-post-collection="featured" data-post-id="'+escapeHTML(p.id)+'" aria-pressed="'+collections.featured.has(p.id)+'">'+(collections.featured.has(p.id)?'Remove from Featured':'Feature post')+'</button>':'')+'</div>':'';
+   '<button type="button" class="ghost small" data-post-collection="featured" data-post-id="'+escapeHTML(p.id)+'" aria-pressed="'+collections.featured.has(p.id)+'">'+(collections.featured.has(p.id)?'Unpin announcement':'Pin announcement')+'</button>':'')+'</div>':'';
  const name=escapeHTML(p.authorName||p.username||'WIRED member');
  const avatar='<span class="post-author-avatar" aria-hidden="true">'+(p.authorAvatar?
   '<img src="'+escapeHTML(p.authorAvatar)+'" alt="" loading="lazy">':'W')+'</span>';
@@ -5261,6 +5261,10 @@ function renderCommunity(){
   const size=20,last=Math.max(0,Math.ceil(posts.length/size)-1);
  
   html+='<div class="wired-feed-heading"><h2>'+title+'</h2></div>';
+  if(activeTab==='latest'&&!state.communityFeedLoading&&!state.communityFeedError&&!collections.loading&&!collections.error){
+   const pinned=communityFeedPosts('featured',state.posts,collections);
+   if(pinned.length)html+='<section aria-label="Pinned announcements"><div class="section-head"><h3>📌 Pinned Announcements</h3></div>'+pinned.map(renderPostCard).join('')+'</section>';
+  }
   const collectionFeed=['saved','featured'].includes(activeTab);
   if(state.communityFeedError||collectionFeed&&collections.error){
    html+='<div class="empty"><p>Could not load this feed.</p><button type="button" class="ghost" id="retryCommunityFeed">Retry</button></div>';
