@@ -7345,15 +7345,22 @@ async function bindCommunityEvents(cid){
  if(!panel||!uid)return;
  const list=panel.querySelector('[data-event-list]'),form=panel.querySelector('[data-event-form]');
  const current=()=>panel.isConnected&&state.activeCommunity?.id===cid&&state.user?.id===uid;
+ let month=new Date();month=new Date(month.getFullYear(),month.getMonth(),1);
+ let generation=0;
+ const calendar=document.createElement('div');calendar.className='community-event-calendar';list.before(calendar);
  async function load(){
-  const {data,error}=await sb.from('community_events').select('id,title,description,starts_at').eq('community_id',cid).gte('starts_at',new Date().toISOString()).order('starts_at').limit(50);
-  if(!current())return;
+  const seq=++generation,from=new Date(month),until=new Date(month.getFullYear(),month.getMonth()+1,1);
+  const {data,error}=await sb.from('community_events').select('id,title,description,starts_at').eq('community_id',cid).gte('starts_at',from.toISOString()).lt('starts_at',until.toISOString()).order('starts_at').limit(200);
+  if(!current()||seq!==generation)return;
   if(error){list.textContent='Could not load events.';return;}
+  const days=new Set((data||[]).map(e=>new Date(e.starts_at).getDate()));
+  const count=new Date(from.getFullYear(),from.getMonth()+1,0).getDate();
+  calendar.innerHTML='<div style="display:flex;align-items:center;justify-content:space-between"><button class="ghost small" data-month="-1" aria-label="Previous month">‹</button><b>'+escapeHTML(from.toLocaleDateString(undefined,{month:'long',year:'numeric'}))+'</b><button class="ghost small" data-month="1" aria-label="Next month">›</button></div><div style="display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:3px;text-align:center">'+['Su','Mo','Tu','We','Th','Fr','Sa'].map(d=>'<small>'+d+'</small>').join('')+'<span></span>'.repeat(from.getDay())+Array.from({length:count},(_,i)=>'<span style="padding:6px 0;'+(days.has(i+1)?'border:1px solid currentColor;border-radius:5px;font-weight:bold;':'opacity:.7;')+'">'+(i+1)+(days.has(i+1)?' •':'')+'</span>').join('')+'</div>';
   const ids=(data||[]).map(e=>e.id);
   const response=ids.length?await sb.from('community_event_rsvps').select('event_id').eq('user_id',uid).in('event_id',ids):{data:[],error:null};
-  if(!current())return;
+  if(!current()||seq!==generation)return;
   const attending=new Set((response.data||[]).map(r=>r.event_id));
-  list.innerHTML=(data||[]).map(e=>'<article class="moderation-row"><div><b>'+escapeHTML(e.title)+'</b><p class="hint">'+escapeHTML(new Date(e.starts_at).toLocaleString())+'</p><p>'+escapeHTML(e.description)+'</p></div>'+(!response.error?'<button type="button" class="ghost small" data-rsvp="'+escapeHTML(e.id)+'" data-attending="'+(attending.has(e.id)?'yes':'no')+'">'+(attending.has(e.id)?'Withdraw RSVP':'RSVP')+'</button>':'')+(form?'<button type="button" class="ghost small" data-cancel-event="'+escapeHTML(e.id)+'">Cancel event</button>':'')+'</article>').join('')||'<p class="hint">No upcoming events.</p>';
+  list.innerHTML=(data||[]).map(e=>'<article class="moderation-row"><div><b>'+escapeHTML(e.title)+'</b><p class="hint">'+escapeHTML(new Date(e.starts_at).toLocaleString())+'</p><p>'+escapeHTML(e.description)+'</p></div>'+(!response.error&&new Date(e.starts_at)>new Date()?'<button type="button" class="ghost small" data-rsvp="'+escapeHTML(e.id)+'" data-attending="'+(attending.has(e.id)?'yes':'no')+'">'+(attending.has(e.id)?'Withdraw RSVP':'RSVP')+'</button>':'')+(form?'<button type="button" class="ghost small" data-cancel-event="'+escapeHTML(e.id)+'">Cancel event</button>':'')+'</article>').join('')||'<p class="hint">No events this month.</p>';
  }
  form?.addEventListener('submit',async e=>{
   e.preventDefault();const b=form.querySelector('button');if(b.disabled||!current())return;b.disabled=true;
@@ -7367,5 +7374,6 @@ async function bindCommunityEvents(cid){
   const b=e.target.closest('[data-rsvp]');if(!b||b.disabled||!current())return;b.disabled=true;
   try{const id=b.dataset.rsvp;const result=b.dataset.attending==='yes'?await sb.from('community_event_rsvps').delete().eq('event_id',id).eq('user_id',uid):await sb.from('community_event_rsvps').insert({event_id:id,user_id:uid});if(result.error)throw result.error;if(current())await load();}catch(err){if(current())toast(errorText(err));}finally{b.disabled=false;}
  });
+ calendar.addEventListener('click',e=>{const b=e.target.closest('[data-month]');if(!b||!current())return;month=new Date(month.getFullYear(),month.getMonth()+Number(b.dataset.month),1);void load();});
  await load();
 }
