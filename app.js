@@ -6565,9 +6565,13 @@ let wiredThreadOpenSequence=0;
 const MESSAGE_REACTIONS={like:'👍',love:'❤️',laugh:'😂',wow:'😮',support:'🤝'};
 let messageReactionCounts=new Map();
 let messageReactionRequest=0;
-function globalMessageReactionsEnabled(){
+function messageReactionsEnabled(){
  const thread=state.threads.find(item=>item.id===state.activeThread);
- return state.page==='chats'&&!!thread&&isGlobalThread(thread)&&!thread.direct_archived;
+ if(!thread||thread.direct_archived)return false;
+ if(state.page==='chats')return isGlobalThread(thread);
+ const communityId=thread.community_id||thread.communityId;
+ return state.page==='community'&&!!communityId&&state.activeCommunity?.id===communityId&&
+  !!state.activeCommunityRole&&!state.activeCommunity.is_banned;
 }
 function reactionCountMarkup(id){
  const rows=messageReactionCounts.get(String(id))||[];
@@ -6577,7 +6581,7 @@ function reactionCountMarkup(id){
 }
 async function refreshMessageReactions(){
  const log=$('chatLog');
- if(!log||document.hidden||!globalMessageReactionsEnabled())return;
+ if(!log||document.hidden||!messageReactionsEnabled())return;
  const request=++messageReactionRequest;
  const ids=Array.from(log.querySelectorAll('[data-message-reaction-counts]'),strip=>strip.dataset.messageReactionCounts);
  try{
@@ -6603,7 +6607,7 @@ async function refreshMessageReactions(){
 const pendingMessageReactions=new Set();
 async function setMessageReaction(id,reaction,remove){
  const key=id+':'+reaction;
- if(!globalMessageReactionsEnabled()||!Object.hasOwn(MESSAGE_REACTIONS,reaction)||pendingMessageReactions.has(key))return;
+ if(!messageReactionsEnabled()||!Object.hasOwn(MESSAGE_REACTIONS,reaction)||pendingMessageReactions.has(key))return;
  const userId=state.user?.id;
  if(!userId)return;
  pendingMessageReactions.add(key);
@@ -6732,7 +6736,7 @@ function renderThreadMessages(mode){
  const oldHeight=log.scrollHeight,oldTop=log.scrollTop;
  const atBottom=oldHeight-oldTop-log.clientHeight<80;
 
- const reactionsEnabled=globalMessageReactionsEnabled();
+ const reactionsEnabled=messageReactionsEnabled();
  const playing=new Map(Array.from(log.querySelectorAll('audio[data-voice-message]'),audio=>[audio.dataset.voiceMessage,audio]));
  const images=new Map(Array.from(log.querySelectorAll('[data-chat-image]'),node=>[node.dataset.chatImage,node]));
  log.innerHTML=state.messages.map(message=>{
@@ -6784,7 +6788,7 @@ function openMessageActions(bubble){
  const id=bubble.dataset.messageActions,thread=state.activeThread;
  const message=state.messages.find(item=>String(item.id)===id);
  if(!bubble?.isConnected||!message||message.unsent_at||$('messageActions'))return;
- const canReact=globalMessageReactionsEnabled(),own=messageIsMine(message);
+ const canReact=messageReactionsEnabled(),own=messageIsMine(message);
  if(!own&&!canReact)return;
  const selected=new Set((messageReactionCounts.get(id)||[]).filter(row=>row.mine).map(row=>row.reaction));
  const dialog=document.createElement('dialog');
