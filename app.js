@@ -2567,6 +2567,7 @@ function yokaiPortraitUrl(name,slug,evolved){
   const base="./assets/yokai/";
   const gifs={
     "makuwaurinobakemono":"makuwauri no bakemono.GIF",
+    "tsutsugamushi":"tsutsugamushi.GIF",
     "jinmenken":"jinmenken.GIF",
     "akamanto":"aka manto.GIF",
     "betobetosan":"betobeto-san.GIF",
