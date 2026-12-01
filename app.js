@@ -98,7 +98,7 @@ const sb = window.supabase.createClient(SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY, 
   auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: true }
 });
 const $ = id => document.getElementById(id);
-const state = {page:"home", user:null, profile:null, communities:[], activeCommunity:null, activeThread:null, threads:[], messages:[], editAccountOpen:false,activeCommunityRole:null,joinRequests:[],discoveryQuery:"",discoveryCategory:"all",discoverySort:"newest",realtimeChannel:null,globalChatSection:(()=>{try{return ['home','direct','groups'].includes(sessionStorage.getItem('wired:globalChatSection'))?sessionStorage.getItem('wired:globalChatSection'):'home'}catch(e){return 'home'}})(),managerOpen:false,moderationMembers:[],moderationReports:[],moderationWarnings:[],moderationActions:[],profileImages:[],profileComments:[],profilePosts:[],viewingProfile:null,profileReturnPage:null,people:[],peopleSearchResults:null,discoverPeopleResults:null,peopleSearchRequest:0,discoverPeopleSearchRequest:0,peopleQuery:"",discoverPeopleQuery:"",incomingRequests:[],outgoingRequests:[],friends:[],profileSocial:{following:[],followers:[],friends:[]},profileSocialTab:"following",relationshipRequests:[],activeRelationship:null,communityCheckinState:{checked_in_today:false,points:0,streak:0},communityLeaderboard:[],communityRankTitles:{},leaderboardOpen:false,globalStoreItems:[],globalStorePurchases:[],globalStoreBalance:0,globalStoreEquipped:{},notifications:[],notificationUnread:0,notificationChannel:null,relationshipEndChannel:null,relationshipEndPopup:null,quizResults:{},petSpecies:[],userPets:[]};
+const state = {page:"home", user:null, profile:null, communities:[], activeCommunity:null, activeThread:null, threads:[], messages:[], editAccountOpen:false,activeCommunityRole:null,joinRequests:[],discoveryQuery:"",discoveryCategory:"all",discoverySort:"newest",realtimeChannel:null,globalChatSection:(()=>{try{return ['home','direct','groups','all'].includes(sessionStorage.getItem('wired:globalChatSection'))?sessionStorage.getItem('wired:globalChatSection'):'home'}catch(e){return 'home'}})(),managerOpen:false,moderationMembers:[],moderationReports:[],moderationWarnings:[],moderationActions:[],profileImages:[],profileComments:[],profilePosts:[],viewingProfile:null,profileReturnPage:null,people:[],peopleSearchResults:null,discoverPeopleResults:null,peopleSearchRequest:0,discoverPeopleSearchRequest:0,peopleQuery:"",discoverPeopleQuery:"",incomingRequests:[],outgoingRequests:[],friends:[],profileSocial:{following:[],followers:[],friends:[]},profileSocialTab:"following",relationshipRequests:[],activeRelationship:null,communityCheckinState:{checked_in_today:false,points:0,streak:0},communityLeaderboard:[],communityRankTitles:{},leaderboardOpen:false,globalStoreItems:[],globalStorePurchases:[],globalStoreBalance:0,globalStoreEquipped:{},notifications:[],notificationUnread:0,notificationChannel:null,relationshipEndChannel:null,relationshipEndPopup:null,quizResults:{},petSpecies:[],userPets:[]};
 function toast(msg){const t=$("toast");t.textContent=msg;t.classList.add("show");setTimeout(()=>t.classList.remove("show"),2800)}
 function escapeHTML(s=""){return String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]))}
 function errorText(e){return e?.message||"Something went wrong. Please try again."}
@@ -4111,8 +4111,67 @@ function globalChatListMarkup(list,items,empty,renderCards){
   (items.length>limit?`<button type="button" class="ghost small" data-more-global-chats="${list}">Load more conversations</button>`:'');
 }
 
+let chatFolders={userId:null,folders:[],assignments:new Map()};
+let chatFolderSelection='';
+let chatFolderLoading=null;
+async function loadChatFolders(){
+ const userId=state.user?.id;
+ if(!userId)return;
+ const request={userId};
+ chatFolderLoading=request;
+ try{
+  const [folders,assignments]=await Promise.all([
+   sb.from('chat_folders').select('id,name').order('name'),
+   sb.from('chat_folder_threads').select('thread_id,folder_id')
+  ]);
+  if(chatFolderLoading!==request||state.user?.id!==userId)return;
+  if(folders.error||assignments.error)throw folders.error||assignments.error;
+  if(chatFolders.userId!==userId)chatFolderSelection='';
+  chatFolders={userId,folders:folders.data,assignments:new Map(assignments.data.map(row=>[row.thread_id,row.folder_id]))};
+  if(!chatFolders.folders.some(folder=>folder.id===chatFolderSelection))chatFolderSelection='';
+  if(state.page==='chats'&&!state.activeThread)render();
+ }catch(error){
+  if(state.user?.id===userId)toast(errorText(error));
+ }finally{if(chatFolderLoading===request)chatFolderLoading=null;}
+}
+function chatFolderOptions(selected){
+ return chatFolders.folders.map(folder=>'<option value="'+escapeHTML(folder.id)+'" '+(selected===folder.id?'selected':'')+'>'+escapeHTML(folder.name)+'</option>').join('');
+}
+async function manageChatFolder(action){
+ const userId=state.user?.id;
+ const folder=chatFolders.folders.find(item=>item.id===chatFolderSelection);
+ if(!userId||chatFolders.userId!==userId||(action!=='create'&&!folder))return;
+ const choice=action==='delete'?await wiredDialog('Delete this folder? Its conversations will remain in All Chats.'):
+  await wiredDialog(action==='create'?'New chat folder name':'Rename chat folder',{input:true,multiline:true,maxLength:40,defaultValue:action==='rename'?folder.name:''});
+ if(choice==null||choice===false||state.user?.id!==userId)return;
+ const name=typeof choice==='string'?choice.trim():'';
+ if(action!=='delete'&&(!name||name.length>40)){toast('Enter a folder name of 1–40 characters.');return;}
+ try{
+  const table=sb.from('chat_folders');
+  const {error}=action==='delete'?await table.delete().eq('id',folder.id):
+   action==='rename'?await table.update({name}).eq('id',folder.id):await table.insert({name});
+  if(error)throw error;
+  if(state.user?.id===userId)await loadChatFolders();
+ }catch(error){toast(error.code==='23505'?'You already have a folder with that name.':errorText(error));}
+}
+async function assignChatFolder(control){
+ const userId=state.user?.id,threadId=control.dataset.chatFolderThread,next=control.value;
+ if(!userId||chatFolders.userId!==userId)return;
+ const previous=chatFolders.assignments.get(threadId);
+ control.disabled=true;
+ try{
+  const table=sb.from('chat_folder_threads');
+  const {error}=!next?await table.delete().eq('thread_id',threadId).eq('owner_id',userId):
+   previous?await table.update({folder_id:next}).eq('thread_id',threadId).eq('owner_id',userId):
+   await table.insert({thread_id:threadId,folder_id:next});
+  if(error)throw error;
+  if(state.user?.id===userId)await loadChatFolders();
+ }catch(error){control.value=previous||'';toast(errorText(error));}
+ finally{control.disabled=false;}
+}
 function bindGlobalChatCards(root){
  bindChatProfiles(root);
+ root.querySelectorAll("[data-chat-folder-thread]").forEach(control=>control.addEventListener("change",()=>void assignChatFolder(control)));
  root.querySelectorAll("[data-open-thread]").forEach(button=>button.addEventListener("click",()=>openThread(button.dataset.openThread)));
  root.querySelectorAll("[data-delete-thread]").forEach(button=>button.addEventListener("click",()=>deleteThread(button.dataset.deleteThread)));
 }
@@ -4221,15 +4280,29 @@ function render(){
   const groupThreads=globalThreads.filter(isGlobalGroupThread);
   const directThreads=globalThreads.filter(t=>!isGlobalGroupThread(t)&&!t.direct_archived);
   const archivedDirectThreads=globalThreads.filter(t=>t.direct_archived&&t.last_body);
-  const chatCards=items=>items.map(t=>`<article class="card"><h3>${directChatIdentity(t)||escapeHTML(t.title||"Conversation")}${t.unreadCount?` <span style="display:inline-block;background:#a92dce;color:white;border-radius:999px;padding:3px 9px;font-size:12px" aria-label="${t.unreadCount} unread messages">${t.unreadCount}</span>`:""}</h3><p>${escapeHTML(t.last_body||"No messages yet")}</p><div class="chat-card-actions"><button class="primary" data-open-thread="${escapeHTML(t.id)}">${t.direct_archived?'View history':'Open chat'}</button><button class="chat-delete" type="button" data-delete-thread="${escapeHTML(t.id)}" aria-label="Delete chat">Delete</button></div></article>`).join("");
+  const chatCards=items=>items.map(t=>`<article class="card"><h3>${directChatIdentity(t)||escapeHTML(t.title||"Conversation")}${t.unreadCount?` <span style="display:inline-block;background:#a92dce;color:white;border-radius:999px;padding:3px 9px;font-size:12px" aria-label="${t.unreadCount} unread messages">${t.unreadCount}</span>`:""}</h3><p>${escapeHTML(t.last_body||"No messages yet")}</p><div class="chat-card-actions"><button class="primary" data-open-thread="${escapeHTML(t.id)}">${t.direct_archived?'View history':'Open chat'}</button><button class="chat-delete" type="button" data-delete-thread="${escapeHTML(t.id)}" aria-label="Delete chat">Delete</button></div>${state.globalChatSection==='all'&&chatFolders.userId===state.user?.id&&chatFolders.folders.length?
+   '<label class="field">Folder<select data-chat-folder-thread="'+escapeHTML(t.id)+'"><option value="">No folder</option>'+chatFolderOptions(chatFolders.assignments.get(t.id))+'</select></label>':''}</article>`).join("");
   const mode=state.globalChatSection||'home';
-  const hub=`<div class="global-chat-hub"><button type="button" class="global-chat-hub-panel" data-global-chat-section="direct"><span class="global-chat-hub-icon" aria-hidden="true">☕</span><strong>Global Direct Chats</strong><span>Private conversations with WIRED members</span><small>${directThreads.length} conversation${directThreads.length===1?'':'s'}</small></button><button type="button" class="global-chat-hub-panel" data-global-chat-section="groups"><span class="global-chat-hub-icon" aria-hidden="true">♧</span><strong>Global Group Chats</strong><span>Conversations with multiple members</span><small>${groupThreads.length} group${groupThreads.length===1?'':'s'}</small></button></div>`;
+  const folderReady=chatFolders.userId===state.user?.id;
+  const selected=folderReady?chatFolderSelection:'';
+  const allThreads=globalThreads.filter(thread=>!selected||chatFolders.assignments.get(thread.id)===selected);
+  const folderControls=folderReady?
+   '<label class="field">Chat folder<select id="chatFolderFilter"><option value="">All Chats</option>'+chatFolderOptions(selected)+'</select></label>'+
+   '<button type="button" class="ghost small" data-manage-chat-folder="create">New folder</button> '+
+   (selected?'<button type="button" class="ghost small" data-manage-chat-folder="rename">Rename folder</button> <button type="button" class="ghost small" data-manage-chat-folder="delete">Delete folder</button>':''):
+   '<button type="button" class="ghost small" id="retryChatFolders">Load folders</button>';
+  const hub=`<div class="global-chat-hub"><button type="button" class="global-chat-hub-panel" data-global-chat-section="direct"><span class="global-chat-hub-icon" aria-hidden="true">☕</span><strong>Global Direct Chats</strong><span>Private conversations with WIRED members</span><small>${directThreads.length} conversation${directThreads.length===1?'':'s'}</small></button><button type="button" class="global-chat-hub-panel" data-global-chat-section="groups"><span class="global-chat-hub-icon" aria-hidden="true">♧</span><strong>Global Group Chats</strong><span>Conversations with multiple members</span><small>${groupThreads.length} group${groupThreads.length===1?'':'s'}</small></button><button type="button" class="global-chat-hub-panel" data-global-chat-section="all"><strong>All Chats &amp; Folders</strong></button></div>`;
   const back=`<button type="button" class="ghost small" data-global-chat-section="home">← Back to Global Chats</button>`;
   const direct=`<section class="global-chat-section"><div class="section-head"><h2>Global Direct Chats</h2>${back}</div>${globalChatSearchMarkup(globalChatListMarkup('direct',directThreads,'<div class="empty">No direct chats yet.</div>',chatCards)+(archivedDirectThreads.length?'<h3>Archived Conversations</h3>'+globalChatListMarkup('archived',archivedDirectThreads,'',chatCards):''))}<div class="card form-card"><h3>New Direct Chat</h3><label class="field">Invite a member<input id="dmMemberSearch" type="search" placeholder="Search your followers"></label><div id="dmMemberChoices" style="max-height:320px;overflow:auto">Loading followers…</div><p class="hint">Invite one member to a private chat. They must accept your request.</p></div></section>`;
   const groups=`<section class="global-chat-section"><div class="section-head"><h2>Global Group Chats</h2>${back}</div>${globalChatSearchMarkup(globalChatListMarkup('groups',groupThreads,'<div class="empty">No global group chats yet.</div>',chatCards))}<div class="card form-card"><form id="groupForm"><h3>New Group Chat</h3><label class="field">Invite members<input id="groupMemberSearch" type="search" placeholder="Search your followers"></label><div id="groupMemberChoices" style="max-height:320px;overflow:auto" aria-live="polite">Loading followers…</div><p id="groupSelectedCount" class="hint">0 selected · 998 available spaces</p><p class="hint">Members join after accepting your invitation.</p><button class="primary" id="groupSendInvites" disabled>Send chat requests</button></form></div></section>`;
-  v.innerHTML=`<div class="section-head"><h2>Global Chats</h2></div>${state.user?(mode==='direct'?direct:mode==='groups'?groups:hub):'<div class="empty">Log in to use WIRED messages.</div>'}`;
-  bindGlobalChatPagination(v,{direct:directThreads,archived:archivedDirectThreads,groups:groupThreads},chatCards);
-  bindGlobalChatSearch(v,mode==='groups'?groupThreads:[...directThreads,...archivedDirectThreads],chatCards);
+  const all=`<section class="global-chat-section"><div class="section-head"><h2>All Chats &amp; Folders</h2>${back}</div>${folderControls}${globalChatSearchMarkup(globalChatListMarkup('all',allThreads,'<div class="empty">No conversations here yet.</div>',chatCards))}</section>`;
+  v.innerHTML=`<div class="section-head"><h2>Global Chats</h2></div>${state.user?(mode==='direct'?direct:mode==='groups'?groups:mode==='all'?all:hub):'<div class="empty">Log in to use WIRED messages.</div>'}`;
+  bindGlobalChatPagination(v,{direct:directThreads,archived:archivedDirectThreads,groups:groupThreads,all:allThreads},chatCards);
+  bindGlobalChatSearch(v,mode==='all'?allThreads:mode==='groups'?groupThreads:[...directThreads,...archivedDirectThreads],chatCards);
+  $('chatFolderFilter')?.addEventListener('change',event=>{chatFolderSelection=event.currentTarget.value;render();});
+  $('retryChatFolders')?.addEventListener('click',()=>void loadChatFolders());
+  v.querySelectorAll('[data-manage-chat-folder]').forEach(button=>button.addEventListener('click',()=>void manageChatFolder(button.dataset.manageChatFolder)));
+  if(state.user&&mode==='all'&&!folderReady&&!chatFolderLoading)void loadChatFolders();
  }
  if(state.page==="member-profile"){renderMemberProfile();return;}
   if(state.page==="profile-social"){renderProfileSocialPage();return;}
@@ -7614,7 +7687,7 @@ async function restoreWiredRoute(route){
   return true;
  }
  if(route.page==='chats'){
-  nav('chats',{chatSection:['direct','groups'].includes(route.globalChatSection)?route.globalChatSection:'home',loadChatInbox:false});
+  nav('chats',{chatSection:['direct','groups','all'].includes(route.globalChatSection)?route.globalChatSection:'home',loadChatInbox:false});
   await loadThreads();
   if(state.threads.some(thread=>thread.id===route.threadId&&isGlobalThread(thread)))await openThread(route.threadId);
   return true;
