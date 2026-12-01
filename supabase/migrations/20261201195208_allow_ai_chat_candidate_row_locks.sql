@@ -1,0 +1,1 @@
+alter function private.wired_bot_ai_chat_candidates() volatile;

@@ -6647,7 +6647,7 @@ async function loadThreads(){
     const scopes=[...new Set(paired.map(t=>t.community_id).filter(Boolean))];
     const [membership,profiles,localProfiles]=await Promise.all([
      activeThreadIds.length?sb.from("thread_members").select("thread_id,user_id").in("thread_id",activeThreadIds).in("user_id",ids):{data:[]},
-     sb.from("profiles").select("id,username,avatar_url").in("id",ids),
+     sb.from("profiles").select("id,username,avatar_url,is_test_bot").in("id",ids),
      scopes.length?sb.from("community_profiles").select("community_id,user_id,nickname,avatar_url").in("community_id",scopes).in("user_id",ids):{data:[]}
     ]);
     if(membership.error)throw membership.error;
@@ -6659,7 +6659,7 @@ async function loadThreads(){
     const byScope=new Map((localProfiles.data||[]).map(p=>[p.community_id+":"+p.user_id,p]));
     for(const thread of paired){
      const id=peerId(thread),global=byId.get(id),local=byScope.get(thread.community_id+":"+id);
-     const peer=global&&{id,username:local?.nickname||global.username,avatar_url:local?.avatar_url||global.avatar_url};
+     const peer=global&&{id,username:local?.nickname||global.username,avatar_url:local?.avatar_url||global.avatar_url,is_test_bot:global.is_test_bot};
      if(!isGlobalGroupThread(thread))thread.directPeer=peer;
      if(!thread.direct_archived&&!members.has(thread.id+":"+peerId(thread)))thread.rejoinPeer=peer;
     }
@@ -7526,7 +7526,8 @@ function bindChatDraft(input,user,thread){
  input.value=readChatDraft(key);
  input.addEventListener('input',()=>writeChatDraft(key,input.value));
 }
-function renderThread(){updateCommunitySidebar();const v=$("view");const thread=state.threads.find(t=>t.id===state.activeThread);v.innerHTML=`<section class="chat-window${thread?.community_id?" community-chat-window":""}"><header class="chat-window-header"><button type="button" class="chat-back" id="backChats" aria-label="Back to messages">‹</button><div class="chat-window-title">${directChatIdentity(thread)||`<span class="chat-window-avatar">W</span><div><h2>${escapeHTML(thread?.title||"Conversation")}</h2><p>WIRED messages</p></div>`}</div>${thread?.direct_archived?'':`<div class="chat-window-actions"><button type="button" class="chat-invite-button" id="inviteFollowersBtn">Invite ${thread?.community_id?'community ':''}followers</button><button type="button" class="ghost small" id="leaveChatBtn">Leave chat</button></div>`}</header><section class="chat-invite-panel" id="inviteFollowersPanel" hidden></section>${thread?.direct_archived?'<p class="hint">Archived conversation · Read-only</p>':'<button type="button" class="chat-invite-button" id="invitePeerBtn" hidden>Invite to chat</button>'}<button type="button" class="ghost small" id="openChatMessageSearch">Search messages</button><div class="chat-log" id="chatLog"></div>${thread?.direct_archived?'':`<form id="messageForm" class="chat-composer"><textarea id="messageBody" required maxlength="4000" rows="1" placeholder="Write a message…" aria-label="Write a message"></textarea><button class="primary" type="submit" aria-label="Send message">Send</button></form>${chatStickerPickerMarkup()}<div class="chat-image-tools" id="chatImageTools">
+function renderThread(){updateCommunitySidebar();const v=$("view");const thread=state.threads.find(t=>t.id===state.activeThread);v.innerHTML=`<section class="chat-window${thread?.community_id?" community-chat-window":""}"><header class="chat-window-header"><button type="button" class="chat-back" id="backChats" aria-label="Back to messages">‹</button><div class="chat-window-title">${directChatIdentity(thread)||`<span class="chat-window-avatar">W</span><div><h2>${escapeHTML(thread?.title||"Conversation")}</h2><p>WIRED messages</p></div>`}</div>${thread?.direct_archived?'':`<div class="chat-window-actions"><button type="button" class="chat-invite-button" id="inviteFollowersBtn">Invite ${thread?.community_id?'community ':''}followers</button><button type="button" class="ghost small" id="leaveChatBtn">Leave chat</button></div>`}</header><section class="chat-invite-panel" id="inviteFollowersPanel" hidden></section>${thread?.direct_archived?'<p class="hint">Archived conversation · Read-only</p>':'<button type="button" class="chat-invite-button" id="invitePeerBtn" hidden>Invite to chat</button>'}<button type="button" class="ghost small" id="openChatMessageSearch">Search messages</button>${thread&&isGlobalThread(thread)&&!thread.direct_archived&&thread.directPeer?.is_test_bot?
+ '<details class="hint"><summary>Optional AI replies</summary><p>Send <code>/ai on</code> to enable AI replies in this chat. OpenAI receives up to six recent text messages sent here after you enable it. Send <code>/ai off</code> to turn it off.</p></details>':''}<div class="chat-log" id="chatLog"></div>${thread?.direct_archived?'':`<form id="messageForm" class="chat-composer"><textarea id="messageBody" required maxlength="4000" rows="1" placeholder="Write a message…" aria-label="Write a message"></textarea><button class="primary" type="submit" aria-label="Send message">Send</button></form>${chatStickerPickerMarkup()}<div class="chat-image-tools" id="chatImageTools">
  <button type="button" class="ghost small" data-pick-chat-image>Photo / GIF</button>
  <input type="file" accept="image/jpeg,image/png,image/webp,image/gif" hidden>
  <span class="hint" role="status"></span>
