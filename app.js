@@ -1168,7 +1168,7 @@ async function loadProfilePageList(body,page,userId){
     .sort((a,b)=>(a.name||"").localeCompare(b.name||""))
     .map(community=>{
      const local=locals.get(community.id);
-     return {id:community.id,label:local?.nickname||state.profile?.username||"WIRED member",detail:community.name||"Community",avatar:local?.avatar_url||state.profile?.avatar_url};
+     return {id:community.id,label:local?.nickname||state.profile?.username||"WIRED member",detail:community.name||"Community",avatar:local?.avatar_url||state.profile?.avatar_url,communityIcon:community.icon_url||community.cover_url};
     });
   }else{
    const {data:blocks,error}=await sb.from("wired_user_blocks").select("blocked_id").eq("blocker_id",userId).order("blocked_id");
@@ -1193,6 +1193,23 @@ async function loadProfilePageList(body,page,userId){
    button.type="button";
    button.className="wired-profile-row";
    button.innerHTML=profilePageAvatar(row.avatar)+profilePageRow(row.label,row.detail);
+   if(page==="profile-communities"){
+    const detail=button.querySelector("small");
+    if(detail){
+     detail.style.cssText="display:flex;align-items:center;gap:6px";
+     const icon=document.createElement("span");
+     icon.style.cssText="width:22px;height:22px;flex:none;display:inline-grid;place-items:center;overflow:hidden;border-radius:5px;background:#342144;font-size:12px";
+     icon.setAttribute("aria-hidden","true");
+     icon.textContent=(row.detail||"W").slice(0,1).toUpperCase();
+     if(row.communityIcon){
+      const img=document.createElement("img");
+      img.alt="";img.style.cssText="width:100%;height:100%;object-fit:cover";
+      img.onload=()=>icon.replaceChildren(img);
+      img.src=row.communityIcon;
+     }
+     detail.prepend(icon);
+    }
+   }
    button.onclick=async()=>{
     if(page==="profile-blocked"){
      await openMemberProfile(row.id);
