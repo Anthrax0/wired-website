@@ -7700,7 +7700,7 @@ function renderThread(){updateCommunitySidebar();const v=$("view");const thread=
  <span class="hint" role="status" data-voice-status></span>
  <div class="voice-preview" data-voice-preview hidden><audio controls preload="metadata" aria-label="Voice clip preview"></audio>
  <button type="button" class="primary small" data-send-voice>Send voice clip</button>
- <button type="button" class="ghost small" data-discard-voice>Discard</button></div></div>`}</section>`;if(thread&&!thread.direct_archived)mountWiredWatchParty();bindChatProfiles(v);$("backChats").addEventListener("click",()=>state.page==='community'?openCommunitySection('chats'):nav("chats",{chatSection:state.globalChatSection}));updateChatRejoinButton();$("inviteFollowersBtn")?.addEventListener("click",toggleFollowerInvitePanel);$("leaveChatBtn")?.addEventListener("click",async()=>{const tid=state.activeThread,cid=thread?.community_id;if(!confirm("Leave this chat? You will no longer receive its messages."))return;const btn=$("leaveChatBtn");btn.disabled=true;try{await api("/threads/"+encodeURIComponent(tid)+"/leave","POST",{});state.activeThread=null;try{sessionStorage.removeItem("wired:lastThread");}catch(e){}await loadThreads();if(cid&&state.activeCommunity)openCommunitySection("chats");else nav("chats",{chatSection:thread?.kind==="group"?"groups":"direct"});toast("You left the chat.");}catch(e){toast(errorText(e));btn.disabled=false;}});if(!thread?.direct_archived){$("messageForm").addEventListener("submit",sendMessage);bindChatDraft($("messageBody"),state.user?.id,state.activeThread);bindChatStickerPicker($("messageForm"));attachMessageActions($('chatLog'));$('openChatMessageSearch').onclick=openChatMessageSearch;renderChatReplyTarget();attachVoiceRecorder($('chatVoiceTools'),$('chatLog'),state.activeThread);attachChatImages($('chatImageTools'),$('chatLog'),state.activeThread);}renderThreadMessages();
+ <button type="button" class="ghost small" data-discard-voice>Discard</button></div></div>`}</section>`;if(thread&&!thread.direct_archived)mountWiredWatchParty();mountWiredCallButtons(thread);bindChatProfiles(v);$("backChats").addEventListener("click",()=>state.page==='community'?openCommunitySection('chats'):nav("chats",{chatSection:state.globalChatSection}));updateChatRejoinButton();$("inviteFollowersBtn")?.addEventListener("click",toggleFollowerInvitePanel);$("leaveChatBtn")?.addEventListener("click",async()=>{const tid=state.activeThread,cid=thread?.community_id;if(!confirm("Leave this chat? You will no longer receive its messages."))return;const btn=$("leaveChatBtn");btn.disabled=true;try{await api("/threads/"+encodeURIComponent(tid)+"/leave","POST",{});state.activeThread=null;try{sessionStorage.removeItem("wired:lastThread");}catch(e){}await loadThreads();if(cid&&state.activeCommunity)openCommunitySection("chats");else nav("chats",{chatSection:thread?.kind==="group"?"groups":"direct"});toast("You left the chat.");}catch(e){toast(errorText(e));btn.disabled=false;}});if(!thread?.direct_archived){$("messageForm").addEventListener("submit",sendMessage);bindChatDraft($("messageBody"),state.user?.id,state.activeThread);bindChatStickerPicker($("messageForm"));attachMessageActions($('chatLog'));$('openChatMessageSearch').onclick=openChatMessageSearch;renderChatReplyTarget();attachVoiceRecorder($('chatVoiceTools'),$('chatLog'),state.activeThread);attachChatImages($('chatImageTools'),$('chatLog'),state.activeThread);}renderThreadMessages();
  if(thread?.community_id){
   // Keep the composer in place between pressing Send and submitting the form.
   v.querySelector('.chat-composer button')?.addEventListener('pointerdown',event=>{
@@ -8171,3 +8171,54 @@ window.setInterval(()=>void refreshWiredBotTyping(),1500);
 const wiredTypingStyle=document.createElement('style');
 wiredTypingStyle.textContent='@keyframes wiredTypingPulse{0%,100%{opacity:.35}50%{opacity:1}} .wired-typing-dots{display:inline-block;animation:wiredTypingPulse 1s infinite;letter-spacing:2px} @media(prefers-reduced-motion:reduce){.wired-typing-dots{animation:none}}';
 document.head.append(wiredTypingStyle);
+
+let wiredCallBusy=false,wiredCallDialog=null;
+function mountWiredCallButtons(thread){
+ if(!thread||thread.direct_archived||!thread.directPeer?.id||thread.directPeer.is_test_bot)return;
+ const actions=document.querySelector('.chat-window-actions');if(!actions)return;
+ for(const mode of ['voice','video']){
+ const b=document.createElement('button');b.type='button';b.className='ghost small';b.textContent=mode==='voice'?'☎ Voice call':'▣ Video call';
+ b.onclick=async()=>{b.disabled=true;try{
+ const uid=state.user?.id;if(!uid||state.activeThread!==thread.id)return;
+ const {data,error}=await sb.from('wired_live_calls').insert({thread_id:thread.id,caller_id:uid,callee_id:thread.directPeer.id,mode}).select().single();
+ if(error)throw error;showWiredCallDialog(data,uid);
+ }catch(e){toast(errorText(e));}finally{b.disabled=false;}};
+ actions.prepend(b);
+ }
+}
+function showWiredCallDialog(call,uid){
+ if(state.user?.id!==uid||wiredCallDialog?.open)return;
+ const d=document.createElement('dialog');wiredCallDialog=d;d.className='card';d.style.cssText='max-width:90vw;width:360px;background:#18121f;color:#fff;border:1px solid #a855f7;border-radius:16px;padding:20px';
+ const incoming=call.callee_id===uid;
+ d.innerHTML='<h2></h2><p role="status"></p><div style="display:flex;gap:10px;flex-wrap:wrap"></div>';
+ d.querySelector('h2').textContent=(incoming?'Incoming ':'Outgoing ')+call.mode+' call';
+ const status=d.querySelector('p'),buttons=d.querySelector('div');
+ status.textContent='Loading member…';
+ const peer=incoming?call.caller_id:call.callee_id;
+ sb.from('profiles').select('username').eq('id',peer).maybeSingle().then(({data})=>{if(d.open)status.textContent=data?.username||'WIRED member';}).catch(()=>{if(d.open)status.textContent='WIRED member';});
+ let timer,busy=false;
+ function close(){clearInterval(timer);d.close();d.remove();if(wiredCallDialog===d)wiredCallDialog=null;}
+ async function transition(next){if(busy||state.user?.id!==uid)return;busy=true;try{
+ const {data,error}=await sb.from('wired_live_calls').update({status:next}).eq('id',call.id).select('id').maybeSingle();
+ if(error||!data)throw error||new Error('Call no longer available');
+ if(next==='accepted'){status.textContent='Accepted. Media connection is not available yet.';buttons.replaceChildren();add('End call','ended');}
+ else close();
+ }catch(e){status.textContent=errorText(e);}finally{busy=false;}}
+ function add(label,next){const b=document.createElement('button');b.type='button';b.className=next==='accepted'?'primary':'ghost';b.textContent=label;b.onclick=()=>void transition(next);buttons.append(b);}
+ if(incoming){add('Accept','accepted');add('Decline','declined');}else add('Cancel','ended');
+ d.addEventListener('cancel',e=>{e.preventDefault();void transition(incoming&&call.status==='ringing'?'declined':'ended');});
+ document.body.append(d);d.showModal();
+ timer=setInterval(async()=>{if(busy)return;if(state.user?.id!==uid){close();return;}try{
+ const {data,error}=await sb.from('wired_live_calls').select('status,expires_at').eq('id',call.id).maybeSingle();
+ if(error)return;if(!data||['ended','declined'].includes(data.status)||(data.status==='ringing'&&Date.parse(data.expires_at)<=Date.now())){close();return;}
+ if(data.status==='accepted'&&call.status!=='accepted'){call.status='accepted';status.textContent='Accepted. Media connection is not available yet.';buttons.replaceChildren();add('End call','ended');}
+ }catch{}},2000);
+}
+async function pollWiredIncomingCalls(){
+ const uid=state.user?.id;if(!uid||wiredCallBusy||wiredCallDialog?.open)return;
+ wiredCallBusy=true;try{
+ const {data,error}=await sb.from('wired_live_calls').select('id,thread_id,caller_id,callee_id,mode,status,expires_at').eq('callee_id',uid).eq('status','ringing').gt('expires_at',new Date().toISOString()).order('created_at',{ascending:false}).limit(1);
+ if(!error&&data?.length&&state.user?.id===uid)showWiredCallDialog(data[0],uid);
+ }catch{}finally{wiredCallBusy=false;}
+}
+setInterval(()=>void pollWiredIncomingCalls(),2500);
