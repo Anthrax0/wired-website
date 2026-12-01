@@ -2649,9 +2649,10 @@ function yokaiRechargeLabel(readyAt){
  if(!remaining)return null;
  return String(Math.floor(remaining/3600)).padStart(2,"0")+":"+String(Math.floor(remaining%3600/60)).padStart(2,"0")+":"+String(remaining%60).padStart(2,"0");
 }
-const yokaiSpeciesSkillNames = {"makuwauri no bakemono":["Crescent Cleave","Harvest Fury","Cursed Samurai’s Wrath"],"makuwauri-no-bakemono":["Crescent Cleave","Harvest Fury","Cursed Samurai’s Wrath"],"jinmenken": ["Toxic Flatulence", "Unholy Howl", "Pestilent Miasma"], "aka manto": ["Scarlet Deception", "Curse of the Red Cloak", "Final Choice"], "aka-manto": ["Scarlet Deception", "Curse of the Red Cloak", "Final Choice"]};
+const yokaiSpeciesSkillNames = {"tsutsugamushi":["Crescent Lash","Pestilent Bite","Plague Frenzy"],"makuwauri no bakemono":["Crescent Cleave","Harvest Fury","Cursed Samurai’s Wrath"],"makuwauri-no-bakemono":["Crescent Cleave","Harvest Fury","Cursed Samurai’s Wrath"],"jinmenken": ["Toxic Flatulence", "Unholy Howl", "Pestilent Miasma"], "aka manto": ["Scarlet Deception", "Curse of the Red Cloak", "Final Choice"], "aka-manto": ["Scarlet Deception", "Curse of the Red Cloak", "Final Choice"]};
 const yokaiEvolutionSkillDescriptions = {
   "makuwauri no bakemono":["Sweeps its katana in a crescent arc.","Unleashes a furious series of golden slashes.","Channels its final awakening into a devastating sword strike."],
+  "tsutsugamushi":["Sweeps its crescent tail at the opponent.","Delivers a venomous mandible bite.","Unleashes a frenzy of mandible and tail strikes."],
   "jinmenken": ["Releases a foul green cloud that overwhelms its opponent.", "Unleashes a chilling human-like howl.", "Engulfs its opponent in a devastating cloud of pestilent vapor."],
   "aka manto": ["Conjures deceptive crimson and blue illusions to strike from an unexpected direction.", "Unfurls its cursed mantle in a powerful wave of crimson energy.", "Unleashes the full power of its final awakening in a devastating crimson strike."],
   "betobeto-san": ["A second pair of footsteps joins its own, tracking whoever dares look back.", "The whole road goes quiet except for a single step that lands just behind you.", "It folds the road into an endless procession of footsteps, then walks out alone."],
@@ -3120,6 +3121,7 @@ const duelMoveDisplayOrder = [1, 2, 3, 4, 5, 0];
 const yokaiBasicAttacks = {
   "makuwauri no bakemono":["Samurai Slash","feint","arc","#f4ce89"],
   "makuwauri-no-bakemono":["Samurai Slash","feint","arc","#f4ce89"],
+  "tsutsugamushi":["Mandible Snap","low","bite","#a32c42"],
   "jinmenken": ["Savage Snap", "low", "bite", "#a8c65a"],
   "aka manto": ["Crimson Swipe", "feint", "swipe", "#ef354e"],
   "aka-manto": ["Crimson Swipe", "feint", "swipe", "#ef354e"],
@@ -3198,6 +3200,12 @@ const akaMantoDuelEffects = [
   {motion:"cast", duration:990, scale:2.05, effect:"fire", color:"#ff244b"}
 ];
 
+const tsutsugamushiDuelEffects = [
+  {motion:"low",duration:660,scale:1.2,effect:"bite",color:"#a32c42"},
+  {motion:"feint",duration:760,scale:1.45,effect:"arc",color:"#e34a53"},
+  {motion:"charge",duration:870,scale:1.7,effect:"bite",color:"#83c94b"},
+  {motion:"charge",duration:990,scale:2.05,effect:"swipe",color:"#ff244b"}
+];
 const jinmenkenDuelEffects = [
   {motion:'low', duration:660, scale:1.2, effect:'bite', color:'#a8c65a'},
   {motion:'cast', duration:1000, scale:1.45, effect:'gas', color:'#83c94b'},
@@ -3257,7 +3265,7 @@ function animateYokaiDuelMoves(card, duel, previousRound) {
     const [, basicMotion, basicEffect, basicColor] = yokaiBasicAttack(fighter);
     const isAkaManto = /^aka[ -]?manto$/i.test(fighter.species || fighter.slug || "");
     const isJinmenken = yokaiSpeciesKey(fighter.species || fighter.slug || '') === 'jinmenken';
-    const skill = (isJinmenken ? jinmenkenDuelEffects : isAkaManto ? akaMantoDuelEffects : yokaiDuelSkillEffects)[move - 2];
+    const skill = (yokaiSpeciesKey(fighter.species || fighter.slug || "") === "tsutsugamushi" ? tsutsugamushiDuelEffects : isJinmenken ? jinmenkenDuelEffects : isAkaManto ? akaMantoDuelEffects : yokaiDuelSkillEffects)[move - 2];
     const effect = skill?.effect || basicEffect;
     const color = skill?.color || basicColor;
     const motion = skill?.motion || basicMotion;
