@@ -7047,14 +7047,15 @@ function mountWiredWatchParty(){
  const thread=state.activeThread,user=state.user?.id,header=document.querySelector('.chat-window-header');
  if(!thread||!user||!header||document.getElementById('wiredWatchParty'))return;
  const panel=document.createElement('section');panel.id='wiredWatchParty';panel.className='card';
- panel.innerHTML='<button type="button" class="ghost small" data-watch-open>Watch Party</button><div data-watch-panel hidden><p role="status" data-watch-status></p><input type="url" placeholder="YouTube link" aria-label="YouTube link" data-watch-url><button type="button" data-watch-add disabled>Add to Up Next</button><button type="button" data-watch-start>Start party</button> <button type="button" data-watch-join>Join party</button><div data-watch-video></div><section data-watch-queue hidden><h3>Up Next</h3><ol data-watch-list></ol><p data-watch-empty>No videos queued.</p></section><div data-watch-controls hidden><button type="button" data-watch-play>Play</button> <button type="button" data-watch-pause>Pause</button> <input type="number" min="0" max="86400" aria-label="Seek seconds" data-watch-seconds><button type="button" data-watch-seek>Seek</button> <button type="button" data-watch-end>End party</button></div><button type="button" data-watch-leave>Close player</button></div>';
+ panel.innerHTML='<button type="button" class="ghost small" data-watch-open>Watch Party</button><div data-watch-panel hidden><p role="status" data-watch-status></p><input type="url" placeholder="YouTube link" aria-label="YouTube link" data-watch-url><button type="button" data-watch-add disabled>Add to Up Next</button><button type="button" data-watch-start>Start party</button> <button type="button" data-watch-join>Join party</button><div data-watch-player-shell><button type="button" class="ghost small" data-watch-pop hidden aria-pressed="false">↗ Pop out</button><div data-watch-video></div></div><section data-watch-queue hidden><h3>Up Next</h3><ol data-watch-list></ol><p data-watch-empty>No videos queued.</p></section><div data-watch-controls hidden><button type="button" data-watch-play>Play</button> <button type="button" data-watch-pause>Pause</button> <input type="number" min="0" max="86400" aria-label="Seek seconds" data-watch-seconds><button type="button" data-watch-seek>Seek</button> <button type="button" data-watch-end>End party</button></div><button type="button" data-watch-leave>Close player</button></div>';
  header.after(panel);
  const openButton=panel.querySelector('[data-watch-open]'),mediaMenu=wiredChatMediaMenu();if(mediaMenu){mediaMenu.append(openButton);panel.hidden=true;}
  const q=k=>k==='open'?openButton:panel.querySelector('[data-watch-'+k+']'),status=t=>q('status').textContent=t;
  const valid=()=>panel.isConnected&&state.activeThread===thread&&state.user?.id===user;
  const table=()=>sb.from('wired_watch_parties');
  let player=null,ready=false,joined=false,row=null,busy=false,interval=null,video=null,hostPlaying=false,hostSample=null,hostWrite=Promise.resolve(),generation=0;
- function close(){generation++;hostSample=null;joined=false;ready=false;if(interval)clearInterval(interval);interval=null;try{player?.destroy();}catch{}player=null;video=null;q('video').replaceChildren();q('controls').hidden=true;}
+ function setPop(out){q('player-shell').classList.toggle('wired-watch-floating',out);q('pop').textContent=out?'↙ Return to chat':'↗ Pop out';q('pop').setAttribute('aria-pressed',String(out));}
+ function close(){setPop(false);q('pop').hidden=true;generation++;hostSample=null;joined=false;ready=false;if(interval)clearInterval(interval);interval=null;try{player?.destroy();}catch{}player=null;video=null;q('video').replaceChildren();q('controls').hidden=true;}
  const observer=new MutationObserver(()=>{if(!valid()){close();observer.disconnect();}});
  observer.observe(document.getElementById('view'),{childList:true,subtree:true});
  async function read(){
@@ -7084,7 +7085,7 @@ function mountWiredWatchParty(){
   close();row=await read();if(!row||!valid())return;
   joined=true;video=row.video_id;hostPlaying=!!row.playing;const token=generation;const YT=await wiredYTApi();if(!valid()||!joined||token!==generation)return;
   const target=document.createElement('div');q('video').append(target);
-  player=new YT.Player(target,{width:'100%',height:240,videoId:video,playerVars:{origin:location.origin,playsinline:1,controls:1},events:{onReady:()=>{if(!valid()||!joined)return;ready=true;if(row.host_id===user){const pos=Math.max(0,Number(row.position_seconds)+(row.playing?Math.max(0,(Date.now()-Date.parse(row.updated_at))/1000):0));if(pos>0)player.seekTo(pos,true);if(row.playing)player.playVideo();}void refresh();},onStateChange:e=>{if(!valid()||!ready||!joined||token!==generation||row?.host_id!==user)return;if(e.data===1||e.data===2||e.data===0){hostPlaying=e.data===1;void publishHost(hostPlaying,player.getCurrentTime()).catch(err=>status(errorText(err)));}},onError:()=>{status('Video unavailable for embedded playback.');close();}}});
+  player=new YT.Player(target,{width:'100%',height:240,videoId:video,playerVars:{origin:location.origin,playsinline:1,controls:1},events:{onReady:()=>{if(!valid()||!joined)return;ready=true;q('pop').hidden=false;if(row.host_id===user){const pos=Math.max(0,Number(row.position_seconds)+(row.playing?Math.max(0,(Date.now()-Date.parse(row.updated_at))/1000):0));if(pos>0)player.seekTo(pos,true);if(row.playing)player.playVideo();}void refresh();},onStateChange:e=>{if(!valid()||!ready||!joined||token!==generation||row?.host_id!==user)return;if(e.data===1||e.data===2||e.data===0){hostPlaying=e.data===1;void publishHost(hostPlaying,player.getCurrentTime()).catch(err=>status(errorText(err)));}},onError:()=>{status('Video unavailable for embedded playback.');close();}}});
   interval=setInterval(()=>{void refresh();if(!valid()||!ready||row?.host_id!==user)return;const ps=player.getPlayerState();if(ps!==1&&ps!==2)return;const pos=player.getCurrentTime(),now=Date.now();if(hostSample&&Math.abs(pos-(hostSample.pos+(hostSample.playing?(now-hostSample.time)/1000:0)))>2||!hostSample||now-hostSample.time>15000){void publishHost(ps===1,pos).catch(err=>status(errorText(err)));}},2500);
  }
  async function publishHost(playing,position){
@@ -7099,12 +7100,13 @@ function mountWiredWatchParty(){
  q('open').onclick=action(async()=>{q('panel').hidden=!q('panel').hidden;if(mediaMenu)panel.hidden=q('panel').hidden;if(q('panel').hidden)close();else await refresh();});
  q('start').onclick=action(async()=>{const id=wiredYouTubeId(q('url').value);if(!id){status('Enter a valid YouTube link.');return;}const current=await read();if(current&&current.host_id!==user){status('Only the host can replace the video.');return;}if(current){close();await hostWrite.catch(()=>{});const {data,error}=await table().update({video_id:id,position_seconds:0,playing:false}).eq('thread_id',thread).eq('host_id',user).select('thread_id');if(error)throw error;if(!data?.length)throw new Error('Watch Party no longer available');}else{const {error}=await table().insert({thread_id:thread,host_id:user,video_id:id});if(error)throw error;}await join();});
  q('add').onclick=action(async()=>{const id=wiredYouTubeId(q('url').value);if(!id){status('Enter a valid YouTube link.');return;}q('add').disabled=true;try{const {error}=await sb.from('wired_watch_party_queue').insert({thread_id:thread,video_id:id});if(error)throw error;q('url').value='';await refreshQueue();status('Added to Up Next');}finally{q('add').disabled=!row;}});
+ q('pop').onclick=()=>setPop(!q('player-shell').classList.contains('wired-watch-floating'));
  q('join').onclick=action(join);
  q('play').onclick=action(()=>command(true,player.getCurrentTime()));
  q('pause').onclick=action(()=>command(false,player.getCurrentTime()));
  q('seek').onclick=action(()=>command(hostPlaying,q('seconds').value));
  q('end').onclick=action(async()=>{const {error}=await table().delete().eq('thread_id',thread).eq('host_id',user);if(error)throw error;close();await refresh();});
- q('leave').onclick=()=>{close();q('panel').hidden=true;};
+ q('leave').onclick=()=>{close();q('panel').hidden=true;if(mediaMenu)panel.hidden=true;};
 }
 function wiredYouTubeId(value){
  try{
