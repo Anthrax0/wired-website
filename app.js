@@ -3186,6 +3186,25 @@ const akaMantoDuelEffects = [
   {motion:"cast", duration:990, scale:2.05, effect:"fire", color:"#ff244b"}
 ];
 
+const jinmenkenDuelEffects = [
+  {motion:'low', duration:660, scale:1.2, effect:'bite', color:'#a8c65a'},
+  {motion:'cast', duration:1000, scale:1.45, effect:'gas', color:'#83c94b'},
+  {motion:'loom', duration:870, scale:1.7, effect:'howl', color:'#b4d77a'},
+  {motion:'cast', duration:1250, scale:2.05, effect:'gas', color:'#729c35'}
+];
+function jinmenkenParticles(stage, origin, target, effect, delay, duration, scale) {
+  const count = effect === 'gas' ? Math.round(7 * scale) : effect === 'howl' ? 3 : 5;
+  for(let i=0;i<count;i++){
+    const p=document.createElement('span');
+    p.setAttribute('aria-hidden','true');
+    const gas=effect==='gas', howl=effect==='howl';
+    Object.assign(p.style,{position:'absolute',pointerEvents:'none',zIndex:'5',left:origin+'px',top:gas?'52%':'42%',width:gas?'36px':howl?'32px':'6px',height:gas?'30px':howl?'32px':'6px',borderRadius:'50%',background:gas?'radial-gradient(ellipse, #b5e76c99, #548e3b66 55%, transparent 75%)':howl?'transparent':'#a5d96b',border:howl?'2px solid #b4d77a':'none'});
+    stage.append(p);
+    const drift=(i%5-2)*12;
+    const anim=p.animate([{opacity:0,transform:'translate(-50%,-50%) scale(.35)'},{opacity:.8,transform:'translate('+((target-origin)*.65)+'px,'+(-15+drift)+'px) scale('+scale+')',offset:.55},{opacity:0,transform:'translate('+(target-origin)+'px,'+(-35+drift)+'px) scale('+(scale*1.7)+')'}],{duration:duration,delay:delay+i*35,easing:'ease-out'});
+    anim.finished.then(()=>p.remove(),()=>p.remove());
+  }
+}
 function addYokaiDuelEffect(stage, className, x, color, frames, options, effect) {
   const graphic = document.createElement('span');
   graphic.className = className;
@@ -3225,7 +3244,8 @@ function animateYokaiDuelMoves(card, duel, previousRound) {
   moves.filter(([move]) => move > 0 && move < duelMoves.length).forEach(([move, fighter, side, critical]) => {
     const [, basicMotion, basicEffect, basicColor] = yokaiBasicAttack(fighter);
     const isAkaManto = /^aka[ -]?manto$/i.test(fighter.species || fighter.slug || "");
-    const skill = (isAkaManto ? akaMantoDuelEffects : yokaiDuelSkillEffects)[move - 2];
+    const isJinmenken = yokaiSpeciesKey(fighter.species || fighter.slug || '') === 'jinmenken';
+    const skill = (isJinmenken ? jinmenkenDuelEffects : isAkaManto ? akaMantoDuelEffects : yokaiDuelSkillEffects)[move - 2];
     const effect = skill?.effect || basicEffect;
     const color = skill?.color || basicColor;
     const motion = skill?.motion || basicMotion;
@@ -3263,6 +3283,7 @@ function animateYokaiDuelMoves(card, duel, previousRound) {
       {opacity:1, transform:`translate(-50%, -50%) scale(${1.05 * scale})`, offset:.56},
       {opacity:0, transform:`translate(-50%, -50%) scale(${1.42 * scale})`, offset:1}
     ], {duration:Math.round(duration * .82), delay:delay + Math.round(duration * (projectile ? .25 : .4)), easing:'ease-out'}, effect);
+    if(isJinmenken && move>=2) jinmenkenParticles(stage, effect==='gas' ? origin-direction*stageWidth*.07 : origin, target, effect, delay+Math.round(duration*.25), duration, scale);
     delay += Math.round(duration * (skill ? .84 : .66));
   });
 }
