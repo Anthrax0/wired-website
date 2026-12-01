@@ -7012,6 +7012,77 @@ const WIRED_CHAT_STICKERS={
  'black-heart':['🖤','Black heart']
 };
 
+let wiredYTApiPromise;
+function wiredYTApi(){
+ if(window.YT?.Player)return Promise.resolve(window.YT);
+ if(!wiredYTApiPromise)wiredYTApiPromise=new Promise((resolve,reject)=>{
+  const script=document.createElement('script');script.src='https://www.youtube.com/iframe_api';
+  let timer=setInterval(()=>{if(window.YT?.Player){clearInterval(timer);clearTimeout(timeout);resolve(window.YT);}},100);
+  const timeout=setTimeout(()=>{clearInterval(timer);reject(new Error('YouTube player unavailable'));},15000);
+  script.onerror=()=>{clearInterval(timer);clearTimeout(timeout);reject(new Error('YouTube player unavailable'));};
+  document.head.append(script);
+ }).catch(e=>{wiredYTApiPromise=null;throw e;});
+ return wiredYTApiPromise;
+}
+function mountWiredWatchParty(){
+ const thread=state.activeThread,user=state.user?.id,header=document.querySelector('.chat-window-header');
+ if(!thread||!user||!header||document.getElementById('wiredWatchParty'))return;
+ const panel=document.createElement('section');panel.id='wiredWatchParty';panel.className='card';
+ panel.innerHTML='<button type="button" class="ghost small" data-watch-open>Watch Party</button><div data-watch-panel hidden><p role="status" data-watch-status></p><input type="url" placeholder="YouTube link" aria-label="YouTube link" data-watch-url><button type="button" data-watch-start>Start party</button> <button type="button" data-watch-join>Join party</button><div data-watch-video></div><div data-watch-controls hidden><button type="button" data-watch-play>Play</button> <button type="button" data-watch-pause>Pause</button> <input type="number" min="0" max="86400" aria-label="Seek seconds" data-watch-seconds><button type="button" data-watch-seek>Seek</button> <button type="button" data-watch-end>End party</button></div><button type="button" data-watch-leave>Close player</button></div>';
+ header.after(panel);
+ const q=k=>panel.querySelector('[data-watch-'+k+']'),status=t=>q('status').textContent=t;
+ const valid=()=>panel.isConnected&&state.activeThread===thread&&state.user?.id===user;
+ const table=()=>sb.from('wired_watch_parties');
+ let player=null,ready=false,joined=false,row=null,busy=false,interval=null,video=null;
+ function close(){joined=false;ready=false;if(interval)clearInterval(interval);interval=null;try{player?.destroy();}catch{}player=null;video=null;q('video').replaceChildren();q('controls').hidden=true;}
+ const observer=new MutationObserver(()=>{if(!valid()){close();observer.disconnect();}});
+ observer.observe(document.getElementById('view'),{childList:true,subtree:true});
+ async function read(){
+  const {data,error}=await table().select('thread_id,host_id,video_id,position_seconds,playing,updated_at').eq('thread_id',thread).maybeSingle();
+  if(error)throw error;return data;
+ }
+ async function refresh(){
+  if(!valid()){close();return;}if(busy)return;busy=true;
+  try{
+   row=await read();if(!valid())return;
+   status(row?(row.host_id===user?'You are hosting':'Watch Party available'):'No active Watch Party');
+   q('start').disabled=!!row;q('join').disabled=!row;
+   q('controls').hidden=!(joined&&ready&&row?.host_id===user);
+   if(joined&&(!row||row.video_id!==video)){close();return;}
+   if(joined&&ready&&row){
+    const target=Math.max(0,Number(row.position_seconds)+(row.playing?Math.max(0,(Date.now()-Date.parse(row.updated_at))/1000):0));
+    const duration=player.getDuration();const pos=duration>0?Math.min(target,duration):target;
+    if(Math.abs(player.getCurrentTime()-pos)>2)player.seekTo(pos,true);
+    const ps=player.getPlayerState();
+    if(row.playing&&ps!==1&&ps!==3&&ps!==0)player.playVideo();
+    if(!row.playing&&(ps===1||ps===3))player.pauseVideo();
+   }
+  }catch(e){status(errorText(e));close();}finally{busy=false;}
+ }
+ async function join(){
+  close();row=await read();if(!row||!valid())return;
+  joined=true;video=row.video_id;const YT=await wiredYTApi();if(!valid()||!joined)return;
+  const target=document.createElement('div');q('video').append(target);
+  player=new YT.Player(target,{width:'100%',height:240,videoId:video,playerVars:{origin:location.origin,playsinline:1,controls:1},events:{onReady:()=>{if(!valid()||!joined)return;ready=true;void refresh();},onError:()=>{status('Video unavailable for embedded playback.');close();}}});
+  interval=setInterval(refresh,2500);
+ }
+ async function command(playing,position){
+  if(!valid()||!ready||row?.host_id!==user)return;
+  const pos=Math.max(0,Math.min(86400,Number(position)));if(!Number.isFinite(pos))return;
+  const {data,error}=await table().update({playing,position_seconds:pos}).eq('thread_id',thread).eq('host_id',user).eq('video_id',video).select('thread_id');
+  if(error||!data?.length)throw error||new Error('Watch Party no longer available');
+  await refresh();
+ }
+ const action=fn=>async()=>{try{await fn();}catch(e){status(errorText(e));}};
+ q('open').onclick=action(async()=>{q('panel').hidden=!q('panel').hidden;if(q('panel').hidden)close();else await refresh();});
+ q('start').onclick=action(async()=>{const id=wiredYouTubeId(q('url').value);if(!id){status('Enter a valid YouTube link.');return;}const {error}=await table().insert({thread_id:thread,host_id:user,video_id:id});if(error)throw error;await join();});
+ q('join').onclick=action(join);
+ q('play').onclick=action(()=>command(true,player.getCurrentTime()));
+ q('pause').onclick=action(()=>command(false,player.getCurrentTime()));
+ q('seek').onclick=action(()=>command(row.playing,q('seconds').value));
+ q('end').onclick=action(async()=>{const {error}=await table().delete().eq('thread_id',thread).eq('host_id',user);if(error)throw error;close();await refresh();});
+ q('leave').onclick=()=>{close();q('panel').hidden=true;};
+}
 function wiredYouTubeId(value){
  try{
   const u=new URL(String(value||'').trim());
@@ -7628,7 +7699,7 @@ function renderThread(){updateCommunitySidebar();const v=$("view");const thread=
  <span class="hint" role="status" data-voice-status></span>
  <div class="voice-preview" data-voice-preview hidden><audio controls preload="metadata" aria-label="Voice clip preview"></audio>
  <button type="button" class="primary small" data-send-voice>Send voice clip</button>
- <button type="button" class="ghost small" data-discard-voice>Discard</button></div></div>`}</section>`;bindChatProfiles(v);$("backChats").addEventListener("click",()=>state.page==='community'?openCommunitySection('chats'):nav("chats",{chatSection:state.globalChatSection}));updateChatRejoinButton();$("inviteFollowersBtn")?.addEventListener("click",toggleFollowerInvitePanel);$("leaveChatBtn")?.addEventListener("click",async()=>{const tid=state.activeThread,cid=thread?.community_id;if(!confirm("Leave this chat? You will no longer receive its messages."))return;const btn=$("leaveChatBtn");btn.disabled=true;try{await api("/threads/"+encodeURIComponent(tid)+"/leave","POST",{});state.activeThread=null;try{sessionStorage.removeItem("wired:lastThread");}catch(e){}await loadThreads();if(cid&&state.activeCommunity)openCommunitySection("chats");else nav("chats",{chatSection:thread?.kind==="group"?"groups":"direct"});toast("You left the chat.");}catch(e){toast(errorText(e));btn.disabled=false;}});if(!thread?.direct_archived){$("messageForm").addEventListener("submit",sendMessage);bindChatDraft($("messageBody"),state.user?.id,state.activeThread);bindChatStickerPicker($("messageForm"));attachMessageActions($('chatLog'));$('openChatMessageSearch').onclick=openChatMessageSearch;renderChatReplyTarget();attachVoiceRecorder($('chatVoiceTools'),$('chatLog'),state.activeThread);attachChatImages($('chatImageTools'),$('chatLog'),state.activeThread);}renderThreadMessages();
+ <button type="button" class="ghost small" data-discard-voice>Discard</button></div></div>`}</section>`;if(thread&&!thread.direct_archived)mountWiredWatchParty();bindChatProfiles(v);$("backChats").addEventListener("click",()=>state.page==='community'?openCommunitySection('chats'):nav("chats",{chatSection:state.globalChatSection}));updateChatRejoinButton();$("inviteFollowersBtn")?.addEventListener("click",toggleFollowerInvitePanel);$("leaveChatBtn")?.addEventListener("click",async()=>{const tid=state.activeThread,cid=thread?.community_id;if(!confirm("Leave this chat? You will no longer receive its messages."))return;const btn=$("leaveChatBtn");btn.disabled=true;try{await api("/threads/"+encodeURIComponent(tid)+"/leave","POST",{});state.activeThread=null;try{sessionStorage.removeItem("wired:lastThread");}catch(e){}await loadThreads();if(cid&&state.activeCommunity)openCommunitySection("chats");else nav("chats",{chatSection:thread?.kind==="group"?"groups":"direct"});toast("You left the chat.");}catch(e){toast(errorText(e));btn.disabled=false;}});if(!thread?.direct_archived){$("messageForm").addEventListener("submit",sendMessage);bindChatDraft($("messageBody"),state.user?.id,state.activeThread);bindChatStickerPicker($("messageForm"));attachMessageActions($('chatLog'));$('openChatMessageSearch').onclick=openChatMessageSearch;renderChatReplyTarget();attachVoiceRecorder($('chatVoiceTools'),$('chatLog'),state.activeThread);attachChatImages($('chatImageTools'),$('chatLog'),state.activeThread);}renderThreadMessages();
  if(thread?.community_id){
   // Keep the composer in place between pressing Send and submitting the form.
   v.querySelector('.chat-composer button')?.addEventListener('pointerdown',event=>{
