@@ -697,3 +697,27 @@ body #view [data-watch-player-shell] [data-watch-pop] {margin-bottom:6px;}
 body #view [data-watch-player-shell] [data-watch-pop][hidden] {display:none!important;}
 body #view .wired-watch-floating [data-watch-video] iframe {display:block;width:100%;height:auto;aspect-ratio:16/9;min-height:200px;}
 @media(max-width:600px){body #view [data-watch-player-shell].wired-watch-floating {width:min(300px,calc(100vw - 24px));bottom:calc(140px + env(safe-area-inset-bottom,0px));}}
+
+/* WIRED chat: restrained neon, soft surfaces, compact controls. */
+body #view .chat-window {border:0!important;border-radius:16px;background:#100b17;box-shadow:none!important;}
+body #view .chat-window-header {border:0!important;border-bottom:1px solid #ffffff12!important;background:#17101f!important;border-radius:16px 16px 0 0;padding:10px 12px;}
+body #view .chat-window-title h2 {font-family:inherit;font-style:normal;text-shadow:none;color:#f5eaff;font-weight:750;}
+body #view .chat-window-header button {border:0!important;box-shadow:none!important;background:transparent!important;}
+body #view .chat-window-actions summary {border-radius:50%;background:#a855f712;padding:10px!important;}
+body #view .chat-window-actions summary::-webkit-details-marker {display:none;}
+body #view [data-wired-media-menu] {min-width:190px!important;gap:2px!important;padding:6px!important;background:#21172e!important;border:1px solid #b47aff38!important;border-radius:15px!important;box-shadow:0 12px 36px #0009!important;}
+body #view .chat-window [data-wired-media-menu] button {display:flex;align-items:center;text-align:left;justify-content:flex-start;width:100%;min-height:42px;padding:10px 13px!important;border:0!important;border-radius:9px!important;background:transparent!important;box-shadow:none!important;color:#f2e6ff!important;font-weight:500;}
+body #view .chat-window [data-wired-media-menu] button:hover {background:#ffffff0c!important;}
+body #view .chat-window [data-wired-media-menu] #leaveChatBtn {color:#ff9aa9!important;border-top:1px solid #ffffff12!important;}
+body #view .chat-window .chat-log {background:radial-gradient(ellipse at 90% 0,#29123c55,transparent 65%),#100b17!important;gap:14px;}
+body #view .chat-window .message-bubble {border:0!important;border-radius:17px 17px 17px 5px!important;background:#21182d!important;box-shadow:none!important;padding:10px 12px;}
+body #view .chat-window .message-bubble.message-own {border:0!important;border-radius:17px 17px 5px 17px!important;background:linear-gradient(135deg,#47265f,#322044)!important;}
+body #view .chat-window .message-bubble .meta {color:#c4aed6;font-size:10px;margin-bottom:5px;}
+body #view .chat-window .message-bubble :is([data-open-chat-reply],[data-open-message-reactions]) {background:transparent!important;border:0!important;box-shadow:none!important;color:#c9a9eb!important;font-size:11px;min-height:28px;padding:4px 9px 2px 0!important;}
+body #view .chat-window .message-bubble [data-jump-chat-reply] {display:block;max-width:100%;text-align:left;background:#10081540!important;border:0!important;border-left:2px solid #bd8aee!important;border-radius:5px!important;box-shadow:none!important;color:#d9c4ec!important;}
+body #view .chat-window .chat-composer {background:#17101f!important;border:0!important;border-top:1px solid #ffffff12!important;align-items:center;padding:9px;gap:8px;}
+body #view .chat-window .chat-composer textarea {height:44px;min-height:44px;max-height:130px;border:1px solid #ffffff12!important;border-radius:22px!important;background:#251b30!important;padding:10px 14px!important;min-width:0;}
+body #view .chat-window .chat-composer .primary {border:0!important;border-radius:22px!important;background:linear-gradient(135deg,#b76af4,#8344ce)!important;color:white!important;box-shadow:none!important;min-height:44px;padding:0 16px;}
+body #view .chat-window :is(.chat-image-tools,.chat-voice-tools) {border:0!important;background:#17101f!important;}
+body #view .chat-window #openChatMessageSearch {border:0!important;box-shadow:none!important;background:#ffffff08!important;border-radius:10px!important;color:#cbb6df!important;}
+body #view .chat-window .chat-image img {border-radius:12px;}
