@@ -6562,6 +6562,62 @@ async function loadWiredOlderMessages(){
  finally{context.busy=false;const current=$('wiredOlderMessagesButton');if(wiredOlderMessages===context&&current)current.disabled=false;}
 }
 let wiredThreadOpenSequence=0;
+const MESSAGE_REACTIONS={like:'👍',love:'❤️',laugh:'😂',wow:'😮',support:'🤝'};
+let messageReactionCounts=new Map();
+let messageReactionRequest=0;
+function globalMessageReactionsEnabled(){
+ const thread=state.threads.find(item=>item.id===state.activeThread);
+ return state.page==='chats'&&!!thread&&isGlobalThread(thread)&&!thread.direct_archived;
+}
+function reactionCountMarkup(id){
+ const rows=messageReactionCounts.get(String(id))||[];
+ return rows.map(row=>'<button type="button" class="ghost small" data-message-reaction="'+row.reaction+
+  '" aria-label="'+row.reaction+', '+Number(row.total)+'" aria-pressed="'+row.mine+'">'+
+  MESSAGE_REACTIONS[row.reaction]+' '+Number(row.total)+'</button>').join(' ');
+}
+async function refreshMessageReactions(){
+ const log=$('chatLog');
+ if(!log||document.hidden||!globalMessageReactionsEnabled())return;
+ const request=++messageReactionRequest;
+ const ids=Array.from(log.querySelectorAll('[data-message-reaction-counts]'),strip=>strip.dataset.messageReactionCounts);
+ try{
+  const counts=new Map();
+  for(let offset=0;offset<ids.length;offset+=100){
+   const {data,error}=await sb.rpc('wired_message_reaction_counts',{p_message_ids:ids.slice(offset,offset+100)});
+   if(request!==messageReactionRequest||!log.isConnected)return;
+   if(error)throw error;
+   for(const row of data||[]){
+    if(!Object.hasOwn(MESSAGE_REACTIONS,row.reaction))continue;
+    const id=String(row.message_id);
+    if(!counts.has(id))counts.set(id,[]);
+    counts.get(id).push(row);
+   }
+  }
+  messageReactionCounts=counts;
+  for(const strip of log.querySelectorAll('[data-message-reaction-counts]')){
+   const html=reactionCountMarkup(strip.dataset.messageReactionCounts);
+   if(strip.innerHTML!==html)strip.innerHTML=html;
+  }
+ }catch(error){console.warn('Message reactions unavailable',error);}
+}
+const pendingMessageReactions=new Set();
+async function setMessageReaction(id,reaction,remove){
+ const key=id+':'+reaction;
+ if(!globalMessageReactionsEnabled()||!Object.hasOwn(MESSAGE_REACTIONS,reaction)||pendingMessageReactions.has(key))return;
+ const userId=state.user?.id;
+ if(!userId)return;
+ pendingMessageReactions.add(key);
+ try{
+  const table=sb.from('message_reactions');
+  const {error}=remove?
+   await table.delete().eq('message_id',id).eq('reaction',reaction).eq('user_id',userId):
+   await table.insert({message_id:id,reaction});
+  if(error&&error.code!=='23505')throw error;
+  await refreshMessageReactions();
+ }catch(error){toast(errorText(error));}
+ finally{pendingMessageReactions.delete(key);}
+}
+window.setInterval(()=>void refreshMessageReactions(),8000);
 async function openThread(id){
  const sequence=++wiredThreadOpenSequence;
  const userId=state.user?.id;
@@ -6576,6 +6632,8 @@ async function openThread(id){
   const current=()=>sequence===wiredThreadOpenSequence&&state.activeThread===id&&state.user?.id===userId;
   if(!current())return;
   state.messages=messages;
+  messageReactionCounts=new Map();
+  ++messageReactionRequest;
   wiredOlderMessages={thread:id,more:messages.length===100,busy:false};
   renderThread();
   await markGlobalThreadRead(id);
@@ -6674,13 +6732,16 @@ function renderThreadMessages(mode){
  const oldHeight=log.scrollHeight,oldTop=log.scrollTop;
  const atBottom=oldHeight-oldTop-log.clientHeight<80;
 
+ const reactionsEnabled=globalMessageReactionsEnabled();
  const playing=new Map(Array.from(log.querySelectorAll('audio[data-voice-message]'),audio=>[audio.dataset.voiceMessage,audio]));
  const images=new Map(Array.from(log.querySelectorAll('[data-chat-image]'),node=>[node.dataset.chatImage,node]));
  log.innerHTML=state.messages.map(message=>{
   const own=messageIsMine(message);
-  const actions=own&&!message.unsent_at?' tabindex="0" aria-haspopup="dialog" aria-label="Your message. Hold or press Enter for message actions." data-message-actions="'+escapeHTML(message.id)+'"':'';
+  const canReact=reactionsEnabled&&!message.unsent_at;
+  const actions=(own||canReact)&&!message.unsent_at?' tabindex="0" aria-haspopup="dialog" aria-label="Hold or press Enter for message actions." data-message-actions="'+escapeHTML(message.id)+'"':'';
   return '<article class="message-bubble'+(own?' message-own':'')+'"'+actions+'><div class="meta">'+escapeHTML(message.username||'Member')+' · '+escapeHTML(new Date(message.created_at).toLocaleString())+'</div>'+
-   (message.unsent_at?'<p class="hint message-unsent">Message unsent</p>' :message.image_path?'<div class="chat-image" data-chat-image="'+escapeHTML(message.id)+'"><button type="button" class="ghost small">Load '+chatImageLabel(message.image_path)+'</button></div>':message.voice_path?'<button type="button" class="ghost small" data-play-voice="'+escapeHTML(message.id)+'">▶ Play voice clip</button>':chatStickerMarkup(message))+'</article>';
+   (message.unsent_at?'<p class="hint message-unsent">Message unsent</p>' :message.image_path?'<div class="chat-image" data-chat-image="'+escapeHTML(message.id)+'"><button type="button" class="ghost small">Load '+chatImageLabel(message.image_path)+'</button></div>':message.voice_path?'<button type="button" class="ghost small" data-play-voice="'+escapeHTML(message.id)+'">▶ Play voice clip</button>':chatStickerMarkup(message))+
+   (canReact?'<button type="button" class="ghost small" data-open-message-reactions>React</button> <span data-message-reaction-counts="'+escapeHTML(message.id)+'">'+reactionCountMarkup(message.id)+'</span>':'')+'</article>';
  }).join('')||'<div class="empty chat-empty">No messages yet. Say hello to start the conversation.</div>';
  for(const [id,audio] of playing){
   const button=log.querySelector('[data-play-voice="'+CSS.escape(id)+'"]');
@@ -6699,6 +6760,7 @@ function renderThreadMessages(mode){
  else if(atBottom||mode==='bottom')log.scrollTop=log.scrollHeight;
  else log.scrollTop=oldTop;
  log.dispatchEvent(new Event('chat-images-rendered'));
+ if(reactionsEnabled)void refreshMessageReactions();
 }
 function markThreadMessageUnsent(id,at){
  const message=state.messages.find(item=>String(item.id)===String(id));
@@ -6721,13 +6783,18 @@ async function unsendThreadMessage(id){
 function openMessageActions(bubble){
  const id=bubble.dataset.messageActions,thread=state.activeThread;
  const message=state.messages.find(item=>String(item.id)===id);
- if(!bubble.isConnected||!message||!messageIsMine(message)||message.unsent_at||$('messageActions'))return;
+ if(!bubble?.isConnected||!message||message.unsent_at||$('messageActions'))return;
+ const canReact=globalMessageReactionsEnabled(),own=messageIsMine(message);
+ if(!own&&!canReact)return;
+ const selected=new Set((messageReactionCounts.get(id)||[]).filter(row=>row.mine).map(row=>row.reaction));
  const dialog=document.createElement('dialog');
  dialog.id='messageActions';
  dialog.setAttribute('aria-labelledby','messageActionsTitle');
  dialog.innerHTML='<h2 id="messageActionsTitle">Message Actions</h2><form method="dialog">'+
-  (message.voice_path||message.image_path?'':'<button class="ghost" value="edit" autofocus>Edit message</button>')+
-  '<button class="ghost" value="unsend">Unsend</button>'+
+  (canReact?'<p>React to message</p>'+Object.entries(MESSAGE_REACTIONS).map(([reaction,emoji])=>
+   '<button type="submit" class="ghost" value="react:'+reaction+'" aria-label="'+reaction+'" aria-pressed="'+selected.has(reaction)+'">'+emoji+'</button>').join(' '):'')+
+  (own&&!message.voice_path&&!message.image_path?'<button class="ghost" value="edit">Edit message</button>':'')+
+  (own?'<button class="ghost" value="unsend">Unsend</button>':'')+
   '<button class="ghost" value="cancel">Cancel</button></form>';
  document.body.append(dialog);
  dialog.addEventListener('click',event=>{if(event.target===dialog)dialog.close();});
@@ -6737,13 +6804,24 @@ function openMessageActions(bubble){
   if(bubble.isConnected)bubble.focus({preventScroll:true});
   if(state.activeThread!==thread)return;
   const current=state.messages.find(item=>String(item.id)===id);
+  if(action.startsWith('react:')&&current&&!current.unsent_at){
+   const reaction=action.slice(6);
+   void setMessageReaction(id,reaction,selected.has(reaction));
+  }
   if(action==='edit'&&current&&!current.unsent_at&&!current.voice_path&&!current.image_path)void editAuthoredText('message',id,current.body);
   if(action==='unsend')void unsendThreadMessage(id);
  },{once:true});
  dialog.showModal();
 }
 function attachMessageActions(log){
- attachHoldActions(log,'[data-message-actions]',openMessageActions);
+ attachHoldActions(log,'[data-message-actions]',openMessageActions,true);
+ log.addEventListener('click',event=>{
+  const picker=event.target.closest('[data-open-message-reactions]');
+  if(picker){openMessageActions(picker.closest('[data-message-actions]'));return;}
+  const button=event.target.closest('[data-message-reaction]');
+  if(button)void setMessageReaction(button.closest('[data-message-reaction-counts]').dataset.messageReactionCounts,
+   button.dataset.messageReaction,button.getAttribute('aria-pressed')==='true');
+ });
 }
 function attachHoldActions(scope,selector,open,ignoreControls=false){
  const target=event=>ignoreControls&&event.target.closest("button,a,input,textarea,select,label")?null:event.target.closest(selector);
