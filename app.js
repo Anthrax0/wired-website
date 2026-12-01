@@ -8195,13 +8195,14 @@ function showWiredCallDialog(call,uid){
  const status=d.querySelector('p'),buttons=d.querySelector('div');
  status.textContent='Loading member…';
  const peer=incoming?call.caller_id:call.callee_id;
- sb.from('profiles').select('username').eq('id',peer).maybeSingle().then(({data})=>{if(d.open)status.textContent=data?.username||'WIRED member';}).catch(()=>{if(d.open)status.textContent='WIRED member';});
- let timer,busy=false;
- function close(){clearInterval(timer);d.close();d.remove();if(wiredCallDialog===d)wiredCallDialog=null;}
- async function transition(next){if(busy||state.user?.id!==uid)return;busy=true;try{
+ sb.from('profiles').select('username').eq('id',peer).maybeSingle().then(({data})=>{if(d.open&&call.status==='ringing')status.textContent=data?.username||'WIRED member';}).catch(()=>{if(d.open&&call.status==='ringing')status.textContent='WIRED member';});
+ let timer,busy=false,media=null;
+ function startMedia(){if(media)return;media=wiredConnectMedia(call,uid,d,status,buttons,()=>void transition('ended'));}
+ function close(){media?.stop();clearInterval(timer);d.close();d.remove();if(wiredCallDialog===d)wiredCallDialog=null;}
+ async function transition(next){if(busy||state.user?.id!==uid)return;if(next==='ended')media?.stop();busy=true;try{
  const {data,error}=await sb.from('wired_live_calls').update({status:next}).eq('id',call.id).select('id').maybeSingle();
  if(error||!data)throw error||new Error('Call no longer available');
- if(next==='accepted'){status.textContent='Accepted. Media connection is not available yet.';buttons.replaceChildren();add('End call','ended');}
+ if(next==='accepted'){call.status='accepted';buttons.replaceChildren();add('End call','ended');startMedia();}
  else close();
  }catch(e){status.textContent=errorText(e);}finally{busy=false;}}
  function add(label,next){const b=document.createElement('button');b.type='button';b.className=next==='accepted'?'primary':'ghost';b.textContent=label;b.onclick=()=>void transition(next);buttons.append(b);}
@@ -8211,7 +8212,7 @@ function showWiredCallDialog(call,uid){
  timer=setInterval(async()=>{if(busy)return;if(state.user?.id!==uid){close();return;}try{
  const {data,error}=await sb.from('wired_live_calls').select('status,expires_at').eq('id',call.id).maybeSingle();
  if(error)return;if(!data||['ended','declined'].includes(data.status)||(data.status==='ringing'&&Date.parse(data.expires_at)<=Date.now())){close();return;}
- if(data.status==='accepted'&&call.status!=='accepted'){call.status='accepted';status.textContent='Accepted. Media connection is not available yet.';buttons.replaceChildren();add('End call','ended');}
+ if(data.status==='accepted'&&call.status!=='accepted'){call.status='accepted';call.status='accepted';buttons.replaceChildren();add('End call','ended');startMedia();}
  }catch{}},2000);
 }
 async function pollWiredIncomingCalls(){
@@ -8222,3 +8223,50 @@ async function pollWiredIncomingCalls(){
  }catch{}finally{wiredCallBusy=false;}
 }
 setInterval(()=>void pollWiredIncomingCalls(),2500);
+
+function wiredConnectMedia(call,uid,dialog,status,buttons,end){
+ let stopped=false,pc=null,stream=null,timer=null,deadline=null,polling=false,cursor=0,queued=[],facing='user',switching=false;
+ const panel=document.createElement('section');panel.style.cssText='display:grid;gap:8px;margin:12px 0';
+ const remote=document.createElement(call.mode==='video'?'video':'audio'),local=document.createElement('video');
+ for(const el of [remote,local]){el.autoplay=true;el.playsInline=true;el.style.cssText='width:100%;max-height:220px;background:#09070d;border-radius:8px';}
+ local.muted=true;panel.append(remote);if(call.mode==='video')panel.append(local);buttons.before(panel);
+ const controls=document.createElement('div');controls.style.cssText='display:flex;gap:8px;flex-wrap:wrap';panel.append(controls);
+ function button(label,fn){const b=document.createElement('button');b.type='button';b.className='ghost small';b.textContent=label;b.onclick=fn;controls.append(b);return b;}
+ function alive(){return !stopped&&dialog.open&&state.user?.id===uid;}
+ function stop(){if(stopped)return;stopped=true;clearInterval(timer);clearTimeout(deadline);pc?.close();stream?.getTracks().forEach(t=>t.stop());remote.srcObject=null;local.srcObject=null;controls.replaceChildren();}
+ function fail(e){if(!alive())return;status.textContent=String(e?.message||e);stop();}
+ async function send(kind,payload){if(!alive())return;const {error}=await sb.from('wired_call_signals').insert({call_id:call.id,sender_id:uid,kind,payload});if(error)throw error;}
+ async function poll(){if(!alive()){stop();return;}if(polling)return;polling=true;try{
+ const {data,error}=await sb.from('wired_call_signals').select('id,kind,payload').eq('call_id',call.id).neq('sender_id',uid).gt('id',cursor).order('id').limit(100);
+ if(error)throw error;
+ for(const sig of data||[]){if(!alive())return;
+ if(sig.kind==='ice'){if(pc.remoteDescription)await pc.addIceCandidate(sig.payload);else queued.push(sig.payload);}
+ else if((sig.kind==='offer'&&call.callee_id===uid)||(sig.kind==='answer'&&call.caller_id===uid)){await pc.setRemoteDescription(sig.payload);for(const c of queued)await pc.addIceCandidate(c);queued=[];if(sig.kind==='offer'){await pc.setLocalDescription(await pc.createAnswer());await send('answer',pc.localDescription.toJSON());}}
+ cursor=sig.id;
+ }
+ }catch(e){fail(e);}finally{polling=false;}}
+ button('Connect media',async function(){this.disabled=true;try{
+ if(!navigator.mediaDevices?.getUserMedia||!window.RTCPeerConnection)throw Error('This browser does not support secure live calls.');
+ status.textContent='Requesting media permission…';
+ const acquired=await navigator.mediaDevices.getUserMedia({audio:true,video:call.mode==='video'?{facingMode:{ideal:facing}}:false});
+ if(!alive()){acquired.getTracks().forEach(t=>t.stop());return;}stream=acquired;local.srcObject=stream;
+ pc=new RTCPeerConnection({iceServers:[{urls:'stun:stun.cloudflare.com:3478'}]});
+ stream.getTracks().forEach(t=>pc.addTrack(t,stream));
+ pc.ontrack=e=>{if(!alive())return;remote.srcObject=e.streams[0]||new MediaStream([e.track]);remote.play().catch(()=>{});};
+ pc.onicecandidate=e=>{if(e.candidate)send('ice',e.candidate.toJSON()).catch(fail);};
+ pc.onconnectionstatechange=()=>{if(!alive())return;if(pc.connectionState==='connected'){clearTimeout(deadline);status.textContent='Connected';}else if(pc.connectionState==='failed')fail(Error('Direct connection failed. This network may require a TURN relay.'));else if(pc.connectionState==='disconnected')status.textContent='Connection interrupted…';};
+ controls.replaceChildren();
+ button('Mute',function(){const t=stream.getAudioTracks()[0];if(t){t.enabled=!t.enabled;this.textContent=t.enabled?'Mute':'Unmute';}});
+ if(call.mode==='video'){
+ button('Camera off',function(){const t=stream.getVideoTracks()[0];if(t){t.enabled=!t.enabled;this.textContent=t.enabled?'Camera off':'Camera on';}});
+ button('Switch camera',async function(){if(switching||!alive())return;switching=true;this.disabled=true;let next;try{const target=facing==='user'?'environment':'user';const old=stream.getVideoTracks()[0];next=await navigator.mediaDevices.getUserMedia({video:{facingMode:{exact:target}},audio:false});if(!alive())return;const track=next.getVideoTracks()[0];track.enabled=old.enabled;await pc.getSenders().find(x=>x.track===old).replaceTrack(track);if(!alive())return;stream.removeTrack(old);old.stop();stream.addTrack(track);local.srcObject=stream;facing=target;next=null;}catch(e){if(alive())status.textContent='Camera switch unavailable';}finally{next?.getTracks().forEach(t=>t.stop());switching=false;this.disabled=false;}});
+ }
+ button('Enable playback',()=>remote.play().catch(()=>{status.textContent='Playback unavailable';}));
+ status.textContent='Connecting directly…';deadline=setTimeout(()=>{if(pc?.connectionState!=='connected')fail(Error('Connection timed out. Try another network.'));},45000);
+ timer=setInterval(()=>void poll(),1000);
+ if(call.caller_id===uid){await pc.setLocalDescription(await pc.createOffer());await send('offer',pc.localDescription.toJSON());}
+ await poll();
+ }catch(e){fail(e);}});
+ status.textContent='Accepted — tap Connect media to start.';
+ return {stop};
+}
