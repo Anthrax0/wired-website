@@ -147,7 +147,7 @@ function commentActionAttributes(kind,id,canEdit,canDelete=canEdit){
  if(!canDelete)return '';
  return ' tabindex="0" aria-haspopup="dialog" aria-label="Hold or press Enter for comment actions." data-comment-actions="'+escapeHTML(id)+'" data-comment-kind="'+kind+'"'+(canEdit?' data-comment-edit':'');
 }
-function attachCommentActions(scope,deleteComment){
+function attachCommentActions(scope,deleteComment,onEdit){
  if(!scope)return;
  attachHoldActions(scope,'[data-comment-actions]',comment=>{
   if(!comment.isConnected||$('commentActions')||!state.user)return;
@@ -166,13 +166,13 @@ function attachCommentActions(scope,deleteComment){
    if(!comment.isConnected||state.user?.id!==userId)return;
    comment.focus({preventScroll:true});
    const {commentActions:id,commentKind:kind}=comment.dataset;
-   if(action==='edit')void editAuthoredText(kind,id,comment.querySelector('[data-editable-body]').textContent);
+   if(action==='edit')void editAuthoredText(kind,id,comment.querySelector('[data-editable-body]').textContent,onEdit);
    if(action==='delete')void deleteComment(id);
   },{once:true});
   dialog.showModal();
  },true);
 }
-async function editAuthoredText(kind,id,original){
+async function editAuthoredText(kind,id,original,onEdit){
  const author=state.user?.id;
  try{
   const input=await wiredDialog(kind==='message'?'Edit message':'Edit comment',{
@@ -184,6 +184,7 @@ async function editAuthoredText(kind,id,original){
   if(body===original)return;
   const {data:editedAt,error}=await sb.rpc('edit_my_chat_text',{p_kind:kind,p_id:id,p_body:body});
   if(error)throw error;
+  onEdit?.(id,body,editedAt);
   const lists=kind==='message'?[state.messages]:kind==='post'?(state.posts||[]).map(post=>post.comments):
    kind==='profile'?[state.profileComments,state.viewingProfile?.comments]:[];
   for(const rows of lists){
@@ -192,8 +193,7 @@ async function editAuthoredText(kind,id,original){
   }
   const selector=kind==='message'?'[data-message-actions="'+CSS.escape(id)+'"] [data-editable-content]':
    '[data-comment-kind="'+CSS.escape(kind)+'"][data-comment-actions="'+CSS.escape(id)+'"] [data-editable-content]';
-  const visible=document.querySelector(selector)?.closest('[data-editable-content]');
-  if(visible){
+  for(const visible of document.querySelectorAll(selector)){
    visible.querySelector('[data-editable-body]').textContent=body;
    visible.querySelector('[data-edited-label]').hidden=false;
   }
@@ -228,18 +228,22 @@ async function loadProfileCommentImages(host){
  }
 }
 
-async function submitProfileComment(form,profileId,communityId=null){
+async function submitProfileComment(form,profileId,communityId=null,postId=null){
  const userId=state.user?.id;
  const button=form.querySelector('button[type="submit"]');
  if(!userId||button.disabled)return;
  const body=form.querySelector("textarea").value.trim();
  const file=form.elements.commentImage?.files?.[0];
  if(!body&&!file){toast("Write a comment or attach an image or GIF.");return;}
- const kind=communityId?"community-profile":"profile";
- const table=communityId?"community_profile_comments":"profile_comments";
+ const kind=postId?"post":communityId?"community-profile":"profile";
+ const table=postId?"post_comments":communityId?"community_profile_comments":"profile_comments";
  const parentId=form.dataset.replyForm;
- const row={id:crypto.randomUUID(),profile_id:profileId,author_id:userId,body,has_image:!!file};
- if(communityId)row.community_id=communityId;
+ const row={id:crypto.randomUUID(),author_id:userId,body,has_image:!!file};
+ if(postId)row.post_id=postId;
+ else {
+  row.profile_id=profileId;
+  if(communityId)row.community_id=communityId;
+ }
  if(parentId)row.parent_comment_id=parentId;
  const media=sb.storage.from(PROFILE_COMMENT_BUCKET);
  const path=file?profileCommentImagePath(kind,userId,row.id):null;
@@ -279,7 +283,11 @@ function commentAuthorMarkup(name,createdAt){
 function profileCommentsMarkup(profileId,comments,kind='profile'){
  const p=state.viewingProfile;
  const restricted=kind==="profile"&&state.user&&state.user.id!==profileId&&p?.id===profileId&&(p.comment_permission==="nobody"||(p.comment_permission==="friends"&&!(p.isFollowing&&p.followsMe)));
- const canComment=!!state.user&&!restricted;
+ const isPost=kind==='post';
+ const canComment=!!state.user&&!restricted&&(!isPost||!!state.activeCommunityRole);
+ const maxLength=isPost?4000:1000;
+ const composerId=isPost?'':' id="profileCommentForm"';
+ const bodyId=isPost?'':' id="profileCommentBody"';
  const rows=comments||[],roots=rows.filter(x=>!x.parent_comment_id);
  const byParent=new Map(),byId=new Map(rows.map(x=>[String(x.id),x]));
  for(const item of rows){const parent=item.parent_comment_id?String(item.parent_comment_id):null;if(!byParent.has(parent))byParent.set(parent,[]);byParent.get(parent).push(item);}
@@ -294,10 +302,10 @@ function profileCommentsMarkup(profileId,comments,kind='profile'){
  const renderOne=(x,depth)=>{
   const id=escapeHTML(x.id),canDelete=state.user&&(state.user.id===x.author_id||state.user.id===profileId);
   const parent=depth&&x.parent_comment_id?byId.get(String(x.parent_comment_id)):null;
-  const replyLabel=depth?'<div class="profile-reply-context">↳ Reply to '+escapeHTML(parent?.author?.username||'comment')+'</div>':'';
-  return '<article class="profile-comment'+(depth?' profile-comment-reply-item':'')+'" style="'+(depth?'margin-left:'+Math.min(depth*12,36)+'px;':'')+'" id="profile-comment-'+id+'"'+commentActionAttributes(kind,x.id,!!state.user&&state.user.id===x.author_id,canDelete)+'>'+replyLabel+commentAuthorMarkup(x.author?.username,x.created_at)+editableTextMarkup(x)+(x.has_image?'<img class="wired-comment-image" data-comment-image="'+escapeHTML(profileCommentImagePath(kind,x.author_id,x.id))+'" alt="Comment attachment" loading="lazy">':'')+(canComment?'<button type="button" class="profile-comment-reply" data-show-reply="'+id+'">Reply</button><form class="profile-reply-form" data-reply-form="'+id+'" hidden><textarea name="body" maxlength="1000" rows="2" aria-label="Write a reply" placeholder="Write a reply…"></textarea>'+profileCommentImagePicker()+'<div class="profile-comment-footer"><button class="primary small" type="submit">Send reply</button></div></form>':'')+'</article>';
+  const replyLabel=depth?'<div class="profile-reply-context">↳ Reply to '+escapeHTML(parent?.author?.username||parent?.username||'comment')+'</div>':'';
+  return '<article class="profile-comment'+(depth?' profile-comment-reply-item':'')+'" style="'+(depth?'margin-left:'+Math.min(depth*12,36)+'px;':'')+'"'+(isPost?'':' id="profile-comment-'+id+'"')+commentActionAttributes(kind,x.id,!!state.user&&state.user.id===x.author_id,canDelete)+'>'+replyLabel+commentAuthorMarkup(x.author?.username||x.username,x.created_at)+editableTextMarkup(x)+(x.has_image?'<img class="wired-comment-image" data-comment-image="'+escapeHTML(profileCommentImagePath(kind,x.author_id,x.id))+'" alt="Comment attachment" loading="lazy">':'')+(canComment?'<button type="button" class="profile-comment-reply" data-show-reply="'+id+'">Reply</button><form class="profile-reply-form" data-reply-form="'+id+'" hidden><textarea name="body" maxlength="'+maxLength+'" rows="2" aria-label="Write a reply" placeholder="Write a reply…"></textarea>'+profileCommentImagePicker()+'<div class="profile-comment-footer"><button class="primary small" type="submit">Send reply</button></div></form>':'')+'</article>';
  };
- return '<section class="profile-comments comment-section" aria-label="Profile comments">'+commentHeading(rows.length,'h3')+(canComment?'<details class="comment-disclosure"><summary>Comment</summary><form id="profileCommentForm" class="profile-comment-form"><label class="field"><span class="sr-only">Write a comment</span><textarea id="profileCommentBody" maxlength="1000" rows="3" placeholder="Write a comment on this profile…"></textarea></label>'+profileCommentImagePicker()+'<div class="profile-comment-footer"><button class="primary small" type="submit">Post comment</button></div></form></details>':'<p class="hint">'+(restricted?'This member restricts profile comments.':'Log in to leave a comment.')+'</p>')+'<div class="profile-comment-list">'+(ordered.length?ordered.map(({item,depth})=>renderOne(item,depth)).join(''):'<p class="empty">No comments yet.</p>')+'</div></section>';
+ return '<section class="profile-comments comment-section" aria-label="'+(isPost?'Post comments':'Profile comments')+'">'+commentHeading(rows.length,isPost?'h4':'h3')+(canComment?'<details class="comment-disclosure"><summary>Comment</summary><form'+composerId+' class="profile-comment-form"><label class="field"><span class="sr-only">Write a comment</span><textarea'+bodyId+' maxlength="'+maxLength+'" rows="3" placeholder="'+(isPost?'Write a comment on this post…':'Write a comment on this profile…')+'"></textarea></label>'+profileCommentImagePicker()+'<div class="profile-comment-footer"><button class="primary small" type="submit">Post comment</button></div></form></details>':'<p class="hint">'+(restricted?'This member restricts profile comments.':isPost&&state.user?'Join this community to leave a comment.':'Log in to leave a comment.')+'</p>')+'<div class="profile-comment-list">'+(ordered.length?ordered.map(({item,depth})=>renderOne(item,depth)).join(''):'<p class="empty">No comments yet.</p>')+'</div></section>';
 }
 function attachProfileCommentHandlers(profileId){
  void loadProfileCommentImages(document.querySelector(".profile-comments"));
@@ -4699,7 +4707,6 @@ function openCommunityWiki(entries,id,onPostChange){
  function draw(){
   const post=entries[selected],title=post.title||'Untitled wiki',liked=post.my_reactions?.includes('like');
   dialog.dataset.wikiId=post.id;
-  const comments=(post.comments||[]).map(comment=>'<div class="comment">'+commentAuthorMarkup(comment.username,comment.created_at)+editableTextMarkup(comment)+'</div>').join('');
   const likes=Number(post.reaction_counts?.like)||0;
   dialog.innerHTML='<header class="wiki-reader-nav"><button class="ghost small" type="button" data-wiki-close autofocus>← Back</button>'+
    '<button class="ghost small" type="button" data-wiki-share>Share</button>'+ownCommunityPostActions(post)+'</header>'+
@@ -4708,15 +4715,22 @@ function openCommunityWiki(entries,id,onPostChange){
    '<section class="wiki-reader-about"><h3>About</h3><div class="wiki-reader-body">'+
    (post.body?'<p>'+escapeHTML(post.body)+'</p>':'')+
    wikiMedia(post).slice(1).map(url=>'<img src="'+escapeHTML(url)+'" alt="Wiki attachment" loading="lazy">').join('')+
-   '</div></section><section class="wiki-reader-comments">'+commentHeading((post.comments||[]).length,'h3')+
-   '<div class="post-comment-list">'+comments+'</div><form class="comment-form" data-wiki-comment>'+
-   '<input name="comment" required maxlength="4000" placeholder="Write a comment…" aria-label="Write a comment">'+
-   '<button type="submit" class="primary small">Send</button></form></section></div>'+
+   '</div></section><div class="wiki-reader-comments">'+profileCommentsMarkup(post.author_id,post.comments,'post')+'</div></div>'+
    '<footer class="wiki-reader-actions">'+(post.author_id&&post.author_id!==userId?'<button class="ghost small" type="button" data-wiki-gift>Send gift</button>':'')+
    '<button class="ghost small" type="button" data-wiki-like aria-pressed="'+!!liked+'">♡ Like · '+likes+'</button>'+
    '<button class="ghost small" type="button" data-wiki-save '+(saved?'aria-pressed="'+saved.has(post.id)+'"':'disabled')+'>'+
    (saved?.has(post.id)?'Unsave':'Save')+'</button>'+
    '<button class="ghost small" type="button" data-wiki-next '+(selected+1>=entries.length?'disabled':'')+'>Next entry →</button></footer>';
+  bindCommunityPostComments(dialog.querySelector('.profile-comments'),post,async ()=>{
+   const posts=await loadCommunityFeed(communityId);
+   const updated=posts.find(item=>item.id===post.id);
+   if(!dialog.isConnected||!updated)return;
+   post.comments=updated.comments;
+   if(entries[selected]!==post)return;
+   const scroll=dialog.querySelector('.wiki-reader-content').scrollTop;
+   draw();
+   dialog.querySelector('.wiki-reader-content').scrollTop=scroll;
+  });
  }
  dialog.addEventListener('click',async event=>{
   const button=event.target.closest('.wiki-reader-nav button,.wiki-reader-actions button');
@@ -4776,28 +4790,6 @@ function openCommunityWiki(entries,id,onPostChange){
     button.textContent=wasSaved?'Save':'Unsave';
    }
   }catch(error){if(error.name!=='AbortError')toast(errorText(error));}
-  finally{busy=false;button.disabled=false;}
- });
- dialog.addEventListener('submit',async event=>{
-  event.preventDefault();
-  if(busy)return;
-  const form=event.target,input=form.elements.comment,body=input.value.trim();
-  if(!body)return;
-  const post=entries[selected];
-  const button=form.querySelector('[type="submit"]');
-  busy=true;
-  button.disabled=true;
-  try{
-   await api('/posts/'+encodeURIComponent(post.id)+'/comments','POST',{body});
-   input.value='';
-   const posts=await loadCommunityFeed(communityId);
-   const updated=posts.find(item=>item.id===post.id);
-   if(!dialog.isConnected||!updated)return;
-   post.comments=updated.comments;
-   const content=dialog.querySelector('.wiki-reader-content'),scroll=content.scrollTop;
-   draw();
-   dialog.querySelector('.wiki-reader-content').scrollTop=scroll;
-  }catch(error){toast(errorText(error));}
   finally{busy=false;button.disabled=false;}
  });
  dialog.addEventListener('close',()=>{
@@ -4927,7 +4919,6 @@ function renderPostCard(p){
  }
  const icons={like:'👍',love:'❤️',laugh:'😂',wow:'😮',support:'🤝'};
  const reactions=Object.keys(icons).map(r=>'<button type="button" aria-label="React '+r+'" class="reaction '+(p.my_reactions?.includes(r)?'selected':'')+'" data-react-post="'+escapeHTML(p.id)+'" data-reaction="'+r+'">'+icons[r]+' '+(p.reaction_counts?.[r]||0)+'</button>').join('');
- const comments=(p.comments||[]).map(z=>'<div class="comment"'+commentActionAttributes('post',z.id,!!state.user&&state.user.id===z.author_id)+'>'+commentAuthorMarkup(z.username,z.created_at)+editableTextMarkup(z)+'</div>').join('');
  const collections=state.communityPostCollections;
  const actions=collections&&!collections.loading&&!collections.error?'<div class="community-post-actions">'+
   '<button type="button" class="ghost small" data-post-collection="saved" data-post-id="'+escapeHTML(p.id)+'" aria-pressed="'+collections.saved.has(p.id)+'">'+(collections.saved.has(p.id)?'Unsave':'Save post')+'</button>'+
@@ -4940,7 +4931,7 @@ function renderPostCard(p){
  const author=p.author_id?
   '<button type="button" class="post-author" data-profile-id="'+escapeHTML(p.author_id)+'">'+identity+'</button>':
   '<span class="post-author">'+identity+'</span>';
- return '<article class="card post" data-community-post="'+escapeHTML(p.id)+'"><div class="post-author-row">'+author+(p.id_verified?'<span class="hint">✓ Verified</span>':'')+ownCommunityPostActions(p)+'</div><div class="meta"><span class="pill">'+escapeHTML(p.kind||'blog')+'</span> · '+new Date(p.created_at).toLocaleString()+'</div>'+(isCommunityWiki(p)?'':'<h3>'+escapeHTML(p.title||'Post')+'</h3>'+(p.body?'<p>'+escapeHTML(p.body)+'</p>':''))+media+interactive+'<div class="post-reactions">'+reactions+'</div>'+actions+'<div class="comments comment-section">'+commentHeading((p.comments||[]).length,'h4')+'<details class="comment-disclosure"><summary>Comment</summary><form class="comment-form" data-comment-form="'+escapeHTML(p.id)+'"><input name="comment" aria-label="Write a comment" required maxlength="4000" placeholder="Write a comment…"><button class="primary small">Send</button></form></details><div class="post-comment-list">'+comments+'</div></div></article>';
+ return '<article class="card post" data-community-post="'+escapeHTML(p.id)+'"><div class="post-author-row">'+author+(p.id_verified?'<span class="hint">✓ Verified</span>':'')+ownCommunityPostActions(p)+'</div><div class="meta"><span class="pill">'+escapeHTML(p.kind||'blog')+'</span> · '+new Date(p.created_at).toLocaleString()+'</div>'+(isCommunityWiki(p)?'':'<h3>'+escapeHTML(p.title||'Post')+'</h3>'+(p.body?'<p>'+escapeHTML(p.body)+'</p>':''))+media+interactive+'<div class="post-reactions">'+reactions+'</div>'+actions+profileCommentsMarkup(p.author_id,p.comments,'post')+'</article>';
 }
 let communityDirectoryResult=null;
 let communityDirectoryRequest=null;
@@ -5477,12 +5468,14 @@ function renderCommunity(){
  v.querySelectorAll('[data-vote-post]').forEach(b=>b.addEventListener('click',()=>voteOnPost(b.dataset.votePost,Number(b.dataset.voteOption),b)));v.querySelectorAll('[data-quiz-submit]').forEach(form=>form.addEventListener('submit',e=>submitQuiz(e,form.dataset.quizSubmit)));v.querySelectorAll('[data-quiz-retake]').forEach(b=>b.addEventListener('click',()=>{delete state.quizResults[b.dataset.quizRetake];renderCommunity();}));
  loadCommunityLocalProfile();
  v.querySelectorAll('[data-react-post]').forEach(b=>b.addEventListener('click',()=>togglePostReaction(b.dataset.reactPost,b.dataset.reaction,b)));
- v.querySelectorAll('[data-comment-form]').forEach(form=>form.addEventListener('submit',e=>submitPostComment(e,form.dataset.commentForm)));
  v.querySelectorAll('[data-community-post] [data-own-post-action]').forEach(button=>button.addEventListener('click',()=>{
   const post=state.posts.find(item=>item.id===button.closest('[data-community-post]').dataset.communityPost);
   if(post)openOwnCommunityPostAction(post,button.dataset.ownPostAction);
  }));
- v.querySelectorAll('[data-community-post] .comments').forEach(section=>attachCommentActions(section,deletePostComment));
+ v.querySelectorAll('[data-community-post]').forEach(card=>{
+  const post=state.posts.find(item=>item.id===card.dataset.communityPost);
+  if(post)bindCommunityPostComments(card.querySelector('.profile-comments'),post,refreshCommunityPosts);
+ });
  v.querySelector('#openMyCommunityProfile')?.addEventListener('click',()=>openCommunityMemberProfile(state.user.id));
  v.querySelectorAll('[data-profile-id]').forEach(b=>b.addEventListener('click',()=>openCommunityMemberProfile(b.dataset.profileId)));
  v.querySelectorAll('[data-member-role]').forEach(b=>b.addEventListener('click',()=>setMemberRole(b.dataset.memberRole,b.dataset.nextRole)));
@@ -5678,16 +5671,20 @@ async function loadCommunityFeed(communityId){
   }
   const ids=[...new Set(posts.map(post=>post.author_id).filter(Boolean))];
   if(!ids.length)return posts;
-  const [local,global]=await Promise.all([
+  const [local,global,attachments]=await Promise.all([
    sb.from('community_profiles').select('user_id,nickname,avatar_url').eq('community_id',communityId).in('user_id',ids),
-   sb.from('profiles').select('id,username,avatar_url').in('id',ids)
+   sb.from('profiles').select('id,username,avatar_url').in('id',ids),
+   sb.from('post_comments').select('id').in('post_id',posts.map(post=>post.id)).eq('has_image',true)
   ]);
+  if(attachments.error)console.warn('Post comment attachments unavailable',attachments.error);
+  const attachedIds=new Set((attachments.data||[]).map(comment=>comment.id));
   const localById=new Map((local.data||[]).map(profile=>[profile.user_id,profile]));
   const globalById=new Map((global.data||[]).map(profile=>[profile.id,profile]));
   return posts.map(post=>{
    const communityProfile=localById.get(post.author_id);
    const globalProfile=globalById.get(post.author_id);
-   return {...post,authorName:communityProfile?.nickname||globalProfile?.username||post.username,
+   return {...post,comments:(post.comments||[]).map(comment=>({...comment,has_image:attachedIds.has(comment.id)})),
+    authorName:communityProfile?.nickname||globalProfile?.username||post.username,
     authorAvatar:communityProfile?.avatar_url||globalProfile?.avatar_url||post.avatar_url};
   });
  }catch(error){
@@ -6329,43 +6326,34 @@ async function togglePostReaction(id,reaction,button){
  }catch(e){toast('Could not save reaction: '+errorText(e));}
  finally{pendingPostReactions.delete(key);button.disabled=false;}
 }
-const pendingPostComments=new Set();
-async function submitPostComment(event,id){
- event.preventDefault();
- const form=event.currentTarget;
- const input=form.elements.comment;
- const body=input.value.trim();
- const userId=state.user?.id;
- const community=state.activeCommunity;
- if(!body||!userId||!community)return;
- const key=userId+':'+id;
- if(pendingPostComments.has(key))return;
- pendingPostComments.add(key);
- const button=form.querySelector('button[type="submit"],button:not([type])');
- if(button)button.disabled=true;
- try{
-  await api('/posts/'+encodeURIComponent(id)+'/comments','POST',{body});
-  if(input.value.trim()===body)input.value='';
-  if(state.user?.id===userId&&state.page==='community'&&state.activeCommunity===community){
-   try{await refreshCommunityPosts();}
-   catch(error){toast('Comment posted. Could not refresh the community feed: '+errorText(error));}
+function bindCommunityPostComments(section,post,refresh){
+ if(!section)return;
+ void loadProfileCommentImages(section);
+ section.querySelectorAll('[data-show-reply]').forEach(button=>button.addEventListener('click',()=>{
+  const form=section.querySelector('[data-reply-form="'+CSS.escape(button.dataset.showReply)+'"]');
+  if(form){form.hidden=!form.hidden;if(!form.hidden)form.querySelector('textarea')?.focus();}
+ }));
+ section.querySelectorAll('form').forEach(form=>form.addEventListener('submit',async event=>{
+  event.preventDefault();
+  if(await submitProfileComment(form,null,null,post.id)){
+   try{await refresh();}
+   catch(error){toast('Comment posted. Could not refresh comments: '+errorText(error));}
   }
- }catch(error){toast(errorText(error));}
- finally{
-  pendingPostComments.delete(key);
-  if(button)button.disabled=false;
- }
-}
-async function deletePostComment(id){
- const author=state.user?.id,community=state.activeCommunity;
- if(!author||!community||!await wiredDialog('Delete this comment?')||state.user?.id!==author)return;
- try{
-  const {data,error}=await sb.from('post_comments').delete().eq('id',id).eq('author_id',author).select('id').maybeSingle();
-  if(error)throw error;
-  if(!data)throw new Error('The comment is no longer available.');
-  toast('Comment deleted.');
-  if(state.page==='community'&&state.activeCommunity===community)await refreshCommunityPosts();
- }catch(error){toast(errorText(error));}
+ }));
+ attachCommentActions(section,async id=>{
+  const userId=state.user?.id;
+  if(!userId||!await wiredDialog('Delete this comment?')||state.user?.id!==userId)return;
+  try{
+   const {data,error}=await sb.from('post_comments').delete().eq('id',id).eq('post_id',post.id).select('id').maybeSingle();
+   if(error)throw error;
+   if(!data)throw new Error('The comment is no longer available.');
+   toast('Comment deleted.');
+   await refresh();
+  }catch(error){toast(errorText(error));}
+ },(id,body,edited_at)=>{
+  const comment=post.comments?.find(item=>String(item.id)===id);
+  if(comment)Object.assign(comment,{body,edited_at});
+ });
 }
 
 let inboxRefreshSequence=0;
