@@ -7046,9 +7046,9 @@ function mountWiredWatchParty(){
   try{
    row=await read();if(!valid())return;
    status(row?(row.host_id===user?'You are hosting':'Watch Party available'):'No active Watch Party');
-   q('start').disabled=!!row;q('join').disabled=!row;
+   q('start').disabled=!!row&&row.host_id!==user;q('start').textContent=row?.host_id===user?'Replace video':'Start party';q('join').disabled=!row;
    q('controls').hidden=!(joined&&ready&&row?.host_id===user);
-   if(joined&&(!row||row.video_id!==video)){close();return;}
+   if(joined&&!row){close();return;}if(joined&&row.video_id!==video){await join();return;}
    if(joined&&ready&&row&&row.host_id!==user){
     const target=Math.max(0,Number(row.position_seconds)+(row.playing?Math.max(0,(Date.now()-Date.parse(row.updated_at))/1000):0));
     const duration=player.getDuration();const pos=duration>0?Math.min(target,duration):target;
@@ -7076,7 +7076,7 @@ function mountWiredWatchParty(){
  }
  const action=fn=>async()=>{try{await fn();}catch(e){status(errorText(e));}};
  q('open').onclick=action(async()=>{q('panel').hidden=!q('panel').hidden;if(q('panel').hidden)close();else await refresh();});
- q('start').onclick=action(async()=>{const id=wiredYouTubeId(q('url').value);if(!id){status('Enter a valid YouTube link.');return;}const {error}=await table().insert({thread_id:thread,host_id:user,video_id:id});if(error)throw error;await join();});
+ q('start').onclick=action(async()=>{const id=wiredYouTubeId(q('url').value);if(!id){status('Enter a valid YouTube link.');return;}const current=await read();if(current&&current.host_id!==user){status('Only the host can replace the video.');return;}if(current){close();await hostWrite.catch(()=>{});const {data,error}=await table().update({video_id:id,position_seconds:0,playing:false}).eq('thread_id',thread).eq('host_id',user).select('thread_id');if(error)throw error;if(!data?.length)throw new Error('Watch Party no longer available');}else{const {error}=await table().insert({thread_id:thread,host_id:user,video_id:id});if(error)throw error;}await join();});
  q('join').onclick=action(join);
  q('play').onclick=action(()=>command(true,player.getCurrentTime()));
  q('pause').onclick=action(()=>command(false,player.getCurrentTime()));
