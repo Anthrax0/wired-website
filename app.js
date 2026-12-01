@@ -2427,7 +2427,7 @@ async function adoptPet(slug){
 }
 async function wiredTransaction_adoptPet(slug){
  const userId=state.user?.id;if(!userId)return;
- if((state.userPets||[]).length>=YOKAI_OWNERSHIP_LIMIT)return toast("You can own up to 5 yokai companions.");
+ if(!wiredStaffAccess&&(state.userPets||[]).length>=YOKAI_OWNERSHIP_LIMIT)return toast("You can own up to 5 yokai companions.");
  const species=state.petSpecies.find(p=>p.slug===slug);if(!species)return;
  const button=document.querySelector('[data-pet-adopt="'+CSS.escape(slug)+'"]');
  if(button){button.disabled=true;button.textContent="Adopting…";}
@@ -3798,7 +3798,9 @@ function renderPetParadise(){
     $("petLoginBtn")?.addEventListener("click",openAuth);return;
   }
   const pets=state.userPets||[],first=state.freeFirstCommonAvailable===true;
-  const atLimit=pets.length>=YOKAI_OWNERSHIP_LIMIT;
+  const atLimit=!wiredStaffAccess&&pets.length>=YOKAI_OWNERSHIP_LIMIT;
+  const companionCount=wiredStaffAccess?String(pets.length):pets.length+' / '+YOKAI_OWNERSHIP_LIMIT;
+  const companionCountLabel=wiredStaffAccess?pets.length+' companions, unlimited capacity':pets.length+' of '+YOKAI_OWNERSHIP_LIMIT+' companions';
   const listingCompanion=pets.find(pet=>pet.id===state.yokaiListingCompanionId)||pets[0];
   const rarityLabel=r=>({common:"Common",uncommon:"Uncommon",rare:"Rare",epic:"Epic",legendary:"Legendary",mythical:"Mythical"}[String(r||"").toLowerCase()]||r);
   const rarityGroup=(items,renderCard,gridClass)=>groupYokaiByRarity(items).map(([rarity,group])=>group.length?'<section class="yokai-rarity-group"><h3 class="yokai-rarity-heading">'+rarityLabel(rarity)+' <span>('+group.length+')</span></h3><div class="'+gridClass+'">'+group.map(renderCard).join("")+'</div></section>':"").join("");
@@ -3821,7 +3823,7 @@ function renderPetParadise(){
     const freeCommon=first&&p.rarity==="common";
     return '<article class="pet-adopt-card pet-rarity-'+escapeHTML(p.rarity)+'"><div class="pet-adopt-art yokai-motion yokai-'+escapeHTML(p.slug||"spirit")+'"><img class="yokai-portrait-image" loading="lazy" decoding="async" src="'+yokaiPortraitUrl(p.name,p.slug,false)+'" alt="'+escapeHTML(yokaiTypeName(p.name))+' gothic anime portrait"></div><span class="pet-rarity">'+rarityLabel(p.rarity)+'</span><h3>'+escapeHTML(yokaiTypeName(p.name))+'</h3><p>'+escapeHTML(p.description)+'</p><div class="yokai-personality">☠ '+escapeHTML(p.personality||"A one-of-a-kind spirit.")+'</div><div class="yokai-ability"><b>✧ '+escapeHTML(p.ability_name||"Spirit Bond")+'</b><span>'+escapeHTML(p.ability_description||"A unique yokai gift.")+'</span></div><small class="yokai-evolution-note">Awakens into '+escapeHTML(yokaiTypeName(p.evolved_name||"an elder spirit"))+' at level '+Number(p.evolution_level||5)+'.</small><button class="primary" data-pet-adopt="'+escapeHTML(p.slug)+'"'+(atLimit?' disabled':'')+'>'+(atLimit?"Companion limit reached":freeCommon?"Adopt for free":Number(p.adoption_cost)?"Adopt · "+Number(p.adoption_cost)+" pts":"Adopt for free")+'</button></article>';
   },rarityLabel,collapsedRarities):'';
-  const hero='<section class="pet-hero"><div><span class="pet-kicker">WHERE MORTALS DARE NOT TREAD</span><h2>Yokai Hollow <span>☾</span></h2><p>Beyond the veil, unnatural creatures gather. Enter their domain and bind your fate to theirs.</p></div><button type="button" class="pet-hero-count" data-yokai-view="owned" aria-label="My Yokai, '+pets.length+' of '+YOKAI_OWNERSHIP_LIMIT+' companions"><b>'+pets.length+' / '+YOKAI_OWNERSHIP_LIMIT+'</b><span>companions</span></button></section>';
+  const hero='<section class="pet-hero"><div><span class="pet-kicker">WHERE MORTALS DARE NOT TREAD</span><h2>Yokai Hollow <span>☾</span></h2><p>Beyond the veil, unnatural creatures gather. Enter their domain and bind your fate to theirs.</p></div><button type="button" class="pet-hero-count" data-yokai-view="owned" aria-label="My Yokai, '+companionCountLabel+'"><b>'+companionCount+'</b><span>'+ (wiredStaffAccess?'unlimited capacity':'companions') +'</span></button></section>';
   const footer='<p class="pet-kindness">☾ Your yokai companions keep their powers while you’re away. In the hush of the sanctuary, they await your return.</p>';
   const owned='<section class="pet-section"><div class="section-head"><div><h2>My Yokai</h2><p class="hint">Feed their hunger. Sharpen their power. Awaken what lurks within.</p></div></div>'+(pets.length?petCards:'<div class="pet-empty"><div>☾</div><h3>No Yokai Bound to You</h3><p>Enter the summoning chamber to adopt your first yokai.</p></div>')+'</section>';
   const summon='<section class="pet-section"><div class="section-head"><div><h2>Summon a Yokai</h2><p class="hint">'+(atLimit?'You can own up to '+YOKAI_OWNERSHIP_LIMIT+' yokai companions. Free a spot before adopting another.':first?'Your first Common yokai is on us.':'Collect new companions with your WIRED points.')+'</p></div></div><div class="pet-adoption-grid">'+shop+'</div></section>';
@@ -3861,7 +3863,9 @@ function renderPetParadise(){
     <details class="card">
       <summary><strong>Duel Rules</strong></summary>
       <ul>
-        <li><strong>Daily limits</strong> · Start up to 5 bot duels and play up to 5 accepted member duels per day. Limits reset at midnight UTC. Draws and forfeits still count.</li>
+        <li><strong>Daily limits</strong> · ${wiredStaffAccess
+          ? 'Your WIRED staff role has unlimited daily bot and member duels. Regular member limits still apply to your opponents.'
+          : 'Start up to 5 bot duels and play up to 5 accepted member duels per day. Limits reset at midnight UTC. Draws and forfeits still count.'}</li>
         <li><strong>Knockout wins</strong> · Member duels award 20 base XP and 10 points. Bot duels award 10 base XP and 5 points. Add or subtract 2 base XP per rarity tier the bot is above or below your Yokai (0–20 base XP total).</li>
         <li><strong>Knockout losses</strong> · Earn 25% of the applicable base victory XP and points, rounded to whole numbers. A member duel loss awards 5 base XP and 3 points. A loss against a bot of the same rarity awards 3 base XP and 1 point.</li>
         <li><strong>Draws</strong> · A double knockout or reaching the round limit without a winner earns half the usual win reward. Each member gets 10 base XP and 5 points in a member duel. Against a bot, you get half the rarity-adjusted base XP and 2 points.</li>
