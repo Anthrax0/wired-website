@@ -6691,14 +6691,30 @@ async function deleteThread(id){const thread=state.threads.find(t=>String(t.id)=
   ++inboxRefreshSequence;if(state.activeThread===id){if(state.realtimeChannel){await sb.removeChannel(state.realtimeChannel);state.realtimeChannel=null;}state.activeThread=null;}state.threads=state.threads.filter(t=>String(t.id)!==String(id));if(state.page==="chats")render();const {data:membership,error:membershipError}=await sb.from("thread_members").select("hidden_at").eq("thread_id",id).eq("user_id",state.user.id).maybeSingle();if(membershipError)throw membershipError;if(!membership?.hidden_at)throw new Error("The server did not persist the chat removal. Please try again.");await loadThreads();if(state.page==="chats")render();toast("Chat removed from your inbox.");}catch(e){state.deletedThreadIds?.delete(String(id));toast(errorText(e));if(btn&&btn.isConnected){btn.disabled=false;btn.textContent="Delete";}}}
 async function loadThreadMessages(thread,after,before){
  let query=sb.from('messages')
-  .select('id,thread_id,author_id,body,created_at,unsent_at,edited_at,voice_path,image_path,reply_to_id,reply:messages!messages_reply_to_fkey(id,author_id,body,unsent_at,voice_path,image_path,profiles(username)),profiles(username)')
+  .select('id,thread_id,author_id,body,created_at,unsent_at,edited_at,voice_path,image_path,reply_to_id,profiles!messages_author_id_fkey(username)')
   .eq('thread_id',thread).order('id',{ascending:after!=null}).limit(100);
  if(after!=null)query=query.gt('id',after);
  if(before!=null)query=query.lt('id',before);
  const {data,error}=await query;
  if(error)throw error;
  if(after==null)data.reverse();
- return data.map(({profiles,...message})=>({...message,username:profiles?.username||'Member'}));
+ const messages=data.map(({profiles,...message})=>({...message,username:profiles?.username||'Member'}));
+ const pageIds=new Set(messages.map(message=>String(message.id)));
+ const replyIds=[...new Set(messages.map(message=>message.reply_to_id)
+  .filter(id=>id!=null&&!pageIds.has(String(id))))];
+ if(!replyIds.length)return messages;
+ // Query older originals separately so a quote lookup cannot prevent the chat from opening.
+ try{
+  const {data:originals,error:quoteError}=await sb.from('messages')
+   .select('id,body,unsent_at,voice_path,image_path,profiles!messages_author_id_fkey(username)')
+   .eq('thread_id',thread).in('id',replyIds);
+  if(quoteError)throw quoteError;
+  const byId=new Map(originals.map(message=>[String(message.id),message]));
+  for(const message of messages){
+   if(byId.has(String(message.reply_to_id)))message.reply=byId.get(String(message.reply_to_id));
+  }
+ }catch(quoteError){console.warn('Could not load quoted messages',quoteError);}
+ return messages;
 }
 async function markGlobalThreadRead(id){
  if(!state.user||state.page!=="chats"||state.activeThread!==id||document.hidden)return;
