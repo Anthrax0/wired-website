@@ -7059,7 +7059,26 @@ function mountWiredWatchParty(){
  const shell=q('player-shell'),grip=q('drag');let drag=null;
  function place(x,y){const v=window.visualViewport,r=shell.getBoundingClientRect(),left=v?.offsetLeft||0,top=v?.offsetTop||0,w=v?.width||innerWidth,h=v?.height||innerHeight; shell.style.left=Math.max(left+4,Math.min(x,left+w-r.width-4))+'px';shell.style.top=Math.max(top+4,Math.min(y,top+h-r.height-4))+'px';shell.style.right='auto';shell.style.bottom='auto';}
  function clampPop(){if(shell.classList.contains('wired-watch-floating')){const r=shell.getBoundingClientRect();place(r.left,r.top);}}
- function setPop(out){shell.classList.toggle('wired-watch-floating',out);grip.hidden=!out;q('pop').textContent=out?'↙ Return to chat':'↗ Pop out';q('pop').setAttribute('aria-pressed',String(out));if(out)clampPop();else{drag=null;for(const key of ['left','top','right','bottom'])shell.style.removeProperty(key);}}
+ function setPop(out){
+  shell.classList.toggle('wired-watch-floating',out);
+  grip.hidden=!out;
+  q('pop').textContent=out?'↙ Return to chat':'↗ Pop out';
+  q('pop').setAttribute('aria-pressed',String(out));
+  if(out){
+   if(typeof shell.showPopover==='function'){
+    shell.setAttribute('popover','manual');
+    try{shell.showPopover();}catch{shell.removeAttribute('popover');}
+   }
+   clampPop();
+   return;
+  }
+  if(shell.hasAttribute('popover')){
+   if(shell.isConnected&&shell.matches(':popover-open'))shell.hidePopover();
+   shell.removeAttribute('popover');
+  }
+  drag=null;
+  for(const key of ['left','top','right','bottom'])shell.style.removeProperty(key);
+ }
  grip.addEventListener('pointerdown',e=>{if(!shell.classList.contains('wired-watch-floating')||!e.isPrimary||e.button!==0)return;const r=shell.getBoundingClientRect();drag={id:e.pointerId,x:e.clientX-r.left,y:e.clientY-r.top};grip.setPointerCapture(e.pointerId);e.preventDefault();});
  grip.addEventListener('pointermove',e=>{if(drag?.id===e.pointerId)place(e.clientX-drag.x,e.clientY-drag.y);});
  for(const event of ['pointerup','pointercancel','lostpointercapture'])grip.addEventListener(event,e=>{if(drag?.id===e.pointerId)drag=null;});
@@ -7117,6 +7136,7 @@ function mountWiredWatchParty(){
   q('start').disabled=!!row&&!operator;
   q('start').textContent=row?'Replace video':'Start party';
   q('join').disabled=!row?.video_id;
+  q('pop').hidden=!row?.video_id&&!joined;
   q('end').hidden=!original;
   q('controls').hidden=!(joined&&operator);
   for(const key of ['play','pause','seek','skip','seconds'])q(key).disabled=!row?.video_id||!ready;
@@ -7317,7 +7337,11 @@ function mountWiredWatchParty(){
  }
  q('start').onclick=action(()=>submit(row?'replace':'start'));
  q('add').onclick=action(()=>submit('add'));
- q('pop').onclick=()=>setPop(!shell.classList.contains('wired-watch-floating'));
+ q('pop').onclick=action(async()=>{
+  const opening=!shell.classList.contains('wired-watch-floating');
+  setPop(opening);
+  if(opening&&!joined)await join();
+ });
  q('join').onclick=action(join);
  q('resume').onclick=action(join);
  q('play').onclick=action(()=>{

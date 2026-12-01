@@ -693,6 +693,7 @@ body #view [data-watch-player-shell].wired-watch-floating {
  width:min(340px,calc(100vw - 24px));padding:8px;box-sizing:border-box;
  background:var(--comic-panel);border:2px solid var(--comic-purple);border-radius:6px;box-shadow:4px 4px 0 #050307,0 0 20px #a855f744;
 }
+body #view [data-watch-player-shell].wired-watch-floating[popover] {inset-block-start:auto;inset-inline-start:auto;margin:0;color:inherit;}
 body #view [data-watch-player-shell] [data-watch-pop] {margin-bottom:6px;}
 body #view [data-watch-player-shell] [data-watch-pop][hidden] {display:none!important;}
 body #view .wired-watch-floating [data-watch-video] iframe {display:block;width:100%;height:auto;aspect-ratio:16/9;min-height:200px;}
