@@ -905,6 +905,7 @@ const PROFILE_PAGES={
  "profile-edit":"Edit Profile",
  "profile-communities":"Community profiles",
  "profile-account":"Account",
+ "profile-settings":"Settings",
  "profile-points":"Point stash",
  "profile-blocked":"Blocked Users"
 };
@@ -912,6 +913,92 @@ function openProfilePage(page){
  nav(page);
  window.scrollTo({top:0,behavior:"instant"});
 }
+const INBOUND_CHAT_OPTIONS=[
+ ["everyone","Everyone"],
+ ["following","Members I’m Following"],
+ ["disabled","Disabled"]
+];
+
+async function mountInboundChatSettings(host,communityId=null){
+ const userId=state.user.id;
+ const form=document.createElement("form");
+ form.className="settings-form";
+ form.innerHTML=`<label class="field">Allow Inbound Chat Requests
+  <select name="permission" required disabled>
+   <option value="" disabled selected>Choose who can send requests</option>
+   ${INBOUND_CHAT_OPTIONS.map(([value,label])=>`<option value="${value}">${label}</option>`).join("")}
+  </select></label>
+  <button type="submit" class="primary" disabled>Save chat request setting</button>
+  <p class="hint" role="status">Loading chat request setting…</p>`;
+ host.append(form);
+ const select=form.elements.permission,save=form.querySelector("button"),status=form.querySelector('[role="status"]');
+ const isCurrent=()=>form.isConnected&&state.user?.id===userId;
+ try{
+  const query=sb.from("inbound_chat_settings").select("permission").eq("user_id",userId);
+  const {data,error}=await (communityId?query.eq("community_id",communityId):query.is("community_id",null)).maybeSingle();
+  if(error)throw error;
+  if(!isCurrent())return;
+  select.value=data?.permission||"";
+  status.textContent=data?"":"Your current chat request rules apply until you save a choice.";
+  select.disabled=false;
+ }catch(error){
+  if(isCurrent())status.textContent=errorText(error);
+  return;
+ }
+ select.onchange=()=>{save.disabled=false;status.textContent="";};
+ form.onsubmit=async event=>{
+  event.preventDefault();
+  if(!isCurrent()||save.disabled)return;
+  select.disabled=true;
+  save.disabled=true;
+  status.textContent="Saving…";
+  try{
+   const {error}=await sb.from("inbound_chat_settings").upsert({
+    user_id:userId,community_id:communityId,permission:select.value
+   },{onConflict:"user_id,community_id"});
+   if(error)throw error;
+   if(isCurrent())status.textContent="Chat request setting saved.";
+  }catch(error){
+   if(isCurrent()){status.textContent=errorText(error);save.disabled=false;}
+  }finally{
+   if(isCurrent())select.disabled=false;
+  }
+ };
+}
+
+function bindInboundChatSettings(details,communityId){
+ details.addEventListener("toggle",()=>{
+  if(details.open&&!details.querySelector("form"))void mountInboundChatSettings(details,communityId);
+ });
+}
+
+async function mountCommunityChatSettings(host){
+ const userId=state.user.id;
+ const section=document.createElement("section");
+ section.innerHTML='<h3>Communities</h3><p class="hint" role="status">Loading communities…</p>';
+ host.append(section);
+ const status=section.querySelector("p");
+ try{
+  const {items}=await api("/communities");
+  if(!section.isConnected||state.user?.id!==userId)return;
+  const communities=(items||[]).filter(c=>!c.is_banned&&(c.joined||c.owner_id===userId||c.role))
+   .sort((a,b)=>(a.name||"").localeCompare(b.name||""));
+  if(!communities.length){status.textContent="Join a community to set its chat request preferences.";return;}
+  status.remove();
+  for(const community of communities){
+   const details=document.createElement("details");
+   details.className="card";
+   const summary=document.createElement("summary");
+   summary.textContent=community.name;
+   details.append(summary);
+   section.append(details);
+   bindInboundChatSettings(details,community.id);
+  }
+ }catch(error){
+  if(section.isConnected)status.textContent=errorText(error);
+ }
+}
+
 function profileAccountForms(){
  return `<form id="usernameForm" class="settings-form"><label class="field">Username<input id="settingsUsername" required minlength="3" maxlength="20" pattern="[A-Za-z0-9_]{3,20}" value="${escapeHTML(state.profile?.username||"")}" autocomplete="username"></label><button class="primary">Save username</button></form><form id="emailForm" class="settings-form"><label class="field">Email address<input id="settingsEmail" type="email" required value="${escapeHTML(state.user.email||"")}" autocomplete="email"></label><button class="primary">Update email</button><p class="hint">Supabase will send a confirmation email before the new address takes effect.</p></form><form id="passwordForm" class="settings-form"><label class="field">New password<input id="settingsPassword" type="password" required minlength="8" autocomplete="new-password" placeholder="At least 8 characters"></label><label class="field">Confirm new password<input id="settingsPasswordConfirm" type="password" required minlength="8" autocomplete="new-password" placeholder="Re-enter new password"></label><button class="primary">Change password</button></form><p class="status" id="settingsStatus" aria-live="polite"></p>`;
 }
@@ -961,7 +1048,7 @@ function renderProfilePage(view){
  const body=view.querySelector("#profilePageBody");
  view.querySelector("#profilePageBack").onclick=()=>openProfilePage(["profile-menu","profile-edit"].includes(page)?"profile":"profile-menu");
  if(page==="profile-menu"){
-  const items=["profile-communities","profile-account","profile-points","store","profile-blocked"];
+  const items=["profile-communities","profile-settings","profile-account","profile-points","store","profile-blocked"];
   body.classList.add("wired-profile-rows");
   for(const target of items){
    const button=document.createElement("button");
@@ -1032,6 +1119,9 @@ function renderProfilePage(view){
   body.querySelector("#bioForm").onsubmit=saveBiography;
   body.querySelector("#wiredAvatarUpload").onchange=e=>uploadProfileImage(e,"avatar");
   body.querySelector("#wiredCoverUpload").onchange=e=>uploadProfileImage(e,"cover");
+ }else if(page==="profile-settings"){
+  void mountInboundChatSettings(body);
+  void mountCommunityChatSettings(body);
  }else if(page==="profile-account"){
   body.innerHTML=profileAccountForms();
   body.querySelector("#usernameForm").onsubmit=saveUsername;
@@ -1681,10 +1771,7 @@ function renderGlobalMemberDirectory(){
  v.innerHTML='<div class="section-head"><div><h2>All Global Members</h2><p>Explore WIRED-wide profiles.</p></div></div><button class="ghost" id="globalMembersBack">← Back to Discover</button><div class="people-grid">'+members.map(p=>{
  const self=p.id===state.user?.id;
  const following=state.globalMemberFollowing?.has(String(p.id));
- const followsMe=state.globalMemberFollowers?.has(String(p.id));
- const friend=state.globalMemberFriends?.has(String(p.id))||(following&&followsMe);
- const canChat=!self&&(followsMe||friend);
- return '<article class="card global-member-card"><button class="discover-person-result global-member-profile" type="button" data-global-member="'+escapeHTML(p.id)+'"><span class="profile-avatar">'+(p.avatar_url?'<img loading="lazy" decoding="async" src="'+escapeHTML(p.avatar_url)+'" alt="">':'W')+'</span><span><b>'+escapeHTML(p.username||"WIRED member")+'</b><small>'+escapeHTML(p.bio||"WIRED member")+'</small></span><span class="discover-person-open">View profile →</span></button><div class="global-member-actions">'+(self?'<span class="hint">Your profile</span>':'<button class="ghost" type="button" data-directory-follow="'+escapeHTML(p.id)+'">'+(following?'Unfollow':'Follow')+'</button><button class="ghost" type="button" data-directory-chat="'+escapeHTML(p.id)+'" '+(canChat?'':'disabled title="Only followers or friends can chat"')+'>Chat</button>')+'</div></article>';
+ return '<article class="card global-member-card"><button class="discover-person-result global-member-profile" type="button" data-global-member="'+escapeHTML(p.id)+'"><span class="profile-avatar">'+(p.avatar_url?'<img loading="lazy" decoding="async" src="'+escapeHTML(p.avatar_url)+'" alt="">':'W')+'</span><span><b>'+escapeHTML(p.username||"WIRED member")+'</b><small>'+escapeHTML(p.bio||"WIRED member")+'</small></span><span class="discover-person-open">View profile →</span></button><div class="global-member-actions">'+(self?'<span class="hint">Your profile</span>':'<button class="ghost" type="button" data-directory-follow="'+escapeHTML(p.id)+'">'+(following?'Unfollow':'Follow')+'</button><button class="ghost" type="button" data-directory-chat="'+escapeHTML(p.id)+'">Chat</button>')+'</div></article>';
  }).join("")+'</div>'+(state.user&&globalMemberDirectoryRequest?.userId===state.user.id?'<div class="empty">Loading members…</div>':directoryIsCurrent&&state.globalMemberHasMore?'<button class="ghost" id="globalMembersMore">Load more members</button>':members.length?'':'<div class="empty">No global profiles found.</div>');
  $("globalMembersBack")?.addEventListener("click",()=>nav("discover"));
  $("globalMembersMore")?.addEventListener("click",()=>loadGlobalMemberDirectory());
@@ -6236,6 +6323,7 @@ async function openCommunityMemberProfile(userId,cid=state.activeCommunity?.id,s
    ${local?.show_global_companion?`<section class="community-companion-section">${companion?profileYokaiMarkup(companion):`<p class="hint">${escapeHTML(companionMessage)}</p>`}</section>`:""}
    <section class="community-profile-biography"><h3>Bio</h3><p id="communityProfileBio">${escapeHTML(local?.bio||"No community biography yet.")}</p>${own&&!local?.bio?'<button type="button" class="link" id="communityAddBio">Add a bio</button>':""}</section>
    ${own&&myPartner?`<p class="hint">In a community relationship · <button type="button" class="link" data-community-profile-partner="${escapeHTML(myPartner)}">View partner profile</button></p>`:""}
+   ${own?'<details class="card" id="communityProfileSettings"><summary>Settings</summary></details>':""}
    ${editor}${own?"":'<div class="card-actions"><button class="ghost small" id="communityFollowBtn">'+(following?'Unfollow community profile':'Follow community profile')+'</button><button class="ghost small" id="communityRelationshipBtn" '+(!friends||relationship||myActive?'disabled':'')+'>'+escapeHTML(relationLabel)+'</button>'+(relationship?.status==='pending'&&relationship.recipient_id===uid?'<button class="primary small" id="acceptCommunityRelationship">Accept relationship</button><button class="ghost small" id="declineCommunityRelationship">Decline</button>':'')+(relationship?.status==='pending'&&relationship.requester_id===uid?'<button class="ghost small" id="cancelCommunityRelationship">Cancel request</button>':'')+(relationship?.status==='accepted'?'<button class="ghost small" id="endCommunityRelationship">End Relationship</button>':'')+'</div>'}
    <nav class="wired-local-profile-tabs" aria-label="Profile content">
     <button type="button" data-community-profile-pane="posts">Posts</button>
@@ -6252,6 +6340,7 @@ async function openCommunityMemberProfile(userId,cid=state.activeCommunity?.id,s
   const host=document.getElementById('view');
   if(!host)throw new Error('Community page is not available.');
   host.replaceChildren(panel);
+  if(own)bindInboundChatSettings(panel.querySelector("#communityProfileSettings"),cid);
   let wallLoaded=false;
   let contentRequest=0;
   const postsPanel=panel.querySelector('#communityProfilePosts');
