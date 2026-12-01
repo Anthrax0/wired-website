@@ -989,7 +989,25 @@ async function mountCommunityChatSettings(host){
    const details=document.createElement("details");
    details.className="card";
    const summary=document.createElement("summary");
-   summary.textContent=community.name;
+   const identity=document.createElement("span");
+   identity.style.cssText="display:inline-flex;align-items:center;gap:10px;vertical-align:middle;max-width:90%";
+   const icon=document.createElement("span");
+   icon.style.cssText="width:40px;height:40px;flex:none;border-radius:8px;overflow:hidden;display:grid;place-items:center;background:#342144";
+   icon.setAttribute("aria-hidden","true");
+   icon.textContent=(community.name||"W").slice(0,1).toUpperCase();
+   if(community.icon_url||community.cover_url){
+    const img=document.createElement("img");
+    img.alt="";img.loading="lazy";img.decoding="async";
+    img.style.cssText="width:100%;height:100%;object-fit:cover";
+    img.onerror=()=>img.remove();
+    img.src=community.icon_url||community.cover_url;
+    icon.append(img);
+    img.onload=()=>{for(const node of [...icon.childNodes])if(node!==img)node.remove();};
+   }
+   const name=document.createElement("span");
+   name.textContent=community.name;
+   identity.append(icon,name);
+   summary.append(identity);
    details.append(summary);
    section.append(details);
    bindInboundChatSettings(details,community.id);
