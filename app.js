@@ -7012,10 +7012,41 @@ const WIRED_CHAT_STICKERS={
  'black-heart':['🖤','Black heart']
 };
 
+function wiredYouTubeId(value){
+ try{
+  const u=new URL(String(value||'').trim());
+  if(u.protocol!=='https:'||u.username||u.password||u.port)return null;
+  const h=u.hostname.toLowerCase(),p=u.pathname.split('/').filter(Boolean);
+  let id=null;
+  if(h==='youtu.be'&&p.length===1)id=p[0];
+  else if(['youtube.com','www.youtube.com','m.youtube.com'].includes(h)){
+   if(u.pathname==='/watch')id=u.searchParams.get('v');
+   else if(p.length===2&&['shorts','live','embed'].includes(p[0]))id=p[1];
+  }
+  return /^[A-Za-z0-9_-]{11}$/.test(id||'')?id:null;
+ }catch{return null;}
+}
+function wiredYouTubeMarkup(message){
+ const id=wiredYouTubeId(message.body);
+ if(!id)return '';
+ return '<div data-wired-youtube="'+id+'"><button type="button" class="ghost small" data-load-youtube>▶ Watch YouTube video</button> <a href="https://www.youtube.com/watch?v='+id+'" target="_blank" rel="noopener noreferrer">Open on YouTube</a></div>';
+}
+function bindWiredYouTube(log){
+ log.querySelectorAll('[data-load-youtube]').forEach(button=>button.onclick=()=>{
+  const host=button.closest('[data-wired-youtube]'),id=host?.dataset.wiredYoutube;
+  if(!/^[A-Za-z0-9_-]{11}$/.test(id||''))return;
+  const frame=document.createElement('iframe');
+  frame.src='https://www.youtube-nocookie.com/embed/'+id;
+  frame.title='YouTube video';frame.allow='encrypted-media; picture-in-picture; fullscreen';
+  frame.allowFullscreen=true;frame.referrerPolicy='strict-origin-when-cross-origin';
+  frame.style.cssText='width:100%;min-width:200px;min-height:200px;aspect-ratio:16/9;border:0;';
+  button.replaceWith(frame);
+ });
+}
 function chatStickerMarkup(message){
  const match=/^\[WIRED sticker: ([a-z-]+)\]$/.exec(message.body||'');
  const sticker=match&&Object.hasOwn(WIRED_CHAT_STICKERS,match[1])&&WIRED_CHAT_STICKERS[match[1]];
- if(!sticker)return editableTextMarkup(message);
+ if(!sticker)return editableTextMarkup(message)+wiredYouTubeMarkup(message);
  const [glyph,label]=sticker;
  return '<p role="img" aria-label="'+label+' sticker" style="font-size:3rem;line-height:1.2;margin:.25rem 0">'+glyph+'</p>';
 }
@@ -7053,6 +7084,7 @@ function renderThreadMessages(mode){
  const reactionsEnabled=messageReactionsEnabled();
  const playing=new Map(Array.from(log.querySelectorAll('audio[data-voice-message]'),audio=>[audio.dataset.voiceMessage,audio]));
  const images=new Map(Array.from(log.querySelectorAll('[data-chat-image]'),node=>[node.dataset.chatImage,node]));
+ const youtubePlayers=new Map(Array.from(log.querySelectorAll('[data-wired-youtube] iframe'),frame=>[frame.closest('[data-chat-message-id]').dataset.chatMessageId,frame]));
  log.innerHTML=state.messages.map(message=>{
   const own=messageIsMine(message);
   const canReact=reactionsEnabled&&!message.unsent_at;
@@ -7078,6 +7110,11 @@ function renderThreadMessages(mode){
  if(wiredOlderMessages.thread===state.activeThread&&wiredOlderMessages.more){
   const older=document.createElement('button');older.type='button';older.className='ghost small';older.id='wiredOlderMessagesButton';older.textContent='Load older messages';older.disabled=wiredOlderMessages.busy;older.onclick=loadWiredOlderMessages;log.prepend(older);
  }
+ for(const [id,frame] of youtubePlayers){
+  const button=log.querySelector('[data-chat-message-id="'+CSS.escape(id)+'"] [data-load-youtube]');
+  if(button&&frame.src==='https://www.youtube-nocookie.com/embed/'+button.closest('[data-wired-youtube]').dataset.wiredYoutube)button.replaceWith(frame);
+ }
+ bindWiredYouTube(log);
  if(mode==='prepend')log.scrollTop=oldTop+log.scrollHeight-oldHeight;
  else if(atBottom||mode==='bottom')log.scrollTop=log.scrollHeight;
  else log.scrollTop=oldTop;
