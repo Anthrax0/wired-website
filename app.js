@@ -3350,29 +3350,29 @@ function yokaiDuelFighterMarkup(fighter, hp, member) {
   </div>`;
 }
 
-function hasYokaiDuelReward(duel, actor) {
-  return duel.status === 'finished' && (Number(duel.reward_points) > 0 || Number(duel.reward_xp) > 0);
+function hasYokaiDuelReward(duel) {
+  return duel.status === 'finished' && (Number(duel.reward_points ?? 0) > 0 || Number(duel.reward_xp ?? 0) > 0);
 }
 
-const duelVictoryCandidates = new Set();
+const duelResultCandidates = new Set();
 function isYokaiDuelDefeat(duel, actor) {
   return duel.status === 'finished' && (duel.winner ? duel.winner !== actor : duel.is_bot && (duel.reason === 'Forfeit' || duel.reason === 'Turn timed out' || (duel.reason === 'Knockout' && duel.challenger_hp === 0 && duel.opponent_hp > 0)));
 }
 
-function showYokaiDuelVictory(duel, actor) {
+function showYokaiDuelResult(duel, actor) {
   const fighter = duel.challenger === actor ? duel.challenger_fighter : duel.opponent_fighter;
   const opponent = duel.challenger === actor ? duel.opponent_fighter : duel.challenger_fighter;
   const defeated = isYokaiDuelDefeat(duel, actor);
   const rewards = [];
-  if (duel.reward_xp > 0) rewards.push(`+${Number(duel.reward_xp)} XP`);
-  if (duel.reward_points > 0) rewards.push(`+${Number(duel.reward_points)} points`);
+  if (defeated || duel.reward_xp > 0) rewards.push(`+${Number(duel.reward_xp ?? 0)} XP`);
+  if (defeated || duel.reward_points > 0) rewards.push(`+${Number(duel.reward_points ?? 0)} points`);
   const dialog = document.createElement('dialog');
   dialog.className = 'wired-dialog wired-gift-dialog';
-  dialog.setAttribute('aria-labelledby', 'yokai-duel-victory-title');
+  dialog.setAttribute('aria-labelledby', 'yokai-duel-result-title');
   dialog.innerHTML = `<p class="eyebrow">YOKAI DUEL</p>
-    <h2 id="yokai-duel-victory-title">${defeated ? 'Defeat — You lost!' : 'Congratulations! You won!'}</h2>
+    <h2 id="yokai-duel-result-title">${defeated ? 'You lost the duel' : 'Congratulations! You won!'}</h2>
     <p>${escapeHTML(fighter?.name || 'Your Yokai')} ${defeated ? 'lost the duel against' : 'won the duel against'} ${escapeHTML(opponent?.name || 'your opponent')}.</p>
-    ${rewards.length ? `<p class="wired-gift-points">${rewards.join(' · ')}</p>` : defeated ? '<p>+0 XP · +0 points</p>' : ''}
+    ${rewards.length ? `<p class="wired-gift-points">${rewards.join(' · ')}</p>` : ''}
     <form method="dialog"><button class="primary" autofocus>Continue</button></form>`;
   dialog.addEventListener('close', () => dialog.remove(), {once:true});
   document.body.append(dialog);
@@ -3476,11 +3476,11 @@ function yokaiDuelCard(duel, actor) {
           ${escapeHTML(name)}${cooldown ? ` · ${cooldown} round${cooldown === 1 ? '' : 's'}` : ''}</button>`;
       }).join('')}</div><button class="ghost" type="button" data-duel-leave>Forfeit</button>`;
   } else {
-    const botWon = duel.is_bot && (duel.reason === 'Forfeit' || duel.reason === 'Turn timed out' || (!duel.challenger_hp && duel.opponent_hp > 0));
-    const outcome = duel.winner ? duel.winner === actor ? 'You won' : 'You lost' : botWon ? 'You lost' : duel.opponent_fighter ? 'Draw' : 'Invitation closed';
+    const defeated = isYokaiDuelDefeat(duel, actor);
+    const outcome = defeated ? 'You lost' : duel.winner === actor ? 'You won' : duel.opponent_fighter ? 'Draw' : 'Invitation closed';
     controls = `<p><strong>${outcome}</strong> · ${escapeHTML(duel.reason || 'Duel ended')}</p>`;
-    if (hasYokaiDuelReward(duel, actor) || isYokaiDuelDefeat(duel, actor)) {
-      controls += `<p>+${Number(duel.reward_xp)} XP · +${Number(duel.reward_points)} points</p>`;
+    if (hasYokaiDuelReward(duel) || isYokaiDuelDefeat(duel, actor)) {
+      controls += `<p>+${Number(duel.reward_xp ?? 0)} XP · +${Number(duel.reward_points ?? 0)} points</p>`;
     }
   }
   const describe = (fighter, move, crit, damage, opposingMove) => {
@@ -3586,16 +3586,16 @@ async function refreshYokaiDuels() {
     let earnedReward = false;
     for (const duel of duels) {
       const rewardKey = actor + ':' + duel.id;
-      if (duel.status === 'active') duelVictoryCandidates.add(rewardKey);
-      if (duel.status === 'finished' && duelVictoryCandidates.has(rewardKey)) {
+      if (duel.status === 'active') duelResultCandidates.add(rewardKey);
+      if (duel.status === 'finished' && duelResultCandidates.has(rewardKey)) {
         if (duel.winner !== actor && !isYokaiDuelDefeat(duel, actor)) {
-          duelVictoryCandidates.delete(rewardKey);
+          duelResultCandidates.delete(rewardKey);
         } else if (!document.querySelector('dialog[open]')) {
-          duelVictoryCandidates.delete(rewardKey);
-          showYokaiDuelVictory(duel, actor);
+          duelResultCandidates.delete(rewardKey);
+          showYokaiDuelResult(duel, actor);
         }
       }
-      if (hasYokaiDuelReward(duel, actor) && !duelRewardsSeen.has(rewardKey)) {
+      if (hasYokaiDuelReward(duel) && !duelRewardsSeen.has(rewardKey)) {
         duelRewardsSeen.add(rewardKey);
         earnedReward = true;
       }
@@ -3855,8 +3855,9 @@ function renderPetParadise(){
       <ul>
         <li><strong>Daily limits</strong> · Start up to 5 bot duels and play up to 5 accepted member duels per day. Limits reset at midnight UTC. Draws and forfeits still count.</li>
         <li><strong>Knockout wins</strong> · Member duels award 20 base XP and 10 points. Bot duels award 10 base XP and 5 points. Add or subtract 2 base XP per rarity tier the bot is above or below your Yokai (0–20 base XP total).</li>
+        <li><strong>Knockout losses</strong> · Earn 25% of the applicable base victory XP and points, rounded to whole numbers. A member duel loss awards 5 base XP and 3 points. A loss against a bot of the same rarity awards 3 base XP and 1 point.</li>
         <li><strong>Draws</strong> · A double knockout or reaching the round limit without a winner earns half the usual win reward. Each member gets 10 base XP and 5 points in a member duel. Against a bot, you get half the rarity-adjusted base XP and 2 points.</li>
-        <li><strong>XP and rewards</strong> · Your Yokai’s rarity bonus applies to wins and draws. XP goes to the companion that fought if you still own it. Forfeits earn nothing.</li>
+        <li><strong>XP and rewards</strong> · Your Yokai’s rarity bonus applies to wins, draws, and knockout losses. XP goes to the companion that fought if you still own it. Forfeits earn nothing.</li>
         <li><strong>Turn timer</strong> · You have 45 seconds to choose a move. If you run out of time, you skip your move and the opponent’s move resolves. If neither member chooses a move, the next round starts without damage.</li>
         <li><strong>Moves</strong> · Skills 1–4 take 1–4 rounds to recharge, respectively. You can use any ready move while they recharge. Guard blocks all damage for one round and can’t be used twice in a row.</li>
       </ul>
