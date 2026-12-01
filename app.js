@@ -7543,7 +7543,7 @@ function bindChatDraft(input,user,thread){
  input.addEventListener('input',()=>writeChatDraft(key,input.value));
 }
 function renderThread(){updateCommunitySidebar();const v=$("view");const thread=state.threads.find(t=>t.id===state.activeThread);v.innerHTML=`<section class="chat-window${thread?.community_id?" community-chat-window":""}"><header class="chat-window-header"><button type="button" class="chat-back" id="backChats" aria-label="Back to messages">‹</button><div class="chat-window-title">${directChatIdentity(thread)||`<span class="chat-window-avatar">W</span><div><h2>${escapeHTML(thread?.title||"Conversation")}</h2><p>WIRED messages</p></div>`}</div>${thread?.direct_archived?'':`<div class="chat-window-actions"><button type="button" class="chat-invite-button" id="inviteFollowersBtn">Invite ${thread?.community_id?'community ':''}followers</button><button type="button" class="ghost small" id="leaveChatBtn">Leave chat</button></div>`}</header><section class="chat-invite-panel" id="inviteFollowersPanel" hidden></section>${thread?.direct_archived?'<p class="hint">Archived conversation · Read-only</p>':'<button type="button" class="chat-invite-button" id="invitePeerBtn" hidden>Invite to chat</button>'}<button type="button" class="ghost small" id="openChatMessageSearch">Search messages</button>${thread&&isGlobalThread(thread)&&!thread.direct_archived&&thread.directPeer?.is_test_bot?
- '<details class="hint"><summary>Optional AI replies</summary><p>Send <code>/ai on</code> to enable AI replies in this chat. OpenAI receives up to six recent text messages sent here after you enable it. Send <code>/ai off</code> to turn it off.</p></details>':''}<div class="chat-log" id="chatLog"></div>${thread?.direct_archived?'':`<form id="messageForm" class="chat-composer"><textarea id="messageBody" required maxlength="4000" rows="1" placeholder="Write a message…" aria-label="Write a message"></textarea><button class="primary" type="submit" aria-label="Send message">Send</button></form>${chatStickerPickerMarkup()}<div class="chat-image-tools" id="chatImageTools">
+ '<details class="hint"><summary>Optional AI replies</summary><p>Send <code>/ai on</code> to enable AI replies in this chat. OpenAI receives up to six recent text messages sent here after you enable it. Send <code>/ai off</code> to turn it off.</p></details>':''}<div class="chat-log" id="chatLog"></div>${thread&&isGlobalThread(thread)&&!thread.direct_archived&&thread.directPeer?.is_test_bot?'<div id="wiredBotTyping" hidden role="status" style="color:#a855f7;padding:4px 12px;font-size:12px"><span aria-hidden="true" class="wired-typing-dots">● ● ●</span> <span data-typing-name></span></div>':''}${thread?.direct_archived?'':`<form id="messageForm" class="chat-composer"><textarea id="messageBody" required maxlength="4000" rows="1" placeholder="Write a message…" aria-label="Write a message"></textarea><button class="primary" type="submit" aria-label="Send message">Send</button></form>${chatStickerPickerMarkup()}<div class="chat-image-tools" id="chatImageTools">
  <button type="button" class="ghost small" data-pick-chat-image>Photo / GIF</button>
  <input type="file" accept="image/jpeg,image/png,image/webp,image/gif" hidden>
  <span class="hint" role="status"></span>
@@ -8010,3 +8010,20 @@ async function bindCommunityEvents(cid){
 
 async function openBondedOwnedYokai(card){const id=card.dataset.openOwnedYokai;nav("pets",{sanctuaryView:"owned"});try{await loadPetParadise();if(state.page!=="pets"||state.yokaiSanctuaryView!=="owned")return;renderPetParadise();requestAnimationFrame(()=>document.querySelector('[data-owned-yokai="'+CSS.escape(id)+'"]')?.scrollIntoView({block:"center",behavior:"smooth"}));}catch(e){toast(errorText(e));}}
 document.addEventListener("click",e=>{const card=e.target.closest?.("[data-open-owned-yokai]");if(card)openBondedOwnedYokai(card);});document.addEventListener("keydown",e=>{const card=e.target.closest?.("[data-open-owned-yokai]");if(card&&(e.key==="Enter"||e.key===" ")){e.preventDefault();openBondedOwnedYokai(card);}});
+
+// Show only server-confirmed AI processing in the currently open conversation.
+let wiredTypingBusy=false;
+async function refreshWiredBotTyping(){
+ const el=document.getElementById('wiredBotTyping'),tid=state.activeThread,uid=state.user?.id;
+ if(!el||!tid||!uid||wiredTypingBusy||document.hidden)return;
+ wiredTypingBusy=true;
+ try{const {data,error}=await sb.rpc('wired_bot_typing_status',{p_thread_id:tid});
+ if(!el.isConnected||state.activeThread!==tid||state.user?.id!==uid)return;
+ el.hidden=!!error||typeof data!=='string'||!data;
+ el.querySelector('[data-typing-name]').textContent=el.hidden?'':data+' is typing…';
+ }catch{if(el.isConnected)el.hidden=true;}finally{wiredTypingBusy=false;}
+}
+window.setInterval(()=>void refreshWiredBotTyping(),1500);
+const wiredTypingStyle=document.createElement('style');
+wiredTypingStyle.textContent='@keyframes wiredTypingPulse{0%,100%{opacity:.35}50%{opacity:1}} .wired-typing-dots{display:inline-block;animation:wiredTypingPulse 1s infinite;letter-spacing:2px} @media(prefers-reduced-motion:reduce){.wired-typing-dots{animation:none}}';
+document.head.append(wiredTypingStyle);
