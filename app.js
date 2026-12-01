@@ -7047,13 +7047,15 @@ function mountWiredWatchParty(){
  const thread=state.activeThread,user=state.user?.id,header=document.querySelector('.chat-window-header');
  if(!thread||!user||!header||document.getElementById('wiredWatchParty'))return;
  const panel=document.createElement('section');panel.id='wiredWatchParty';panel.className='card';
- panel.innerHTML='<button type="button" class="ghost small" data-watch-open>Watch Party</button><div data-watch-panel hidden><p role="status" data-watch-status></p><input type="url" placeholder="YouTube link" aria-label="YouTube link" data-watch-url><button type="button" data-watch-add disabled>Add to Up Next</button><button type="button" data-watch-start>Start party</button> <button type="button" data-watch-join>Join party</button><div data-watch-player-shell><button type="button" data-watch-drag hidden aria-label="Move floating player; use arrow keys or drag" style="touch-action:none;cursor:grab;user-select:none;margin-right:6px">⠿ Drag to move</button><button type="button" class="ghost small" data-watch-pop hidden aria-pressed="false">↗ Pop out</button><div data-watch-video></div></div><section data-watch-queue hidden><h3>Up Next</h3><ol data-watch-list></ol><p data-watch-empty>No videos queued.</p></section><div data-watch-controls hidden><button type="button" data-watch-play>Play</button> <button type="button" data-watch-pause>Pause</button> <input type="number" min="0" max="86400" aria-label="Seek seconds" data-watch-seconds><button type="button" data-watch-seek>Seek</button> <button type="button" data-watch-end>End party</button></div><button type="button" data-watch-leave>Close player</button></div>';
+ panel.innerHTML='<button type="button" class="ghost small" data-watch-open>Watch Party</button><div data-watch-panel hidden><p role="status" data-watch-status></p><p data-watch-roles></p><details data-watch-manage hidden><summary>Manage Co-hosts</summary><div data-watch-members></div></details><input type="url" placeholder="YouTube link" aria-label="YouTube link" data-watch-url><button type="button" data-watch-add disabled>Add to Up Next</button><button type="button" data-watch-start>Start party</button> <button type="button" data-watch-join>Join party</button><div data-watch-player-shell><button type="button" data-watch-drag hidden aria-label="Move floating player; use arrow keys or drag" style="touch-action:none;cursor:grab;user-select:none;margin-right:6px">⠿ Drag to move</button><button type="button" class="ghost small" data-watch-pop hidden aria-pressed="false">↗ Pop out</button><div data-watch-video></div><button type="button" class="ghost small" data-watch-resume hidden>Tap to resume playback</button></div><section data-watch-queue hidden><h3>Up Next</h3><ol data-watch-list style="padding-inline-start:1.6rem"></ol><p data-watch-empty>No videos queued.</p></section><div data-watch-controls hidden><button type="button" data-watch-play>Play</button> <button type="button" data-watch-pause>Pause</button> <input type="number" min="0" max="86400" aria-label="Seek seconds" data-watch-seconds><button type="button" data-watch-seek>Seek</button> <button type="button" data-watch-skip>Skip</button> <button type="button" data-watch-end>End party</button></div><button type="button" data-watch-leave>Close player</button></div>';
  header.after(panel);
  const openButton=panel.querySelector('[data-watch-open]'),mediaMenu=wiredChatMediaMenu();if(mediaMenu){mediaMenu.insertBefore(openButton,mediaMenu.querySelector('#leaveChatBtn'));panel.hidden=true;}
  const q=k=>k==='open'?openButton:panel.querySelector('[data-watch-'+k+']'),status=t=>q('status').textContent=t;
  const valid=()=>panel.isConnected&&state.activeThread===thread&&state.user?.id===user;
- const table=()=>sb.from('wired_watch_parties');
- let player=null,ready=false,joined=false,row=null,busy=false,interval=null,video=null,hostPlaying=false,hostSample=null,hostWrite=Promise.resolve(),generation=0;
+ let player=null,ready=false,joined=false,row=null,interval=null,generation=0;
+ let loadedItem=null,appliedRevision=null,busy=false,reading=null,renderedQueue='',renderedMembers='';
+ const canControl=()=>!!row&&(row.host_id===user||row.cohosts.includes(user));
+ const titles=new Map();
  const shell=q('player-shell'),grip=q('drag');let drag=null;
  function place(x,y){const v=window.visualViewport,r=shell.getBoundingClientRect(),left=v?.offsetLeft||0,top=v?.offsetTop||0,w=v?.width||innerWidth,h=v?.height||innerHeight; shell.style.left=Math.max(left+4,Math.min(x,left+w-r.width-4))+'px';shell.style.top=Math.max(top+4,Math.min(y,top+h-r.height-4))+'px';shell.style.right='auto';shell.style.bottom='auto';}
  function clampPop(){if(shell.classList.contains('wired-watch-floating')){const r=shell.getBoundingClientRect();place(r.left,r.top);}}
@@ -7063,60 +7065,269 @@ function mountWiredWatchParty(){
  for(const event of ['pointerup','pointercancel','lostpointercapture'])grip.addEventListener(event,e=>{if(drag?.id===e.pointerId)drag=null;});
  grip.addEventListener('keydown',e=>{const delta={ArrowLeft:[-20,0],ArrowRight:[20,0],ArrowUp:[0,-20],ArrowDown:[0,20]}[e.key];if(!delta)return;e.preventDefault();const r=shell.getBoundingClientRect();place(r.left+delta[0],r.top+delta[1]);});
  window.addEventListener('resize',clampPop);window.visualViewport?.addEventListener('resize',clampPop);window.visualViewport?.addEventListener('scroll',clampPop);
- function close(){setPop(false);q('pop').hidden=true;generation++;hostSample=null;joined=false;ready=false;if(interval)clearInterval(interval);interval=null;try{player?.destroy();}catch{}player=null;video=null;q('video').replaceChildren();q('controls').hidden=true;}
- const observer=new MutationObserver(()=>{if(!valid()){close();observer.disconnect();window.removeEventListener('resize',clampPop);window.visualViewport?.removeEventListener('resize',clampPop);window.visualViewport?.removeEventListener('scroll',clampPop);}});
+ function close(){
+  setPop(false);
+  generation++;
+  joined=ready=false;
+  loadedItem=appliedRevision=null;
+  for(const key of ['pop','controls','resume'])q(key).hidden=true;
+  try{player?.destroy();}catch{}
+  player=null;
+  q('video').replaceChildren();
+ }
+ function stop(){
+  close();
+  clearInterval(interval);
+  interval=null;
+ }
+ const observer=new MutationObserver(()=>{
+  if(valid())return;
+  stop();
+  observer.disconnect();
+  window.removeEventListener('resize',clampPop);
+  window.visualViewport?.removeEventListener('resize',clampPop);
+  window.visualViewport?.removeEventListener('scroll',clampPop);
+ });
  observer.observe(document.getElementById('view'),{childList:true,subtree:true});
- async function read(){
-  const {data,error}=await table().select('thread_id,host_id,video_id,position_seconds,playing,updated_at').eq('thread_id',thread).maybeSingle();
-  if(error)throw error;return data;
+ const action=fn=>async()=>{try{await fn();}catch(error){if(valid())status(errorText(error));}};
+ const button=(label,handler)=>{
+  const node=document.createElement('button');
+  node.type='button';
+  node.className='ghost small';
+  node.textContent=label;
+  node.onclick=action(handler);
+  return node;
+ };
+ function videoTitle(id){
+  if(!titles.has(id)){
+   const url='https://noembed.com/embed?url='+encodeURIComponent('https://www.youtube.com/watch?v='+id);
+   titles.set(id,fetch(url,{signal:AbortSignal.timeout?.(3500),referrerPolicy:'no-referrer'})
+    .then(response=>response.ok?response.json():null)
+    .then(data=>typeof data?.title==='string'?data.title.slice(0,300):null)
+    .catch(()=>null));
+  }
+  return titles.get(id);
  }
- async function refreshQueue(){const {data,error}=await sb.from('wired_watch_party_queue').select('id,video_id,sort_order').eq('thread_id',thread).order('sort_order').order('id');if(!valid())return;if(error){q('empty').hidden=false;q('empty').textContent='Queue unavailable';return;}const list=q('list');list.replaceChildren();for(const item of data||[]){const li=document.createElement('li');const a=document.createElement('a');a.href='https://www.youtube.com/watch?v='+encodeURIComponent(item.video_id);a.target='_blank';a.rel='noopener noreferrer';a.textContent='YouTube video · '+item.video_id;li.append(a);if(row?.host_id===user){const remove=document.createElement('button');remove.type='button';remove.className='ghost small';remove.textContent='Remove';remove.setAttribute('aria-label','Remove queued video '+item.video_id);remove.onclick=action(async()=>{remove.disabled=true;try{const {data,error}=await sb.from('wired_watch_party_queue').delete().eq('thread_id',thread).eq('id',item.id).select('id');if(error)throw error;if(!data?.length)throw new Error('Video no longer available or permission denied');await refreshQueue();}finally{remove.disabled=false;}});li.append(remove);}list.append(li);}q('empty').textContent='No videos queued.';q('empty').hidden=!!data?.length;}
- async function refresh(){
-  if(!valid()){close();return;}if(busy)return;busy=true;
-  try{
-   row=await read();if(!valid())return;
-   status(row?(row.host_id===user?'You are hosting':'Watch Party available'):'No active Watch Party');
-   q('queue').hidden=!row;if(row)await refreshQueue();q('add').disabled=!row;q('start').disabled=!!row&&row.host_id!==user;q('start').textContent=row?.host_id===user?'Replace video':'Start party';q('join').disabled=!row;
-   q('controls').hidden=!(joined&&ready&&row?.host_id===user);
-   if(joined&&!row){close();return;}if(joined&&row.video_id!==video){await join();return;}
-   if(joined&&ready&&row&&row.host_id!==user){
-    const target=Math.max(0,Number(row.position_seconds)+(row.playing?Math.max(0,(Date.now()-Date.parse(row.updated_at))/1000):0));
-    const duration=player.getDuration();const pos=duration>0?Math.min(target,duration):target;
-    if(Math.abs(player.getCurrentTime()-pos)>2)player.seekTo(pos,true);
-    const ps=player.getPlayerState();
-    if(row.playing&&ps!==1&&ps!==3&&ps!==0)player.playVideo();
-    if(!row.playing&&(ps===1||ps===3))player.pauseVideo();
+ function render(){
+  const original=row?.host_id===user,operator=canControl();
+  status(row?(row.video_id?'Watch Party available':'Queue finished. Add or select a video to continue.'):'No active Watch Party');
+  q('queue').hidden=!row;
+  q('manage').hidden=!original;
+  q('add').disabled=!row;
+  q('start').disabled=!!row&&!operator;
+  q('start').textContent=row?'Replace video':'Start party';
+  q('join').disabled=!row?.video_id;
+  q('end').hidden=!original;
+  q('controls').hidden=!(joined&&operator);
+  for(const key of ['play','pause','seek','skip','seconds'])q(key).disabled=!row?.video_id||!ready;
+  const members=row?.members||[];
+  const memberKey=JSON.stringify([original,row?.host_id,row?.cohosts,members]);
+  if(memberKey!==renderedMembers){
+   renderedMembers=memberKey;
+   q('members').replaceChildren();
+   q('roles').replaceChildren();
+   for(const member of members){
+    const host=member.id===row.host_id,cohost=row.cohosts.includes(member.id);
+    if(host||cohost){
+     const badge=document.createElement('strong');
+     badge.className='meta';
+     badge.textContent=member.name+' · '+(host?'Host':'Co-host');
+     q('roles').append(badge,document.createTextNode(' '));
+    }
+    if(!original||host)continue;
+    const entry=document.createElement('p');
+    entry.append(document.createTextNode(member.name+' '),
+     button(cohost?'Remove co-host':'Make co-host',()=>command(cohost?'revoke':'appoint',{item:member.id})));
+    q('members').append(entry);
    }
-  }catch(e){status(errorText(e));}finally{busy=false;}
+   if(original&&!q('members').children.length)q('members').textContent='No other eligible chat members.';
+  }
+
+  const queue=row?.queue||[];
+  const queueKey=JSON.stringify([operator,row?.current_item,queue]);
+  if(queueKey===renderedQueue)return;
+  renderedQueue=queueKey;
+  q('list').replaceChildren();
+  queue.forEach((item,index)=>{
+   const active=item.id===row.current_item;
+   const entry=document.createElement('li');
+   entry.style.marginBlock='.4rem';
+   const title=document.createElement('span');
+   title.style.overflowWrap='anywhere';
+   title.textContent=item.title||'YouTube video · '+item.video_id;
+   if(!item.title)void videoTitle(item.video_id).then(value=>{if(value)title.textContent=value;});
+   const thumbnail=document.createElement('img');
+   thumbnail.src='https://i.ytimg.com/vi/'+item.video_id+'/default.jpg';
+   thumbnail.alt='';
+   thumbnail.loading='lazy';
+   thumbnail.width=56;
+   thumbnail.style.cssText='vertical-align:middle;margin-inline-end:.5rem;max-width:25%';
+   const selection=operator?button('',()=>command('select',{item:item.id},true)):document.createElement('span');
+   selection.style.cssText='max-width:100%;white-space:normal;text-align:start';
+   selection.append(thumbnail,title);
+   entry.append(selection);
+   if(active){
+    const badge=document.createElement('strong');
+    badge.className='meta';
+    badge.textContent=' · Current video';
+    entry.append(badge);
+   }
+   if(operator){
+    if(!active&&index>(row.current_item?1:0))entry.append(button('Move up',()=>command('reorder',{item:item.id,direction:-1})));
+    if(!active&&index<queue.length-1)entry.append(button('Move down',()=>command('reorder',{item:item.id,direction:1})));
+    entry.append(button('Remove',()=>command('remove',{item:item.id})));
+   }
+   q('list').append(entry);
+  });
+  q('empty').hidden=queue.length>0;
  }
+ function position(snapshot){
+  const elapsed=snapshot.playing?Math.max(0,(performance.now()-snapshot.playbackAnchor)/1000):0;
+  const duration=ready?player.getDuration():0;
+  return Math.min(duration||86400,Number(snapshot.position_seconds)+elapsed);
+ }
+ function synchronize(){
+  if(!ready||!joined||!row)return;
+  if(!row.video_id){
+   if(loadedItem)player.stopVideo();
+   loadedItem=appliedRevision=null;
+   q('resume').hidden=true;
+   return;
+  }
+  const target=position(row);
+  if(loadedItem!==row.current_item){
+   loadedItem=row.current_item;
+   appliedRevision=row.revision;
+   q('resume').hidden=true;
+   const media={videoId:row.video_id,startSeconds:Number(row.position_seconds)+(row.playing?Math.max(0,(performance.now()-row.playbackAnchor)/1000):0)};
+   if(row.playing)player.loadVideoById(media);
+   else player.cueVideoById(media);
+   return;
+  }
+  const stateCode=player.getPlayerState();
+  if(appliedRevision!==row.revision){
+   appliedRevision=row.revision;
+   q('resume').hidden=true;
+   if(!row.playing){
+    player.pauseVideo();
+    if(Math.abs(player.getCurrentTime()-target)>.35)player.seekTo(target,true);
+   }else{
+    if(Math.abs(player.getCurrentTime()-target)>.35)player.seekTo(target,true);
+    if(stateCode!==1)player.playVideo();
+   }
+  }else if(row.playing&&stateCode===1&&Math.abs(player.getCurrentTime()-target)>2.5){
+   player.seekTo(target,true);
+  }
+ }
+ async function refresh(){
+  if(!valid()||q('panel').hidden)return;
+  if(reading)return reading;
+  reading=(async()=>{
+   const before=performance.now();
+   const {data,error}=await sb.rpc('wired_watch_snapshot',{tid:thread});
+   if(error)throw error;
+   if(!valid()||q('panel').hidden)return;
+   row=data;
+   if(row){
+    const received=performance.now();
+    const age=Math.max(0,Date.parse(row.server_time)-Date.parse(row.updated_at));
+    row.playbackAnchor=received-age-(received-before)/2;
+   }else if(joined)close();
+   synchronize();
+   render();
+   if(ready&&canControl()&&row?.playing&&player.getPlayerState()===0)void advance();
+  })();
+  try{await reading;}finally{reading=null;}
+ }
+ async function command(operation,args={},joinAfter=false){
+  if(busy||!valid())return;
+  busy=true;
+  try{
+   const {data,error}=await sb.rpc('wired_watch_command',{tid:thread,operation,expected:row?.revision||null,...args});
+   if(error)throw error;
+   if(reading)await reading.catch(()=>{});
+   await refresh();
+   if(!data){
+    status('The party changed. Try again with the updated queue.');
+    return;
+   }
+   if(joinAfter)await join();
+   return true;
+  }finally{busy=false;}
+ }
+ const advance=action(async()=>{
+  if(!canControl()||!ready||!row?.playing||loadedItem!==row.current_item||
+     player.getPlayerState()!==0||player.getVideoData?.()?.video_id!==row.video_id)return;
+  await command('advance');
+ });
  async function join(){
-  close();row=await read();if(!row||!valid())return;
-  joined=true;video=row.video_id;hostPlaying=!!row.playing;const token=generation;const YT=await wiredYTApi();if(!valid()||!joined||token!==generation)return;
-  const target=document.createElement('div');q('video').append(target);
-  player=new YT.Player(target,{width:'100%',height:240,videoId:video,playerVars:{origin:location.origin,playsinline:1,controls:1},events:{onReady:()=>{if(!valid()||!joined)return;ready=true;q('pop').hidden=false;if(row.host_id===user){const pos=Math.max(0,Number(row.position_seconds)+(row.playing?Math.max(0,(Date.now()-Date.parse(row.updated_at))/1000):0));if(pos>0)player.seekTo(pos,true);if(row.playing)player.playVideo();}void refresh();},onStateChange:e=>{if(!valid()||!ready||!joined||token!==generation||row?.host_id!==user)return;if(e.data===0){void advanceQueue(token).catch(err=>status(errorText(err)));return;}if(e.data===1||e.data===2){hostPlaying=e.data===1;void publishHost(hostPlaying,player.getCurrentTime()).catch(err=>status(errorText(err)));}},onError:()=>{status('Video unavailable for embedded playback.');close();}}});
-  interval=setInterval(()=>{void refresh();if(!valid()||!ready||row?.host_id!==user)return;const ps=player.getPlayerState();if(ps!==1&&ps!==2)return;const pos=player.getCurrentTime(),now=Date.now();if(hostSample&&Math.abs(pos-(hostSample.pos+(hostSample.playing?(now-hostSample.time)/1000:0)))>2||!hostSample||now-hostSample.time>15000){void publishHost(ps===1,pos).catch(err=>status(errorText(err)));}},2500);
+  if(!row?.video_id||!valid())return;
+  if(joined){
+   if(ready&&row.playing){player.seekTo(position(row),true);player.playVideo();}
+   return;
+  }
+  joined=true;
+  const token=++generation;
+  try{
+   const YT=await wiredYTApi();
+   if(!valid()||!joined||token!==generation)return;
+   const target=document.createElement('div');
+   q('video').append(target);
+   player=new YT.Player(target,{width:'100%',height:240,playerVars:{origin:location.origin,playsinline:1,controls:0,disablekb:1},events:{
+    onReady:()=>{
+     if(!valid()||token!==generation)return;
+     ready=true;
+     q('pop').hidden=false;
+     synchronize();
+     render();
+    },
+    onStateChange:event=>{
+     if(!valid()||!ready||token!==generation)return;
+     if(event.data===0)void advance();
+     if(event.data===1){
+      q('resume').hidden=true;
+      if(!row?.playing)player.pauseVideo();
+     }
+     if(event.data===2&&row?.playing)q('resume').hidden=false;
+    },
+    onAutoplayBlocked:()=>{
+     if(valid()&&token===generation&&row?.playing)q('resume').hidden=false;
+    },
+    onError:()=>{
+     if(valid()&&token===generation)status('Video unavailable for embedded playback. Choose another video or skip it.');
+    }
+   }});
+  }catch(error){if(token===generation)close();throw error;}
  }
- let advancing=false;
- async function advanceQueue(token){if(advancing||!valid()||!ready||token!==generation||row?.host_id!==user)return;advancing=true;try{await hostWrite.catch(()=>{});if(!valid()||token!==generation)return;const pos=player.getCurrentTime();const {data,error}=await sb.rpc('wired_watch_advance',{p_thread:thread,p_video:video,p_position:pos});if(error)throw error;if(!valid()||token!==generation)return;if(data){await join();await refreshQueue();}else{hostPlaying=false;await refresh();}}finally{advancing=false;}}
- async function publishHost(playing,position){
-  if(!valid()||!ready||row?.host_id!==user)return;
-  const pos=Math.max(0,Math.min(86400,Number(position)));if(!Number.isFinite(pos))return;
-  const token=generation,id=video;hostSample={pos,playing,time:Date.now()};
-  const write=hostWrite.catch(()=>{}).then(async()=>{if(!valid()||!joined||token!==generation)return;const {data,error}=await table().update({playing,position_seconds:pos}).eq('thread_id',thread).eq('host_id',user).eq('video_id',id).select('thread_id');if(error||!data?.length){hostSample=null;throw error||new Error('Watch Party no longer available');}});hostWrite=write;await write;
+ const poll=action(refresh);
+ q('open').onclick=action(async()=>{
+  q('panel').hidden=!q('panel').hidden;
+  if(mediaMenu)panel.hidden=q('panel').hidden;
+  if(q('panel').hidden){stop();return;}
+  interval=setInterval(poll,2000);
+  await refresh();
+ });
+ async function submit(operation){
+  const id=wiredYouTubeId(q('url').value);
+  if(!id){status('Enter a valid YouTube link.');return;}
+  const label=await videoTitle(id);
+  if(await command(operation,{media:id,label},operation!=='add'))q('url').value='';
  }
- async function command(playing,position){if(!valid()||!ready||row?.host_id!==user)return;const pos=Math.max(0,Math.min(86400,Number(position)));if(!Number.isFinite(pos))return;if(Math.abs(player.getCurrentTime()-pos)>0.5)player.seekTo(pos,true);hostPlaying=playing;if(playing)player.playVideo();else player.pauseVideo();await publishHost(playing,pos);
- }
- const action=fn=>async()=>{try{await fn();}catch(e){status(errorText(e));}};
- q('open').onclick=action(async()=>{q('panel').hidden=!q('panel').hidden;if(mediaMenu)panel.hidden=q('panel').hidden;if(q('panel').hidden)close();else await refresh();});
- q('start').onclick=action(async()=>{const id=wiredYouTubeId(q('url').value);if(!id){status('Enter a valid YouTube link.');return;}const current=await read();if(current&&current.host_id!==user){status('Only the host can replace the video.');return;}if(current){close();await hostWrite.catch(()=>{});const {data,error}=await table().update({video_id:id,position_seconds:0,playing:false}).eq('thread_id',thread).eq('host_id',user).select('thread_id');if(error)throw error;if(!data?.length)throw new Error('Watch Party no longer available');}else{const {error}=await table().insert({thread_id:thread,host_id:user,video_id:id});if(error)throw error;}await join();});
- q('add').onclick=action(async()=>{const id=wiredYouTubeId(q('url').value);if(!id){status('Enter a valid YouTube link.');return;}q('add').disabled=true;try{const {error}=await sb.from('wired_watch_party_queue').insert({thread_id:thread,video_id:id});if(error)throw error;q('url').value='';await refreshQueue();status('Added to Up Next');}finally{q('add').disabled=!row;}});
- q('pop').onclick=()=>setPop(!q('player-shell').classList.contains('wired-watch-floating'));
+ q('start').onclick=action(()=>submit(row?'replace':'start'));
+ q('add').onclick=action(()=>submit('add'));
+ q('pop').onclick=()=>setPop(!shell.classList.contains('wired-watch-floating'));
  q('join').onclick=action(join);
- q('play').onclick=action(()=>command(true,player.getCurrentTime()));
- q('pause').onclick=action(()=>command(false,player.getCurrentTime()));
- q('seek').onclick=action(()=>command(hostPlaying,q('seconds').value));
- q('end').onclick=action(async()=>{const {error}=await table().delete().eq('thread_id',thread).eq('host_id',user);if(error)throw error;close();await refresh();});
- q('leave').onclick=()=>{close();q('panel').hidden=true;if(mediaMenu)panel.hidden=true;};
+ q('resume').onclick=action(join);
+ q('play').onclick=action(()=>{
+  const at_seconds=player.getCurrentTime();
+  if(row.playing)player.playVideo();
+  return command('playback',{should_play:true,at_seconds});
+ });
+ q('pause').onclick=action(()=>command('playback',{should_play:false,at_seconds:player.getCurrentTime()}));
+ q('seek').onclick=action(()=>command('playback',{should_play:row.playing,at_seconds:Math.min(player.getDuration()||86400,Math.max(0,Number(q('seconds').value)))}));
+ q('skip').onclick=action(()=>command('advance'));
+ q('end').onclick=action(()=>command('end'));
+ q('leave').onclick=()=>{stop();q('panel').hidden=true;if(mediaMenu)panel.hidden=true;};
 }
 function wiredYouTubeId(value){
  try{
