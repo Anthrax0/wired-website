@@ -6529,7 +6529,7 @@ async function deleteThread(id){const thread=state.threads.find(t=>String(t.id)=
   ++inboxRefreshSequence;if(state.activeThread===id){if(state.realtimeChannel){await sb.removeChannel(state.realtimeChannel);state.realtimeChannel=null;}state.activeThread=null;}state.threads=state.threads.filter(t=>String(t.id)!==String(id));if(state.page==="chats")render();const {data:membership,error:membershipError}=await sb.from("thread_members").select("hidden_at").eq("thread_id",id).eq("user_id",state.user.id).maybeSingle();if(membershipError)throw membershipError;if(!membership?.hidden_at)throw new Error("The server did not persist the chat removal. Please try again.");await loadThreads();if(state.page==="chats")render();toast("Chat removed from your inbox.");}catch(e){state.deletedThreadIds?.delete(String(id));toast(errorText(e));if(btn&&btn.isConnected){btn.disabled=false;btn.textContent="Delete";}}}
 async function loadThreadMessages(thread,after,before){
  let query=sb.from('messages')
-  .select('id,thread_id,author_id,body,created_at,unsent_at,edited_at,voice_path,image_path,profiles(username)')
+  .select('id,thread_id,author_id,body,created_at,unsent_at,edited_at,voice_path,image_path,reply_to_id,reply:messages!messages_reply_to_fkey(id,author_id,body,unsent_at,voice_path,image_path,profiles(username)),profiles(username)')
   .eq('thread_id',thread).order('id',{ascending:after!=null}).limit(100);
  if(after!=null)query=query.gt('id',after);
  if(before!=null)query=query.lt('id',before);
@@ -6562,6 +6562,45 @@ async function loadWiredOlderMessages(){
  finally{context.busy=false;const current=$('wiredOlderMessagesButton');if(wiredOlderMessages===context&&current)current.disabled=false;}
 }
 let wiredThreadOpenSequence=0;
+let chatReplyTarget=null;
+function chatReplyLabel(message){
+ if(!message||message.unsent_at)return 'Original message unavailable';
+ const text=message.image_path?'Photo / GIF':message.voice_path?'Voice clip':String(message.body||'').trim().slice(0,110);
+ return (message.username||message.profiles?.username||'Member')+': '+text;
+}
+function renderChatReplyTarget(){
+ const form=$('messageBody')?.form;
+ if(!form)return;
+ let preview=$('chatReplyPreview');
+ if(!preview){
+  preview=document.createElement('div');
+  preview.id='chatReplyPreview';
+  preview.className='hint';
+  form.before(preview);
+ }
+ const target=chatReplyTarget;
+ preview.replaceChildren();
+ preview.hidden=!target;
+ if(!target)return;
+ const cancel=document.createElement('button');
+ cancel.type='button';
+ cancel.className='ghost small';
+ cancel.textContent='Cancel reply';
+ cancel.onclick=()=>{chatReplyTarget=null;renderChatReplyTarget();$('messageBody')?.focus();};
+ preview.append('Replying to '+chatReplyLabel(target)+' ',cancel);
+}
+async function jumpToChatReply(log,id){
+ const thread=state.activeThread;
+ while(log.isConnected&&thread===state.activeThread){
+  const original=log.querySelector('[data-chat-message-id="'+CSS.escape(id)+'"]');
+  if(original){original.scrollIntoView({block:'center'});original.focus({preventScroll:true});return;}
+  const first=state.messages[0]?.id;
+  if(!wiredOlderMessages.more||first==null||Number(first)<=Number(id))break;
+  await loadWiredOlderMessages();
+  if(first===state.messages[0]?.id)break;
+ }
+ if(log.isConnected&&thread===state.activeThread)toast('The original message is unavailable.');
+}
 const MESSAGE_REACTIONS={like:'👍',love:'❤️',laugh:'😂',wow:'😮',support:'🤝'};
 let messageReactionCounts=new Map();
 let messageReactionRequest=0;
@@ -6629,6 +6668,7 @@ async function openThread(id){
   const previous=state.realtimeChannel;state.realtimeChannel=null;
   if(previous)await sb.removeChannel(previous);
   if(sequence!==wiredThreadOpenSequence||state.user?.id!==userId)return;
+  chatReplyTarget=null;
   state.activeThread=id;
   if(state.page==="community"){state.communityTab="chats";state.communityProfileId=null;}
   saveWiredRoute();
@@ -6742,9 +6782,13 @@ function renderThreadMessages(mode){
  log.innerHTML=state.messages.map(message=>{
   const own=messageIsMine(message);
   const canReact=reactionsEnabled&&!message.unsent_at;
-  const actions=(own||canReact)&&!message.unsent_at?' tabindex="0" aria-haspopup="dialog" aria-label="Hold or press Enter for message actions." data-message-actions="'+escapeHTML(message.id)+'"':'';
-  return '<article class="message-bubble'+(own?' message-own':'')+'"'+actions+'><div class="meta">'+escapeHTML(message.username||'Member')+' · '+escapeHTML(new Date(message.created_at).toLocaleString())+'</div>'+
+  const actions=!message.unsent_at?' tabindex="0" aria-haspopup="dialog" aria-label="Hold or press Enter for message actions." data-message-actions="'+escapeHTML(message.id)+'"':'';
+  const original=message.reply_to_id?(state.messages.find(item=>String(item.id)===String(message.reply_to_id))||message.reply):null;
+  const quote=message.reply_to_id&&!message.unsent_at?
+   '<button type="button" class="ghost small" data-jump-chat-reply="'+escapeHTML(message.reply_to_id)+'">'+escapeHTML(chatReplyLabel(original))+'</button>':'';
+  return '<article class="message-bubble'+(own?' message-own':'')+'" data-chat-message-id="'+escapeHTML(message.id)+'" '+(actions||' tabindex="-1"')+'><div class="meta">'+escapeHTML(message.username||'Member')+' · '+escapeHTML(new Date(message.created_at).toLocaleString())+'</div>'+quote+
    (message.unsent_at?'<p class="hint message-unsent">Message unsent</p>' :message.image_path?'<div class="chat-image" data-chat-image="'+escapeHTML(message.id)+'"><button type="button" class="ghost small">Load '+chatImageLabel(message.image_path)+'</button></div>':message.voice_path?'<button type="button" class="ghost small" data-play-voice="'+escapeHTML(message.id)+'">▶ Play voice clip</button>':chatStickerMarkup(message))+
+   (!message.unsent_at?'<button type="button" class="ghost small" data-open-chat-reply>Reply</button> ':'')+
    (canReact?'<button type="button" class="ghost small" data-open-message-reactions>React</button> <span data-message-reaction-counts="'+escapeHTML(message.id)+'">'+reactionCountMarkup(message.id)+'</span>':'')+'</article>';
  }).join('')||'<div class="empty chat-empty">No messages yet. Say hello to start the conversation.</div>';
  for(const [id,audio] of playing){
@@ -6767,10 +6811,11 @@ function renderThreadMessages(mode){
  if(reactionsEnabled)void refreshMessageReactions();
 }
 function markThreadMessageUnsent(id,at){
- const message=state.messages.find(item=>String(item.id)===String(id));
- if(!message)return;
- message.body='';
- message.unsent_at=at;
+ for(const item of state.messages){
+  if(String(item.id)===String(id)){item.body='';item.unsent_at=at;}
+  if(String(item.reply?.id)===String(id))item.reply={id,unsent_at:at};
+ }
+ if(String(chatReplyTarget?.id)===String(id)){chatReplyTarget=null;renderChatReplyTarget();}
  renderThreadMessages();
 }
 async function unsendThreadMessage(id){
@@ -6789,12 +6834,13 @@ function openMessageActions(bubble){
  const message=state.messages.find(item=>String(item.id)===id);
  if(!bubble?.isConnected||!message||message.unsent_at||$('messageActions'))return;
  const canReact=messageReactionsEnabled(),own=messageIsMine(message);
- if(!own&&!canReact)return;
+
  const selected=new Set((messageReactionCounts.get(id)||[]).filter(row=>row.mine).map(row=>row.reaction));
  const dialog=document.createElement('dialog');
  dialog.id='messageActions';
  dialog.setAttribute('aria-labelledby','messageActionsTitle');
  dialog.innerHTML='<h2 id="messageActionsTitle">Message Actions</h2><form method="dialog">'+
+  '<button type="submit" class="ghost" value="reply" autofocus>Reply</button>'+
   (canReact?'<p>React to message</p>'+Object.entries(MESSAGE_REACTIONS).map(([reaction,emoji])=>
    '<button type="submit" class="ghost" value="react:'+reaction+'" aria-label="'+reaction+'" aria-pressed="'+selected.has(reaction)+'">'+emoji+'</button>').join(' '):'')+
   (own&&!message.voice_path&&!message.image_path?'<button class="ghost" value="edit">Edit message</button>':'')+
@@ -6808,6 +6854,11 @@ function openMessageActions(bubble){
   if(bubble.isConnected)bubble.focus({preventScroll:true});
   if(state.activeThread!==thread)return;
   const current=state.messages.find(item=>String(item.id)===id);
+  if(action==='reply'&&current&&!current.unsent_at&&$('messageBody')){
+   chatReplyTarget=current;
+   renderChatReplyTarget();
+   $('messageBody').focus();
+  }
   if(action.startsWith('react:')&&current&&!current.unsent_at){
    const reaction=action.slice(6);
    void setMessageReaction(id,reaction,selected.has(reaction));
@@ -6820,6 +6871,19 @@ function openMessageActions(bubble){
 function attachMessageActions(log){
  attachHoldActions(log,'[data-message-actions]',openMessageActions,true);
  log.addEventListener('click',event=>{
+  const quote=event.target.closest('[data-jump-chat-reply]');
+  if(quote){void jumpToChatReply(log,quote.dataset.jumpChatReply);return;}
+  const replyButton=event.target.closest('[data-open-chat-reply]');
+  if(replyButton){
+   const id=replyButton.closest('[data-chat-message-id]').dataset.chatMessageId;
+   const original=state.messages.find(item=>String(item.id)===id);
+   if(original&&!original.unsent_at&&$('messageBody')){
+    chatReplyTarget=original;
+    renderChatReplyTarget();
+    $('messageBody').focus();
+   }
+   return;
+  }
   const picker=event.target.closest('[data-open-message-reactions]');
   if(picker){openMessageActions(picker.closest('[data-message-actions]'));return;}
   const button=event.target.closest('[data-message-reaction]');
@@ -7252,7 +7316,7 @@ function renderThread(){updateCommunitySidebar();const v=$("view");const thread=
  <span class="hint" role="status" data-voice-status></span>
  <div class="voice-preview" data-voice-preview hidden><audio controls preload="metadata" aria-label="Voice clip preview"></audio>
  <button type="button" class="primary small" data-send-voice>Send voice clip</button>
- <button type="button" class="ghost small" data-discard-voice>Discard</button></div></div>`}</section>`;bindChatProfiles(v);$("backChats").addEventListener("click",()=>state.page==='community'?openCommunitySection('chats'):nav("chats",{chatSection:state.globalChatSection}));updateChatRejoinButton();$("inviteFollowersBtn")?.addEventListener("click",toggleFollowerInvitePanel);$("leaveChatBtn")?.addEventListener("click",async()=>{const tid=state.activeThread,cid=thread?.community_id;if(!confirm("Leave this chat? You will no longer receive its messages."))return;const btn=$("leaveChatBtn");btn.disabled=true;try{await api("/threads/"+encodeURIComponent(tid)+"/leave","POST",{});state.activeThread=null;try{sessionStorage.removeItem("wired:lastThread");}catch(e){}await loadThreads();if(cid&&state.activeCommunity)openCommunitySection("chats");else nav("chats",{chatSection:thread?.kind==="group"?"groups":"direct"});toast("You left the chat.");}catch(e){toast(errorText(e));btn.disabled=false;}});if(!thread?.direct_archived){$("messageForm").addEventListener("submit",sendMessage);bindChatDraft($("messageBody"),state.user?.id,state.activeThread);bindChatStickerPicker($("messageForm"));attachMessageActions($('chatLog'));attachVoiceRecorder($('chatVoiceTools'),$('chatLog'),state.activeThread);attachChatImages($('chatImageTools'),$('chatLog'),state.activeThread);}renderThreadMessages();
+ <button type="button" class="ghost small" data-discard-voice>Discard</button></div></div>`}</section>`;bindChatProfiles(v);$("backChats").addEventListener("click",()=>state.page==='community'?openCommunitySection('chats'):nav("chats",{chatSection:state.globalChatSection}));updateChatRejoinButton();$("inviteFollowersBtn")?.addEventListener("click",toggleFollowerInvitePanel);$("leaveChatBtn")?.addEventListener("click",async()=>{const tid=state.activeThread,cid=thread?.community_id;if(!confirm("Leave this chat? You will no longer receive its messages."))return;const btn=$("leaveChatBtn");btn.disabled=true;try{await api("/threads/"+encodeURIComponent(tid)+"/leave","POST",{});state.activeThread=null;try{sessionStorage.removeItem("wired:lastThread");}catch(e){}await loadThreads();if(cid&&state.activeCommunity)openCommunitySection("chats");else nav("chats",{chatSection:thread?.kind==="group"?"groups":"direct"});toast("You left the chat.");}catch(e){toast(errorText(e));btn.disabled=false;}});if(!thread?.direct_archived){$("messageForm").addEventListener("submit",sendMessage);bindChatDraft($("messageBody"),state.user?.id,state.activeThread);bindChatStickerPicker($("messageForm"));attachMessageActions($('chatLog'));renderChatReplyTarget();attachVoiceRecorder($('chatVoiceTools'),$('chatLog'),state.activeThread);attachChatImages($('chatImageTools'),$('chatLog'),state.activeThread);}renderThreadMessages();
  if(thread?.community_id){
   // Keep the composer in place between pressing Send and submitting the form.
   v.querySelector('.chat-composer button')?.addEventListener('pointerdown',event=>{
@@ -7263,13 +7327,19 @@ function renderThread(){updateCommunitySidebar();const v=$("view");const thread=
 }
 async function toggleFollowerInvitePanel(){const panel=$("inviteFollowersPanel");if(!panel)return;if(!panel.hidden){panel.hidden=true;return;}panel.hidden=false;const tid=state.activeThread,communityChat=!!state.threads.find(t=>String(t.id)===String(tid))?.community_id;panel.textContent="Loading followers…";try{const d=await api("/threads/"+encodeURIComponent(tid)+"/followers");const people=d.items||[],selected=new Set();for(let i=0;i<people.length;i+=100){const {data}=await sb.from("profiles").select("id,avatar_url").in("id",people.slice(i,i+100).map(p=>p.id));for(const p of data||[]){const target=people.find(x=>x.id===p.id);if(target)target.avatar_url=p.avatar_url;}}panel.innerHTML='<div class="chat-invite-heading"><strong>Invite '+(communityChat?'community':'global')+' followers</strong><button type="button" class="chat-invite-close" id="closeFollowerInvite" aria-label="Close">×</button></div><input type="search" id="chatInviteSearch" placeholder="Search followers"><div id="chatInviteChoices" style="max-height:280px;overflow:auto"></div><p class="hint" id="chatInviteCount">0 selected</p><button type="button" class="primary" id="sendSelectedInvites" disabled>Send chat requests</button>';const sent=new Set(),draw=()=>{const q=$("chatInviteSearch").value.toLowerCase();$("chatInviteChoices").innerHTML=people.filter(p=>String(p.username).toLowerCase().includes(q)).map(p=>'<label style="display:flex;align-items:center;gap:12px;padding:10px 4px"><span style="width:36px;height:36px;border-radius:50%;overflow:hidden;display:grid;place-items:center;background:#38234e">'+(p.avatar_url?'<img loading="lazy" decoding="async" style="width:100%;height:100%;object-fit:cover" src="'+escapeHTML(p.avatar_url)+'" alt="">':'W')+'</span><strong style="flex:1">'+escapeHTML(p.username)+'</strong>'+(sent.has(p.id)?'Invited':'<input type="checkbox" style="width:20px;height:20px;accent-color:#a855f7" data-invite-choice="'+escapeHTML(p.id)+'" '+(selected.has(p.id)?'checked':'')+'>')+'</label>').join('')||'<p class="hint">No matching followers.</p>';panel.querySelectorAll('[data-invite-choice]').forEach(c=>c.onchange=()=>{if(c.checked)selected.add(c.dataset.inviteChoice);else selected.delete(c.dataset.inviteChoice);update();});};const update=()=>{$("chatInviteCount").textContent=selected.size+" selected";$("sendSelectedInvites").disabled=!selected.size;};$("closeFollowerInvite").onclick=()=>panel.hidden=true;$("chatInviteSearch").oninput=draw;$("sendSelectedInvites").onclick=async()=>{const btn=$("sendSelectedInvites");btn.disabled=true;let count=0;for(const id of [...selected]){try{const result=await api("/threads/"+encodeURIComponent(tid)+"/invite","POST",{user_id:id});sent.add(id);selected.delete(id);if(result.pending)toast("Chat request already pending.");else count++;}catch(e){toast(errorText(e));}}if(state.activeThread!==tid||!$("chatInviteChoices"))return;draw();update();if(count)toast(count+" chat request(s) sent.");};draw();update();}catch(e){panel.textContent=errorText(e);}}
 async function inviteGlobalFollower(userId,button){if(!userId||!button)return;button.disabled=true;button.textContent="Inviting…";try{await api("/threads/"+encodeURIComponent(state.activeThread)+"/invite","POST",{user_id:userId});button.textContent="Invited";button.classList.add("invited");toast("Follower invited to chat.");}catch(e){button.disabled=false;button.textContent="Invite";toast(errorText(e));}}
-async function sendChatBody(body,button,afterSend){
+async function sendChatBody(body,button,afterSend,reply=null){
  const thread=state.activeThread;
  const userId=state.user?.id;
  if(!body||!thread||!userId||button.disabled)return false;
  button.disabled=true;
  try{
-  const sent=await api(`/threads/${encodeURIComponent(thread)}/messages`,'POST',{body});
+  let sent;
+  if(reply){
+   const {data,error}=await sb.from('messages').insert({thread_id:thread,author_id:userId,body,reply_to_id:reply.id})
+    .select('id,thread_id,author_id,body,created_at,reply_to_id').single();
+   if(error)throw error;
+   sent={...data,reply};
+  }else sent=await api(`/threads/${encodeURIComponent(thread)}/messages`,'POST',{body});
   if(state.activeThread===thread&&state.user?.id===userId){
    mergeThreadMessages([{...sent,username:state.profile?.username||'Member'}]);
    afterSend?.();
@@ -7287,7 +7357,11 @@ async function sendMessage(e){
  const input=$('messageBody'),button=e.currentTarget.querySelector('button[type="submit"]');
  const body=input.value.trim();
  const key=chatDraftKey(state.user?.id,state.activeThread),original=input.value;
- const sent=await sendChatBody(body,button,()=>{if(input.value===original)input.value='';});
+ const reply=chatReplyTarget;
+ const sent=await sendChatBody(body,button,()=>{
+  if(input.value===original)input.value='';
+  if(chatReplyTarget===reply){chatReplyTarget=null;renderChatReplyTarget();}
+ },reply);
  if(sent&&readChatDraft(key)===original)writeChatDraft(key,'');
 }
 function openAuth(mode="login"){const dialog=$("authDialog");if(!dialog)return;const register=mode==="register";$("authStatus").textContent="";$("loginForm").hidden=register;$("registerForm").hidden=!register;$("authTitle").textContent=register?"Create account":"Log in";if(!dialog.open){if(typeof dialog.showModal==="function")dialog.showModal();else dialog.setAttribute("open","");}}
