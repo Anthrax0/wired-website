@@ -3168,7 +3168,9 @@ const yokaiAttackMotion = {
 const yokaiProjectileEffects = new Set(['twig', 'toy', 'quill', 'spark', 'fire', 'jab']);
 
 function yokaiSpeciesKey(name) {
-  return name.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase();
+  const key = String(name || '').normalize('NFD').replace(/\p{M}/gu, '').toLowerCase().trim();
+  const aliases = {auroraphenix:'yatagarasu',cloudkit:'zashiki-warashi',emberpup:'kappa',futakuchi:'futakuchi-onna',glimmerdragon:'oni',kasaobake:'kasa-obake',moonfox:'kitsune',mossling:'kodama',starwhale:'bakeneko',ushioni:'ushi-oni',yukionna:'yuki-onna'};
+  return Object.hasOwn(aliases,key) ? aliases[key] : key;
 }
 
 function yokaiBasicAttack(fighter) {
