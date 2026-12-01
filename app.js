@@ -7028,7 +7028,7 @@ function mountWiredWatchParty(){
  const thread=state.activeThread,user=state.user?.id,header=document.querySelector('.chat-window-header');
  if(!thread||!user||!header||document.getElementById('wiredWatchParty'))return;
  const panel=document.createElement('section');panel.id='wiredWatchParty';panel.className='card';
- panel.innerHTML='<button type="button" class="ghost small" data-watch-open>Watch Party</button><div data-watch-panel hidden><p role="status" data-watch-status></p><input type="url" placeholder="YouTube link" aria-label="YouTube link" data-watch-url><button type="button" data-watch-start>Start party</button> <button type="button" data-watch-join>Join party</button><div data-watch-video></div><div data-watch-controls hidden><button type="button" data-watch-play>Play</button> <button type="button" data-watch-pause>Pause</button> <input type="number" min="0" max="86400" aria-label="Seek seconds" data-watch-seconds><button type="button" data-watch-seek>Seek</button> <button type="button" data-watch-end>End party</button></div><button type="button" data-watch-leave>Close player</button></div>';
+ panel.innerHTML='<button type="button" class="ghost small" data-watch-open>Watch Party</button><div data-watch-panel hidden><p role="status" data-watch-status></p><input type="url" placeholder="YouTube link" aria-label="YouTube link" data-watch-url><button type="button" data-watch-add disabled>Add to Up Next</button><button type="button" data-watch-start>Start party</button> <button type="button" data-watch-join>Join party</button><div data-watch-video></div><div data-watch-controls hidden><button type="button" data-watch-play>Play</button> <button type="button" data-watch-pause>Pause</button> <input type="number" min="0" max="86400" aria-label="Seek seconds" data-watch-seconds><button type="button" data-watch-seek>Seek</button> <button type="button" data-watch-end>End party</button></div><button type="button" data-watch-leave>Close player</button></div>';
  header.after(panel);
  const q=k=>panel.querySelector('[data-watch-'+k+']'),status=t=>q('status').textContent=t;
  const valid=()=>panel.isConnected&&state.activeThread===thread&&state.user?.id===user;
@@ -7046,7 +7046,7 @@ function mountWiredWatchParty(){
   try{
    row=await read();if(!valid())return;
    status(row?(row.host_id===user?'You are hosting':'Watch Party available'):'No active Watch Party');
-   q('start').disabled=!!row&&row.host_id!==user;q('start').textContent=row?.host_id===user?'Replace video':'Start party';q('join').disabled=!row;
+   q('add').disabled=!row;q('start').disabled=!!row&&row.host_id!==user;q('start').textContent=row?.host_id===user?'Replace video':'Start party';q('join').disabled=!row;
    q('controls').hidden=!(joined&&ready&&row?.host_id===user);
    if(joined&&!row){close();return;}if(joined&&row.video_id!==video){await join();return;}
    if(joined&&ready&&row&&row.host_id!==user){
@@ -7077,6 +7077,7 @@ function mountWiredWatchParty(){
  const action=fn=>async()=>{try{await fn();}catch(e){status(errorText(e));}};
  q('open').onclick=action(async()=>{q('panel').hidden=!q('panel').hidden;if(q('panel').hidden)close();else await refresh();});
  q('start').onclick=action(async()=>{const id=wiredYouTubeId(q('url').value);if(!id){status('Enter a valid YouTube link.');return;}const current=await read();if(current&&current.host_id!==user){status('Only the host can replace the video.');return;}if(current){close();await hostWrite.catch(()=>{});const {data,error}=await table().update({video_id:id,position_seconds:0,playing:false}).eq('thread_id',thread).eq('host_id',user).select('thread_id');if(error)throw error;if(!data?.length)throw new Error('Watch Party no longer available');}else{const {error}=await table().insert({thread_id:thread,host_id:user,video_id:id});if(error)throw error;}await join();});
+ q('add').onclick=action(async()=>{const id=wiredYouTubeId(q('url').value);if(!id){status('Enter a valid YouTube link.');return;}q('add').disabled=true;try{const {error}=await sb.from('wired_watch_party_queue').insert({thread_id:thread,video_id:id});if(error)throw error;q('url').value='';status('Added to Up Next');}finally{q('add').disabled=!row;}});
  q('join').onclick=action(join);
  q('play').onclick=action(()=>command(true,player.getCurrentTime()));
  q('pause').onclick=action(()=>command(false,player.getCurrentTime()));
