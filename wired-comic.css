@@ -635,3 +635,54 @@ body #view .wired-community-tile::after {
  background:linear-gradient(180deg,transparent 25%,var(--comic-panel) 75%);
 }
 body #view .wired-join-tile {color:var(--comic-paper);}
+
+/* Chat panels: shared retro-anime comic palette, global and community. */
+body #view .chat-window {
+ background:#0e0813; border:2px solid var(--comic-line); border-radius:5px;
+ box-shadow:var(--comic-gutter); overflow:visible;
+}
+body #view .chat-window-header {
+ display:flex; align-items:center; gap:10px; padding:12px;
+ background:linear-gradient(115deg,#291237,#130a1a 75%);
+ border-bottom:2px solid var(--comic-line); border-radius:3px 3px 0 0;
+}
+body #view .chat-window-title {flex:1 1 auto;min-width:0;}
+body #view .chat-window-title>div {min-width:0;}
+body #view .chat-window-title h2 {color:var(--comic-paper);font-family:var(--comic-display);font-weight:900;font-style:italic;line-height:1.25;overflow-wrap:anywhere;text-shadow:2px 2px var(--comic-ink);}
+body #view .chat-window-actions {display:flex;flex:none;gap:0;overflow:visible;}
+body #view .chat-window-actions details {z-index:12;}
+body #view [data-wired-media-menu] {background:var(--comic-panel)!important;border:2px solid var(--comic-line)!important;border-radius:4px!important;box-shadow:var(--comic-gutter)!important;}
+body #view .chat-window .chat-log {
+ background:linear-gradient(135deg,#100815f2,#0b0710f5),var(--comic-dots) 0 0 / 7px 7px;
+ gap:12px;
+}
+body #view .chat-window .message-bubble {
+ background:#191020;color:var(--text);border:1px solid #654575;border-left:3px solid #9856bd;
+ border-radius:4px 4px 4px 1px;box-shadow:3px 3px 0 #050307;
+}
+body #view .chat-window .message-bubble.message-own {
+ background:linear-gradient(135deg,#2b163b,#20102c);border:1px solid #a05bc7;border-right:3px solid var(--comic-purple);
+ border-radius:4px 4px 1px 4px;
+}
+body #view .chat-window .message-bubble .meta {color:#cdb5db;font-size:11px;line-height:1.4;}
+body #view .chat-window .message-bubble p {line-height:1.45;}
+body #view .chat-window .message-bubble button {
+ background:#150d1d!important;color:var(--comic-paper)!important;border:1px solid #765285!important;
+ border-radius:3px!important;box-shadow:2px 2px 0 #050307!important;font-size:12px;padding:6px 10px;min-height:32px;
+}
+body #view .chat-window :is(.chat-composer,.chat-image-tools,.chat-voice-tools) {background:#160d20;border-color:var(--comic-line);}
+body #view .chat-window :is(textarea,input) {background:#0e0813;color:var(--text);border:1px solid var(--comic-line);border-radius:4px;}
+body #view .chat-window :is(.chat-back,#openChatMessageSearch,[data-wired-media-menu] button,#wiredWatchParty button) {
+ background:#211327!important;color:var(--comic-paper)!important;border:1px solid var(--comic-line)!important;border-radius:4px!important;box-shadow:2px 2px 0 #050307!important;
+}
+body #view .chat-window #wiredWatchParty {border-radius:4px!important;padding:12px;}
+body #view #wiredWatchParty[hidden] {display:none!important;}
+body #view #wiredWatchParty button:disabled {opacity:.5;}
+body #view .chat-window .chat-composer .primary {background:var(--comic-paper)!important;color:var(--comic-ink)!important;border:1px solid var(--comic-purple);border-radius:4px;font-weight:900;}
+@media(max-width:600px){
+ body #view .chat-window-header {padding:9px;gap:8px;}
+ body #view .chat-window-title h2 {font-size:16px;}
+ body #view .chat-window .chat-log {padding:10px;}
+ body #view .chat-window .message-bubble {max-width:90%;}
+ body #view .chat-window .chat-composer textarea {font-size:16px;}
+}
