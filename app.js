@@ -4808,11 +4808,7 @@ function openCommunityWiki(entries,id,onPostChange){
   button.disabled=true;
   try{
    if(button.hasAttribute('data-wiki-share')){
-    const url=new URL(location.pathname,location.origin);
-    url.searchParams.set('community',communityId);
-    url.searchParams.set('wiki',post.id);
-    if(navigator.share)await navigator.share({title:post.title,url:url.href});
-    else{await navigator.clipboard.writeText(url.href);toast('Wiki link copied.');}
+    await shareCommunityPost(communityId,post,'wiki');
    }else if(button.hasAttribute('data-wiki-like')){
     const previous=post.my_reactions?.includes('like')||false;
     const result=await api('/posts/'+encodeURIComponent(post.id)+'/reactions','POST',{reaction:'like'});
@@ -4859,19 +4855,44 @@ function openCommunityWiki(entries,id,onPostChange){
  }).catch(error=>console.warn('Wiki save status unavailable',error));
 }
 
-async function openSharedCommunityWiki(){
+async function shareCommunityPost(communityId,post,kind='post'){
+ const url=new URL(location.pathname,location.origin);
+ url.searchParams.set('community',communityId);
+ url.searchParams.set(kind,post.id);
+ if(navigator.share){
+  try{await navigator.share({title:post.title||'WIRED post',url:url.href});return;}
+  catch(error){if(error.name==='AbortError')return;}
+ }
+ await navigator.clipboard.writeText(url.href);
+ toast(kind==='wiki'?'Wiki link copied.':'Post link copied.');
+}
+
+async function openSharedCommunityPost(){
  const url=new URL(location.href);
- const communityId=url.searchParams.get('community'),postId=url.searchParams.get('wiki');
+ const communityId=url.searchParams.get('community');
+ const wikiId=url.searchParams.get('wiki');
+ const postId=wikiId||url.searchParams.get('post');
  const uuid=/^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
  if(!uuid.test(communityId||'')||!uuid.test(postId||''))return false;
  if(!state.user){openAuth();return false;}
- await openCommunity(communityId,'wiki');
- const entries=state.posts.filter(isCommunityWiki);
- if(state.activeCommunity?.id!==communityId||!state.activeCommunityRole||!entries.some(post=>post.id===postId)){
-  toast('This wiki entry is unavailable.');
- }else openCommunityWiki(entries,postId);
+ const userId=state.user.id;
+ const section=wikiId?'wiki':'latest';
+ await openCommunity(communityId,section);
+ if(state.user?.id!==userId||state.page!=='community'||state.activeCommunity?.id!==communityId||location.href!==url.href)return true;
+ const entries=communityFeedPosts(section,state.posts,state.communityPostCollections);
+ const index=entries.findIndex(post=>post.id===postId);
+ if(!state.activeCommunityRole||index<0){
+  toast(wikiId?'This wiki entry is unavailable.':'This post is unavailable.');
+ }else if(wikiId){
+  openCommunityWiki(entries,postId);
+ }else{
+  wiredFeedPage={scope:communityFeedPageScope(userId,communityId,section),page:Math.floor(index/COMMUNITY_FEED_PAGE_SIZE)};
+  renderCommunity();
+  $('view').querySelector('[data-community-post="'+CSS.escape(postId)+'"]')?.scrollIntoView({block:'center'});
+ }
  url.searchParams.delete('community');
  url.searchParams.delete('wiki');
+ url.searchParams.delete('post');
  history.replaceState(history.state,'',url);
  return true;
 }
@@ -4966,9 +4987,10 @@ function renderPostCard(p){
  const icons={like:'👍',love:'❤️',laugh:'😂',wow:'😮',support:'🤝'};
  const reactions=Object.keys(icons).map(r=>'<button type="button" aria-label="React '+r+'" class="reaction '+(p.my_reactions?.includes(r)?'selected':'')+'" data-react-post="'+escapeHTML(p.id)+'" data-reaction="'+r+'">'+icons[r]+' '+(p.reaction_counts?.[r]||0)+'</button>').join('');
  const collections=state.communityPostCollections;
- const actions=collections&&!collections.loading&&!collections.error?'<div class="community-post-actions">'+
+ const actions='<div class="community-post-actions"><button type="button" class="ghost small" data-share-community-post>Share post</button>'+
+  (collections&&!collections.loading&&!collections.error?
   '<button type="button" class="ghost small" data-post-collection="saved" data-post-id="'+escapeHTML(p.id)+'" aria-pressed="'+collections.saved.has(p.id)+'">'+(collections.saved.has(p.id)?'Unsave':'Save post')+'</button>'+
-  communityPostFeatureButton(p)+'</div>':'';
+  communityPostFeatureButton(p):'')+'</div>';
  const name=escapeHTML(p.authorName||p.username||'WIRED member');
  const avatar='<span class="post-author-avatar" aria-hidden="true">'+(p.authorAvatar?
   '<img src="'+escapeHTML(p.authorAvatar)+'" alt="" loading="lazy">':'W')+'</span>';
@@ -5179,6 +5201,7 @@ function renderCommunityOverview(community,view,joined){
 window.setInterval(()=>void refreshCommunityActivity(),30000);
 document.addEventListener('visibilitychange',()=>{if(!document.hidden)void refreshCommunityActivity();});
 
+const COMMUNITY_FEED_PAGE_SIZE=20;
 let wiredFeedPage={scope:'',page:0};
 const communityFeedScrollPositions=new Map();
 function communityFeedScrollKey(){
@@ -5453,7 +5476,7 @@ function renderCommunity(){
   const posts=communityFeedPosts(activeTab,state.posts,collections);
   const scope=communityFeedPageScope(state.user?.id,c.id,activeTab);
   if(wiredFeedPage.scope!==scope)wiredFeedPage={scope,page:0};
-  const size=20,last=Math.max(0,Math.ceil(posts.length/size)-1);
+  const size=COMMUNITY_FEED_PAGE_SIZE,last=Math.max(0,Math.ceil(posts.length/size)-1);
  
   html+='<div class="wired-feed-heading"><h2>'+title+'</h2></div>';
   if(activeTab==='latest'&&!state.communityFeedLoading&&!state.communityFeedError&&!collections.loading&&!collections.error){
@@ -5522,6 +5545,10 @@ function renderCommunity(){
  v.querySelectorAll('[data-community-post] [data-own-post-action]').forEach(button=>button.addEventListener('click',()=>{
   const post=state.posts.find(item=>item.id===button.closest('[data-community-post]').dataset.communityPost);
   if(post)openOwnCommunityPostAction(post,button.dataset.ownPostAction);
+ }));
+ v.querySelectorAll('[data-share-community-post]').forEach(button=>button.addEventListener('click',()=>{
+  const post=state.posts.find(item=>item.id===button.closest('[data-community-post]').dataset.communityPost);
+  if(post)void shareCommunityPost(c.id,post,isCommunityWiki(post)?'wiki':'post').catch(error=>toast(errorText(error)));
  }));
  v.querySelectorAll('[data-community-post]').forEach(card=>{
   const post=state.posts.find(item=>item.id===card.dataset.communityPost);
@@ -7176,7 +7203,7 @@ $("headerLogoutBtn")?.addEventListener("click",()=>{if(state.user)logout().catch
 $("showRegister").addEventListener("click",()=>{$("loginForm").hidden=true;$("registerForm").hidden=false;$("authTitle").textContent="Create account"});
 $("showLogin").addEventListener("click",()=>{$("registerForm").hidden=true;$("loginForm").hidden=false;$("authTitle").textContent="Log in"});
 $("resendConfirm").addEventListener("click",async()=>{const email=$("regEmail").value.trim();if(!email||!email.includes("@")){$("authStatus").textContent="Enter your registration email address first.";return;}const {error}=await sb.auth.resend({type:"signup",email,options:{emailRedirectTo:window.location.origin+window.location.pathname}});$("authStatus").textContent=error?error.message:"If this account is awaiting confirmation, a fresh verification email has been requested. Check your inbox.";});
-$("loginSubmit").addEventListener("click",async()=>{if(!$("loginAdult").checked){$("authStatus").textContent="WIRED is for adults aged 18 or older.";return;}const email=$("loginName").value.trim();if(!email.includes("@")){$("authStatus").textContent="Please sign in with the email address on your WIRED account.";return;}const {error}=await sb.auth.signInWithPassword({email,password:$("loginPassword").value});if(error){$("authStatus").textContent=error.message;return;}$("authDialog").close();toast("Welcome back to WIRED.");await refreshUser();await openSharedCommunityWiki().catch(error=>toast(errorText(error)))});
+$("loginSubmit").addEventListener("click",async()=>{if(!$("loginAdult").checked){$("authStatus").textContent="WIRED is for adults aged 18 or older.";return;}const email=$("loginName").value.trim();if(!email.includes("@")){$("authStatus").textContent="Please sign in with the email address on your WIRED account.";return;}const {error}=await sb.auth.signInWithPassword({email,password:$("loginPassword").value});if(error){$("authStatus").textContent=error.message;return;}$("authDialog").close();toast("Welcome back to WIRED.");await refreshUser();await openSharedCommunityPost().catch(error=>toast(errorText(error)))});
 $("registerSubmit").addEventListener("click",async()=>{const dob=$("regDob").value;if(!$("regConfirm").checked||!dob){$("authStatus").textContent="Enter your date of birth and confirm it.";return;}const birth=new Date(dob+"T00:00:00");const cutoff=new Date();cutoff.setHours(0,0,0,0);cutoff.setFullYear(cutoff.getFullYear()-18);if(birth>cutoff){$("authStatus").textContent="You must be at least 18 to join WIRED.";return;}const username=$("regUser").value.trim().toLowerCase();if(!/^[a-z0-9_]{3,20}$/.test(username)){$("authStatus").textContent="Username must be 3–20 characters (letters, numbers, underscores).";return;}const {data,error}=await sb.auth.signUp({email:$("regEmail").value.trim(),password:$("regPassword").value,options:{data:{username,date_of_birth:dob},emailRedirectTo:window.location.origin+window.location.pathname}});if(error){$("authStatus").textContent=error.message;return;}if(data.session){$("authDialog").close();toast("Your WIRED account is ready.");await refreshUser();}else{$("authStatus").textContent="Check your email for the confirmation link, then log in to WIRED.";}});
 async function saveBiography(e){
  e.preventDefault();if(!state.user)return;
@@ -7443,7 +7470,7 @@ async function init(){
   await refreshUser();
   updateCommunityNavigation();
   const userId=state.user?.id||null;
-  if(!await openSharedCommunityWiki()){
+  if(!await openSharedCommunityPost()){
    const entry=wiredBrowserEntry(userId);
    if(await restoreWiredRoute(entry?.route||route)){
     if(entry){
