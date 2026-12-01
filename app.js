@@ -4455,7 +4455,7 @@ async function openCommunitySection(section){
  rememberCommunityFeedScroll();
  const cid=state.activeCommunity?.id;
  if(!cid)return;
- if(!state.activeCommunityRole&&section!=='overview')return;
+ if(!state.activeCommunityRole&&section!=='overview'&&!(state.canFeatureCommunityPosts&&['latest','featured'].includes(section)))return;
  if(section==='manager'&&!['owner','mod'].includes(state.activeCommunityRole))return;
  ++communityProfileRequest;
  if(state.activeThread){
@@ -4574,6 +4574,25 @@ function communityFeedPosts(tab,posts,collections){
  if(tab==='activities')return sorted.filter(post=>['poll','quiz'].includes(post.kind));
  return sorted;
 }
+async function loadCommunityFeaturingFeed(communityId){
+ const {data,error}=await sb.from('posts').select('id,title,body,created_at,media_urls:metadata->media_urls,media_url:metadata->>media_url')
+  .eq('community_id',communityId).eq('removed',false).order('created_at',{ascending:false});
+ if(error)throw error;
+ return data||[];
+}
+function communityPostFeatureButton(post){
+ const collections=state.communityPostCollections;
+ if(!state.canFeatureCommunityPosts||!collections||collections.loading||collections.error)return '';
+ const featured=collections.featured.has(post.id);
+ return '<button type="button" class="ghost small" data-post-collection="featured" data-post-id="'+escapeHTML(post.id)+
+  '" aria-pressed="'+featured+'">'+(featured?'Unfeature post':'Feature post')+'</button>';
+}
+function communityFeaturingCard(post){
+ const mediaUrls=Array.isArray(post.media_urls)?post.media_urls:(post.media_url?[post.media_url]:[]);
+ const media=mediaUrls.map((url,index)=>'<img class="post-media" decoding="async" src="'+escapeHTML(url)+'" alt="Post image '+(index+1)+'" loading="lazy">').join('');
+ return '<article class="card post"><h3>'+escapeHTML(post.title||'Post')+'</h3>'+
+  (post.body?'<p>'+escapeHTML(post.body)+'</p>':'')+media+communityPostFeatureButton(post)+'</article>';
+}
 async function loadCommunityPostCollections(communityId){
  const [featured,saved]=await Promise.all([
   sb.from('community_featured_posts').select('post_id,featured_at,posts!inner(community_id)').eq('posts.community_id',communityId).order('featured_at',{ascending:false}),
@@ -4587,18 +4606,24 @@ async function loadCommunityPostCollections(communityId){
 }
 async function toggleCommunityPostCollection(button){
  const type=button.dataset.postCollection,postId=button.dataset.postId;
- const communityId=state.activeCommunity?.id;
- const collection=state.communityPostCollections[type];
+ const community=state.activeCommunity;
+ const communityId=community?.id;
+ const userId=state.user?.id;
+ const collections=state.communityPostCollections;
+ const collection=collections[type];
+ const remove=button.getAttribute('aria-pressed')==='true';
+ if(button.disabled||!userId||!communityId||!collection)return;
  const table=type==='featured'?'community_featured_posts':'community_saved_posts';
  button.disabled=true;
  try{
-  const result=collection.has(postId)?await sb.from(table).delete().eq('post_id',postId):
+  const result=remove?await sb.from(table).delete().eq('post_id',postId):
    await sb.from(table).insert({post_id:postId});
   if(result.error&&result.error.code!=='23505')throw result.error;
   const updated=await loadCommunityPostCollections(communityId);
   if(updated.error)throw updated.error;
-  if(state.page==='community'&&state.activeCommunity?.id===communityId){
-   state.communityPostCollections=updated;
+  if(state.page==='community'&&state.activeCommunity===community&&state.user?.id===userId&&state.communityPostCollections===collections){
+   Object.assign(collections,updated);
+   if(!!updated[type].has(postId)===remove)toast('The post action could not be confirmed.');
    if(state.communityTab!=='compose'&&!state.managerOpen&&!sessionStorage.getItem('wired:lastCommunityProfile'))renderCommunity();
   }
  }catch(error){toast(errorText(error));}
@@ -4609,7 +4634,7 @@ async function openCommunity(id,section='latest'){
   ++communityProfileRequest;
   state.activeThread=null;
   state.communityProfileId=null;
-  const c=state.communities.find(x=>x.id===id)||{id,name:'Community'};state.activeCommunity=c;state.page='community';updateCommunityNavigation();try{sessionStorage.setItem('wired:lastPage','community');sessionStorage.setItem('wired:lastCommunity',id);}catch(e){}state.activeCommunityRole=null;state.joinRequests=[];state.managerOpen=false;
+  const c=state.communities.find(x=>x.id===id)||{id,name:'Community'};state.activeCommunity=c;state.page='community';updateCommunityNavigation();try{sessionStorage.setItem('wired:lastPage','community');sessionStorage.setItem('wired:lastCommunity',id);}catch(e){}state.activeCommunityRole=null;state.canFeatureCommunityPosts=false;state.joinRequests=[];state.managerOpen=false;
   state.communityTab=section!=='profile'&&Object.hasOwn(COMMUNITY_SECTIONS,section)?section:'latest';
   saveWiredRoute();
   state.communityPostCollections={featured:new Map(),saved:new Map(),loading:true,error:null};
@@ -4624,11 +4649,17 @@ async function openCommunity(id,section='latest'){
   document.querySelectorAll('.tab').forEach(b=>b.classList.remove('active'));
   const collections=state.communityPostCollections;
   const isCurrent=()=>state.page==='community'&&state.activeCommunity===c&&state.communityPostCollections===collections;
-  const role=await api('/communities/'+encodeURIComponent(id)+'/role');
+  const [role,featureAccess]=await Promise.all([
+   api('/communities/'+encodeURIComponent(id)+'/role'),
+   sb.rpc('can_feature_community_posts',{p_community_id:id})
+  ]);
   if(!isCurrent())return;
+  if(featureAccess.error)console.warn('Community post featuring permission unavailable',featureAccess.error);
+  state.canFeatureCommunityPosts=featureAccess.data===true;
   state.activeCommunityAppOwner=role.app_owner===true;c.is_banned=!!role.is_banned;state.activeCommunityRole=role.role||((c.owner_id&&state.user?.id===c.owner_id)?'owner':null);state.communityCheckinState={checked_in_today:false,points:0,streak:0};state.communityLeaderboard=[];state.leaderboardOpen=false;
+  if(!state.activeCommunityRole&&!(state.canFeatureCommunityPosts&&['latest','featured'].includes(state.communityTab)))state.communityTab='overview';
   if(state.communityTab==='overview'){renderCommunity();window.scrollTo({top:0});}
-  else if(state.activeCommunityRole&&['latest','featured','wiki','activities','saved'].includes(state.communityTab))renderCommunity();
+  else if(['latest','featured','wiki','activities','saved'].includes(state.communityTab))renderCommunity();
   void refreshCommunityActivity(false);
   await loadCommunityRankTitles(id);if(!isCurrent())return;
   if(state.activeCommunityRole){
@@ -4639,9 +4670,9 @@ async function openCommunity(id,section='latest'){
    }catch(checkinError){console.warn('Community check-in status unavailable',checkinError);}
   }
   if(!isCurrent())return;
-  if(state.activeCommunityRole){
+  if(state.activeCommunityRole||state.canFeatureCommunityPosts){
    try{
-    const posts=await loadCommunityFeed(id);
+    const posts=state.activeCommunityRole?await loadCommunityFeed(id):await loadCommunityFeaturingFeed(id);
     if(!isCurrent())return;
     state.posts=posts;
    }catch(error){
@@ -4651,12 +4682,13 @@ async function openCommunity(id,section='latest'){
   }
   state.communityFeedLoading=false;
   renderCommunity();
-  if(!state.activeCommunityRole)return;
+  if(!state.activeCommunityRole&&!state.canFeatureCommunityPosts)return;
   void loadCommunityPostCollections(id).catch(error=>({...collections,error})).then(result=>{
    if(!isCurrent())return;
    Object.assign(collections,result,{loading:false});
    if(!['compose','profile'].includes(state.communityTab)&&!state.managerOpen&&!$('closeLocalProfile')&&!$('backChats'))renderCommunity();
   });
+  if(!state.activeCommunityRole)return;
   try{
   if(state.activeCommunityRole){if(['owner','mod'].includes(state.activeCommunityRole)){const q=await api('/communities/'+encodeURIComponent(id)+'/requests');state.joinRequests=q.items||[];await loadModerationData(id);}else{const {data:members,error:membersError}=await sb.from('community_members').select('user_id,role,banned,banned_until,profiles(username,avatar_url)').eq('community_id',id).order('joined_at',{ascending:true});if(membersError)throw membersError;state.moderationMembers=(members||[]).map(m=>({user_id:m.user_id,role:m.role,banned:!!m.banned&&(!m.banned_until||new Date(m.banned_until)>new Date()),username:m.profiles?.username||'WIRED member',avatar_url:m.profiles?.avatar_url||null}));const {data:warnings,error}=await sb.from('moderation_warnings').select('id,reason,created_at').eq('community_id',id).eq('user_id',state.user.id).order('created_at',{ascending:false}).limit(20);if(error)throw error;state.moderationWarnings=warnings||[];}}
   }catch(error){console.warn('Community member tools unavailable',error);}
@@ -4720,7 +4752,7 @@ function openCommunityWiki(entries,id,onPostChange){
    '<button class="ghost small" type="button" data-wiki-like aria-pressed="'+!!liked+'">♡ Like · '+likes+'</button>'+
    '<button class="ghost small" type="button" data-wiki-save '+(saved?'aria-pressed="'+saved.has(post.id)+'"':'disabled')+'>'+
    (saved?.has(post.id)?'Unsave':'Save')+'</button>'+
-   '<button class="ghost small" type="button" data-wiki-next '+(selected+1>=entries.length?'disabled':'')+'>Next entry →</button></footer>';
+   communityPostFeatureButton(post)+'<button class="ghost small" type="button" data-wiki-next '+(selected+1>=entries.length?'disabled':'')+'>Next entry →</button></footer>';
   bindCommunityPostComments(dialog.querySelector('.profile-comments'),post,async ()=>{
    const posts=await loadCommunityFeed(communityId);
    const updated=posts.find(item=>item.id===post.id);
@@ -4736,6 +4768,16 @@ function openCommunityWiki(entries,id,onPostChange){
   const button=event.target.closest('.wiki-reader-nav button,.wiki-reader-actions button');
   if(!button)return;
   const post=entries[selected];
+  if(button.dataset.postCollection==='featured'){
+   await toggleCommunityPostCollection(button);
+   if(dialog.isConnected&&entries[selected]===post){
+    const scroll=dialog.querySelector('.wiki-reader-content').scrollTop;
+    draw();
+    dialog.querySelector('.wiki-reader-content').scrollTop=scroll;
+    dialog.querySelector('[data-post-collection="featured"]')?.focus();
+   }
+   return;
+  }
   if(button.dataset.ownPostAction){
    openOwnCommunityPostAction(post,button.dataset.ownPostAction,editing=>{
     if(editing)draw();
@@ -4922,8 +4964,7 @@ function renderPostCard(p){
  const collections=state.communityPostCollections;
  const actions=collections&&!collections.loading&&!collections.error?'<div class="community-post-actions">'+
   '<button type="button" class="ghost small" data-post-collection="saved" data-post-id="'+escapeHTML(p.id)+'" aria-pressed="'+collections.saved.has(p.id)+'">'+(collections.saved.has(p.id)?'Unsave':'Save post')+'</button>'+
-  (['owner','mod'].includes(state.activeCommunityRole)?
-   '<button type="button" class="ghost small" data-post-collection="featured" data-post-id="'+escapeHTML(p.id)+'" aria-pressed="'+collections.featured.has(p.id)+'">'+(collections.featured.has(p.id)?'Unpin announcement':'Pin announcement')+'</button>':'')+'</div>':'';
+  communityPostFeatureButton(p)+'</div>':'';
  const name=escapeHTML(p.authorName||p.username||'WIRED member');
  const avatar='<span class="post-author-avatar" aria-hidden="true">'+(p.authorAvatar?
   '<img src="'+escapeHTML(p.authorAvatar)+'" alt="" loading="lazy">':'W')+'</span>';
@@ -5121,9 +5162,11 @@ function renderCommunityOverview(community,view,joined){
   :'<button type="button" class="primary" id="communityOverviewJoin">'+(community.visibility==='private'?'Request to Join':'Join Community')+'</button>';
  view.innerHTML='<section class="wired-community-overview">'+communityHeaderMarkup(community,joined,null)+
   communityActivityMarkup()+
-  '<div class="wired-community-overview-action">'+action+'</div>'+
+  '<div class="wired-community-overview-action">'+action+
+  (!joined&&state.canFeatureCommunityPosts?'<button type="button" class="ghost" id="communityOverviewFeature">Manage featured posts</button>':'')+'</div>'+
   '<article class="card"><h2>Description</h2><p class="wired-community-description">'+escapeHTML(community.description?.trim()||'This community hasn’t added a description yet.')+'</p></article></section>';
  $('backDiscover')?.addEventListener('click',()=>nav('discover'));
+ $('communityOverviewFeature')?.addEventListener('click',()=>openCommunitySection('latest'));
  $('communityOverviewEnter')?.addEventListener('click',()=>openCommunitySection('featured'));
  $('communityOverviewJoin')?.addEventListener('click',event=>joinCommunity(community.id,event.currentTarget));
  updateCommunityActivityDisplay(community);
@@ -5361,7 +5404,9 @@ function renderCommunity(){
  const globalHero=document.querySelector('#app > .hero');if(globalHero)globalHero.hidden=true;
  const c=state.activeCommunity,v=$('view'),joined=!!state.activeCommunityRole,manager=['owner','mod'].includes(state.activeCommunityRole);
  if(state.communityTab==='overview'){renderCommunityOverview(c,v,joined);return;}
- const activeTab=joined?state.communityTab||'latest':'latest';
+ const featuringOnly=!joined&&state.canFeatureCommunityPosts;
+ const activeTab=state.communityTab||'latest';
+ const postCard=featuringOnly?communityFeaturingCard:renderPostCard;
  let html='';
 
  if(state.leaderboardOpen){html+='<section class="card community-leaderboard-panel"><div class="section-head"><h2>Community Leaderboard</h2><button type="button" class="ghost small" id="closeCommunityLeaderboard">Close</button></div>'+(state.communityLeaderboard.length?state.communityLeaderboard.map((m,i)=>'<div class="moderation-row"><b>#'+(i+1)+' '+escapeHTML(m.username)+'</b><span>'+communityLevelBadge({communityPoints:m.points})+' · '+Number(m.points)+' XP · '+Number(m.checkins)+' check-ins</span></div>').join(''):'<p class="hint">No check-ins yet. Be the first on the leaderboard!</p>')+'</section>';}
@@ -5398,7 +5443,7 @@ function renderCommunity(){
   html+='<div class="section-head"><h3>Moderator Activity Log</h3></div>';html+=state.moderationActions.map(a=>'<article class="moderation-row"><div><b>'+escapeHTML(a.action.replaceAll('_',' '))+'</b><p class="hint">'+new Date(a.created_at).toLocaleString()+'</p><p class="hint">'+escapeHTML(a.details||'')+'</p></div></article>').join('')||'<div class="empty">No moderation activity yet.</div>';html+='<div class="section-head"><h3>Member Warnings</h3></div>';html+=state.moderationWarnings.map(w=>'<article class="moderation-row"><div><b>Warning</b><p class="hint">'+escapeHTML(w.reason)+' · '+new Date(w.created_at).toLocaleString()+'</p></div></article>').join('')||'<div class="empty">No warnings issued.</div>';html+='</section>';
  }
  if(joined&&activeTab==='latest'&&state.moderationWarnings.length&&!manager){html+='<div class="section-head"><h2>Your Community Warnings</h2></div>';html+=state.moderationWarnings.map(w=>'<article class="moderation-row"><div><b>Moderator warning</b><p class="hint">'+escapeHTML(w.reason)+' · '+new Date(w.created_at).toLocaleString()+'</p></div></article>').join('');}
- if(joined&&!state.managerOpen&&['latest','featured','wiki','activities','saved'].includes(activeTab)){
+ if((joined||featuringOnly)&&!state.managerOpen&&['latest','featured','wiki','activities','saved'].includes(activeTab)){
   const [,title,empty]=COMMUNITY_SECTIONS[activeTab];
   const collections=state.communityPostCollections;
   const posts=communityFeedPosts(activeTab,state.posts,collections);
@@ -5409,7 +5454,7 @@ function renderCommunity(){
   html+='<div class="wired-feed-heading"><h2>'+title+'</h2></div>';
   if(activeTab==='latest'&&!state.communityFeedLoading&&!state.communityFeedError&&!collections.loading&&!collections.error){
    const pinned=communityFeedPosts('featured',state.posts,collections);
-   if(pinned.length)html+='<section aria-label="Pinned announcements"><div class="section-head"><h3>📌 Pinned Announcements</h3></div>'+pinned.map(renderPostCard).join('')+'</section>';
+   if(pinned.length)html+='<section aria-label="Pinned announcements"><div class="section-head"><h3>📌 Pinned Announcements</h3></div>'+pinned.map(postCard).join('')+'</section>';
   }
   const collectionFeed=['saved','featured'].includes(activeTab);
   if(state.communityFeedError||collectionFeed&&collections.error){
@@ -5420,7 +5465,7 @@ function renderCommunity(){
    wiredFeedPage.page=Math.min(last,wiredFeedPage.page);
    const page=wiredFeedPage.page,visible=posts.slice(page*size,(page+1)*size);
    html+=(visible.length&&activeTab==='wiki'?'<div class="wiki-library">'+visible.map(wikiTileMarkup).join('')+'</div>':
-    visible.map(renderPostCard).join(''))||'<div class="empty">'+empty+'</div>';
+    visible.map(postCard).join(''))||'<div class="empty">'+empty+'</div>';
    if(last)html+='<div class="section-head"><button type="button" class="ghost" data-feed-page="prev" '+(page===0?'disabled':'')+'>← Previous</button><span>Page '+(page+1)+' of '+(last+1)+'</span><button type="button" class="ghost" data-feed-page="next" '+(page===last?'disabled':'')+'>Next →</button></div>';
   }
  }
@@ -5437,7 +5482,9 @@ function renderCommunity(){
  if(feedVisible&&activeTab==='online')html+='<section><h2>Members Online</h2>'+communityActivityMarkup()+'<button class="ghost" type="button" data-community-destination="members">View member directory</button></section>';
  if(joined&&!state.managerOpen&&activeTab==='chats')html+='<section id="communityChatList"></section>';
  if(joined&&!state.managerOpen&&activeTab==='notifications')html+='<section id="communityNotificationList"></section>';
- v.innerHTML=toolbar+communityHeader+feedActions+(feedVisible?communityFeedNavigation(activeTab):'')+'<div class="community-main">'+html+memberDirectory+'</div>';
+ v.innerHTML=toolbar+communityHeader+feedActions+(feedVisible?communityFeedNavigation(activeTab):featuringOnly?
+  '<nav class="wired-community-feed-tabs" aria-label="Community posts">'+['overview','latest','featured'].map(tab=>
+   '<button type="button" data-community-destination="'+tab+'" '+(tab===activeTab?'aria-current="page"':'')+'>'+COMMUNITY_SECTIONS[tab][0]+'</button>').join('')+'</nav>':'')+'<div class="community-main">'+html+memberDirectory+'</div>';
  v.dataset.feedScrollKey=communityFeedScrollKey();
  restoreCommunityFeedScroll();
  if($('communityEventsPanel')){const panel=$('communityEventsPanel');const key='wired.events.collapsed.'+c.id;try{panel.open=localStorage.getItem(key)!=='1';}catch{}panel.addEventListener('toggle',()=>{try{localStorage.setItem(key,panel.open?'0':'1');}catch{}});void bindCommunityEvents(c.id);}
