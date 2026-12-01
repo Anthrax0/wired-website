@@ -7053,7 +7053,7 @@ function mountWiredWatchParty(){
  const q=k=>k==='open'?openButton:panel.querySelector('[data-watch-'+k+']'),status=t=>q('status').textContent=t;
  const valid=()=>panel.isConnected&&state.activeThread===thread&&state.user?.id===user;
  let player=null,ready=false,joined=false,row=null,interval=null,generation=0;
- let loadedItem=null,appliedRevision=null,busy=false,reading=null,renderedQueue='',renderedMembers='';
+ let loadedItem=null,playedItem=null,appliedRevision=null,busy=false,reading=null,renderedQueue='',renderedMembers='';
  const canControl=()=>!!row&&(row.host_id===user||row.cohosts.includes(user));
  const titles=new Map();
  const shell=q('player-shell'),grip=q('drag');let drag=null;
@@ -7069,7 +7069,7 @@ function mountWiredWatchParty(){
   setPop(false);
   generation++;
   joined=ready=false;
-  loadedItem=appliedRevision=null;
+  loadedItem=playedItem=appliedRevision=null;
   for(const key of ['pop','controls','resume'])q(key).hidden=true;
   try{player?.destroy();}catch{}
   player=null;
@@ -7190,13 +7190,14 @@ function mountWiredWatchParty(){
   if(!ready||!joined||!row)return;
   if(!row.video_id){
    if(loadedItem)player.stopVideo();
-   loadedItem=appliedRevision=null;
+   loadedItem=playedItem=appliedRevision=null;
    q('resume').hidden=true;
    return;
   }
   const target=position(row);
   if(loadedItem!==row.current_item){
    loadedItem=row.current_item;
+   playedItem=null;
    appliedRevision=row.revision;
    q('resume').hidden=true;
    const media={videoId:row.video_id,startSeconds:Number(row.position_seconds)+(row.playing?Math.max(0,(performance.now()-row.playbackAnchor)/1000):0)};
@@ -7256,7 +7257,7 @@ function mountWiredWatchParty(){
   }finally{busy=false;}
  }
  const advance=action(async()=>{
-  if(!canControl()||!ready||!row?.playing||loadedItem!==row.current_item||
+  if(!canControl()||!ready||!row?.playing||loadedItem!==row.current_item||playedItem!==loadedItem||
      player.getPlayerState()!==0||player.getVideoData?.()?.video_id!==row.video_id)return;
   await command('advance');
  });
@@ -7285,6 +7286,7 @@ function mountWiredWatchParty(){
      if(!valid()||!ready||token!==generation)return;
      if(event.data===0)void advance();
      if(event.data===1){
+      if(row?.playing&&player.getVideoData?.()?.video_id===row.video_id)playedItem=loadedItem;
       q('resume').hidden=true;
       if(!row?.playing)player.pauseVideo();
      }
