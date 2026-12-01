@@ -6677,6 +6677,67 @@ async function jumpToChatReply(log,id){
 const MESSAGE_REACTIONS={like:'👍',love:'❤️',laugh:'😂',wow:'😮',support:'🤝'};
 let messageReactionCounts=new Map();
 let messageReactionRequest=0;
+function openChatMessageSearch(){
+ const threadId=state.activeThread,userId=state.user?.id,log=$('chatLog');
+ if(!threadId||!userId||!log||$('chatMessageSearch'))return;
+ const dialog=document.createElement('dialog');
+ dialog.id='chatMessageSearch';
+ dialog.setAttribute('aria-labelledby','chatMessageSearchTitle');
+ dialog.innerHTML='<h2 id="chatMessageSearchTitle">Search messages</h2>'+
+  '<form><label class="field">Keyword<input type="search" required maxlength="100" autofocus></label>'+
+  '<button type="submit" class="primary small">Search</button> <button type="button" class="ghost small" data-search-close>Close</button></form>'+
+  '<p class="hint" role="status"></p><div data-message-search-results style="max-height:45vh;overflow:auto"></div>'+
+  '<button type="button" class="ghost small" data-search-more hidden>Load more results</button>';
+ const form=dialog.querySelector('form'),input=dialog.querySelector('input');
+ const status=dialog.querySelector('[role="status"]'),results=dialog.querySelector('[data-message-search-results]');
+ const more=dialog.querySelector('[data-search-more]');
+ let keyword='',before=null,request=0;
+ const current=()=>dialog.open&&log.isConnected&&state.activeThread===threadId&&state.user?.id===userId;
+ async function search(append){
+  if(!current())return;
+  const sequence=++request;
+  more.disabled=true;
+  status.textContent='Searching…';
+  try{
+   const {data,error}=await sb.rpc('wired_search_thread_messages',{p_thread_id:threadId,p_keyword:keyword,p_before:append?before:null});
+   if(!current()||sequence!==request)return;
+   if(error)throw error;
+   const rows=data.slice(0,25);
+   for(const row of rows){
+    const button=document.createElement('button');
+    button.type='button';
+    button.className='ghost';
+    button.style.cssText='display:block;width:100%;text-align:left;margin-bottom:6px;overflow-wrap:anywhere';
+    const sender=document.createElement('strong');
+    sender.textContent=row.username+' · '+new Date(row.created_at).toLocaleString();
+    const preview=document.createElement('div');
+    preview.textContent=row.preview;
+    button.append(sender,preview);
+    button.onclick=()=>{if(current()){dialog.close();void jumpToChatReply(log,String(row.id));}};
+    results.append(button);
+   }
+   before=rows.at(-1)?.id??before;
+   more.hidden=data.length<=25;
+   status.textContent=results.childElementCount?results.childElementCount+' results shown.':'No matching messages.';
+  }catch(error){
+   if(current()&&sequence===request)status.textContent=errorText(error);
+  }finally{if(sequence===request)more.disabled=false;}
+ }
+ form.onsubmit=event=>{
+  event.preventDefault();
+  keyword=input.value.trim();
+  before=null;
+  results.replaceChildren();
+  more.hidden=true;
+  if(keyword)void search(false);
+  else{++request;status.textContent='Enter a keyword.';}
+ };
+ more.onclick=()=>void search(true);
+ dialog.querySelector('[data-search-close]').onclick=()=>dialog.close();
+ dialog.addEventListener('close',()=>dialog.remove(),{once:true});
+ document.body.append(dialog);
+ dialog.showModal();
+}
 function messageReactionsEnabled(){
  const thread=state.threads.find(item=>item.id===state.activeThread);
  if(!thread||thread.direct_archived)return false;
@@ -7376,7 +7437,7 @@ function bindChatDraft(input,user,thread){
  input.value=readChatDraft(key);
  input.addEventListener('input',()=>writeChatDraft(key,input.value));
 }
-function renderThread(){updateCommunitySidebar();const v=$("view");const thread=state.threads.find(t=>t.id===state.activeThread);v.innerHTML=`<section class="chat-window${thread?.community_id?" community-chat-window":""}"><header class="chat-window-header"><button type="button" class="chat-back" id="backChats" aria-label="Back to messages">‹</button><div class="chat-window-title">${directChatIdentity(thread)||`<span class="chat-window-avatar">W</span><div><h2>${escapeHTML(thread?.title||"Conversation")}</h2><p>WIRED messages</p></div>`}</div>${thread?.direct_archived?'':`<div class="chat-window-actions"><button type="button" class="chat-invite-button" id="inviteFollowersBtn">Invite ${thread?.community_id?'community ':''}followers</button><button type="button" class="ghost small" id="leaveChatBtn">Leave chat</button></div>`}</header><section class="chat-invite-panel" id="inviteFollowersPanel" hidden></section>${thread?.direct_archived?'<p class="hint">Archived conversation · Read-only</p>':'<button type="button" class="chat-invite-button" id="invitePeerBtn" hidden>Invite to chat</button>'}<div class="chat-log" id="chatLog"></div>${thread?.direct_archived?'':`<form id="messageForm" class="chat-composer"><textarea id="messageBody" required maxlength="4000" rows="1" placeholder="Write a message…" aria-label="Write a message"></textarea><button class="primary" type="submit" aria-label="Send message">Send</button></form>${chatStickerPickerMarkup()}<div class="chat-image-tools" id="chatImageTools">
+function renderThread(){updateCommunitySidebar();const v=$("view");const thread=state.threads.find(t=>t.id===state.activeThread);v.innerHTML=`<section class="chat-window${thread?.community_id?" community-chat-window":""}"><header class="chat-window-header"><button type="button" class="chat-back" id="backChats" aria-label="Back to messages">‹</button><div class="chat-window-title">${directChatIdentity(thread)||`<span class="chat-window-avatar">W</span><div><h2>${escapeHTML(thread?.title||"Conversation")}</h2><p>WIRED messages</p></div>`}</div>${thread?.direct_archived?'':`<div class="chat-window-actions"><button type="button" class="chat-invite-button" id="inviteFollowersBtn">Invite ${thread?.community_id?'community ':''}followers</button><button type="button" class="ghost small" id="leaveChatBtn">Leave chat</button></div>`}</header><section class="chat-invite-panel" id="inviteFollowersPanel" hidden></section>${thread?.direct_archived?'<p class="hint">Archived conversation · Read-only</p>':'<button type="button" class="chat-invite-button" id="invitePeerBtn" hidden>Invite to chat</button>'}<button type="button" class="ghost small" id="openChatMessageSearch">Search messages</button><div class="chat-log" id="chatLog"></div>${thread?.direct_archived?'':`<form id="messageForm" class="chat-composer"><textarea id="messageBody" required maxlength="4000" rows="1" placeholder="Write a message…" aria-label="Write a message"></textarea><button class="primary" type="submit" aria-label="Send message">Send</button></form>${chatStickerPickerMarkup()}<div class="chat-image-tools" id="chatImageTools">
  <button type="button" class="ghost small" data-pick-chat-image>Photo / GIF</button>
  <input type="file" accept="image/jpeg,image/png,image/webp,image/gif" hidden>
  <span class="hint" role="status"></span>
@@ -7389,7 +7450,7 @@ function renderThread(){updateCommunitySidebar();const v=$("view");const thread=
  <span class="hint" role="status" data-voice-status></span>
  <div class="voice-preview" data-voice-preview hidden><audio controls preload="metadata" aria-label="Voice clip preview"></audio>
  <button type="button" class="primary small" data-send-voice>Send voice clip</button>
- <button type="button" class="ghost small" data-discard-voice>Discard</button></div></div>`}</section>`;bindChatProfiles(v);$("backChats").addEventListener("click",()=>state.page==='community'?openCommunitySection('chats'):nav("chats",{chatSection:state.globalChatSection}));updateChatRejoinButton();$("inviteFollowersBtn")?.addEventListener("click",toggleFollowerInvitePanel);$("leaveChatBtn")?.addEventListener("click",async()=>{const tid=state.activeThread,cid=thread?.community_id;if(!confirm("Leave this chat? You will no longer receive its messages."))return;const btn=$("leaveChatBtn");btn.disabled=true;try{await api("/threads/"+encodeURIComponent(tid)+"/leave","POST",{});state.activeThread=null;try{sessionStorage.removeItem("wired:lastThread");}catch(e){}await loadThreads();if(cid&&state.activeCommunity)openCommunitySection("chats");else nav("chats",{chatSection:thread?.kind==="group"?"groups":"direct"});toast("You left the chat.");}catch(e){toast(errorText(e));btn.disabled=false;}});if(!thread?.direct_archived){$("messageForm").addEventListener("submit",sendMessage);bindChatDraft($("messageBody"),state.user?.id,state.activeThread);bindChatStickerPicker($("messageForm"));attachMessageActions($('chatLog'));renderChatReplyTarget();attachVoiceRecorder($('chatVoiceTools'),$('chatLog'),state.activeThread);attachChatImages($('chatImageTools'),$('chatLog'),state.activeThread);}renderThreadMessages();
+ <button type="button" class="ghost small" data-discard-voice>Discard</button></div></div>`}</section>`;bindChatProfiles(v);$("backChats").addEventListener("click",()=>state.page==='community'?openCommunitySection('chats'):nav("chats",{chatSection:state.globalChatSection}));updateChatRejoinButton();$("inviteFollowersBtn")?.addEventListener("click",toggleFollowerInvitePanel);$("leaveChatBtn")?.addEventListener("click",async()=>{const tid=state.activeThread,cid=thread?.community_id;if(!confirm("Leave this chat? You will no longer receive its messages."))return;const btn=$("leaveChatBtn");btn.disabled=true;try{await api("/threads/"+encodeURIComponent(tid)+"/leave","POST",{});state.activeThread=null;try{sessionStorage.removeItem("wired:lastThread");}catch(e){}await loadThreads();if(cid&&state.activeCommunity)openCommunitySection("chats");else nav("chats",{chatSection:thread?.kind==="group"?"groups":"direct"});toast("You left the chat.");}catch(e){toast(errorText(e));btn.disabled=false;}});if(!thread?.direct_archived){$("messageForm").addEventListener("submit",sendMessage);bindChatDraft($("messageBody"),state.user?.id,state.activeThread);bindChatStickerPicker($("messageForm"));attachMessageActions($('chatLog'));$('openChatMessageSearch').onclick=openChatMessageSearch;renderChatReplyTarget();attachVoiceRecorder($('chatVoiceTools'),$('chatLog'),state.activeThread);attachChatImages($('chatImageTools'),$('chatLog'),state.activeThread);}renderThreadMessages();
  if(thread?.community_id){
   // Keep the composer in place between pressing Send and submitting the form.
   v.querySelector('.chat-composer button')?.addEventListener('pointerdown',event=>{
