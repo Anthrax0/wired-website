@@ -7049,7 +7049,7 @@ function mountWiredWatchParty(){
  const panel=document.createElement('section');panel.id='wiredWatchParty';panel.className='card';
  panel.innerHTML='<button type="button" class="ghost small" data-watch-open>Watch Party</button><div data-watch-panel hidden><p role="status" data-watch-status></p><input type="url" placeholder="YouTube link" aria-label="YouTube link" data-watch-url><button type="button" data-watch-add disabled>Add to Up Next</button><button type="button" data-watch-start>Start party</button> <button type="button" data-watch-join>Join party</button><div data-watch-player-shell><button type="button" data-watch-drag hidden aria-label="Move floating player; use arrow keys or drag" style="touch-action:none;cursor:grab;user-select:none;margin-right:6px">⠿ Drag to move</button><button type="button" class="ghost small" data-watch-pop hidden aria-pressed="false">↗ Pop out</button><div data-watch-video></div></div><section data-watch-queue hidden><h3>Up Next</h3><ol data-watch-list></ol><p data-watch-empty>No videos queued.</p></section><div data-watch-controls hidden><button type="button" data-watch-play>Play</button> <button type="button" data-watch-pause>Pause</button> <input type="number" min="0" max="86400" aria-label="Seek seconds" data-watch-seconds><button type="button" data-watch-seek>Seek</button> <button type="button" data-watch-end>End party</button></div><button type="button" data-watch-leave>Close player</button></div>';
  header.after(panel);
- const openButton=panel.querySelector('[data-watch-open]'),mediaMenu=wiredChatMediaMenu();if(mediaMenu){mediaMenu.append(openButton);panel.hidden=true;}
+ const openButton=panel.querySelector('[data-watch-open]'),mediaMenu=wiredChatMediaMenu();if(mediaMenu){mediaMenu.insertBefore(openButton,mediaMenu.querySelector('#leaveChatBtn'));panel.hidden=true;}
  const q=k=>k==='open'?openButton:panel.querySelector('[data-watch-'+k+']'),status=t=>q('status').textContent=t;
  const valid=()=>panel.isConnected&&state.activeThread===thread&&state.user?.id===user;
  const table=()=>sb.from('wired_watch_parties');
@@ -8215,7 +8215,7 @@ function mountWiredCallButtons(thread){
  const {data,error}=await sb.from('wired_live_calls').insert({thread_id:thread.id,caller_id:uid,callee_id:thread.directPeer.id,mode}).select().single();
  if(error)throw error;showWiredCallDialog(data,uid);
  }catch(e){toast(errorText(e));}finally{b.disabled=false;}};
- actions.prepend(b);
+ actions.insertBefore(b,actions.querySelector('[data-watch-open],#leaveChatBtn'));
  }
 }
 function showWiredCallDialog(call,uid){
