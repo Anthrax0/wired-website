@@ -7033,8 +7033,8 @@ function mountWiredWatchParty(){
  const q=k=>panel.querySelector('[data-watch-'+k+']'),status=t=>q('status').textContent=t;
  const valid=()=>panel.isConnected&&state.activeThread===thread&&state.user?.id===user;
  const table=()=>sb.from('wired_watch_parties');
- let player=null,ready=false,joined=false,row=null,busy=false,interval=null,video=null;
- function close(){joined=false;ready=false;if(interval)clearInterval(interval);interval=null;try{player?.destroy();}catch{}player=null;video=null;q('video').replaceChildren();q('controls').hidden=true;}
+ let player=null,ready=false,joined=false,row=null,busy=false,interval=null,video=null,hostPlaying=false,hostSample=null,hostWrite=Promise.resolve(),generation=0;
+ function close(){generation++;hostSample=null;joined=false;ready=false;if(interval)clearInterval(interval);interval=null;try{player?.destroy();}catch{}player=null;video=null;q('video').replaceChildren();q('controls').hidden=true;}
  const observer=new MutationObserver(()=>{if(!valid()){close();observer.disconnect();}});
  observer.observe(document.getElementById('view'),{childList:true,subtree:true});
  async function read(){
@@ -7049,7 +7049,7 @@ function mountWiredWatchParty(){
    q('start').disabled=!!row;q('join').disabled=!row;
    q('controls').hidden=!(joined&&ready&&row?.host_id===user);
    if(joined&&(!row||row.video_id!==video)){close();return;}
-   if(joined&&ready&&row){
+   if(joined&&ready&&row&&row.host_id!==user){
     const target=Math.max(0,Number(row.position_seconds)+(row.playing?Math.max(0,(Date.now()-Date.parse(row.updated_at))/1000):0));
     const duration=player.getDuration();const pos=duration>0?Math.min(target,duration):target;
     if(Math.abs(player.getCurrentTime()-pos)>2)player.seekTo(pos,true);
@@ -7057,21 +7057,22 @@ function mountWiredWatchParty(){
     if(row.playing&&ps!==1&&ps!==3&&ps!==0)player.playVideo();
     if(!row.playing&&(ps===1||ps===3))player.pauseVideo();
    }
-  }catch(e){status(errorText(e));close();}finally{busy=false;}
+  }catch(e){status(errorText(e));}finally{busy=false;}
  }
  async function join(){
   close();row=await read();if(!row||!valid())return;
-  joined=true;video=row.video_id;const YT=await wiredYTApi();if(!valid()||!joined)return;
+  joined=true;video=row.video_id;hostPlaying=!!row.playing;const token=generation;const YT=await wiredYTApi();if(!valid()||!joined||token!==generation)return;
   const target=document.createElement('div');q('video').append(target);
-  player=new YT.Player(target,{width:'100%',height:240,videoId:video,playerVars:{origin:location.origin,playsinline:1,controls:1},events:{onReady:()=>{if(!valid()||!joined)return;ready=true;void refresh();},onError:()=>{status('Video unavailable for embedded playback.');close();}}});
-  interval=setInterval(refresh,2500);
+  player=new YT.Player(target,{width:'100%',height:240,videoId:video,playerVars:{origin:location.origin,playsinline:1,controls:1},events:{onReady:()=>{if(!valid()||!joined)return;ready=true;if(row.host_id===user){const pos=Math.max(0,Number(row.position_seconds)+(row.playing?Math.max(0,(Date.now()-Date.parse(row.updated_at))/1000):0));if(pos>0)player.seekTo(pos,true);if(row.playing)player.playVideo();}void refresh();},onStateChange:e=>{if(!valid()||!ready||!joined||token!==generation||row?.host_id!==user)return;if(e.data===1||e.data===2||e.data===0){hostPlaying=e.data===1;void publishHost(hostPlaying,player.getCurrentTime()).catch(err=>status(errorText(err)));}},onError:()=>{status('Video unavailable for embedded playback.');close();}}});
+  interval=setInterval(()=>{void refresh();if(!valid()||!ready||row?.host_id!==user)return;const ps=player.getPlayerState();if(ps!==1&&ps!==2)return;const pos=player.getCurrentTime(),now=Date.now();if(hostSample&&Math.abs(pos-(hostSample.pos+(hostSample.playing?(now-hostSample.time)/1000:0)))>2||!hostSample||now-hostSample.time>15000){void publishHost(ps===1,pos).catch(err=>status(errorText(err)));}},2500);
  }
- async function command(playing,position){
+ async function publishHost(playing,position){
   if(!valid()||!ready||row?.host_id!==user)return;
   const pos=Math.max(0,Math.min(86400,Number(position)));if(!Number.isFinite(pos))return;
-  const {data,error}=await table().update({playing,position_seconds:pos}).eq('thread_id',thread).eq('host_id',user).eq('video_id',video).select('thread_id');
-  if(error||!data?.length)throw error||new Error('Watch Party no longer available');
-  await refresh();
+  const token=generation,id=video;hostSample={pos,playing,time:Date.now()};
+  const write=hostWrite.catch(()=>{}).then(async()=>{if(!valid()||!joined||token!==generation)return;const {data,error}=await table().update({playing,position_seconds:pos}).eq('thread_id',thread).eq('host_id',user).eq('video_id',id).select('thread_id');if(error||!data?.length){hostSample=null;throw error||new Error('Watch Party no longer available');}});hostWrite=write;await write;
+ }
+ async function command(playing,position){if(!valid()||!ready||row?.host_id!==user)return;const pos=Math.max(0,Math.min(86400,Number(position)));if(!Number.isFinite(pos))return;if(Math.abs(player.getCurrentTime()-pos)>0.5)player.seekTo(pos,true);hostPlaying=playing;if(playing)player.playVideo();else player.pauseVideo();await publishHost(playing,pos);
  }
  const action=fn=>async()=>{try{await fn();}catch(e){status(errorText(e));}};
  q('open').onclick=action(async()=>{q('panel').hidden=!q('panel').hidden;if(q('panel').hidden)close();else await refresh();});
@@ -7079,7 +7080,7 @@ function mountWiredWatchParty(){
  q('join').onclick=action(join);
  q('play').onclick=action(()=>command(true,player.getCurrentTime()));
  q('pause').onclick=action(()=>command(false,player.getCurrentTime()));
- q('seek').onclick=action(()=>command(row.playing,q('seconds').value));
+ q('seek').onclick=action(()=>command(hostPlaying,q('seconds').value));
  q('end').onclick=action(async()=>{const {error}=await table().delete().eq('thread_id',thread).eq('host_id',user);if(error)throw error;close();await refresh();});
  q('leave').onclick=()=>{close();q('panel').hidden=true;};
 }
