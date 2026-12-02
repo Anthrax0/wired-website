@@ -1,6 +1,12 @@
 import { createClient } from "npm:@supabase/supabase-js@2.89.0";
 
 const engine = "https://engine.hyperbeam.com/v0/vm";
+const sites = new Map([
+  ["search", "https://duckduckgo.com/"],
+  ["netflix", "https://www.netflix.com/"],
+  ["prime", "https://www.primevideo.com/"],
+  ["youtube", "https://www.youtube.com/"],
+]);
 const uuid = /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
 const headers = {
   "Access-Control-Allow-Origin": "*",
@@ -29,7 +35,8 @@ Deno.serve(async (request) => {
   const body = await request.json().catch(() => null);
   const thread = body?.thread;
   const action = body?.action;
-  if (typeof thread !== "string" || !uuid.test(thread) || !["join", "start"].includes(action)) {
+  const startUrl = sites.get(body?.site ?? "search");
+  if (typeof thread !== "string" || !uuid.test(thread) || !["join", "start"].includes(action) || (action === "start" && !startUrl)) {
     return json({ error: "Invalid chat or browser action." }, 400);
   }
 
@@ -58,7 +65,7 @@ Deno.serve(async (request) => {
         method: "POST",
         headers: providerHeaders,
         body: JSON.stringify({
-          start_url: "https://example.com/",
+          start_url: startUrl,
           timeout: { absolute: 1200, offline: 1200 },
         }),
         signal: AbortSignal.timeout(15000),
