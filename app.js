@@ -7239,7 +7239,7 @@ async function openCommunityMemberProfile(userId,cid=state.activeCommunity?.id,s
   const avatar=local?.avatar_url||global?.avatar_url;
   const cover=local?.cover_url;
   const memberStats=[['following','Following'],['followers','Followers'],['friends','Friends']];
-  const editor=own?'<details class="card community-local-profile" id="communityProfileEditor"><summary>Edit community profile</summary><div id="communityLocalProfile">Loading…</div></details>':'';
+  const editor=own?'<details class="card community-local-profile" id="communityProfileEditor" hidden><summary>Edit community profile</summary><div id="communityLocalProfile">Loading…</div></details>':'';
   panel.innerHTML=`${profileHidden?'<p class="hint">This profile is hidden from other community members.</p>':''}<header class="wired-local-profile-hero">
    ${cover?`<img class="wired-local-profile-cover" src="${escapeHTML(cover)}" alt="">`:""}
    <div class="wired-local-profile-toolbar"><button type="button" class="ghost small" id="closeLocalProfile">${preview?'Close preview':'← Back'}</button>${preview?'<span>Profile preview</span>':own?`<details class="wired-profile-actions"><summary class="ghost" aria-label="Community profile options"><span class="wired-profile-dots" aria-hidden="true">⋯</span></summary><div class="wired-profile-action-panel"><button type="button" id="communityProfileEdit">Edit Profile</button><button type="button" id="communityProfileAesthetic">Add Profile Aesthetic</button><button type="button" id="communityManageOwnTitles">Manage Titles</button><button type="button" id="communityProfilePreview">Preview Profile</button><button type="button" id="communityProfilePoints">Point Stash</button><button type="button" id="copyOwnCommunityMemberId">Copy Member ID</button><button type="button" id="communityOpenProfileSettings">Settings</button></div></details>`:profileActionsMarkup(true,canModerate,canManageTitles)}</div>
@@ -7258,9 +7258,9 @@ async function openCommunityMemberProfile(userId,cid=state.activeCommunity?.id,s
   <div class="wired-local-profile-body">
    <section data-community-achievements hidden></section>
    ${local?.show_global_companion?`<section class="community-companion-section">${companion?profileYokaiMarkup(companion):`<p class="hint">${escapeHTML(companionMessage)}</p>`}</section>`:""}
-   <section class="community-profile-biography"><h3>Bio</h3><p id="communityProfileBio">${escapeHTML(local?.bio||"No community biography yet.")}</p>${own&&!local?.bio?'<button type="button" class="link" id="communityAddBio">Add a bio</button>':""}</section>
+   <section class="community-profile-biography"><h3>Bio</h3><p id="communityProfileBio">${escapeHTML(local?.bio||"No community biography yet.")}</p></section>
    ${userId===uid&&myPartner?`<p class="hint">In a community relationship · <button type="button" class="link" data-community-profile-partner="${escapeHTML(myPartner)}">View partner profile</button></p>`:""}
-   ${own?'<details class="card" id="communityProfileSettings"><summary>Settings</summary></details>':""}
+   ${own?'<details class="card" id="communityProfileSettings" hidden><summary>Settings</summary></details>':""}
    ${editor}${own||preview?"":'<div class="card-actions"><button class="ghost small" id="communityFollowBtn">'+(following?'Unfollow community profile':'Follow community profile')+'</button><button class="ghost small" id="communityRelationshipBtn" '+(!friends||relationship||myActive?'disabled':'')+'>'+escapeHTML(relationLabel)+'</button>'+(relationship?.status==='pending'&&relationship.recipient_id===uid?'<button class="primary small" id="acceptCommunityRelationship">Accept relationship</button><button class="ghost small" id="declineCommunityRelationship">Decline</button>':'')+(relationship?.status==='pending'&&relationship.requester_id===uid?'<button class="ghost small" id="cancelCommunityRelationship">Cancel request</button>':'')+(relationship?.status==='accepted'?'<button class="ghost small" id="endCommunityRelationship">End Relationship</button>':'')+'</div>'}
    <nav class="wired-local-profile-tabs" aria-label="Profile content">
     <button type="button" data-community-profile-pane="posts">Posts</button>
@@ -7281,14 +7281,17 @@ async function openCommunityMemberProfile(userId,cid=state.activeCommunity?.id,s
    panel.querySelector('#communityProfileAesthetic').addEventListener('click',()=>openCommunityAesthetic(cid,userId));
    panel.querySelector('#communityOpenProfileSettings').addEventListener('click',()=>{
     const settings=panel.querySelector('#communityProfileSettings');
-    settings.open=true;settings.scrollIntoView({block:'nearest'});settings.querySelector('summary')?.focus();
+    settings.hidden=false;settings.open=true;settings.scrollIntoView({block:'nearest'});settings.querySelector('summary')?.focus();
    });
   }
   const host=document.getElementById('view');
   if(!host)throw new Error('Community page is not available.');
   host.replaceChildren(panel);
   void showCommunityAchievements(panel.querySelector('[data-community-achievements]'),cid,userId,uid);
-  if(own)bindInboundChatSettings(panel.querySelector("#communityProfileSettings"),cid);
+  if(own){
+   bindInboundChatSettings(panel.querySelector("#communityProfileSettings"),cid);
+   for(const id of ["communityProfileSettings","communityProfileEditor"]){const section=panel.querySelector("#"+id);section.addEventListener("toggle",()=>{if(!section.open)section.hidden=true;});}
+  }
   let wallLoaded=false;
   let contentRequest=0;
   const postsPanel=panel.querySelector('#communityProfilePosts');
@@ -7344,7 +7347,7 @@ async function openCommunityMemberProfile(userId,cid=state.activeCommunity?.id,s
   if(own)void loadCommunityLocalProfile();
   const editProfile=event=>{
    const editor=panel.querySelector('#communityProfileEditor');
-   editor.open=true;
+   editor.hidden=false;editor.open=true;
    editor.scrollIntoView({block:'nearest'});
    editor.querySelector(event.currentTarget.id==='communityAddBio'?'textarea':'summary')?.focus();
   };
