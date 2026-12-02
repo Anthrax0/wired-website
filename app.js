@@ -7364,6 +7364,37 @@ function wiredYTApi(){
  }).catch(e=>{wiredYTApiPromise=null;throw e;});
  return wiredYTApiPromise;
 }
+function mountThreadMuteButton(menu){
+ const thread=state.activeThread,owner=state.user?.id;
+ if(!thread||!owner)return;
+ const button=document.createElement('button');
+ button.type='button';
+ button.className='ghost small';
+ menu.insertBefore(button,menu.querySelector('#leaveChatBtn'));
+ let muted;
+ const isCurrent=()=>button.isConnected&&state.activeThread===thread&&state.user?.id===owner;
+ async function update(next){
+  button.disabled=true;
+  button.textContent=next===undefined?'Loading mute setting…':'Saving mute setting…';
+  try{
+   const {data,error}=await sb.rpc('my_thread_mute',{p_thread:thread,...(next===undefined?{}:{p_muted:next})});
+   if(error)throw error;
+   if(!isCurrent())return;
+   muted=data;
+   if(next!==undefined)toast(muted?'Conversation muted.':'Conversation unmuted.');
+  }catch(error){
+   if(isCurrent())toast(errorText(error));
+  }finally{
+   if(isCurrent()){
+    button.textContent=muted===undefined?'Retry mute setting':muted?'Unmute Conversation':'Mute Conversation';
+    button.disabled=false;
+   }
+  }
+ }
+ button.onclick=()=>{if(isCurrent()&&!button.disabled)void update(muted===undefined?undefined:!muted);};
+ void update();
+}
+
 function wiredChatMediaMenu(){
  const actions=document.querySelector('.chat-window-actions');if(!actions)return null;
  let menu=actions.querySelector('[data-wired-media-menu]');if(menu)return menu;
@@ -7372,6 +7403,7 @@ function wiredChatMediaMenu(){
  menu=document.createElement('div');menu.dataset.wiredMediaMenu='';menu.style.cssText='position:absolute;right:0;top:100%;z-index:100;display:grid;gap:6px;min-width:155px;padding:8px;background:#18121f;border:1px solid #a855f7;border-radius:10px;box-shadow:0 6px 20px #0008';
  details.append(summary,menu);actions.append(details);
  for(const id of ['inviteFollowersBtn','leaveChatBtn']){const button=actions.querySelector('#'+id);if(button)menu.append(button);}
+ mountThreadMuteButton(menu);
  actions.style.cssText='flex:0 0 auto;min-width:0;overflow:visible;margin-left:auto';
  const header=actions.closest('.chat-window-header'),title=header?.querySelector('.chat-window-title');
  if(header){header.style.overflow='visible';header.style.alignItems='center';}
