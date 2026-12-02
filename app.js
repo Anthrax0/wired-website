@@ -588,12 +588,18 @@ function subscribeGlobalNotifications(){
  if(state.notificationChannel){sb.removeChannel(state.notificationChannel);state.notificationChannel=null;}
  if(!state.user)return;
  const recipient="recipient_id=eq."+state.user.id;
- const refresh=payload=>loadGlobalNotifications({preserveOlder:true}).then(()=>{
+ const refresh=payload=>{
+  const notice=payload?.new;
+  if(notice?.notification_type==="event_created"&&notice.recipient_id===state.user?.id){
+   toast("New community event: "+notice.details);
+  }
+  return loadGlobalNotifications({preserveOlder:true}).then(()=>{
   if(state.page==="chats"&&(!state.activeThread||payload?.new?.notification_type==="global_chat_leave"))loadThreads();
   if(state.page==="community"&&state.communityTab==="chats"&&payload?.new?.community_id===state.activeCommunity?.id)loadThreads();
   if(state.page==='notifications')renderNotifications();
   else if(isCommunitySection(state.activeCommunity?.id,'notifications'))renderCommunityNotifications();
  }).catch(error=>console.warn('Notifications refresh failed',error));
+ };
  state.notificationChannel=sb.channel("global-notifications-"+state.user.id)
   .on("postgres_changes",{event:"INSERT",schema:"public",table:"global_notifications",filter:recipient},refresh)
   .on("postgres_changes",{event:"INSERT",schema:"public",table:"community_notifications",filter:recipient},refresh)
@@ -655,7 +661,7 @@ function renderNotifications(communityId=null,host=$("view")){
   const isAdoption=n.notification_type==="global_yokai_adoption";
   const communityIcon=n.communityIcon?'<img loading="lazy" decoding="async" src="'+escapeHTML(n.communityIcon)+'" alt="">':'W';
   const detail=n.community_id?'<span class="notification-excerpt notification-community"><span class="notification-community-icon" aria-hidden="true">'+communityIcon+'</span><span>'+escapeHTML(n.communityName)+(n.details?' · '+escapeHTML(n.details):'')+'</span></span>':isComment&&n.comment?.body?'<span class="notification-excerpt">'+escapeHTML(n.comment.body)+'</span>':'';
-  return '<div class="notification-item '+(n.read_at?'':'unread')+'"><button type="button" class="notification-open" data-notification-key="'+escapeHTML(notificationRowKey(n))+'" data-notification-id="'+escapeHTML(n.id)+'" data-notification-actor="'+escapeHTML(n.actor_id)+'" data-notification-type="'+escapeHTML(n.notification_type)+'" data-notification-comment="'+escapeHTML(n.profile_comment_id||'')+'" data-notification-community="'+escapeHTML(n.community_id||'')+'"><span class="notification-avatar">'+(n.actor?.avatar_url?'<img loading="lazy" decoding="async" src="'+escapeHTML(n.actor.avatar_url)+'" alt="">':'W')+'</span><span class="notification-copy">'+(isAdoption?'<strong>'+escapeHTML(n.details||'Yokai adoption completed.')+'</strong>':'<strong>'+who+'</strong> '+(isLeave?'has left the chat':isCommunity?({'community_chat':'sent a community chat message in ','community_reply':'replied to you in ','community_mention':'mentioned you in ','community_relationship':'sent a relationship update from ','community_moderation':'sent a moderation notice from ','event_reminder':'scheduled an upcoming event in ','community_post':'posted in '}[n.notification_type]||'updated ')+escapeHTML(n.communityName):isChat?(n.community_id?'invited you to a chat in '+escapeHTML(n.communityName):'invited you to a global chat'):n.notification_type==="global_chat_message"?'sent you a global chat message':isComment?'commented on your profile':'started following you'))+detail+'<time>'+escapeHTML(new Date(n.created_at).toLocaleString())+'</time></span><span class="notification-kind">'+(isAdoption?'YOKAI ADOPTION':isLeave?'CHAT DEPARTURE':isCommunity?({'community_chat':'CHAT','community_reply':'REPLY','community_mention':'MENTION','community_relationship':'RELATIONSHIP','community_moderation':'MODERATION','event_reminder':'EVENT REMINDER','community_post':'COMMUNITY'}[n.notification_type]||'COMMUNITY'):isChat?'CHAT REQUEST':n.notification_type==="global_chat_message"?'CHAT MESSAGE':isComment?'COMMENT':'FOLLOW')+'</span>'+(n.read_at?'':'<i class="notification-unread-dot"></i>')+'</button>'+(isChat&&n.request_status==='pending'?'<div class="chat-request-actions"><button type="button" class="primary" data-chat-request="'+escapeHTML(n.id)+'" data-thread="'+escapeHTML(n.thread_id)+'" data-status="accepted">Accept</button><button type="button" class="ghost" data-chat-request="'+escapeHTML(n.id)+'" data-thread="'+escapeHTML(n.thread_id)+'" data-status="declined">Decline</button></div>':isChat?'<span class="chat-request-status">'+escapeHTML(n.request_status||'closed')+'</span>':'')+'</div>';
+  return '<div class="notification-item '+(n.read_at?'':'unread')+'"><button type="button" class="notification-open" data-notification-key="'+escapeHTML(notificationRowKey(n))+'" data-notification-id="'+escapeHTML(n.id)+'" data-notification-actor="'+escapeHTML(n.actor_id)+'" data-notification-type="'+escapeHTML(n.notification_type)+'" data-notification-comment="'+escapeHTML(n.profile_comment_id||'')+'" data-notification-community="'+escapeHTML(n.community_id||'')+'"><span class="notification-avatar">'+(n.actor?.avatar_url?'<img loading="lazy" decoding="async" src="'+escapeHTML(n.actor.avatar_url)+'" alt="">':'W')+'</span><span class="notification-copy">'+(isAdoption?'<strong>'+escapeHTML(n.details||'Yokai adoption completed.')+'</strong>':'<strong>'+who+'</strong> '+(isLeave?'has left the chat':isCommunity?({'community_chat':'sent a community chat message in ','community_reply':'replied to you in ','community_mention':'mentioned you in ','community_relationship':'sent a relationship update from ','community_moderation':'sent a moderation notice from ','event_created':'posted a new event in ','event_reminder':'scheduled an upcoming event in ','community_post':'posted in '}[n.notification_type]||'updated ')+escapeHTML(n.communityName):isChat?(n.community_id?'invited you to a chat in '+escapeHTML(n.communityName):'invited you to a global chat'):n.notification_type==="global_chat_message"?'sent you a global chat message':isComment?'commented on your profile':'started following you'))+detail+'<time>'+escapeHTML(new Date(n.created_at).toLocaleString())+'</time></span><span class="notification-kind">'+(isAdoption?'YOKAI ADOPTION':isLeave?'CHAT DEPARTURE':isCommunity?({'community_chat':'CHAT','community_reply':'REPLY','community_mention':'MENTION','community_relationship':'RELATIONSHIP','community_moderation':'MODERATION','event_created':'NEW EVENT','event_reminder':'EVENT REMINDER','community_post':'COMMUNITY'}[n.notification_type]||'COMMUNITY'):isChat?'CHAT REQUEST':n.notification_type==="global_chat_message"?'CHAT MESSAGE':isComment?'COMMENT':'FOLLOW')+'</span>'+(n.read_at?'':'<i class="notification-unread-dot"></i>')+'</button>'+(isChat&&n.request_status==='pending'?'<div class="chat-request-actions"><button type="button" class="primary" data-chat-request="'+escapeHTML(n.id)+'" data-thread="'+escapeHTML(n.thread_id)+'" data-status="accepted">Accept</button><button type="button" class="ghost" data-chat-request="'+escapeHTML(n.id)+'" data-thread="'+escapeHTML(n.thread_id)+'" data-status="declined">Decline</button></div>':isChat?'<span class="chat-request-status">'+escapeHTML(n.request_status||'closed')+'</span>':'')+'</div>';
  }).join(''):'<div class="empty">'+empty+'</div>')+'</div>';
  const isCommunityNotification=n=>Boolean(n.isCommunity||n.community_id);
  v.innerHTML=heading+(communityId ? renderList(rows,'No unread notifications in this community.')+olderButton('local',local) :
@@ -943,7 +949,10 @@ async function openNotification(row){
  if(communityId){
   await openCommunity(communityId,row?.thread_id?'chats':'latest');
   if(state.activeCommunity?.id!==communityId||!state.activeCommunityRole)return;
-  if(row?.thread_id){
+  if(type==="event_created"){
+   const panel=$("communityEventsPanel");
+   if(panel){panel.open=true;panel.scrollIntoView({block:"start"});}
+  }else if(row?.thread_id){
    await loadThreads();
    if(state.page==='community'&&state.activeCommunity?.id===communityId)await openThread(row.thread_id);
   }else if(row?.post_id){
