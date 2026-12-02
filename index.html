@@ -41,6 +41,10 @@
       background: #36c76b;
     }
     .wired-account-presence[hidden] { display: none; }
+    #view section.card.emo-kitty-profile-background,
+    section.card.emo-kitty-profile-background {
+      background: #110f10 url("assets/profile/emo-kitty/background.webp") center top / 100% auto no-repeat !important;
+    }
   </style>
 </head>
 <body>
@@ -129,7 +133,7 @@
         script.src = sources[index];
         script.onload = function () {
           const app = document.createElement("script");
-          app.src = "app.js?v=account-presence-1";
+          app.src = "app.js?v=emo-kitty-pieces-1";
           app.onerror = function () {
             document.getElementById("view").innerHTML =
               '<div class="card"><h2>WIRED could not start</h2><p>The app script did not load. Please reload the page.</p><button class="primary" onclick="location.reload()">Reload WIRED</button></div>';
