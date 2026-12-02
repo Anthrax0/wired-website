@@ -974,3 +974,14 @@ body #view .chat-window[data-watch-chat-view] .chat-log {flex:1 1 auto;min-heigh
   aspect-ratio:16/9;
  }
 }
+
+
+/* Collapse controls in place so the active player stays mounted. */
+#wiredWatchParty .watch-party-header {flex-wrap:wrap;}
+#wiredWatchParty [data-watch-options] {white-space:nowrap;}
+#wiredWatchParty[data-options-collapsed] :is(
+ [data-watch-sources], [data-watch-chat-view],
+ [data-watch-browser-setup], [data-watch-browser-view],
+ [data-watch-browser-shell]:not([data-floating]) > [data-watch-browser-toolbar],
+ [data-watch-youtube] > :is([data-watch-status], [data-watch-roles], [data-watch-manage], .watch-party-field, .watch-party-actions, [data-watch-controls], [data-watch-queue])
+) {display:none!important;}
