@@ -1703,6 +1703,72 @@ function openProfileReportDialog(title, content) {
  return dialog;
 }
 
+const reportScreenshotField='<label class="field">Screenshot (optional)<input type="file" name="screenshot" accept="image/png,image/jpeg,image/webp"></label><p class="hint">PNG, JPEG, or WebP, up to 3 MB.</p>';
+const reportScreenshotPattern=/^data:image\/(?:png;base64,iVBORw0KGgo|jpeg;base64,\/9j\/|webp;base64,UklGR[A-Za-z0-9+/]{6}XRUJQ)[A-Za-z0-9+/]*={0,2}$/;
+
+async function readReportScreenshot(form){
+ const file=form.elements.screenshot.files[0];
+ if(!file)return null;
+ if(!file.size||file.size>3*1024*1024)throw new Error("Choose a screenshot up to 3 MB.");
+ if(!["image/png","image/jpeg","image/webp"].includes(file.type))throw new Error("Choose a PNG, JPEG, or WebP screenshot.");
+ const data=await new Promise((resolve,reject)=>{
+  const reader=new FileReader();
+  reader.onload=()=>resolve(reader.result);
+  reader.onerror=()=>reject(new Error("Could not read the screenshot."));
+  reader.readAsDataURL(file);
+ });
+ if(!reportScreenshotPattern.test(data))throw new Error("The screenshot does not match its image format.");
+ return data;
+}
+
+async function viewReportScreenshot(button,table){
+ const userId=state.user?.id;
+ if(!userId||button.disabled)return;
+ button.disabled=true;
+ try{
+  const {data,error}=await sb.from(table).select("screenshot_data").eq("id",button.dataset.reportScreenshot).maybeSingle();
+  if(error)throw error;
+  if(!button.isConnected||state.user?.id!==userId)return;
+  if(!reportScreenshotPattern.test(data?.screenshot_data||""))throw new Error("Screenshot unavailable.");
+  const dialog=openProfileReportDialog("Report Screenshot","");
+  const img=document.createElement("img");
+  img.alt="Screenshot submitted with the report";
+  img.style.cssText="display:block;max-width:100%;max-height:65vh;object-fit:contain";
+  img.src=data.screenshot_data;
+  dialog.querySelector("[data-profile-report-close]").before(img);
+ }catch(error){
+  if(button.isConnected&&state.user?.id===userId)toast(errorText(error));
+ }finally{button.disabled=false;}
+}
+
+function openCommunityPostFlag(post){
+ const reporter=state.user?.id;
+ if(!reporter||!state.activeCommunityRole||post.author_id===reporter)return;
+ const dialog=openProfileReportDialog("Flag Post",`<p>${escapeHTML(post.title||"Community post")}</p><form>
+  <label class="field">What happened?<textarea name="reason" required maxlength="1500" rows="4"></textarea></label>
+  ${reportScreenshotField}<p role="status"></p><button type="submit" class="primary">Send Report</button>
+ </form>`);
+ const form=dialog.querySelector("form");
+ const status=form.querySelector('[role="status"]');
+ const submit=form.querySelector('[type="submit"]');
+ form.onsubmit=async event=>{
+  event.preventDefault();
+  if(submit.disabled||state.user?.id!==reporter)return;
+  const reason=form.elements.reason.value.trim();
+  if(!reason){status.textContent="Enter a reason for your report.";return;}
+  submit.disabled=true;
+  try{
+   const screenshot_data=await readReportScreenshot(form);
+   if(!dialog.open||state.user?.id!==reporter)return;
+   const {error}=await sb.from("reports").insert({reporter_id:reporter,target_type:"post",target_id:post.id,reason,screenshot_data});
+   if(error)throw error;
+   if(dialog.open)dialog.close();
+   if(state.user?.id===reporter)toast("Post flagged for review.");
+  }catch(error){if(dialog.open&&state.user?.id===reporter)status.textContent=errorText(error);}
+  finally{submit.disabled=false;}
+ };
+}
+
 function openMemberProfileFlag(member, community) {
  const dialog = openProfileReportDialog('Flag Member Profile', `<p>${escapeHTML(member.username || 'WIRED member')}</p>
    <form>
@@ -1712,9 +1778,10 @@ function openMemberProfileFlag(member, community) {
      </select></label>
      <p class="hint" data-report-destination></p>
      <label class="field">What happened?<textarea name="reason" maxlength="1500" required rows="4"></textarea></label>
-     <p role="status"></p><button type="submit" class="primary">Send Report</button>
+     ${reportScreenshotField}<p role="status"></p><button type="submit" class="primary">Send Report</button>
    </form>`);
  const form = dialog.querySelector('form');
+ const reporter=state.user?.id;
  const scope = form.elements.scope;
  const destination = form.querySelector('[data-report-destination]');
  const status = form.querySelector('[role="status"]');
@@ -1732,8 +1799,10 @@ function openMemberProfileFlag(member, community) {
   const button = form.querySelector('button[type="submit"]');
   button.disabled = true;
   try {
+   const screenshot_data=await readReportScreenshot(form);
+   if(!dialog.open||state.user?.id!==reporter)return;
    const {error} = await sb.from('member_profile_reports').insert({
-    member_id: member.id, community_id: community?.id || null, scope: scope.value, reason
+    member_id: member.id, community_id: community?.id || null, scope: scope.value, reason, screenshot_data
    });
    if (error) throw error;
    dialog.close();
@@ -1776,7 +1845,7 @@ function openMemberProfileReports(community = null) {
   const reportStatus = filter.value;
   try {
    let query = sb.from('member_profile_reports')
-    .select('id,member_id,reason,created_at,message_id,message_excerpt,message_removed_at,message_removal_reason,member:profiles!member_profile_reports_member_id_fkey(username),community:communities(name)')
+    .select('id,member_id,reason,created_at,message_id,message_excerpt,message_removed_at,message_removal_reason,has_screenshot,member:profiles!member_profile_reports_member_id_fkey(username),community:communities(name)')
     .eq('scope', community ? 'community' : 'app').eq('status', reportStatus)
     .order('created_at', {ascending:reportStatus === 'open'}).order('id')
     .range(page * pageSize, (page + 1) * pageSize);
@@ -1796,6 +1865,7 @@ function openMemberProfileReports(community = null) {
      ${report.message_removed_at ? `<p class="hint">Message removed · ${escapeHTML(new Date(report.message_removed_at).toLocaleString())}</p>
      <p class="wired-profile-report-reason">${escapeHTML(report.message_removal_reason || '')}</p>` : ''}
      <div class="card-actions"><button type="button" class="ghost" data-view-reported-member="${escapeHTML(report.member_id)}">View Profile</button>
+    ${report.has_screenshot ? `<button type="button" class="ghost" data-report-screenshot="${escapeHTML(report.id)}">View Screenshot</button>` : ''}
      ${reportStatus === 'open' ? `<button type="button" class="ghost" data-resolve-profile-report="${escapeHTML(report.id)}">Resolve</button>
      ${report.message_id != null ? `<button type="button" class="ghost" data-remove-reported-message="${escapeHTML(report.id)}">Remove Message</button>` : ''}` : ''}</div>
    </article>`).join('');
@@ -1814,6 +1884,8 @@ function openMemberProfileReports(community = null) {
  retry.onclick = () => void load();
  list.onclick = async event => {
   if (!isCurrent()) return;
+  const screenshot=event.target.closest('[data-report-screenshot]');
+  if(screenshot){await viewReportScreenshot(screenshot,'member_profile_reports');return;}
   const profile = event.target.closest('[data-view-reported-member]');
   if (profile) {
    dialog.close();
@@ -5851,7 +5923,7 @@ function openCommunityWiki(entries,id,onPostChange){
   dialog.dataset.wikiId=post.id;
   const likes=Number(post.reaction_counts?.like)||0;
   dialog.innerHTML='<header class="wiki-reader-nav"><button class="ghost small" type="button" data-wiki-close autofocus>← Back</button>'+
-   '<button class="ghost small" type="button" data-wiki-share>Share</button>'+ownCommunityPostActions(post)+'</header>'+
+   '<button class="ghost small" type="button" data-wiki-share>Share</button>'+communityPostActions(post)+'</header>'+
    '<div class="wiki-reader-content"><header class="wiki-reader-hero">'+wikiCoverMarkup(post)+
    '<h2 id="communityWikiTitle">'+escapeHTML(title)+'</h2><p>By '+escapeHTML(post.authorName||post.username||'WIRED member')+'</p></header>'+
    '<section class="wiki-reader-about"><h3>About</h3><div class="wiki-reader-body">'+
@@ -5888,6 +5960,7 @@ function openCommunityWiki(entries,id,onPostChange){
    }
    return;
   }
+  if(button.hasAttribute('data-flag-post')){openCommunityPostFlag(post);return;}
   if(button.dataset.ownPostAction){
    openOwnCommunityPostAction(post,button.dataset.ownPostAction,editing=>{
     if(editing)draw();
@@ -6009,8 +6082,9 @@ async function revealCommunityPost(communityId,postId,section,userId,stillCurren
  return true;
 }
 
-function ownCommunityPostActions(post){
- if(!state.user?.id||post.author_id!==state.user.id||!state.activeCommunityRole)return '';
+function communityPostActions(post){
+ if(!state.user?.id||!state.activeCommunityRole)return '';
+ if(post.author_id!==state.user.id)return '<details class="community-post-options"><summary aria-label="Post options">⋯</summary><div class="community-post-option-buttons"><button type="button" class="ghost small" data-flag-post>Flag Post</button></div></details>';
  return '<details class="community-post-options"><summary aria-label="Post options">⋯</summary><div class="community-post-option-buttons">'+
   '<button type="button" class="ghost small" data-own-post-action="edit">Edit post</button>'+
   '<button type="button" class="chat-delete" data-own-post-action="delete">Delete post</button></div></details>';
@@ -6110,7 +6184,7 @@ function renderPostCard(p){
  const author=p.author_id?
   '<button type="button" class="post-author" data-profile-id="'+escapeHTML(p.author_id)+'">'+identity+'</button>':
   '<span class="post-author">'+identity+'</span>';
- return '<article class="card post" data-community-post="'+escapeHTML(p.id)+'"><div class="post-author-row">'+author+(p.id_verified?'<span class="hint">✓ Verified</span>':'')+ownCommunityPostActions(p)+'</div><div class="meta"><span class="pill">'+escapeHTML(p.kind||'blog')+'</span> · '+new Date(p.created_at).toLocaleString()+'</div>'+(isCommunityWiki(p)?'':'<h3>'+escapeHTML(p.title||'Post')+'</h3>'+(p.body?'<p>'+escapeHTML(p.body)+'</p>':''))+media+interactive+'<div class="post-reactions">'+reactions+'</div>'+actions+profileCommentsMarkup(p.author_id,p.comments,'post')+'</article>';
+ return '<article class="card post" data-community-post="'+escapeHTML(p.id)+'"><div class="post-author-row">'+author+(p.id_verified?'<span class="hint">✓ Verified</span>':'')+communityPostActions(p)+'</div><div class="meta"><span class="pill">'+escapeHTML(p.kind||'blog')+'</span> · '+new Date(p.created_at).toLocaleString()+'</div>'+(isCommunityWiki(p)?'':'<h3>'+escapeHTML(p.title||'Post')+'</h3>'+(p.body?'<p>'+escapeHTML(p.body)+'</p>':''))+media+interactive+'<div class="post-reactions">'+reactions+'</div>'+actions+profileCommentsMarkup(p.author_id,p.comments,'post')+'</article>';
 }
 let communityDirectoryResult=null;
 let communityDirectoryRequest=null;
@@ -6601,7 +6675,7 @@ function renderCommunity(){
    (ban.former_role!=='mod'||c.owner_id===state.user?.id?'<button type="button" class="ghost small" data-member-ban="'+escapeHTML(ban.user_id)+'" data-banned="true">Lift ban</button>':'')+'</article>').join('')||'<p class="empty">No active bans.</p>';
   html+='<button type="button" class="ghost" id="communityMemberReports">Community Reports</button>';
   html+='<div class="section-head"><h3>Open Reports ('+state.moderationReports.length+')</h3></div>';
-  html+=state.moderationReports.map(r=>'<article class="moderation-row"><div><b>'+escapeHTML(r.reason||'Reported content')+'</b><p class="hint">Post · '+escapeHTML(r.target_id)+'</p></div><div class="card-actions"><button class="ghost small" data-report-resolve="'+escapeHTML(r.id)+'">Resolve</button><button class="primary small" data-report-remove="'+escapeHTML(r.id)+'" data-report-post="'+escapeHTML(r.target_id)+'">Remove post</button></div></article>').join('')||'<div class="empty">No open reports for this community.</div>';
+  html+=state.moderationReports.map(r=>'<article class="moderation-row"><div><b>'+escapeHTML(r.reason||'Reported content')+'</b><p class="hint">Post · '+escapeHTML(r.target_id)+'</p></div><div class="card-actions">'+(r.has_screenshot?'<button type="button" class="ghost small" data-report-screenshot="'+escapeHTML(r.id)+'">View Screenshot</button>':'')+'<button class="ghost small" data-report-resolve="'+escapeHTML(r.id)+'">Resolve</button><button class="primary small" data-report-remove="'+escapeHTML(r.id)+'" data-report-post="'+escapeHTML(r.target_id)+'">Remove post</button></div></article>').join('')||'<div class="empty">No open reports for this community.</div>';
   html+='<div class="section-head"><h3>Community Posts · Moderation</h3><button type="button" class="ghost small" id="communityHiddenPosts">Hidden Posts</button></div>';
   html+=state.posts.map(p=>'<article class="moderation-row"><div><b>'+escapeHTML(p.title||'Post')+'</b><p class="hint">By '+escapeHTML(p.username||'WIRED member')+'</p></div><div class="card-actions"><button type="button" class="ghost small" data-hide-community-post="'+escapeHTML(p.id)+'">Hide Post</button><button class="ghost small" data-moderate-remove-post="'+escapeHTML(p.id)+'">Remove post</button></div></article>').join('')||'<div class="empty">No posts to moderate.</div>';
   html+='<div class="section-head"><h3>Moderator Activity Log</h3></div>';html+=state.moderationActions.map(a=>'<article class="moderation-row"><div><b>'+escapeHTML(a.action.replaceAll('_',' '))+'</b><p class="hint">'+new Date(a.created_at).toLocaleString()+'</p><p class="hint">'+escapeHTML(a.details||'')+'</p></div></article>').join('')||'<div class="empty">No moderation activity yet.</div>';html+='<div class="section-head"><h3>Member Warnings</h3></div>';html+=state.moderationWarnings.map(w=>'<article class="moderation-row"><div><b>Warning</b><p class="hint">'+escapeHTML(w.reason)+' · '+new Date(w.created_at).toLocaleString()+'</p></div></article>').join('')||'<div class="empty">No warnings issued.</div>';html+='</section>';
@@ -6678,6 +6752,10 @@ function renderCommunity(){
  v.querySelectorAll('[data-vote-post]').forEach(b=>b.addEventListener('click',()=>voteOnPost(b.dataset.votePost,Number(b.dataset.voteOption),b)));v.querySelectorAll('[data-quiz-submit]').forEach(form=>form.addEventListener('submit',e=>submitQuiz(e,form.dataset.quizSubmit)));v.querySelectorAll('[data-quiz-retake]').forEach(b=>b.addEventListener('click',()=>{delete state.quizResults[b.dataset.quizRetake];renderCommunity();}));
  loadCommunityLocalProfile();
  v.querySelectorAll('[data-react-post]').forEach(b=>b.addEventListener('click',()=>togglePostReaction(b.dataset.reactPost,b.dataset.reaction,b)));
+ v.querySelectorAll('[data-community-post] [data-flag-post]').forEach(button=>button.addEventListener('click',()=>{
+  const post=state.posts.find(item=>item.id===button.closest('[data-community-post]').dataset.communityPost);
+  if(post)openCommunityPostFlag(post);
+ }));
  v.querySelectorAll('[data-community-post] [data-own-post-action]').forEach(button=>button.addEventListener('click',()=>{
   const post=state.posts.find(item=>item.id===button.closest('[data-community-post]').dataset.communityPost);
   if(post)openOwnCommunityPostAction(post,button.dataset.ownPostAction);
@@ -6707,6 +6785,7 @@ function renderCommunity(){
  $('communityOwnershipHandoff')?.addEventListener('click',()=>openCommunityOwnershipHandoff(c));
  $('manageCommunityStaffInvites')?.addEventListener('click',()=>openCommunityInvitations('staff-list',c));
  $('manageCommunityInviteCodes')?.addEventListener('click',()=>openCommunityInvitations('code-list',c));
+ v.querySelectorAll('[data-report-screenshot]').forEach(button=>button.addEventListener('click',()=>void viewReportScreenshot(button,'reports')));
  v.querySelectorAll('[data-report-resolve]').forEach(b=>b.addEventListener('click',()=>resolveCommunityReport(b.dataset.reportResolve)));
  v.querySelectorAll('[data-report-remove]').forEach(b=>b.addEventListener('click',()=>removeReportedPost(b.dataset.reportRemove,b.dataset.reportPost)));
  $('communityHiddenPosts')?.addEventListener('click',()=>openHiddenCommunityPosts(c));
@@ -6865,7 +6944,7 @@ async function loadModerationData(communityId,isCurrent=()=>state.activeCommunit
  state.moderationBans=bans||[];
  const postIds=(state.posts||[]).map(p=>p.id);
  if(!postIds.length){state.moderationReports=[];return;}
- const {data:reports,error:reportError}=await sb.from('reports').select('id,target_id,reason,status,created_at').eq('target_type','post').eq('status','open').in('target_id',postIds.map(String));
+ const {data:reports,error:reportError}=await sb.from('reports').select('id,target_id,reason,status,created_at,has_screenshot').eq('target_type','post').eq('status','open').in('target_id',postIds.map(String));
  if(reportError)throw reportError;
  if(isCurrent())state.moderationReports=reports||[];
 }
@@ -8978,7 +9057,7 @@ function openChatMessageFlag(id){
        <option>Spam</option>
      </select></label>
      <label class="field">Additional details (optional)<textarea name="details" maxlength="1400" rows="4"></textarea></label>
-     <p role="status"></p>
+     ${reportScreenshotField}<p role="status"></p>
      <button type="submit" class="primary">Send Report</button>
    </form>`);
  const form = dialog.querySelector('form');
@@ -8992,7 +9071,9 @@ function openChatMessageFlag(id){
   button.disabled = true;
   status.textContent = 'Sending report…';
   try {
-   const {error} = await sb.from('member_profile_reports').insert({message_id:id, reason});
+   const screenshot_data=await readReportScreenshot(form);
+   if(!dialog.open||state.user?.id!==reporter)return;
+   const {error} = await sb.from('member_profile_reports').insert({message_id:id, reason, screenshot_data});
    if (error) throw error;
    if (dialog.open) dialog.close();
    if (state.user?.id === reporter) toast('Message flagged for review.');
