@@ -4794,9 +4794,29 @@ function showYokaiDuelResult(duel, actor) {
     <p>${escapeHTML(fighter?.name || 'Your Yokai')} ${draw ? 'drew against' : defeated ? 'lost the duel against' : 'won the duel against'} ${escapeHTML(opponent?.name || 'your opponent')}.</p>
     ${rewards.length ? `<p class="wired-gift-points">${rewards.join(' · ')}</p>` : ''}
     <form method="dialog" style="display:flex;justify-content:center;"><button class="primary" autofocus>Continue</button></form>`;
-  dialog.addEventListener('close', () => dialog.remove(), {once:true});
+  const victory = !draw && !defeated && duel.winner === actor;
+  let victoryAudio;
+  if (victory) {
+    victoryAudio = new Audio();
+    victoryAudio.volume = 0.4;
+    victoryAudio.loop = false;
+    dialog.dataset.duelVictory = 'true';
+    document.querySelectorAll('[data-duel-music-player]').forEach(audio => { audio.pause(); delete audio.dataset.track; });
+  }
+  dialog.addEventListener('close', () => {
+    if (victoryAudio) { victoryAudio.pause(); victoryAudio.removeAttribute('src'); victoryAudio.load(); }
+    dialog.remove();
+  }, {once:true});
   document.body.append(dialog);
   dialog.showModal();
+  if (victoryAudio) void (async () => {
+    try {
+      const {data,error} = await sb.storage.from('duel-music.mp3').createSignedUrl('duel-victory.mp3',3600);
+      if (error || !dialog.open || !dialog.isConnected) return;
+      victoryAudio.src = data.signedUrl;
+      await victoryAudio.play();
+    } catch (error) { console.warn('Duel victory audio unavailable', error); }
+  })();
 }
 
 function matchingOnlineDuelPets(duel, pets) {
@@ -5221,13 +5241,13 @@ async function syncDuelMusic(host,active){
  host.dataset.duelMusicActive=String(active);
  const audio=host.querySelector('[data-duel-music-player]');
  const status=host.querySelector('[data-duel-music-status]');
- const playing=active||host.dataset.duelSpectating==="true";
+ const playing=(active||host.dataset.duelSpectating==="true")&&!document.querySelector("dialog[data-duel-victory][open]");
  host.querySelector("[data-duel-music-controls]").style.display="none";
  if(!playing){audio.pause();audio.hidden=true;status.textContent="";delete audio.dataset.track;return;}
  if(audio.dataset.track==="active")return;
  try{
   await preloadDuelMusic(host);
-  if(!host.isConnected||!(host.dataset.duelMusicActive==="true"||host.dataset.duelSpectating==="true")||!audio.src)return;
+  if(!host.isConnected||document.querySelector("dialog[data-duel-victory][open]")||!(host.dataset.duelMusicActive==="true"||host.dataset.duelSpectating==="true")||!audio.src)return;
   audio.dataset.track="active";
   audio.hidden=false;
   if(audio.paused)await audio.play();
