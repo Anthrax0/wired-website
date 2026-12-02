@@ -2173,7 +2173,7 @@ function mountProfileMusicEditor(body,userId){
 const profileVideoBucket="profile-video";
 const profileAudioBucket="profile-audio";
 const profileAudioMaxMB=16;
-const profileAudioMaxBytes=profileAudioMaxMB*1024*1024;
+const profileVideoMaxMB=25;
 const profileAudioTypes={mp3:["audio/mpeg"],m4a:["audio/mp4","audio/x-m4a"]};
 
 async function mountProfileMedia(root){
@@ -2202,14 +2202,16 @@ async function mountProfileMedia(root){
 function mountProfileMediaEditor(body,userId,video=false){
  const column=video?"music_video_path":"music_audio_path";
  const item=video?"music video":"track";
+ const maxMB=video?profileVideoMaxMB:profileAudioMaxMB;
+ const maxBytes=maxMB*1024*1024;
  const form=document.createElement("form");
  form.className="settings-form";
  form.innerHTML=(video?
   '<h3>Upload Music Video</h3><label class="field">Video file<input name="mediaFile" type="file" accept=".mp4,video/mp4" required></label>'+
-  '<p class="hint">MP4, up to '+profileAudioMaxMB+' MB. An uploaded music video takes priority over profile audio and YouTube.</p>'+
+  '<p class="hint">MP4, up to '+maxMB+' MB. An uploaded music video takes priority over profile audio and YouTube.</p>'+
   '<button class="primary" type="submit">Upload video</button> <button class="ghost" type="button" data-remove-audio>Remove uploaded video</button>':
   '<h3>Upload Profile Audio</h3><label class="field">Audio file<input name="mediaFile" type="file" accept=".mp3,.m4a,audio/mpeg,audio/mp4,audio/x-m4a" required></label>'+
-  '<p class="hint">MP3 or M4A, up to '+profileAudioMaxMB+' MB. Upload tracks you have permission to use. An uploaded track takes priority over your YouTube link.</p>'+
+  '<p class="hint">MP3 or M4A, up to '+maxMB+' MB. Upload tracks you have permission to use. An uploaded track takes priority over your YouTube link.</p>'+
   '<button class="primary" type="submit">Upload track</button> <button class="ghost" type="button" data-remove-audio>Remove uploaded track</button>')+
   '<p class="hint" role="status"></p>';
  body.append(form);
@@ -2227,7 +2229,7 @@ function mountProfileMediaEditor(body,userId,video=false){
    const allowed=video?(extension==="mp4"?["video/mp4"]:null):profileAudioTypes[extension];
    if(!Array.isArray(allowed)){status.textContent=video?"Choose an MP4 video.":"Choose a file ending in .mp3 or .m4a.";return;}
    if(!file.size){status.textContent="This file is empty.";return;}
-   if(file.size>profileAudioMaxBytes){status.textContent="This "+item+" is "+(file.size/1048576).toFixed(2)+" MB. The maximum is "+profileAudioMaxMB+" MB.";return;}
+   if(file.size>maxBytes){status.textContent="This "+item+" is "+(file.size/1048576).toFixed(2)+" MB. The maximum is "+maxMB+" MB.";return;}
    const reportedType=(file.type||"").toLowerCase();
    const aliases=video?[]:extension==="mp3"?["audio/mp3","audio/x-mp3","audio/mpeg3","audio/x-mpeg-3"]:["audio/m4a","audio/x-mp4"];
    if(reportedType&&!allowed.includes(reportedType)&&!aliases.includes(reportedType)&&reportedType!=="application/octet-stream"){
