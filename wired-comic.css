@@ -785,3 +785,39 @@ body #view .chat-window #wiredWatchParty[data-browser-compact] {
   height:clamp(60px,calc(var(--chat-viewport-height) * .24),100px);
  }
 }
+
+/* Float the Hyperbeam player without moving or reconnecting its surface. */
+body #view [data-watch-browser-shell][data-floating] {
+ position:fixed;
+ inset:auto;
+ margin:0;
+ z-index:110;
+ box-sizing:border-box;
+ width:min(310px,calc(100vw - 16px));
+ padding:6px;
+ color:inherit;
+ background:var(--comic-panel,#17101f);
+ border:2px solid var(--comic-purple,#a855f7);
+ border-radius:8px;
+ box-shadow:0 8px 24px #0009;
+}
+body #view [data-watch-browser-shell][data-floating] [data-watch-browser-toolbar] {
+ flex-direction:row;
+ align-items:center;
+ margin:0 0 4px;
+}
+[data-watch-browser-drag] {
+ touch-action:none;
+ cursor:grab;
+ user-select:none;
+}
+body #view [data-watch-browser-shell] [data-watch-browser-drag][hidden] {display:none;}
+body #view [data-watch-browser-shell][data-floating] .wired-hyperbeam-surface {
+ height:clamp(80px,29vw,150px);
+}
+body #view .chat-keyboard-open [data-watch-browser-shell][data-floating] .wired-hyperbeam-surface {
+ height:clamp(60px,calc(var(--chat-viewport-height) * .24),100px);
+}
+@media (pointer:coarse) {
+ [data-watch-browser-window] {display:none;}
+}
