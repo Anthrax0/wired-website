@@ -1655,10 +1655,10 @@ function profileActionsMarkup(community, moderation, manageTitles = false) {
    <div class="wired-profile-action-panel">
      <button type="button" data-profile-action="chat">Start a Chat</button>
      <button type="button" data-profile-action="flag">Flag Member Profile</button>
-     <button type="button" data-profile-action="block">Block User</button>
      <button type="button" data-profile-action="copy-id">Copy Member ID</button>
      ${manageTitles ? '<button type="button" data-profile-action="titles">Manage Titles</button>' : ''}
      ${moderation ? '<button type="button" data-profile-action="moderate">Moderation Tools</button>' : ''}
+     <button type="button" data-profile-action="block">Block User</button>
    </div>
  </details>`;
 }
