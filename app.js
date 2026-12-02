@@ -5216,7 +5216,7 @@ async function syncDuelMusic(host,active){
  const audio=host.querySelector('[data-duel-music-player]');
  const status=host.querySelector('[data-duel-music-status]');
  const playing=active||host.dataset.duelSpectating==="true";
- host.querySelector("[data-duel-music-controls]").style.display=playing?"":"none";
+ host.querySelector("[data-duel-music-controls]").style.display="none";
  if(!playing){audio.pause();audio.hidden=true;status.textContent="";delete audio.dataset.track;return;}
  if(audio.dataset.track==="active")return;
  try{
@@ -5241,8 +5241,6 @@ function bindYokaiDuelArena(host) {
   host.addEventListener("click",event=>{
     if(event.target.closest("[data-spectator-watch],[data-resume-bot-duel],[data-duel-move]"))playDuelMusicFromGesture(host);
   },true);
-  const musicButton=host.querySelector("[data-duel-music-play]");
-  musicButton.onclick=()=>{if(!player.src){host.querySelector("[data-duel-music-status]").textContent="Start a duel first, or wait for the soundtrack to load.";if(host.dataset.duelMusicActive==="true"||host.dataset.duelSpectating==="true"){delete player.dataset.track;void syncDuelMusic(host,host.dataset.duelMusicActive==="true");}return;}player.muted=false;player.play().catch(e=>{host.querySelector("[data-duel-music-status]").textContent="Playback failed: "+e.message;});};
   player.addEventListener("error",()=>{host.querySelector("[data-duel-music-status]").textContent="Audio could not be loaded (code "+(player.error?.code||0)+"). Tap Play to retry.";});
   player.addEventListener("play",()=>{host.querySelector('[data-duel-music-status]').textContent="";});
   const observer=new MutationObserver(()=>{
@@ -5559,8 +5557,8 @@ function renderPetParadise(ownedSortOverride){
   </section>`;
   const arena = `<section class="pet-section" data-duel-arena><h2>Duel Arena</h2>
     <p>Welcome to the Duel Arena! Battle a Yokai bot or challenge another member. Open Duel Rules for details on limits, rewards, and moves.</p>
-    <div data-duel-music-controls style="display:none"><button type="button" class="ghost small" data-duel-music-play>▶ Play duel music</button>
-    <audio data-duel-music-player aria-label="Duel music" controls loop preload="none" hidden></audio>
+    <div data-duel-music-controls style="display:none">
+    <audio data-duel-music-player style="display:none!important" aria-label="Duel music" loop preload="none" hidden></audio>
     <p class="hint" data-duel-music-status role="status"></p></div>
     <details class="card">
       <summary><strong>Duel Rules</strong></summary>
