@@ -1294,7 +1294,7 @@ function renderProfilePage(view){
    const button=document.createElement("button");
    button.type="button";
    button.className="wired-profile-row";
-   button.innerHTML=profilePageRow("WIRED Profile Reports");
+   button.innerHTML=profilePageRow("Moderation Dashboard");
    button.onclick=()=>openMemberProfileReports();
    body.append(button);
   }
@@ -1644,29 +1644,69 @@ function openMemberProfileFlag(member, community) {
 }
 
 function openMemberProfileReports(community = null) {
- const dialog = openProfileReportDialog(community ? 'Community Profile Reports' : 'WIRED Profile Reports',
-   '<p role="status"></p><div data-profile-report-list></div>');
+ if (!state.user || (!community && !wiredStaffAccess)) return;
+ const userId = state.user.id;
+ const dialog = openProfileReportDialog(community ? 'Community Profile Reports' : 'Moderation Dashboard', `
+   <label class="field">Profile reports<select data-report-status>
+     <option value="open">Open</option><option value="resolved">Resolved</option>
+   </select></label>
+   <p role="status"></p><div data-profile-report-list></div>
+   <div class="card-actions">
+     <button type="button" class="ghost" data-report-prev hidden>Previous</button>
+     <button type="button" class="ghost" data-report-next hidden>Next</button>
+     <button type="button" class="ghost" data-report-retry hidden>Retry</button>
+   </div>`);
  const status = dialog.querySelector('[role="status"]');
  const list = dialog.querySelector('[data-profile-report-list]');
+ const filter = dialog.querySelector('[data-report-status]');
+ const previous = dialog.querySelector('[data-report-prev]');
+ const next = dialog.querySelector('[data-report-next]');
+ const retry = dialog.querySelector('[data-report-retry]');
+ const pageSize = 20;
+ let page = 0;
+ const isCurrent = () => dialog.open && state.user?.id === userId && (community || wiredStaffAccess);
  async function load() {
+  if (!isCurrent()) return;
   status.textContent = 'Loading reports…';
-  let query = sb.from('member_profile_reports')
-   .select('id,member_id,reason,created_at,member:profiles!member_profile_reports_member_id_fkey(username),community:communities(name)')
-   .eq('scope', community ? 'community' : 'app').eq('status','open').order('created_at').order('id').limit(50);
-  if (community) query = query.eq('community_id',community.id);
-  const {data, error} = await query;
-  if (!dialog.open) return;
-  if (error) { status.textContent = errorText(error); return; }
-  status.textContent = data.length ? '' : 'No open profile reports.';
-  list.innerHTML = data.map(report => `<article class="card">
-    <strong>${escapeHTML(report.member?.username || 'Member ' + report.member_id)}</strong>
-    <p class="hint">${escapeHTML(new Date(report.created_at).toLocaleString())}${!community && report.community ? ' · ' + escapeHTML(report.community.name) : ''}</p>
-    <p class="wired-profile-report-reason">${escapeHTML(report.reason)}</p>
-    <div class="card-actions"><button type="button" class="ghost" data-view-reported-member="${escapeHTML(report.member_id)}">View Profile</button>
-    <button type="button" class="ghost" data-resolve-profile-report="${escapeHTML(report.id)}">Resolve</button></div>
+  filter.disabled = true;
+  previous.hidden = next.hidden = retry.hidden = true;
+  list.replaceChildren();
+  const reportStatus = filter.value;
+  try {
+   let query = sb.from('member_profile_reports')
+    .select('id,member_id,reason,created_at,member:profiles!member_profile_reports_member_id_fkey(username),community:communities(name)')
+    .eq('scope', community ? 'community' : 'app').eq('status', reportStatus)
+    .order('created_at', {ascending:reportStatus === 'open'}).order('id')
+    .range(page * pageSize, (page + 1) * pageSize);
+   if (community) query = query.eq('community_id', community.id);
+   const {data, error} = await query;
+   if (!isCurrent()) return;
+   if (error) throw error;
+   previous.hidden = page === 0;
+   next.hidden = data.length <= pageSize;
+   status.textContent = data.length ? 'Page ' + (page + 1) : 'No ' + reportStatus + ' profile reports on this page.';
+   list.innerHTML = data.slice(0, pageSize).map(report => `<article class="card">
+     <strong>${escapeHTML(report.member?.username || 'Member ' + report.member_id)}</strong>
+     <p class="hint">${escapeHTML(new Date(report.created_at).toLocaleString())}${!community && report.community ? ' · ' + escapeHTML(report.community.name) : ''}</p>
+     <p class="wired-profile-report-reason">${escapeHTML(report.reason)}</p>
+     <div class="card-actions"><button type="button" class="ghost" data-view-reported-member="${escapeHTML(report.member_id)}">View Profile</button>
+     ${reportStatus === 'open' ? `<button type="button" class="ghost" data-resolve-profile-report="${escapeHTML(report.id)}">Resolve</button>` : ''}</div>
    </article>`).join('');
+  } catch (error) {
+   if (!isCurrent()) return;
+   status.textContent = errorText(error);
+   previous.hidden = page === 0;
+   retry.hidden = false;
+  } finally {
+   if (isCurrent()) filter.disabled = false;
+  }
  }
+ filter.onchange = () => { page = 0; void load(); };
+ previous.onclick = () => { page--; void load(); };
+ next.onclick = () => { page++; void load(); };
+ retry.onclick = () => void load();
  list.onclick = async event => {
+  if (!isCurrent()) return;
   const profile = event.target.closest('[data-view-reported-member]');
   if (profile) {
    dialog.close();
@@ -1676,13 +1716,22 @@ function openMemberProfileReports(community = null) {
    return;
   }
   const button = event.target.closest('[data-resolve-profile-report]');
-  if (!button) return;
-  button.disabled = true;
-  const {data, error} = await sb.from('member_profile_reports').update({status:'resolved'})
-   .eq('id',button.dataset.resolveProfileReport).eq('status','open').select('id').maybeSingle();
-  if (error) { status.textContent = errorText(error); button.disabled = false; return; }
-  toast(data ? 'Profile report resolved.' : 'This report is no longer open.');
-  await load();
+  if (!button || button.disabled) return;
+  const controls = dialog.querySelectorAll('select, [data-report-prev], [data-report-next], [data-profile-report-list] button');
+  controls.forEach(control => control.disabled = true);
+  try {
+   const {data, error} = await sb.from('member_profile_reports').update({status:'resolved'})
+    .eq('id',button.dataset.resolveProfileReport).eq('status','open').select('id').maybeSingle();
+   if (!isCurrent()) return;
+   if (error) throw error;
+   toast(data ? 'Profile report resolved.' : 'This report is no longer open.');
+   page = 0;
+   await load();
+  } catch (error) {
+   if (isCurrent()) status.textContent = errorText(error);
+  } finally {
+   if (isCurrent()) controls.forEach(control => control.disabled = false);
+  }
  };
  void load();
 }
@@ -9251,7 +9300,7 @@ function installWiredGlobalDrawer(){
   const accountLinks=state.user
    ? '<div class="community-side-links"><button type="button" data-wired-drawer-action="headerPoints">Points History · '+Number(state.globalStoreBalance||0).toLocaleString()+' points</button><button type="button" data-wired-drawer-action="headerLogoutBtn">Log Out</button></div>'
    : '';
-  drawer.innerHTML='<form method="dialog"><button class="ghost" aria-label="Close navigation">×</button></form><button class="wired-global-menu-brand" type="button" data-wired-drawer-page="home" aria-label="WIRED — Global Home">WIRED</button><nav class="community-side-links" aria-label="Global navigation">'+links.map(([key,label])=>'<button type="button" data-wired-drawer-page="'+key+'" '+(state.page===key?'aria-current="page"':'')+'>'+label+'</button>').join('')+'</nav><div class="community-side-links"><button type="button" data-wired-changelog>What’s New</button></div>'+accountLinks;
+  drawer.innerHTML='<form method="dialog"><button class="ghost" aria-label="Close navigation">×</button></form><button class="wired-global-menu-brand" type="button" data-wired-drawer-page="home" aria-label="WIRED — Global Home">WIRED</button><nav class="community-side-links" aria-label="Global navigation">'+links.map(([key,label])=>'<button type="button" data-wired-drawer-page="'+key+'" '+(state.page===key?'aria-current="page"':'')+'>'+label+'</button>').join('')+'</nav><div class="community-side-links"><button type="button" data-wired-changelog>What’s New</button></div>'+(wiredStaffAccess?'<div class="community-side-links"><button type="button" data-wired-moderation>Moderation Dashboard</button></div>':'')+accountLinks;
   updateWiredChatBadges();drawer.showModal();button.setAttribute('aria-expanded','true');
  }
  button.addEventListener('click',open);
@@ -9260,6 +9309,7 @@ function installWiredGlobalDrawer(){
   const target=event.target.closest('[data-wired-drawer-page]');
   if(target){drawer.close();nav(target.dataset.wiredDrawerPage);return;}
   if(event.target.closest('[data-wired-changelog]')){drawer.close();openWiredChangelog(button);return;}
+  if(event.target.closest('[data-wired-moderation]')){drawer.close();openMemberProfileReports();return;}
   const action=event.target.closest('[data-wired-drawer-action]');
   if(action){drawer.close();$(action.dataset.wiredDrawerAction)?.click();return;}
   if(event.target===drawer){const rect=drawer.getBoundingClientRect();if(event.clientX>rect.right)drawer.close();}
