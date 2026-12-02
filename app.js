@@ -7209,13 +7209,18 @@ function mountWiredWatchParty(){
  const openButton=panel.querySelector('[data-watch-open]'),mediaMenu=wiredChatMediaMenu();if(mediaMenu){mediaMenu.insertBefore(openButton,mediaMenu.querySelector('#leaveChatBtn'));panel.hidden=true;}
  const q=k=>k==='open'?openButton:panel.querySelector('[data-watch-'+k+']'),status=t=>q('status').textContent=t;
  const valid=()=>panel.isConnected&&state.activeThread===thread&&state.user?.id===user;
- const closeBrowser=mountWiredHyperbeam(q,thread,valid);
+ const browser=mountWiredHyperbeam(q,thread,valid);
+ const closeBrowser=browser.close;
  const shareBrowser=q('browser-share');
  shareBrowser.onclick=async()=>{
   if(!valid()||q('browser-view').hidden)return;
-  await sendChatBody('A WIRED shared browser is open in this chat. Open Watch Party → Hyperbeam → Join shared browser.',shareBrowser,()=>{
-   toast('Shared browser invitation posted in chat.');
-  });
+  shareBrowser.disabled=true;
+  try{
+   if(!await browser.connect('join')||!valid()||q('browser-view').hidden)return;
+   await sendChatBody(WIRED_SHARED_BROWSER_INVITE,shareBrowser,()=>{
+    toast('Shared browser invitation posted in chat.');
+   });
+  }finally{shareBrowser.disabled=false;}
  };
  const hyperbeamForm=q('hyperbeam-form');
  const hyperbeamInvite=hyperbeamForm.querySelector('input');
@@ -7529,6 +7534,17 @@ function mountWiredWatchParty(){
   }
   return startYouTubePolling();
  }
+ $('chatLog')?.addEventListener('click',async event=>{
+  if(!event.target.closest('[data-wired-join-browser]')||!valid())return;
+  q('panel').hidden=false;
+  panel.hidden=false;
+  selectSource('hyperbeam');
+  q('browser-status').scrollIntoView({block:'center'});
+  if(await browser.connect('join')&&valid()&&!q('hyperbeam').hidden&&!q('panel').hidden){
+   if(!q('browser-inline').hidden&&!q('browser-player').firstChild)q('browser-inline').click();
+   q('browser-tab').focus({preventScroll:true});
+  }
+ });
  q('source-hyperbeam').onclick=action(()=>selectSource('hyperbeam'));
  q('source-youtube').onclick=action(()=>selectSource('youtube'));
  q('open').onclick=action(()=>{
@@ -7644,6 +7660,7 @@ function mountWiredHyperbeam(q,thread,valid){
     clearPlayer();
     if(valid())status.textContent='This shared browser session expired. Start a new one to continue.';
    },remaining);
+   return true;
   }catch(error){
    if(current())status.textContent=pending.signal.aborted?'The shared browser took too long to respond. Try joining again.':error.message;
   }finally{
@@ -7672,7 +7689,7 @@ function mountWiredHyperbeam(q,thread,valid){
  };
  start.onclick=()=>connect('start');
  join.onclick=()=>connect('join');
- return close;
+ return {close,connect};
 }
 function wiredYouTubeId(value){
  try{
@@ -7726,7 +7743,7 @@ function wiredHyperbeamRoomUrl(value){
   const url=new URL(value.trim());
   if(url.protocol!=='https:'||url.username||url.password||url.port)return null;
   if(url.hostname==='hyperbeam.com'||url.hostname==='www.hyperbeam.com'){
-   return /^\/app\/room\/[A-Za-z0-9_-]{6,128}\/?$/.test(url.pathname)?url.href:null;
+   return /^\/(?:app\/room|i)\/[A-Za-z0-9_-]{6,128}\/?$/.test(url.pathname)?url.href:null;
   }
   if(url.hostname!=='watch.hyperbeam.com')return null;
   if(url.pathname==='/'&&!url.search&&!url.hash)return null;
@@ -7734,9 +7751,14 @@ function wiredHyperbeamRoomUrl(value){
  }catch{return null;}
 }
 
+const WIRED_SHARED_BROWSER_INVITE='WIRED shared browser invitation';
 function chatStickerMarkup(message){
- const room=message.body?.startsWith(WIRED_HYPERBEAM_INVITE_PREFIX)&&
-  wiredHyperbeamRoomUrl(message.body.slice(WIRED_HYPERBEAM_INVITE_PREFIX.length));
+ const body=message.body||'';
+ if(body===WIRED_SHARED_BROWSER_INVITE||body==='A WIRED shared browser is open in this chat. Open Watch Party → Hyperbeam → Join shared browser.'){
+  return '<p>'+WIRED_SHARED_BROWSER_INVITE+'</p><button type="button" class="ghost small" data-wired-join-browser>Join shared browser</button>';
+ }
+ const room=wiredHyperbeamRoomUrl(body.startsWith(WIRED_HYPERBEAM_INVITE_PREFIX)
+  ?body.slice(WIRED_HYPERBEAM_INVITE_PREFIX.length):body);
  if(room)return editableTextMarkup(message)+'<a class="ghost small" href="'+escapeHTML(room)+'" target="_blank" rel="noopener noreferrer">Join Hyperbeam Room</a>';
  const prefix='Netflix via Teleparty: ';
  const invite=message.body?.startsWith(prefix)&&wiredNetflixPartyUrl(message.body.slice(prefix.length));
