@@ -5153,6 +5153,8 @@ function mountYokaiSpectators(panel){
       (round?'<p><strong>Round '+Number(round.turn)+'</strong> · '+move(duel.challenger_fighter,round.a)+' / '+move(duel.opponent_fighter,round.b)+'</p>':'<p>Waiting for the first round to resolve…</p>');
     }
    }else next=matches.length?matches.map(duel=>'<p><button type="button" class="ghost small" data-spectator-watch="'+escapeHTML(duel.id)+'">Watch '+escapeHTML(duel.challenger_name)+' vs '+escapeHTML(duel.opponent_name)+(duel.ranked?' · Ranked':'')+'</button></p>').join(''):'<p>No live duels are open to spectators.</p>';
+   const arena=panel.closest("[data-duel-arena]");
+   if(arena){arena.dataset.duelSpectating=String(Boolean(selected&&matches.length));void syncDuelMusic(arena,arena.dataset.duelMusicActive==="true");}
    if(next!==markup){body.innerHTML=next;markup=next;}
    if(selected&&!matches.length)return;
   }catch(error){
@@ -5164,7 +5166,7 @@ function mountYokaiSpectators(panel){
  }
  panel.addEventListener('toggle',()=>{
   if(panel.open)void refresh();
-  else{clearTimeout(timer);version++;selected=null;markup='';body.replaceChildren();}
+  else{clearTimeout(timer);version++;selected=null;markup='';body.replaceChildren();const arena=panel.closest('[data-duel-arena]');if(arena){arena.dataset.duelSpectating='false';void syncDuelMusic(arena,arena.dataset.duelMusicActive==='true');}}
  });
  panel.addEventListener('click',event=>{
   const watch=event.target.closest('[data-spectator-watch]');
@@ -5181,7 +5183,7 @@ async function syncDuelMusic(host,active){
  const audio=host.querySelector('[data-duel-music-player]');
  const status=host.querySelector('[data-duel-music-status]');
  const userId=state.user?.id;
- const path=active&&userId?state.profile?.duel_music_path:"";
+ const path=(active||host.dataset.duelSpectating==="true")&&userId?"duel-music.mp3.mp3":"";
  if((audio.dataset.track||"")===(path||""))return;
 
  audio.pause();
@@ -5194,7 +5196,7 @@ async function syncDuelMusic(host,active){
 
  const stillCurrent=()=>audio.isConnected&&audio.dataset.track===path&&state.user?.id===userId;
  try{
-  const {data,error}=await sb.storage.from(profileAudioBucket).createSignedUrl(path,3600);
+  const {data,error}=await sb.storage.from("duel-music.mp3").createSignedUrl(path,3600);
   if(!stillCurrent())return;
   if(error)throw error;
   audio.src=data.signedUrl;
@@ -5211,7 +5213,8 @@ async function syncDuelMusic(host,active){
 
 function bindYokaiDuelArena(host) {
   const player=host.querySelector('[data-duel-music-player]');
-  mountProfileMediaEditor(host.querySelector('[data-duel-music-settings]'),state.user.id,"duel");
+  player.volume=0.4;
+  player.loop=true;
   player.addEventListener("play",()=>{host.querySelector('[data-duel-music-status]').textContent="";});
   const observer=new MutationObserver(()=>{
     if(host.isConnected)return;
@@ -5526,7 +5529,7 @@ function renderPetParadise(ownedSortOverride){
   </section>`;
   const arena = `<section class="pet-section" data-duel-arena><h2>Duel Arena</h2>
     <p>Welcome to the Duel Arena! Battle a Yokai bot or challenge another member. Open Duel Rules for details on limits, rewards, and moves.</p>
-    <details data-duel-music-settings><summary>Duel Music</summary></details>
+    <p class="hint">Duel soundtrack · use the player to pause, mute or adjust volume.</p>
     <audio data-duel-music-player aria-label="Duel music" controls loop preload="none" hidden></audio>
     <p class="hint" data-duel-music-status role="status"></p>
     <details class="card">
