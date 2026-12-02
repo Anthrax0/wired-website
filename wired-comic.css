@@ -894,3 +894,20 @@ body #view .chat-window #wiredWatchParty :is([data-watch-start],[data-watch-brow
  #wiredWatchParty .watch-party-field :is(input,select) {font-size:16px;}
  #wiredWatchParty [data-watch-browser-toolbar] {align-items:center;}
 }
+
+#wiredWatchParty .watch-party-visibility {
+ align-self:center;
+ border:1px solid #73d9b3;
+ border-radius:999px;
+ background:#122920;
+ color:#adf5d6;
+ padding:4px 9px;
+ font-size:.8rem;
+ font-weight:700;
+ white-space:nowrap;
+}
+#wiredWatchParty .watch-party-visibility[data-private] {
+ border-color:#bd85f2;
+ background:#291938;
+ color:#eccdff;
+}
