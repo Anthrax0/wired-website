@@ -2213,6 +2213,88 @@ async function loadCommunities(){
   const data=await api("/communities");
   if(request===communityListRequest&&state.user?.id===userId)state.communities=data.items||[];
 }
+let wiredMaintenance=null;
+let wiredMaintenanceRequest=0;
+let wiredMaintenanceNotice=null;
+const wiredMaintenancePaused=()=>Boolean(wiredMaintenance?.enabled&&!wiredMaintenance.can_manage);
+
+function applyWiredMaintenance(status){
+ const wasPaused=wiredMaintenancePaused();
+ wiredMaintenance=status;
+ if(!wiredMaintenancePaused()){
+  wiredMaintenanceNotice?.close();
+  if(wasPaused&&!status.enabled)location.reload();
+  return;
+ }
+ if(!wiredMaintenanceNotice?.open){
+  const dialog=document.createElement("dialog");
+  dialog.className="card wired-profile-report-dialog";
+  dialog.setAttribute("aria-label","WIRED maintenance");
+  dialog.innerHTML='<h2>WIRED is under maintenance</h2><p data-maintenance-notice></p><button class="ghost" type="button" data-maintenance-account></button>';
+  dialog.addEventListener("cancel",event=>event.preventDefault());
+  dialog.addEventListener("close",()=>dialog.remove(),{once:true});
+  document.body.append(dialog);
+  dialog.showModal();
+  wiredMaintenanceNotice=dialog;
+ }
+ const notice=wiredMaintenanceNotice;
+ const message=notice.querySelector("[data-maintenance-notice]");
+ if(message.textContent!==status.message)message.textContent=status.message;
+ const account=notice.querySelector("[data-maintenance-account]");
+ const label=state.user?"Sign out":"Owner sign in";
+ if(account.textContent!==label)account.textContent=label;
+ account.onclick=()=>{
+  if(state.user)void logout().then(refreshWiredMaintenance).catch(error=>toast(errorText(error)));
+  else openAuth();
+ };
+}
+
+async function refreshWiredMaintenance(){
+ const request=++wiredMaintenanceRequest;
+ try{
+  const {data,error}=await sb.rpc("wired_maintenance_status",{},{get:true});
+  if(error)throw error;
+  if(data&&request===wiredMaintenanceRequest)applyWiredMaintenance(data);
+ }catch(error){console.warn("Maintenance status unavailable",error);}
+}
+
+function openWiredMaintenanceSettings(){
+ if(!wiredMaintenance?.can_manage||!state.user)return;
+ const userId=state.user.id;
+ const dialog=openProfileReportDialog("Maintenance Mode",`<form class="settings-form">
+  <label><input type="checkbox" name="enabled"> Pause member activity</label>
+  <label class="field">Maintenance notice<textarea name="message" required maxlength="400" rows="4"></textarea></label>
+  <p class="hint">Members will see this notice until you turn maintenance mode off.</p>
+  <button class="primary" type="submit">Save maintenance settings</button>
+  <p class="hint" role="status"></p></form>`);
+ const form=dialog.querySelector("form");
+ const {enabled,message}=form.elements;
+ const submit=form.querySelector('[type="submit"]');
+ const status=form.querySelector('[role="status"]');
+ enabled.checked=wiredMaintenance.enabled;
+ message.value=wiredMaintenance.message;
+ form.onsubmit=async event=>{
+  event.preventDefault();
+  if(submit.disabled||state.user?.id!==userId)return;
+  const notice=message.value.trim();
+  if(!notice){status.textContent="Enter a maintenance notice.";return;}
+  submit.disabled=true;
+  enabled.disabled=message.disabled=true;
+  try{
+   const {data,error}=await sb.rpc("set_wired_maintenance",{p_enabled:enabled.checked,p_message:notice});
+   if(error)throw error;
+   if(state.user?.id!==userId)return;
+   ++wiredMaintenanceRequest;
+   applyWiredMaintenance(data);
+   if(dialog.open)status.textContent=data.enabled?"Maintenance mode is on.":"Maintenance mode is off.";
+  }catch(error){if(dialog.open)status.textContent=errorText(error);}
+  finally{
+   enabled.disabled=message.disabled=false;
+   submit.disabled=false;
+  }
+ };
+}
+
 let wiredStaffAccess=false;
 async function refreshWiredStaffAccess(){
  wiredStaffAccess=false;
@@ -2223,6 +2305,8 @@ async function refreshWiredStaffAccess(){
 async function refreshUser(){
   const {data:{session}}=await sb.auth.getSession();
   state.user=session?.user||null;
+  await refreshWiredMaintenance();
+  if(wiredMaintenancePaused())return;
   if(state.user){await loadGlobalStore().catch(e=>console.warn('Wallet refresh unavailable',e));await loadProfile().catch(()=>{});await loadCommunities().catch(()=>{});await loadProfileSocial().catch(e=>console.warn("Profile social data unavailable",e));await loadGlobalNotifications().catch(e=>console.warn("Notifications unavailable",e));subscribeGlobalNotifications();subscribeFriendGifts();subscribeRelationshipEnds();subscribeCommunityRelationshipEnds();await loadRelationshipData().catch(e=>console.warn("Relationship data unavailable",e));}
   else {if(wiredGiftChannel){sb.removeChannel(wiredGiftChannel);wiredGiftChannel=null;}document.getElementById('wiredFriendGiftPopup')?.remove();wiredGiftPopupActive=false;if(state.relationshipEndChannel){sb.removeChannel(state.relationshipEndChannel);state.relationshipEndChannel=null;}state.relationshipEndPopup=null;document.getElementById("relationshipEndOverlay")?.remove();state.profile=null;state.communities=[];}
   await refreshWiredStaffAccess();
@@ -9723,7 +9807,7 @@ $("headerLogoutBtn")?.addEventListener("click",()=>{if(state.user)logout().catch
 $("showRegister").addEventListener("click",()=>{$("loginForm").hidden=true;$("registerForm").hidden=false;$("authTitle").textContent="Create account"});
 $("showLogin").addEventListener("click",()=>{$("registerForm").hidden=true;$("loginForm").hidden=false;$("authTitle").textContent="Log in"});
 $("resendConfirm").addEventListener("click",async()=>{const email=$("regEmail").value.trim();if(!email||!email.includes("@")){$("authStatus").textContent="Enter your registration email address first.";return;}const {error}=await sb.auth.resend({type:"signup",email,options:{emailRedirectTo:window.location.origin+window.location.pathname}});$("authStatus").textContent=error?error.message:"If this account is awaiting confirmation, a fresh verification email has been requested. Check your inbox.";});
-$("loginSubmit").addEventListener("click",async()=>{if(!$("loginAdult").checked){$("authStatus").textContent="WIRED is for adults aged 18 or older.";return;}const email=$("loginName").value.trim();if(!email.includes("@")){$("authStatus").textContent="Please sign in with the email address on your WIRED account.";return;}const {error}=await sb.auth.signInWithPassword({email,password:$("loginPassword").value});if(error){$("authStatus").textContent=error.message;return;}$("authDialog").close();toast("Welcome back to WIRED.");await refreshUser();await openSharedCommunityPost().catch(error=>toast(errorText(error)))});
+$("loginSubmit").addEventListener("click",async()=>{if(!$("loginAdult").checked){$("authStatus").textContent="WIRED is for adults aged 18 or older.";return;}const email=$("loginName").value.trim();if(!email.includes("@")){$("authStatus").textContent="Please sign in with the email address on your WIRED account.";return;}const {error}=await sb.auth.signInWithPassword({email,password:$("loginPassword").value});if(error){$("authStatus").textContent=error.message;return;}$("authDialog").close();toast("Welcome back to WIRED.");await refreshUser();if(!wiredMaintenancePaused())await openSharedCommunityPost().catch(error=>toast(errorText(error)))});
 $("registerSubmit").addEventListener("click",async()=>{const dob=$("regDob").value;if(!$("regConfirm").checked||!dob){$("authStatus").textContent="Enter your date of birth and confirm it.";return;}const birth=new Date(dob+"T00:00:00");const cutoff=new Date();cutoff.setHours(0,0,0,0);cutoff.setFullYear(cutoff.getFullYear()-18);if(birth>cutoff){$("authStatus").textContent="You must be at least 18 to join WIRED.";return;}const username=$("regUser").value.trim().toLowerCase();if(!/^[a-z0-9_]{3,20}$/.test(username)){$("authStatus").textContent="Username must be 3–20 characters (letters, numbers, underscores).";return;}const {data,error}=await sb.auth.signUp({email:$("regEmail").value.trim(),password:$("regPassword").value,options:{data:{username,date_of_birth:dob},emailRedirectTo:window.location.origin+window.location.pathname}});if(error){$("authStatus").textContent=error.message;return;}if(data.session){$("authDialog").close();toast("Your WIRED account is ready.");await refreshUser();}else{$("authStatus").textContent="Check your email for the confirmation link, then log in to WIRED.";}});
 async function saveBiography(e){
  e.preventDefault();if(!state.user)return;
@@ -9988,6 +10072,7 @@ async function init(){
  const route=readWiredRoute();
  try{
   await refreshUser();
+  if(wiredMaintenancePaused())return;
   updateCommunityNavigation();
   const userId=state.user?.id||null;
   if(!await openSharedCommunityPost()){
@@ -10004,7 +10089,7 @@ async function init(){
   render();
  }finally{
   wiredRestoringRoute=false;
-  saveWiredRoute();
+  if(!wiredMaintenancePaused())saveWiredRoute();
  }
 }
 if("serviceWorker" in navigator)window.addEventListener("load",()=>navigator.serviceWorker.register("./sw.js").catch(()=>{}));
@@ -10153,7 +10238,7 @@ function installWiredGlobalDrawer(){
   const accountLinks=state.user
    ? '<div class="community-side-links"><button type="button" data-wired-invites="received">Staff Invitations</button><button type="button" data-wired-invites="redeem">Redeem Community Invite Code</button><button type="button" data-wired-drawer-action="headerPoints">Points History · '+Number(state.globalStoreBalance||0).toLocaleString()+' points</button><button type="button" data-wired-drawer-action="headerLogoutBtn">Log Out</button></div>'
    : '';
-  drawer.innerHTML='<form method="dialog"><button class="ghost" aria-label="Close navigation">×</button></form><button class="wired-global-menu-brand" type="button" data-wired-drawer-page="home" aria-label="WIRED — Global Home">WIRED</button><nav class="community-side-links" aria-label="Global navigation">'+links.map(([key,label])=>'<button type="button" data-wired-drawer-page="'+key+'" '+(state.page===key?'aria-current="page"':'')+'>'+label+'</button>').join('')+'</nav><div class="community-side-links"><button type="button" data-wired-changelog>What’s New</button></div>'+(wiredStaffAccess?'<div class="community-side-links"><button type="button" data-wired-moderation>Moderation Dashboard</button></div>':'')+accountLinks;
+  drawer.innerHTML='<form method="dialog"><button class="ghost" aria-label="Close navigation">×</button></form><button class="wired-global-menu-brand" type="button" data-wired-drawer-page="home" aria-label="WIRED — Global Home">WIRED</button><nav class="community-side-links" aria-label="Global navigation">'+links.map(([key,label])=>'<button type="button" data-wired-drawer-page="'+key+'" '+(state.page===key?'aria-current="page"':'')+'>'+label+'</button>').join('')+'</nav><div class="community-side-links"><button type="button" data-wired-changelog>What’s New</button>'+(wiredMaintenance?.can_manage?'<button type="button" data-wired-maintenance>Maintenance Mode</button>':'')+'</div>'+(wiredStaffAccess?'<div class="community-side-links"><button type="button" data-wired-moderation>Moderation Dashboard</button></div>':'')+accountLinks;
   updateWiredChatBadges();drawer.showModal();button.setAttribute('aria-expanded','true');
  }
  button.addEventListener('click',open);
@@ -10161,6 +10246,7 @@ function installWiredGlobalDrawer(){
  drawer.addEventListener('click',event=>{
   const target=event.target.closest('[data-wired-drawer-page]');
   if(target){drawer.close();nav(target.dataset.wiredDrawerPage);return;}
+  if(event.target.closest('[data-wired-maintenance]')){drawer.close();openWiredMaintenanceSettings();return;}
   if(event.target.closest('[data-wired-changelog]')){drawer.close();openWiredChangelog(button);return;}
   if(event.target.closest('[data-wired-moderation]')){drawer.close();openMemberProfileReports();return;}
   const invites=event.target.closest('[data-wired-invites]');
@@ -10185,6 +10271,8 @@ function installWiredGlobalDrawer(){
 installWiredGlobalDrawer();
 
 init().catch(e=>{console.error(e);render()});
+setInterval(()=>{if(!document.hidden)void refreshWiredMaintenance();},20000);
+document.addEventListener('visibilitychange',()=>{if(!document.hidden)void refreshWiredMaintenance();});
 async function bindCommunityEvents(cid){
  const panel=$('communityEventsPanel'),uid=state.user?.id;
  if(!panel||!uid)return;
