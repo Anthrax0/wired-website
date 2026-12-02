@@ -2692,7 +2692,7 @@ button.post-author:hover,button.post-author:focus-visible{color:var(--bright);te
 .community-title-editor-list li span{min-width:0}
 
 /* Thorn Garden profile cosmetics */
-:is(.profile-unified-card,.profile-custom-card,.store-preview-profile).thorn-garden-theme {
+:is(.profile-unified-card,.profile-custom-card,.store-preview-profile,.community-local-profile-detail).thorn-garden-theme {
   background: #100817 url("assets/profile/thorn-garden/background.webp") center top / 100% auto no-repeat !important;
 }
 :is(.profile-cover,.store-preview-cover).thorn-garden-cover {
@@ -2733,7 +2733,7 @@ button.post-author:hover,button.post-author:focus-visible{color:var(--bright);te
 }
 
 /* Glitched profile cosmetics */
-:is(.profile-unified-card,.profile-custom-card,.store-preview-profile).glitched-theme {
+:is(.profile-unified-card,.profile-custom-card,.store-preview-profile,.community-local-profile-detail).glitched-theme {
   background: #0b0512 url("assets/profile/glitched/background.webp") center top / 100% auto no-repeat !important;
 }
 :is(.profile-cover,.store-preview-cover).glitched-cover {
@@ -2759,7 +2759,7 @@ button.post-author:hover,button.post-author:focus-visible{color:var(--bright);te
 }
 
 /* Emo Kitty profile cosmetics */
-:is(.profile-unified-card,.profile-custom-card,.store-preview-profile).emo-kitty-theme {
+:is(.profile-unified-card,.profile-custom-card,.store-preview-profile,.community-local-profile-detail).emo-kitty-theme {
   background: #110f10 url("assets/profile/emo-kitty/background.webp") center top / 100% auto no-repeat !important;
 }
 :is(.profile-cover,.store-preview-cover).emo-kitty-cover {
@@ -2990,3 +2990,6 @@ img.profile-portrait-photo {
   max-width: 100%;
   overflow-wrap: anywhere;
 }
+
+/* Community profile themes must remain visible through the local hero. */
+.community-local-profile-detail.equipped-profile-theme .wired-local-profile-hero:not(:has(.wired-local-profile-cover)){background:transparent;}
