@@ -1,5 +1,5 @@
-const CACHE = "wired-pwa-glitched-butterfly-fix-1";
-const FILES = ["./", "./assets/profile/thorn-garden/chat-bubble.webp", "./assets/profile/glitched/chat-bubble.webp", "./assets/profile/emo-kitty/chat-bubble.webp", "./index.html", "./styles.css?v=notification-swipe-1", "./app.js?v=thorn-garden-chat-1", "./wired-comic.css?v=27-watch-party-chat-view", "./manifest.webmanifest?v=w-brand-4", "./assets/wired-launch-icon-192.png?v=w-brand-4", "./assets/wired-launch-icon-512.png?v=w-brand-4"];
+const CACHE = "wired-pwa-shared-layout-29";
+const FILES = ["./", "./assets/profile/thorn-garden/chat-bubble.webp", "./assets/profile/glitched/chat-bubble.webp", "./assets/profile/emo-kitty/chat-bubble.webp", "./index.html", "./styles.css?v=notification-swipe-1", "./app.js?v=watch-viewer-count-1-avatar-presence-profile-audio-16mb-music-heading-profile-video-25mb-video-banner-upload-banner-section", "./wired-comic.css?v=29-shared-layout", "./manifest.webmanifest?v=w-brand-4", "./assets/wired-launch-icon-192.png?v=w-brand-4", "./assets/wired-launch-icon-512.png?v=w-brand-4"];
 
 self.addEventListener("install", event => {
   event.waitUntil(caches.open(CACHE).then(cache => cache.addAll(FILES)).then(() => self.skipWaiting()));

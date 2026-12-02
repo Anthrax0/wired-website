@@ -985,3 +985,116 @@ body #view .chat-window[data-watch-chat-view] .chat-log {flex:1 1 auto;min-heigh
  [data-watch-browser-shell]:not([data-floating]) > [data-watch-browser-toolbar],
  [data-watch-youtube] > :is([data-watch-status], [data-watch-roles], [data-watch-manage], .watch-party-field, .watch-party-actions, [data-watch-controls], [data-watch-queue])
 ) {display:none!important;}
+
+/* Shared surfaces and section dividers across WIRED. */
+:root {
+  --wired-surface: #160e1e;
+  --wired-divider: #bb8ad140;
+  --wired-row-hover: #ca8fff12;
+}
+
+body::before { opacity: .1 !important; }
+
+body .topbar,
+body #app > .tabs {
+  background: var(--wired-surface) !important;
+  border-color: var(--wired-divider) !important;
+  box-shadow: none !important;
+}
+
+/* Lists and grids share the page surface. Artwork still identifies each item. */
+body #view :is(
+  .discovery-hub-panel, .global-chat-hub-panel, .notification-item,
+  .global-member-card, .manager-panel, .manager-tile,
+  .store-item, .store-purchase-row, .card.post, .wired-local-profile-post
+) {
+  background: transparent !important;
+  border: 0 !important;
+  border-block-end: 1px solid var(--wired-divider) !important;
+  border-radius: 0 !important;
+  box-shadow: none !important;
+}
+
+body #view :is(.discovery-hub-panel, .global-chat-hub-panel, .notification-item, .manager-tile):is(:hover, :focus-within) {
+  background: var(--wired-row-hover) !important;
+  box-shadow: none !important;
+}
+
+body #view :is(.discovery-section-head, .store-category-section > .section-head, .notification-columns > section > h2) {
+  padding-block-end: .65rem;
+  border-block-end: 1px solid var(--wired-divider);
+}
+
+body #view .store-item-art {
+  border-color: var(--wired-divider);
+  border-radius: 6px;
+}
+
+body #view :is(.global-chat-hub, .discovery-hub, .notification-columns, .store-grid) {
+  column-gap: clamp(.75rem, 3vw, 1.5rem);
+}
+
+/* Profile artwork provides the backdrop for its own sections. */
+body #view :is(.profile-unified-card, .profile-custom-card, .community-local-profile-detail)
+  :is(.profile-about, .profile-comments, .profile-social-list, .profile-yokai-card, .wired-local-profile-stats) {
+  background: transparent !important;
+  border: 0 !important;
+  border-block-start: 1px solid var(--wired-divider) !important;
+  border-radius: 0 !important;
+  box-shadow: none !important;
+}
+
+/* Keep the player, message history and composer on the same chat surface. */
+body #view .chat-window {
+  background: var(--wired-surface) !important;
+  border-radius: 0 !important;
+}
+
+body #view .chat-window :is(.chat-window-header, .chat-log, .chat-composer, .chat-image-tools, .chat-voice-tools) {
+  background: transparent !important;
+  border-radius: 0 !important;
+}
+
+body #view .chat-window :is(.chat-window-header, #openChatMessageSearch) {
+  border-block-end: 1px solid var(--wired-divider) !important;
+}
+
+body #view .chat-window #openChatMessageSearch {
+  background: transparent !important;
+  border-radius: 0 !important;
+}
+
+body #view .chat-window .chat-composer {
+  border-block-start: 1px solid var(--wired-divider) !important;
+}
+
+body #view .chat-window #wiredWatchParty:not([data-floating], .wired-watch-floating) {
+  background: transparent !important;
+  border: 0 !important;
+  border-block-end: 1px solid var(--wired-divider) !important;
+  border-radius: 0 !important;
+  box-shadow: none !important;
+}
+
+body #view .chat-window .message-bubble:has(> .profile-chat-text) {
+  background: transparent !important;
+  box-shadow: none !important;
+}
+
+body #view:has(#viewAllCommunities) > .grid > .card {
+  background: transparent !important;
+  border: 0 !important;
+  border-block-end: 1px solid var(--wired-divider) !important;
+  border-radius: 0 !important;
+  box-shadow: none !important;
+}
+
+body #view .yokai-sanctuary-choice {
+  box-shadow: none !important;
+  border-color: var(--wired-divider) !important;
+}
+body #view .yokai-sanctuary-choice:is(:hover, :focus-visible) {
+  border-color: var(--comic-paper) !important;
+  box-shadow: none !important;
+  transform: none;
+}
