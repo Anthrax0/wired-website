@@ -6852,7 +6852,7 @@ function renderCommunity(){
   html+='<div class="section-head"><h3>Banned Members ('+bans.length+')</h3></div>';
   html+=bans.map(ban=>'<article class="moderation-row"><div><button type="button" class="profile-member-link" data-profile-id="'+escapeHTML(ban.user_id)+'">'+escapeHTML(ban.profiles?.username||'WIRED member')+'</button><p class="hint">'+(ban.expires_at?'Until '+escapeHTML(new Date(ban.expires_at).toLocaleString()):'Permanent ban')+'</p></div>'+
    (ban.former_role!=='mod'||c.owner_id===state.user?.id?'<button type="button" class="ghost small" data-member-ban="'+escapeHTML(ban.user_id)+'" data-banned="true">Lift ban</button>':'')+'</article>').join('')||'<p class="empty">No active bans.</p>';
-  html+='<button type="button" class="ghost" id="communityMemberReports">Community Reports</button>';
+  html+='<button type="button" class="ghost" id="communityMemberReports">Community Reports</button> <button type="button" class="ghost" id="communitySlowMode">Slow Mode</button>';
   html+='<div class="section-head"><h3>Open Reports ('+state.moderationReports.length+')</h3></div>';
   html+=state.moderationReports.map(r=>'<article class="moderation-row"><div><b>'+escapeHTML(r.reason||'Reported content')+'</b><p class="hint">Post · '+escapeHTML(r.target_id)+'</p></div><div class="card-actions">'+(r.has_screenshot?'<button type="button" class="ghost small" data-report-screenshot="'+escapeHTML(r.id)+'">View Screenshot</button>':'')+'<button class="ghost small" data-report-resolve="'+escapeHTML(r.id)+'">Resolve</button><button class="primary small" data-report-remove="'+escapeHTML(r.id)+'" data-report-post="'+escapeHTML(r.target_id)+'">Remove post</button></div></article>').join('')||'<div class="empty">No open reports for this community.</div>';
   html+='<div class="section-head"><h3>Community Posts · Moderation</h3><button type="button" class="ghost small" id="communityHiddenPosts">Hidden Posts</button></div>';
@@ -6959,6 +6959,7 @@ function renderCommunity(){
  }
  v.querySelectorAll('[data-member-ban]').forEach(b=>b.addEventListener('click',()=>setMemberBanned(b.dataset.memberBan,b.dataset.banned!=='true')));v.querySelectorAll('[data-member-warning]').forEach(b=>b.addEventListener('click',async()=>{const reason=await wiredDialog('Enter the reason for this member warning:',{input:true,danger:false});if(reason?.trim())try{await issueMemberWarning(b.dataset.memberWarning,reason.trim())}catch(e){toast(errorText(e))}}));
  $('communityMemberReports')?.addEventListener('click',()=>openMemberProfileReports(c));
+ $('communitySlowMode')?.addEventListener('click',()=>openCommunitySlowMode(c));
  $('communityStaffStatistics')?.addEventListener('click',()=>openCommunityStaffStatistics(c));
  $('communityMemberActivity')?.addEventListener('click',()=>openCommunityMemberActivity(c));
  $('communityOwnershipHandoff')?.addEventListener('click',()=>openCommunityOwnershipHandoff(c));
@@ -9509,7 +9510,7 @@ function attachVoiceRecorder(panel,log,thread){
   record.disabled=false;
  });
  send.addEventListener('click',async()=>{
-  if(!draft||send.disabled||!connected())return;
+  if(!draft||send.disabled||!connected()||chatSlowModePreventsSend(thread))return;
   const clip=draft;
   send.disabled=discard.disabled=true;
   status.textContent='Sending voice clip…';
@@ -9526,6 +9527,7 @@ function attachVoiceRecorder(panel,log,thread){
    if(!sent?.id)throw new Error('Could not confirm the voice clip was sent.');
    if(connected()){
     mergeThreadMessages([{...sent,username:state.profile?.username||'Member'}]);
+    chatSlowModeMessageSent(thread);
     clearDraft();
     renderThreadMessages();
     status.textContent='Voice clip sent.';
@@ -9533,7 +9535,7 @@ function attachVoiceRecorder(panel,log,thread){
    }
   }catch(error){
    if(connected()){status.textContent='Could not send voice clip. '+errorText(error);send.focus();}
-  }finally{send.disabled=discard.disabled=false;}
+  }finally{send.disabled=discard.disabled=false;void refreshChatSlowMode(thread);}
  });
 }
 const CHAT_IMAGE_BUCKET='chat-images';
@@ -9656,7 +9658,7 @@ function attachChatImages(panel,log,thread){
  });
  discard.addEventListener('click',()=>{clearDraft();status.textContent='';pick.focus();});
  send.addEventListener('click',async()=>{
-  if(!draft||!connected()||send.disabled)return;
+  if(!draft||!connected()||send.disabled||chatSlowModePreventsSend(thread))return;
   const attachment=draft;
   const label=chatImageLabel(attachment.path);
   pick.disabled=send.disabled=discard.disabled=true;
@@ -9673,6 +9675,7 @@ function attachChatImages(panel,log,thread){
    if(!sent?.id)throw new Error('Could not confirm the attachment was sent.');
    if(connected()){
     mergeThreadMessages([{...sent,username:state.profile?.username||'Member'}]);
+    chatSlowModeMessageSent(thread);
     clearDraft();
     renderThreadMessages();
     status.textContent=label==='GIF'?'GIF sent.':'Photo sent.';
@@ -9681,7 +9684,7 @@ function attachChatImages(panel,log,thread){
    }
   }catch(error){
    if(connected())status.textContent='Could not send '+label+'. '+errorText(error);
-  }finally{pick.disabled=send.disabled=discard.disabled=false;}
+  }finally{pick.disabled=send.disabled=discard.disabled=false;void refreshChatSlowMode(thread);}
  });
 }
 function updateChatRejoinButton(){
@@ -9739,8 +9742,129 @@ function bindChatDraft(input,user,thread){
  input.value=readChatDraft(key);
  input.addEventListener('input',()=>writeChatDraft(key,input.value));
 }
+function openCommunitySlowMode(community){
+ const userId=state.user?.id;
+ if(!userId)return;
+ const dialog=openProfileReportDialog("Community Slow Mode",`<form class="settings-form">
+  <p class="hint">Sets how often each member can send a message in each of this community’s chats.</p>
+  <label class="field">Time between messages<select name="interval">
+   <option value="0">Off</option><option value="5">5 seconds</option>
+   <option value="10">10 seconds</option><option value="30">30 seconds</option>
+  </select></label>
+  <label class="field">Duration<select name="duration">
+   <option value="15">15 minutes</option><option value="30">30 minutes</option><option value="60">1 hour</option>
+  </select></label>
+  <button class="primary" type="submit" disabled>Save slow mode</button><p class="hint" role="status">Loading…</p>
+ </form>`);
+ const form=dialog.querySelector("form");
+ const {interval,duration}=form.elements;
+ const submit=form.querySelector('[type="submit"]');
+ const status=form.querySelector('[role="status"]');
+ const current=()=>dialog.open&&state.user?.id===userId&&state.activeCommunity?.id===community.id;
+ const paint=data=>{
+  interval.value=String(data.interval_seconds);
+  duration.disabled=!data.interval_seconds;
+  status.textContent=data.interval_seconds?"Active until "+new Date(data.expires_at).toLocaleTimeString():"Slow mode is off.";
+ };
+ interval.onchange=()=>{duration.disabled=interval.value==="0";};
+ void (async()=>{
+  try{
+   const {data,error}=await sb.rpc("community_slow_mode_status",{p_community:community.id},{get:true});
+   if(error)throw error;
+   if(!current())return;
+   paint(data);
+   submit.disabled=false;
+  }catch(error){if(current())status.textContent=errorText(error);}
+ })();
+ form.onsubmit=async event=>{
+  event.preventDefault();
+  if(!current()||submit.disabled)return;
+  submit.disabled=interval.disabled=true;
+  const selected=Number(interval.value);
+  const minutes=Number(duration.value);
+  duration.disabled=true;
+  try{
+   const {data,error}=await sb.rpc("set_community_slow_mode",{p_community:community.id,p_interval_seconds:selected,p_minutes:minutes});
+   if(error)throw error;
+   if(current())paint(data);
+  }catch(error){if(current())status.textContent=errorText(error);}
+  finally{
+   if(current()){
+    submit.disabled=interval.disabled=false;
+    duration.disabled=interval.value==="0";
+   }
+  }
+ };
+}
+
+function activeChatSlowMode(thread){
+ const status=$("chatSlowMode");
+ return status?.slowMode?.thread===thread&&status.slowMode.userId===state.user?.id?status:null;
+}
+
+function paintChatSlowMode(status){
+ const data=status.slowMode;
+ const now=performance.now();
+ const remaining=Math.ceil((Math.min(data.readyAt,data.expiresAt)-now)/1000);
+ const active=data.interval>0&&data.expiresAt>now;
+ const message=!active?"":remaining>0
+  ?"Slow mode · You can send again in "+remaining+"s"
+  :"Slow mode · "+data.interval+"s between messages · Ready";
+ if(status.textContent!==message)status.textContent=message;
+ status.hidden=!active;
+}
+
+async function refreshChatSlowMode(thread){
+ const status=activeChatSlowMode(thread);
+ if(!status)return;
+ const mode=status.slowMode;
+ const request=++mode.request;
+ try{
+  const {data,error}=await sb.rpc("chat_slow_mode_status",{p_thread:thread},{get:true});
+  if(error)throw error;
+  if(activeChatSlowMode(thread)!==status||request!==mode.request)return;
+  const now=performance.now();
+  mode.interval=Number(data.interval_seconds);
+  mode.expiresAt=now+Number(data.active_seconds)*1000;
+  mode.readyAt=now+Number(data.remaining_seconds)*1000;
+  paintChatSlowMode(status);
+ }catch(error){console.warn("Chat slow mode status unavailable",error);}
+}
+
+function mountChatSlowMode(view,thread){
+ const status=view.querySelector("#chatSlowMode");
+ if(!status||!thread?.community_id||!state.user)return;
+ status.slowMode={thread:thread.id,userId:state.user.id,request:0,interval:0,expiresAt:0,readyAt:0};
+ void refreshChatSlowMode(thread.id);
+}
+
+function chatSlowModePreventsSend(thread){
+ const mode=activeChatSlowMode(thread)?.slowMode;
+ if(!mode?.interval)return false;
+ const remaining=Math.ceil((Math.min(mode.readyAt,mode.expiresAt)-performance.now())/1000);
+ if(remaining<=0)return false;
+ toast("Slow mode is on. Try again in "+remaining+" seconds.");
+ return true;
+}
+
+function chatSlowModeMessageSent(thread){
+ const status=activeChatSlowMode(thread);
+ if(!status)return;
+ const mode=status.slowMode;
+ if(mode.interval)mode.readyAt=performance.now()+mode.interval*1000;
+ paintChatSlowMode(status);
+}
+
+window.setInterval(()=>{
+ const status=activeChatSlowMode(state.activeThread);
+ if(status)paintChatSlowMode(status);
+},1000);
+window.setInterval(()=>{
+ if(!document.hidden)void refreshChatSlowMode(state.activeThread);
+},10000);
+
 function renderThread(){updateCommunitySidebar();const v=$("view");const thread=state.threads.find(t=>t.id===state.activeThread);v.innerHTML=`<section class="chat-window${thread?.community_id?" community-chat-window":""}"><header class="chat-window-header"><button type="button" class="chat-back" id="backChats" aria-label="Back to messages">‹</button><div class="chat-window-title">${directChatIdentity(thread)||`<span class="chat-window-avatar">W</span><div><h2>${escapeHTML(thread?.title||"Conversation")}</h2><p>WIRED messages</p></div>`}</div>${thread?.direct_archived?'':`<div class="chat-window-actions"><button type="button" class="chat-invite-button" id="inviteFollowersBtn">Invite ${thread?.community_id?'community ':''}followers</button><button type="button" class="ghost small" id="leaveChatBtn">Leave chat</button></div>`}</header><section class="chat-invite-panel" id="inviteFollowersPanel" hidden></section>${thread?.direct_archived?'<p class="hint">Archived conversation · Read-only</p>':'<button type="button" class="chat-invite-button" id="invitePeerBtn" hidden>Invite to chat</button>'}<button type="button" class="ghost small" id="openChatMessageSearch">Search messages</button>${thread&&isGlobalThread(thread)&&!thread.direct_archived&&thread.directPeer?.is_test_bot?
- '<details class="hint"><summary>Optional AI replies</summary><p>Send <code>/ai on</code> to enable AI replies in this chat. OpenAI receives up to six recent text messages sent here after you enable it. Send <code>/ai off</code> to turn it off.</p></details>':''}<div class="chat-log" id="chatLog"></div>${thread&&isGlobalThread(thread)&&!thread.direct_archived&&thread.directPeer?.is_test_bot?'<div id="wiredBotTyping" hidden role="status" style="color:#a855f7;padding:4px 12px;font-size:12px"><span aria-hidden="true" class="wired-typing-dots">● ● ●</span> <span data-typing-name></span></div>':''}${thread?.direct_archived?'':`<form id="messageForm" class="chat-composer"><textarea id="messageBody" required maxlength="4000" rows="1" placeholder="Write a message…" aria-label="Write a message"></textarea><button class="primary" type="submit" aria-label="Send message">Send</button></form>${chatStickerPickerMarkup()}<div class="chat-image-tools" id="chatImageTools">
+ '<details class="hint"><summary>Optional AI replies</summary><p>Send <code>/ai on</code> to enable AI replies in this chat. OpenAI receives up to six recent text messages sent here after you enable it. Send <code>/ai off</code> to turn it off.</p></details>':''}<div class="chat-log" id="chatLog"></div><p id="chatSlowMode" class="hint" hidden></p>${thread&&isGlobalThread(thread)&&!thread.direct_archived&&thread.directPeer?.is_test_bot?'<div id="wiredBotTyping" hidden role="status" style="color:#a855f7;padding:4px 12px;font-size:12px"><span aria-hidden="true" class="wired-typing-dots">● ● ●</span> <span data-typing-name></span></div>':''}${thread?.direct_archived?'':`<form id="messageForm" class="chat-composer"><textarea id="messageBody" required maxlength="4000" rows="1" placeholder="Write a message…" aria-label="Write a message"></textarea><button class="primary" type="submit" aria-label="Send message">Send</button></form>${chatStickerPickerMarkup()}<div class="chat-image-tools" id="chatImageTools">
  <button type="button" class="ghost small" data-pick-chat-image>Photo / GIF</button>
  <input type="file" accept="image/jpeg,image/png,image/webp,image/gif" hidden>
  <span class="hint" role="status"></span>
@@ -9754,6 +9878,7 @@ function renderThread(){updateCommunitySidebar();const v=$("view");const thread=
  <div class="voice-preview" data-voice-preview hidden><audio controls preload="metadata" aria-label="Voice clip preview"></audio>
  <button type="button" class="primary small" data-send-voice>Send voice clip</button>
  <button type="button" class="ghost small" data-discard-voice>Discard</button></div></div>`}</section>`;if(thread&&!thread.direct_archived)mountWiredWatchParty();mountWiredCallButtons(thread);if(thread&&!thread.direct_archived)wiredChatMediaMenu();bindChatProfiles(v);$("backChats").addEventListener("click",()=>state.page==='community'?openCommunitySection('chats'):nav("chats",{chatSection:state.globalChatSection}));updateChatRejoinButton();$("inviteFollowersBtn")?.addEventListener("click",toggleFollowerInvitePanel);$("leaveChatBtn")?.addEventListener("click",async()=>{const tid=state.activeThread,cid=thread?.community_id;if(!confirm("Leave this chat? You will no longer receive its messages."))return;const btn=$("leaveChatBtn");btn.disabled=true;try{await api("/threads/"+encodeURIComponent(tid)+"/leave","POST",{});state.activeThread=null;try{sessionStorage.removeItem("wired:lastThread");}catch(e){}await loadThreads();if(cid&&state.activeCommunity)openCommunitySection("chats");else nav("chats",{chatSection:thread?.kind==="group"?"groups":"direct"});toast("You left the chat.");}catch(e){toast(errorText(e));btn.disabled=false;}});if(!thread?.direct_archived){$("messageForm").addEventListener("submit",sendMessage);bindChatDraft($("messageBody"),state.user?.id,state.activeThread);bindChatStickerPicker($("messageForm"));attachMessageActions($('chatLog'));$('openChatMessageSearch').onclick=openChatMessageSearch;renderChatReplyTarget();attachVoiceRecorder($('chatVoiceTools'),$('chatLog'),state.activeThread);attachChatImages($('chatImageTools'),$('chatLog'),state.activeThread);}renderThreadMessages();
+ mountChatSlowMode(v,thread);
  if(thread?.community_id){
   // Keep the composer in place between pressing Send and submitting the form.
   v.querySelector('.chat-composer button')?.addEventListener('pointerdown',event=>{
@@ -9767,7 +9892,7 @@ async function inviteGlobalFollower(userId,button){if(!userId||!button)return;bu
 async function sendChatBody(body,button,afterSend,reply=null){
  const thread=state.activeThread;
  const userId=state.user?.id;
- if(!body||!thread||!userId||button.disabled)return false;
+ if(!body||!thread||!userId||button.disabled||chatSlowModePreventsSend(thread))return false;
  button.disabled=true;
  try{
   let sent;
@@ -9779,6 +9904,7 @@ async function sendChatBody(body,button,afterSend,reply=null){
   }else sent=await api(`/threads/${encodeURIComponent(thread)}/messages`,'POST',{body});
   if(state.activeThread===thread&&state.user?.id===userId){
    mergeThreadMessages([{...sent,username:state.profile?.username||'Member'}]);
+    chatSlowModeMessageSent(thread);
    afterSend?.();
    renderThreadMessages();
   }
@@ -9786,7 +9912,7 @@ async function sendChatBody(body,button,afterSend,reply=null){
  }catch(error){
   if(state.user?.id===userId)toast(errorText(error));
   return false;
- }finally{button.disabled=false;}
+ }finally{button.disabled=false;void refreshChatSlowMode(thread);}
 }
 
 async function sendMessage(e){
