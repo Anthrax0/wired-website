@@ -4038,7 +4038,7 @@ function renderYokaiDuelMatchList(list, matches, actor) {
     card.dataset.duelId = duel.id;
     card.dataset.turn = duel.turn;
     card.dataset.status = duel.status;
-    const markup = yokaiDuelCard(duel, actor);
+    const markup = (duel.ranked?'<p class="pill">Ranked</p>':'')+yokaiDuelCard(duel, actor);
     if (card.duelMarkup !== markup && card.dataset.working !== 'true') {
       const choice = card.querySelector('input[name="pet"]:checked')?.value;
       card.duelMarkup = markup;
@@ -4129,7 +4129,68 @@ async function refreshYokaiDuels() {
   }
 }
 
+function mountRankedYokaiDuels(panel){
+ const owner=state.user?.id,form=panel.querySelector('form'),join=form.querySelector('button'),leave=panel.querySelector('[data-ranked-leave]');
+ const status=panel.querySelector('[role="status"]'),board=panel.querySelector('[data-ranked-board]');
+ const current=()=>panel.isConnected&&state.user?.id===owner;
+ let busy=false,queued=false,timer;
+ async function request(action,args={}){
+  const {data,error}=await sb.rpc('ranked_yokai_duels',{p_action:action,...args});
+  if(error)throw error;
+  return data;
+ }
+ async function update(action,args={}){
+  if(!current()||busy)return;
+  clearTimeout(timer);
+  busy=true;
+  join.disabled=leave.disabled=true;
+  try{
+   const result=await request(action,args);
+   if(!current())return;
+   queued=Boolean(result.queued);
+   if(result.match){
+    if(action!=='poll'||leave.hidden===false)activeDuelToFocus={id:result.match};
+    status.textContent='Ranked match ready in Current Matches.';
+    void refreshYokaiDuels();
+   }else status.textContent=queued?'Searching for a member with a Yokai of the same rarity…':'';
+  }catch(error){
+   if(!current())return;
+   status.textContent=errorText(error);
+   queued=false;
+  }finally{
+   busy=false;
+   if(current()){
+    join.disabled=queued||!form.elements.pet?.value;
+    leave.disabled=false;
+    leave.hidden=!queued;
+    if(queued)timer=setTimeout(()=>{
+     if(!document.hidden)void update('poll');
+     else if(current()){queued=false;join.disabled=!form.elements.pet?.value;leave.hidden=true;status.textContent='Search paused. Join the queue when you return.';}
+    },3000);
+   }
+  }
+ }
+ form.addEventListener('change',()=>{join.disabled=busy||queued||!form.elements.pet?.value;});
+ form.addEventListener('submit',event=>{
+  event.preventDefault();
+  if(!join.disabled)void update('queue',{p_pet:form.elements.pet.value});
+ });
+ leave.addEventListener('click',()=>void update('leave'));
+ board.addEventListener('toggle',async()=>{
+  if(!board.open)return;
+  const rows=board.querySelector('[data-ranked-scores]');
+  rows.textContent='Loading standings…';
+  try{
+   const leaders=await request('leaderboard');
+   if(!current())return;
+   rows.innerHTML=leaders.length?'<ol>'+leaders.map(row=>'<li><strong>'+escapeHTML(row.username)+'</strong> · '+Number(row.score)+' rank pts · '+Number(row.wins)+' wins / '+Number(row.matches)+' matches</li>').join('')+'</ol>':'<p>No completed ranked matches this season.</p>';
+  }catch(error){if(current())rows.textContent=errorText(error);}
+ });
+ void update('poll');
+}
+
 function bindYokaiDuelArena(host) {
+  mountRankedYokaiDuels(host.querySelector('[data-ranked-duels]'));
   async function submit(card, action, params = {}) {
     if (card.dataset.working === 'true') return;
     card.dataset.working = 'true';
@@ -4445,6 +4506,12 @@ function renderPetParadise(ownedSortOverride){
     </details>
     ${yokaiChallengeMarkup(pets, state.petSpecies)}
     ${yokaiChallengeMarkup(pets, state.petSpecies, true)}
+    <section class="card" data-ranked-duels><h3>Ranked Duels</h3>
+     <p>Match with the same rarity at battle level 15. Completed matches with moves from both players count toward the monthly UTC leaderboard. Wins earn 3 rank points and draws earn 1.</p>
+     <form>${yokaiCompanionPicker(pets,{name:'pet',label:'Ranked companion',showRarity:true})}<button type="submit" class="primary" disabled>Join ranked queue</button> <button type="button" class="ghost" data-ranked-leave hidden>Leave queue</button></form>
+     <p role="status" class="hint"></p>
+     <details data-ranked-board><summary>Ranked Leaderboard</summary><div data-ranked-scores></div></details>
+    </section>
     <h3>Current Matches</h3><p data-duel-status role="status">Loading duels…</p><div data-duel-list></div>
     <details class="card"><summary><strong>Battle History</strong></summary>
       <label class="field">Match type<select data-duel-history-filter><option value="all">All matches</option><option value="bot">Bot duels</option><option value="member">Member duels</option></select></label>
