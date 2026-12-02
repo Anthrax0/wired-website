@@ -2098,12 +2098,16 @@ function mountProfileAudioEditor(body,userId){
   if(file){
    const extension=file.name.split(".").pop().toLowerCase();
    const allowed=Object.hasOwn(profileAudioTypes,extension)?profileAudioTypes[extension]:null;
-   if(!allowed || (file.type&&!allowed.includes(file.type)) || !file.size || file.size>profileAudioMaxBytes){
-    status.textContent="Choose an MP3 or M4A file up to 6 MB.";
-    return;
+   if(!allowed){status.textContent="Choose a file ending in .mp3 or .m4a.";return;}
+   if(!file.size){status.textContent="This audio file is empty.";return;}
+   if(file.size>profileAudioMaxBytes){status.textContent="This track is "+(file.size/1048576).toFixed(2)+" MB. The maximum is 6 MB.";return;}
+   const reportedType=(file.type||"").toLowerCase();
+   const aliases=extension==="mp3"?["audio/mp3","audio/x-mp3","audio/mpeg3","audio/x-mpeg-3"]:["audio/m4a","audio/x-mp4"];
+   if(reportedType&&!allowed.includes(reportedType)&&!aliases.includes(reportedType)&&reportedType!=="application/octet-stream"){
+    status.textContent="Unsupported audio type: "+reportedType+". Choose an MP3 or M4A track.";return;
    }
    path=userId+"/"+crypto.randomUUID()+"."+extension;
-   contentType=file.type||allowed[0];
+   contentType=allowed[0];
   }
   input.disabled=submit.disabled=remove.disabled=true;
   status.textContent=file?"Uploading track…":"Removing track…";
