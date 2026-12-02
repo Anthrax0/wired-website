@@ -2993,3 +2993,10 @@ img.profile-portrait-photo {
 
 /* Community profile themes must remain visible through the local hero. */
 .community-local-profile-detail.equipped-profile-theme .wired-local-profile-hero:not(:has(.wired-local-profile-cover)){background:transparent;}
+
+.notification-item:has(.notification-swipe){position:relative}
+.notification-open.notification-swipe{position:relative;background:#191127}
+.notification-swipe-delete{position:absolute;top:0;right:0;width:88px;height:100%;border-radius:0;background:#8a243f;color:#fff}
+.notification-swipe-delete[hidden]{display:none}
+.notification-delete-open>.notification-open.notification-swipe{transform:translateX(-88px)}
+.notification-item.unread .notification-open.notification-swipe{background:#29163f}
