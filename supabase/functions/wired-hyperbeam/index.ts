@@ -46,14 +46,14 @@ async function openSite(embed: string, adminToken: string, url: string) {
   return response.ok;
 }
 
-function roomResponse(state: { state: string; url?: string; expires_at?: string | null; session_id?: string; can_manage?: boolean; members?: unknown }) {
+function roomResponse(state: { state: string; url?: string; expires_at?: string | null; session_id?: string; can_manage?: boolean; setup_private?: boolean; members?: unknown }) {
   if (state.state !== "ready") return state;
   const noDeadline = state.expires_at === null;
   // Older tabs require a date and pass its delay to setTimeout, which is limited to about 24.8 days.
   const expiresAt = noDeadline ? new Date(Date.now() + 24 * 86400 * 1000).toISOString() : state.expires_at;
   return {
     state: state.state, url: state.url, expires_at: expiresAt, no_deadline: noDeadline,
-    session_id: state.session_id, can_manage: state.can_manage, members: state.members,
+    session_id: state.session_id, can_manage: state.can_manage, setup_private: state.setup_private === true, members: state.members,
   };
 }
 Deno.serve(async (request) => {
@@ -65,9 +65,12 @@ Deno.serve(async (request) => {
   const thread = body?.thread;
   const action = body?.action;
   const manage = action === "appoint" || action === "revoke";
+  const sharing = action === "share";
+  const switching = action === "switch";
   const startUrl = sites.get(body?.site ?? "search");
-  if (typeof thread !== "string" || !uuid.test(thread) || !["join", "start", "appoint", "revoke"].includes(action) || (action === "start" && !startUrl) ||
-      (manage && (typeof body.member !== "string" || !uuid.test(body.member) || typeof body.session_id !== "string" || !uuid.test(body.session_id)))) {
+  if (typeof thread !== "string" || !uuid.test(thread) || !["join", "start", "share", "switch", "appoint", "revoke"].includes(action) || ((action === "start" || switching) && !startUrl) ||
+      (manage && (typeof body.member !== "string" || !uuid.test(body.member))) ||
+      ((manage || sharing || switching) && (typeof body.session_id !== "string" || !uuid.test(body.session_id)))) {
     return json({ error: "Invalid chat or browser action." }, 400);
   }
 
@@ -84,7 +87,7 @@ Deno.serve(async (request) => {
     };
     const key = Deno.env.get("HYPERBEAM_API_KEY");
     const providerHeaders = { Authorization: `Bearer ${key}`, "Content-Type": "application/json" };
-    let state = await room(manage ? "join" : action);
+    let state = await room(manage || sharing || switching ? "join" : action);
     if (state.state === "ready" && state.expires_at === null) {
       if (!key) return json({ error: "Hyperbeam is not configured on WIRED." }, 503);
       if (typeof state.session_id !== "string" || !uuid.test(state.session_id)) {
@@ -100,10 +103,18 @@ Deno.serve(async (request) => {
       const ended = !check.ok || typeof (await check.json()).termination_date === "string";
       if (ended) {
         await room("discard_ended", { provider_id: state.session_id });
-        state = await room(manage ? "join" : action);
+        state = await room(manage || sharing || switching ? "join" : action);
       }
     }
     if (state.state === "forbidden") return json({ error: "This chat’s shared browser is unavailable to you." }, 403);
+    if (sharing) {
+      if (state.state !== "ready" || state.session_id !== body.session_id || !state.can_manage) {
+        return json({ error: "Only the current host can share this browser." }, 403);
+      }
+      const shared = await room("share", { provider_id: body.session_id });
+      if (shared.state !== "ready") return json({ error: "Could not share this browser." }, 409);
+      return json(roomResponse(shared));
+    }
     if (manage) {
       if (state.state !== "ready" || state.session_id !== body.session_id) {
         return json({ error: "This shared browser has changed. Join the current room to manage its co-hosts." }, 409);
@@ -114,8 +125,14 @@ Deno.serve(async (request) => {
       if (updated.state !== "ready") return json({ error: "Could not update co-hosts in this room." }, 403);
       return json(roomResponse(updated));
     }
-    if (state.state === "ready" && action === "start") {
-      const target = await room("navigate");
+    if (switching && (state.state !== "ready" || state.session_id !== body.session_id)) {
+      return json({ error: "Join the current shared browser before changing sites." }, 409);
+    }
+    if (state.state === "ready" && action === "start" && !state.setup_private) {
+      return json({ error: "A shared browser is already running. Select Join shared browser." }, 409);
+    }
+    if (state.state === "ready" && (switching || (action === "start" && state.setup_private))) {
+      const target = await room(switching ? "navigate" : "navigate_private");
       if (target.state !== "ready") {
         return json({ error: "A shared browser is already running. Select Join shared browser or ask a host or co-host to open the site." }, 409);
       }
