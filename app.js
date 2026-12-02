@@ -2201,8 +2201,16 @@ async function mountProfileMedia(root){
   if(!audio.isConnected)return;
   if(error)throw error;
   audio.src=data.signedUrl;
-  if(!videoPath&&(root.closest("dialog")||!document.querySelector('dialog[open][aria-label="Global profile preview"]'))){
-   void audio.play().catch(()=>{});
+  const canAutoplay=()=>audio.isConnected&&(root.closest("dialog")||
+   !document.querySelector('dialog[open][aria-label="Global profile preview"]'));
+  if(!canAutoplay())return;
+  try{
+   await audio.play();
+  }catch(error){
+   if(videoPath&&error.name==="NotAllowedError"&&canAutoplay()){
+    audio.muted=true;
+    await audio.play().catch(()=>{});
+   }
   }
  }catch{
   if(audio.isConnected)showError();
