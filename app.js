@@ -7147,6 +7147,17 @@ async function showCommunityAchievements(slot,communityId,memberId,viewerId){
  }catch(error){console.warn('Community achievements unavailable',error);}
 }
 
+async function openCommunityAesthetic(cid,userId){
+ try{
+ const [inventory,equipment]=await Promise.all([sb.rpc('my_store_inventory'),sb.from('community_profile_cosmetics').select('slot,purchase_id').eq('community_id',cid).eq('user_id',userId)]);
+ if(inventory.error||equipment.error)throw inventory.error||equipment.error;
+ if(state.user?.id!==userId||state.activeCommunity?.id!==cid)return;
+ const purchases=inventory.data||[];
+ const dialog=openProfileReportDialog('Add Profile Aesthetic',`<p>Only this community profile will change.</p><form>${['theme','frame','nameplate'].map(slot=>`<label>${slot==='frame'?'Avatar Frame':slot==='theme'?'Theme':'Nameplate'}<select name="${slot}"><option value="">None</option>${purchases.filter(p=>{const i=p.global_store_items;return i&&new RegExp(slot,'i').test((i.sku||'')+' '+(i.name||''));}).map(p=>`<option value="${escapeHTML(p.id)}" ${equipment.data.some(e=>e.slot===slot&&e.purchase_id===p.id)?'selected':''}>${escapeHTML(p.global_store_items.name)}</option>`).join('')}</select></label>`).join('')}<button type="submit" class="primary">Save Aesthetic</button><p role="status"></p></form>`);
+ const form=dialog.querySelector('form');
+ form.onsubmit=async e=>{e.preventDefault();const button=form.querySelector('button');button.disabled=true;try{for(const slot of ['theme','frame','nameplate']){const id=form.elements[slot].value;const query=id?sb.from('community_profile_cosmetics').upsert({community_id:cid,user_id:userId,slot,purchase_id:id},{onConflict:'community_id,user_id,slot'}):sb.from('community_profile_cosmetics').delete().eq('community_id',cid).eq('user_id',userId).eq('slot',slot);const {error}=await query;if(error)throw error;}dialog.close();await openCommunityMemberProfile(userId,cid);toast('Community aesthetic saved.');}catch(error){form.querySelector('[role="status"]').textContent=errorText(error);}finally{button.disabled=false;}};
+ }catch(error){toast(errorText(error));}
+}
 async function openCommunityMemberProfile(userId,cid=state.activeCommunity?.id,stillSelected=()=>true,preview=false){
  const community=state.activeCommunity,uid=state.user?.id;
  preview=preview&&userId===uid;
@@ -7209,7 +7220,16 @@ async function openCommunityMemberProfile(userId,cid=state.activeCommunity?.id,s
    catch(e){console.warn('Community profile level unavailable',e);profileCommunityPoints=0;}
   }
   if(!isCurrent())return;
-  const panel=document.createElement('section');panel.className='card community-local-profile-detail';
+  const cosmeticResult=await sb.from('community_profile_cosmetics').select('slot,item_id').eq('community_id',cid).eq('user_id',userId);
+  if(!isCurrent())return;
+  if(cosmeticResult.error)throw cosmeticResult.error;
+  const cosmetics=Object.fromEntries((cosmeticResult.data||[]).map(row=>[row.slot,row.item_id]));
+  if(Object.values(cosmetics).some(id=>!(state.globalStoreItems||[]).some(item=>item.id===id))){
+   const catalog=await sb.from('global_store_items').select('id,sku,name').in('id',Object.values(cosmetics));
+   if(!isCurrent())return;
+   if(!catalog.error)state.globalStoreItems=[...(state.globalStoreItems||[]),...(catalog.data||[])];
+  }
+  const panel=document.createElement('section');panel.className='card community-local-profile-detail '+(cosmetics.theme?'equipped-profile-theme ':'')+equippedCosmeticClass(cosmetics.theme,'theme');
   const own=userId===uid&&!preview;
   const canModerate=!preview&&!own&&['owner','mod'].includes(state.activeCommunityRole);
   const target=membership.data;
@@ -7224,8 +7244,8 @@ async function openCommunityMemberProfile(userId,cid=state.activeCommunity?.id,s
    ${cover?`<img class="wired-local-profile-cover" src="${escapeHTML(cover)}" alt="">`:""}
    <div class="wired-local-profile-toolbar"><button type="button" class="ghost small" id="closeLocalProfile">${preview?'Close preview':'← Back'}</button>${preview?'<span>Profile preview</span>':own?`<details class="wired-profile-actions"><summary class="ghost" aria-label="Community profile options"><span class="wired-profile-dots" aria-hidden="true">⋯</span></summary><div class="wired-profile-action-panel"><button type="button" id="communityProfileEdit">Edit Profile</button><button type="button" id="communityProfileAesthetic">Add Profile Aesthetic</button><button type="button" id="communityManageOwnTitles">Manage Titles</button><button type="button" id="communityProfilePreview">Preview Profile</button><button type="button" id="communityProfilePoints">Point Stash</button><button type="button" id="copyOwnCommunityMemberId">Copy Member ID</button><button type="button" id="communityOpenProfileSettings">Settings</button></div></details>`:profileActionsMarkup(true,canModerate,canManageTitles)}</div>
    <div class="wired-local-profile-identity">
-    <span class="community-local-avatar-wrap">${profilePortraitMarkup(avatar,global?.equipped_frame_item_id)}${communityAvatarLevelBadge({communityPoints:profileCommunityPoints})}</span>
-    <small>${escapeHTML(community.name||"Community")}</small><h2>${escapeHTML(name)}${aiBotBadge(global)}</h2>
+    <span class="community-local-avatar-wrap">${profilePortraitMarkup(avatar,cosmetics.frame)}${communityAvatarLevelBadge({communityPoints:profileCommunityPoints})}</span>
+    <small>${escapeHTML(community.name||"Community")}</small><h2 class="${cosmetics.nameplate?'equipped-nameplate ':''}${equippedCosmeticClass(cosmetics.nameplate,'nameplate')}">${escapeHTML(name)}${aiBotBadge(global)}</h2>
     ${communityLevelBadge({communityPoints:profileCommunityPoints})}
     <ul class="community-profile-titles" aria-label="Community titles" ${titles.length?'':'hidden'}>${titles.map(title=>`<li>${escapeHTML(title)}</li>`).join('')}</ul>
     ${titleRows.error?'<small>Community titles could not load.</small>':''}
@@ -7258,7 +7278,7 @@ async function openCommunityMemberProfile(userId,cid=state.activeCommunity?.id,s
    const menu=panel.querySelector('.wired-profile-actions');
    menu.addEventListener('click',event=>{if(event.target.closest('button'))menu.open=false;});
    menu.addEventListener('keydown',event=>{if(event.key==='Escape'){menu.open=false;menu.querySelector('summary').focus();}});
-   panel.querySelector('#communityProfileAesthetic').addEventListener('click',()=>nav('store',{storeSection:'profile'}));
+   panel.querySelector('#communityProfileAesthetic').addEventListener('click',()=>openCommunityAesthetic(cid,userId));
    panel.querySelector('#communityOpenProfileSettings').addEventListener('click',()=>{
     const settings=panel.querySelector('#communityProfileSettings');
     settings.open=true;settings.scrollIntoView({block:'nearest'});settings.querySelector('summary')?.focus();
