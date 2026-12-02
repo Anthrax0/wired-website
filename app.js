@@ -1362,15 +1362,16 @@ function renderProfilePage(view){
   cosmetics.className="wired-profile-rows";
   cosmetics.innerHTML='<h3>Profile Cosmetics</h3><div id="profileOwnedCosmetics">Loading owned cosmetics…</div><button type="button" class="ghost" id="profileCosmeticStore">Browse cosmetics</button>';
   body.prepend(cosmetics);
-  const banner=document.createElement("details");
-  banner.innerHTML='<summary>Profile Banner</summary><div id="globalBannerPreview">'+
+  const banner=document.createElement("section");
+  banner.innerHTML='<h4>Profile Banner</h4><div id="globalBannerPreview">'+
    globalProfileBannerMarkup(state.profile?.cover_url)+'</div><div class="profile-upload-row">'+
    '<button type="button" class="profile-upload" id="globalBannerPicker">'+
-   (state.profile?.cover_url?"Change profile banner":"Add profile banner")+'</button>'+
+   (state.profile?.cover_url?"Change banner image":"Upload banner image")+'</button>'+
    '<button type="button" class="ghost" id="globalBannerRemove"'+
    (state.profile?.cover_url?"":" hidden")+'>Remove profile banner</button>'+
-   '<input id="wiredCoverUpload" type="file" accept="image/jpeg,image/png,image/webp,image/gif" hidden></div>';
-  cosmetics.insertBefore(banner,cosmetics.querySelector("#profileCosmeticStore"));
+   '<input id="wiredCoverUpload" type="file" accept="image/jpeg,image/png,image/webp,image/gif" hidden></div>'+
+   '<p class="hint">JPG, PNG, WebP or GIF, up to 10 MB. An equipped banner cosmetic displays over your uploaded image.</p>';
+  cosmetics.insertBefore(banner,cosmetics.querySelector("#profileOwnedCosmetics"));
   banner.querySelector("#globalBannerPicker").onclick=()=>banner.querySelector("#wiredCoverUpload").click();
   banner.querySelector("#globalBannerRemove").onclick=()=>removeGlobalProfileBanner(banner);
   cosmetics.querySelector("#profileCosmeticStore").onclick=()=>nav("store",{storeSection:"profile"});
@@ -2526,7 +2527,7 @@ async function removeGlobalProfileBanner(banner){
   if(state.user?.id!==userId)return;
   state.profile.cover_url=data.cover_url;
   banner.querySelector("#globalBannerPreview").replaceChildren();
-  picker.textContent="Add profile banner";
+  picker.textContent="Upload banner image";
   remove.hidden=true;
   toast("Profile banner removed.");
  }catch(err){
@@ -2551,14 +2552,12 @@ async function uploadProfileImage(event,kind){
  state.profile={...(state.profile||{}),[field]:url};
  if(picker?.isConnected){
   $("globalBannerPreview").innerHTML=globalProfileBannerMarkup(url);
-  picker.textContent="Change profile banner";
+  picker.textContent="Change banner image";
+  $("globalBannerRemove").hidden=false;
+ }else{
+  render();
  }
- const keepBannerOpen=picker?.isConnected&&picker.closest("details")?.open;
- toast(kind==="avatar"?"Profile photo saved!":"Profile banner saved!");render();
- if(keepBannerOpen){
-  const banner=$("globalBannerPicker")?.closest("details");
-  if(banner)banner.open=true;
- }
+ toast(kind==="avatar"?"Profile photo saved!":"Profile banner saved!");
  }catch(err){if(state.user?.id===userId)toast(errorText(err));}finally{
   input.value="";
   input.disabled=false;
