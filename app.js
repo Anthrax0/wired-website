@@ -7556,6 +7556,14 @@ function mountWiredHyperbeam(q,thread,valid){
  const details=q('hyperbeam'),start=q('browser-start'),join=q('browser-join');
  const status=q('browser-status'),player=q('browser-player'),tab=q('browser-tab');
  const site=q('browser-site'),view=q('browser-view'),inline=q('browser-inline');
+ // On iOS, open the room as a top-level page so Hyperbeam handles taps directly.
+ const opensInTab=/iPhone|iPad|iPod/i.test(navigator.userAgent)||
+  (navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
+ if(opensInTab){
+  inline.hidden=true;
+  tab.textContent='Open shared browser';
+ }
+
  let request=null,expiry=null;
  function clearPlayer(){
   clearTimeout(expiry);
@@ -7617,7 +7625,9 @@ function mountWiredHyperbeam(q,thread,valid){
    }
    status.textContent=room.reused
     ? 'Rejoined the existing shared browser. Change sites in its address bar, or wait for the session to expire before starting a new one.'
-    : 'Open Hyperbeam, then tap the large Play icon if it appears.';
+    : opensInTab
+     ? 'Tap Open shared browser to use Hyperbeam in its own tab.'
+     : 'Open Hyperbeam, then tap the large Play icon if it appears.';
    clearTimeout(expiry);
    expiry=setTimeout(()=>{
     clearPlayer();
@@ -7633,7 +7643,7 @@ function mountWiredHyperbeam(q,thread,valid){
   }
  }
  inline.onclick=()=>{
-  if(view.hidden||!valid())return;
+  if(opensInTab||view.hidden||!valid())return;
   if(player.firstChild){
    player.replaceChildren();
    inline.textContent='Show inside chat';
