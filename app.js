@@ -7261,15 +7261,13 @@ async function openCommunityMemberProfile(userId,cid=state.activeCommunity?.id,s
   const editor=own?'<details class="card community-local-profile" id="communityProfileEditor"><summary>Edit community profile</summary><div id="communityLocalProfile">Loading…</div></details>':'';
   panel.innerHTML=`${profileHidden?'<p class="hint">This profile is hidden from other community members.</p>':''}<header class="wired-local-profile-hero">
    ${cover?`<img class="wired-local-profile-cover" src="${escapeHTML(cover)}" alt="">`:""}
-   <div class="wired-local-profile-toolbar"><button type="button" class="ghost small" id="closeLocalProfile">${preview?'Close preview':'← Back'}</button>${preview?'<span>Profile preview</span>':own?'<button type="button" class="ghost small" id="communityProfilePoints">Point stash</button>':profileActionsMarkup(true,canModerate,canManageTitles)}</div>
+   <div class="wired-local-profile-toolbar"><button type="button" class="ghost small" id="closeLocalProfile">${preview?'Close preview':'← Back'}</button>${preview?'<span>Profile preview</span>':own?`<details class="wired-profile-actions"><summary class="ghost" aria-label="Community profile options"><span class="wired-profile-dots" aria-hidden="true">⋯</span></summary><div class="wired-profile-action-panel"><button type="button" id="communityProfilePoints">Point stash</button>${canManageTitles?'<button type="button" id="communityManageOwnTitles">Manage Titles</button>':''}<button type="button" id="communityProfileEdit">Edit profile</button><button type="button" id="communityProfilePreview">Preview profile</button><button type="button" id="copyOwnCommunityMemberId">Copy Member ID</button><button type="button" id="communityOpenProfileSettings">Settings</button></div></details>`:profileActionsMarkup(true,canModerate,canManageTitles)}</div>
    <div class="wired-local-profile-identity">
     <span class="community-local-avatar-wrap">${profilePortraitMarkup(avatar,global?.equipped_frame_item_id)}${communityAvatarLevelBadge({communityPoints:profileCommunityPoints})}</span>
     <small>${escapeHTML(community.name||"Community")}</small><h2>${escapeHTML(name)}${aiBotBadge(global)}</h2>
     ${communityLevelBadge({communityPoints:profileCommunityPoints})}
     <ul class="community-profile-titles" aria-label="Community titles" ${titles.length?'':'hidden'}>${titles.map(title=>`<li>${escapeHTML(title)}</li>`).join('')}</ul>
     ${titleRows.error?'<small>Community titles could not load.</small>':''}
-    ${own&&canManageTitles?'<button type="button" class="ghost small" id="communityManageOwnTitles">Manage Titles</button>':''}
-    ${own?'<button type="button" class="ghost small" id="communityProfileEdit">Edit profile</button> <button type="button" class="ghost small" id="communityProfilePreview">Preview profile</button> <button type="button" class="ghost small" id="copyOwnCommunityMemberId">Copy Member ID</button>':""}
    </div>
   </header>
   <div class="community-social-counts wired-local-profile-stats">
@@ -7294,7 +7292,16 @@ async function openCommunityMemberProfile(userId,cid=state.activeCommunity?.id,s
   if(!own&&!preview)panel.querySelector('.wired-local-profile-body .card-actions').insertAdjacentHTML('beforeend','<button type="button" class="ghost small" id="communitySendGiftBtn">Send Gift</button>');
   const manageTitles=()=>manageCommunityProfileTitles(panel.querySelector('.community-profile-titles'),cid,userId,name,titles);
   panel.querySelector('#communityManageOwnTitles')?.addEventListener('click',manageTitles);
-  bindProfileActions(panel,{id:userId,username:name},community,canModerate?()=>openMemberModeration(panel,community,userId,name):null,canManageTitles?manageTitles:null);
+  if(!own&&!preview)bindProfileActions(panel,{id:userId,username:name},community,canModerate?()=>openMemberModeration(panel,community,userId,name):null,canManageTitles?manageTitles:null);
+  if(own){
+   const menu=panel.querySelector('.wired-profile-actions');
+   menu.addEventListener('click',event=>{if(event.target.closest('button'))menu.open=false;});
+   menu.addEventListener('keydown',event=>{if(event.key==='Escape'){menu.open=false;menu.querySelector('summary').focus();}});
+   panel.querySelector('#communityOpenProfileSettings').addEventListener('click',()=>{
+    const settings=panel.querySelector('#communityProfileSettings');
+    settings.open=true;settings.scrollIntoView({block:'nearest'});settings.querySelector('summary')?.focus();
+   });
+  }
   const host=document.getElementById('view');
   if(!host)throw new Error('Community page is not available.');
   host.replaceChildren(panel);
