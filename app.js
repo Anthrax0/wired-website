@@ -1966,7 +1966,7 @@ function openGlobalProfilePreview(){
 
 function profileMusicMarkup(id){
  if(!/^[A-Za-z0-9_-]{11}$/.test(id||""))return "";
- return '<section class="profile-about"><h3>Profile Music</h3>'+
+ return '<section class="profile-about" data-profile-music><h3>Profile Music</h3>'+
   wiredYouTubeMarkup({body:"https://youtu.be/"+id},"▶ Play")+'</section>';
 }
 
@@ -2059,7 +2059,7 @@ function renderMemberProfile(p=state.viewingProfile,v=$('view'),preview=false){
   void loadProfileCommentImages(v);
   return;
  }
- bindWiredYouTube(v,{playOnClick:true});
+ bindWiredYouTube(v,{playOnClick:true,autoplayProfileMusic:true});
  mountLinkedCommunities(v,p.id);
  attachProfileCommentHandlers(p.id);
  const quick=document.createElement('div');quick.className='profile-social-actions';quick.style.cssText='display:flex;flex-wrap:wrap;gap:8px;margin:12px 0';
@@ -5630,7 +5630,7 @@ function render(){
   $("globalEditProfile")?.addEventListener("click",()=>openProfilePage("profile-edit"));
   $("profileMenuBtn")?.addEventListener("click",()=>openProfilePage("profile-menu"));
   $("bioForm")?.addEventListener("submit",saveBiography);
-  bindWiredYouTube(v,{playOnClick:true});
+  bindWiredYouTube(v,{playOnClick:true,autoplayProfileMusic:true});
   $("globalProfilePreview")?.addEventListener("click",openGlobalProfilePreview);
   $("copyOwnGlobalMemberId")?.addEventListener("click",()=>void copyMemberId(state.user?.id));
   $("relationshipEndOwnBtn")?.addEventListener("click",()=>{if(state.activeRelationship)relationshipAction(state.activeRelationship.id,"ended")});
@@ -9140,16 +9140,19 @@ function wiredYouTubeMarkup(message,buttonLabel="▶ Watch YouTube video"){
  if(!id)return '';
  return '<div data-wired-youtube="'+id+'"><button type="button" class="ghost small" data-load-youtube>'+escapeHTML(buttonLabel)+'</button> <a href="https://www.youtube.com/watch?v='+id+'" target="_blank" rel="noopener noreferrer">Open on YouTube</a></div>';
 }
-function bindWiredYouTube(log,{playOnClick=false}={}){
- log.querySelectorAll('[data-load-youtube]').forEach(button=>button.onclick=()=>{
-  const host=button.closest('[data-wired-youtube]'),id=host?.dataset.wiredYoutube;
-  if(!/^[A-Za-z0-9_-]{11}$/.test(id||''))return;
-  const frame=document.createElement('iframe');
-  frame.src='https://www.youtube-nocookie.com/embed/'+id+(playOnClick?'?autoplay=1&playsinline=1':'');
-  frame.title='YouTube video';frame.allow=(playOnClick?'autoplay; ':'')+'encrypted-media; picture-in-picture; fullscreen';
-  frame.allowFullscreen=true;frame.referrerPolicy='strict-origin-when-cross-origin';
-  frame.style.cssText='width:100%;min-width:200px;min-height:200px;aspect-ratio:16/9;border:0;';
-  button.replaceWith(frame);
+function bindWiredYouTube(log,{playOnClick=false,autoplayProfileMusic=false}={}){
+ log.querySelectorAll('[data-load-youtube]').forEach(button=>{
+  button.onclick=()=>{
+   const host=button.closest('[data-wired-youtube]'),id=host?.dataset.wiredYoutube;
+   if(!/^[A-Za-z0-9_-]{11}$/.test(id||''))return;
+   const frame=document.createElement('iframe');
+   frame.src='https://www.youtube-nocookie.com/embed/'+id+(playOnClick?'?autoplay=1&playsinline=1':'');
+   frame.title='YouTube video';frame.allow=(playOnClick?'autoplay; ':'')+'encrypted-media; picture-in-picture; fullscreen';
+   frame.allowFullscreen=true;frame.referrerPolicy='strict-origin-when-cross-origin';
+   frame.style.cssText='width:100%;min-width:200px;min-height:200px;aspect-ratio:16/9;border:0;';
+   button.replaceWith(frame);
+  };
+  if(autoplayProfileMusic&&button.closest('[data-profile-music]'))button.onclick();
  });
 }
 const WIRED_YOUTUBE_PARTY_INVITE='WIRED Watch Party invitation';
