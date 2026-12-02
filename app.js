@@ -1646,8 +1646,8 @@ function openMemberProfileFlag(member, community) {
 function openMemberProfileReports(community = null) {
  if (!state.user || (!community && !wiredStaffAccess)) return;
  const userId = state.user.id;
- const dialog = openProfileReportDialog(community ? 'Community Profile Reports' : 'Moderation Dashboard', `
-   <label class="field">Profile reports<select data-report-status>
+ const dialog = openProfileReportDialog(community ? 'Community Reports' : 'Moderation Dashboard', `
+   <label class="field">Reports<select data-report-status>
      <option value="open">Open</option><option value="resolved">Resolved</option>
    </select></label>
    <p role="status"></p><div data-profile-report-list></div>
@@ -1674,7 +1674,7 @@ function openMemberProfileReports(community = null) {
   const reportStatus = filter.value;
   try {
    let query = sb.from('member_profile_reports')
-    .select('id,member_id,reason,created_at,member:profiles!member_profile_reports_member_id_fkey(username),community:communities(name)')
+    .select('id,member_id,reason,created_at,message_id,message_excerpt,member:profiles!member_profile_reports_member_id_fkey(username),community:communities(name)')
     .eq('scope', community ? 'community' : 'app').eq('status', reportStatus)
     .order('created_at', {ascending:reportStatus === 'open'}).order('id')
     .range(page * pageSize, (page + 1) * pageSize);
@@ -1684,10 +1684,12 @@ function openMemberProfileReports(community = null) {
    if (error) throw error;
    previous.hidden = page === 0;
    next.hidden = data.length <= pageSize;
-   status.textContent = data.length ? 'Page ' + (page + 1) : 'No ' + reportStatus + ' profile reports on this page.';
+   status.textContent = data.length ? 'Page ' + (page + 1) : 'No ' + reportStatus + ' reports on this page.';
    list.innerHTML = data.slice(0, pageSize).map(report => `<article class="card">
      <strong>${escapeHTML(report.member?.username || 'Member ' + report.member_id)}</strong>
      <p class="hint">${escapeHTML(new Date(report.created_at).toLocaleString())}${!community && report.community ? ' · ' + escapeHTML(report.community.name) : ''}</p>
+     <p class="hint">${report.message_id != null ? 'Chat Message' : 'Member Profile'}</p>
+     ${report.message_id != null ? `<blockquote class="wired-profile-report-reason">${escapeHTML(report.message_excerpt || '')}</blockquote>` : ''}
      <p class="wired-profile-report-reason">${escapeHTML(report.reason)}</p>
      <div class="card-actions"><button type="button" class="ghost" data-view-reported-member="${escapeHTML(report.member_id)}">View Profile</button>
      ${reportStatus === 'open' ? `<button type="button" class="ghost" data-resolve-profile-report="${escapeHTML(report.id)}">Resolve</button>` : ''}</div>
@@ -1724,7 +1726,7 @@ function openMemberProfileReports(community = null) {
     .eq('id',button.dataset.resolveProfileReport).eq('status','open').select('id').maybeSingle();
    if (!isCurrent()) return;
    if (error) throw error;
-   toast(data ? 'Profile report resolved.' : 'This report is no longer open.');
+   toast(data ? 'Report resolved.' : 'This report is no longer open.');
    page = 0;
    await load();
   } catch (error) {
@@ -6305,7 +6307,7 @@ function renderCommunity(){
   html+='<div class="section-head"><h3>Banned Members ('+bans.length+')</h3></div>';
   html+=bans.map(ban=>'<article class="moderation-row"><div><button type="button" class="profile-member-link" data-profile-id="'+escapeHTML(ban.user_id)+'">'+escapeHTML(ban.profiles?.username||'WIRED member')+'</button><p class="hint">'+(ban.expires_at?'Until '+escapeHTML(new Date(ban.expires_at).toLocaleString()):'Permanent ban')+'</p></div>'+
    (ban.former_role!=='mod'||c.owner_id===state.user?.id?'<button type="button" class="ghost small" data-member-ban="'+escapeHTML(ban.user_id)+'" data-banned="true">Lift ban</button>':'')+'</article>').join('')||'<p class="empty">No active bans.</p>';
-  html+='<button type="button" class="ghost" id="communityMemberReports">Community Profile Reports</button>';
+  html+='<button type="button" class="ghost" id="communityMemberReports">Community Reports</button>';
   html+='<div class="section-head"><h3>Open Reports ('+state.moderationReports.length+')</h3></div>';
   html+=state.moderationReports.map(r=>'<article class="moderation-row"><div><b>'+escapeHTML(r.reason||'Reported content')+'</b><p class="hint">Post · '+escapeHTML(r.target_id)+'</p></div><div class="card-actions"><button class="ghost small" data-report-resolve="'+escapeHTML(r.id)+'">Resolve</button><button class="primary small" data-report-remove="'+escapeHTML(r.id)+'" data-report-post="'+escapeHTML(r.target_id)+'">Remove post</button></div></article>').join('')||'<div class="empty">No open reports for this community.</div>';
   html+='<div class="section-head"><h3>Community Posts · Moderation</h3></div>';
@@ -8423,6 +8425,45 @@ async function unsendThreadMessage(id){
   if(state.activeThread===thread)markThreadMessageUnsent(id,new Date().toISOString());
  }catch(error){toast(errorText(error));}
 }
+function openChatMessageFlag(id){
+ const dialog = openProfileReportDialog('Flag Message', `
+   <form>
+     <label class="field">Reason<select name="category" required>
+       <option value="" selected disabled>Choose a reason</option>
+       <option>Harassment or Bullying</option>
+       <option>Hate Speech</option>
+       <option>Inappropriate Content</option>
+       <option>Other Violation</option>
+       <option>Sexual Harassment/Misconduct</option>
+       <option>Spam</option>
+     </select></label>
+     <label class="field">Additional details (optional)<textarea name="details" maxlength="1400" rows="4"></textarea></label>
+     <p role="status"></p>
+     <button type="submit" class="primary">Send Report</button>
+   </form>`);
+ const form = dialog.querySelector('form');
+ const button = form.querySelector('[type="submit"]');
+ const status = form.querySelector('[role="status"]');
+ const reporter = state.user?.id;
+ form.onsubmit = async event => {
+  event.preventDefault();
+  if (button.disabled || !reporter || state.user?.id !== reporter) return;
+  const reason = [form.elements.category.value, form.elements.details.value.trim()].filter(Boolean).join('\n\n');
+  button.disabled = true;
+  status.textContent = 'Sending report…';
+  try {
+   const {error} = await sb.from('member_profile_reports').insert({message_id:id, reason});
+   if (error) throw error;
+   if (dialog.open) dialog.close();
+   if (state.user?.id === reporter) toast('Message flagged for review.');
+  } catch (error) {
+   if (!dialog.open || state.user?.id !== reporter) return;
+   status.textContent = error.code === '23505' ? 'You already flagged this message for review.' : errorText(error);
+   button.disabled = false;
+  }
+ };
+}
+
 function openMessageActions(bubble){
  const id=bubble.dataset.messageActions,thread=state.activeThread;
  const message=state.messages.find(item=>String(item.id)===id);
@@ -8438,7 +8479,7 @@ function openMessageActions(bubble){
   (canReact?'<p>React to message</p>'+Object.entries(MESSAGE_REACTIONS).map(([reaction,emoji])=>
    '<button type="submit" class="ghost" value="react:'+reaction+'" aria-label="'+reaction+'" aria-pressed="'+selected.has(reaction)+'">'+emoji+'</button>').join(' '):'')+
   (own&&!message.voice_path&&!message.image_path?'<button class="ghost" value="edit">Edit message</button>':'')+
-  (own?'<button class="ghost" value="unsend">Unsend</button>':'')+
+  (own?'<button class="ghost" value="unsend">Unsend</button>':'<button class="ghost" value="flag">Flag Message</button>')+
   '<button class="ghost" value="cancel">Cancel</button></form>';
  document.body.append(dialog);
  dialog.addEventListener('click',event=>{if(event.target===dialog)dialog.close();});
@@ -8459,6 +8500,7 @@ function openMessageActions(bubble){
   }
   if(action==='edit'&&current&&!current.unsent_at&&!current.voice_path&&!current.image_path)void editAuthoredText('message',id,current.body);
   if(action==='unsend')void unsendThreadMessage(id);
+  if(action==='flag'&&current&&!current.unsent_at&&!messageIsMine(current))openChatMessageFlag(id);
  },{once:true});
  dialog.showModal();
 }
