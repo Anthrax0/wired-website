@@ -9036,7 +9036,12 @@ function mountWiredWatchParty(){
   </div>
   </div>
  `;
- header.after(panel);
+ const viewers=document.createElement('div');
+ viewers.className='meta';
+ viewers.hidden=true;
+ viewers.setAttribute('role','status');
+ viewers.style.cssText='padding:4px 12px;text-align:end';
+ header.after(viewers,panel);
  const openButton=panel.querySelector('[data-watch-open]'),mediaMenu=wiredChatMediaMenu();if(mediaMenu){mediaMenu.insertBefore(openButton,mediaMenu.querySelector('#leaveChatBtn'));panel.hidden=true;}
  const q=k=>k==='open'?openButton:panel.querySelector('[data-watch-'+k+']'),status=t=>q('status').textContent=t;
  const optionsButton=q('options');
@@ -9154,6 +9159,25 @@ function mountWiredWatchParty(){
   clearInterval(interval);
   interval=null;
  }
+ let viewerCountPending=false;
+ async function refreshViewerCount(){
+  if(viewerCountPending||!valid()||document.visibilityState!=='visible')return;
+  viewerCountPending=true;
+  try{
+   const {data,error}=await sb.rpc('wired_watch_viewer_count',{tid:thread});
+   if(!valid())return;
+   viewers.hidden=!!error||data==null;
+   if(!viewers.hidden){
+    const label=data+' watching';
+    if(viewers.textContent!==label)viewers.textContent=label;
+   }
+  }catch{
+   if(valid())viewers.hidden=true;
+  }finally{viewerCountPending=false;}
+ }
+ const viewerCountTimer=setInterval(refreshViewerCount,15000);
+ void refreshViewerCount();
+ document.addEventListener('visibilitychange',refreshViewerCount);
  let activityPending=false;
  const activityTimer=setInterval(async()=>{
   if(activityPending||!valid()||q('panel').hidden||document.visibilityState!=='visible')return;
@@ -9167,6 +9191,8 @@ function mountWiredWatchParty(){
  },30000);
  const observer=new MutationObserver(()=>{
   if(valid())return;
+  clearInterval(viewerCountTimer);
+  document.removeEventListener('visibilitychange',refreshViewerCount);
   clearInterval(activityTimer);
   stop();
   observer.disconnect();
