@@ -6,6 +6,10 @@ const sites = new Map([
   ["netflix", "https://www.netflix.com/"],
   ["prime", "https://www.primevideo.com/"],
   ["youtube", "https://www.youtube.com/"],
+  ["hulu", "https://www.hulu.com/"],
+  ["hbomax", "https://www.hbomax.com/"],
+  ["peacock", "https://www.peacocktv.com/"],
+  ["tubi", "https://tubitv.com/"],
 ]);
 const uuid = /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
 const headers = {
