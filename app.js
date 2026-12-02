@@ -5120,6 +5120,74 @@ async function loadBugHistory(page=0){
  previous.onclick=()=>move(page-1);next.onclick=()=>move(page+1);
  controls.append(previous,label,next);host.append(controls);
 }
+function renderFeatureVoting(view){
+ if(!state.user){nav("home");return;}
+ const userId=state.user.id;
+ view.innerHTML='<section class="bug-report-page"><h2>Feature Voting</h2><label class="field">Sort requests<select data-feature-sort><option value="top">Most Voted</option><option value="new">Newest</option></select></label><p class="hint" role="status"></p><div class="bug-report-history" data-feature-ballots></div></section>';
+ const host=view.querySelector("[data-feature-ballots]");
+ const status=host.previousElementSibling;
+ const sort=view.querySelector("[data-feature-sort]");
+ const pageSize=30;
+ let generation=0;
+ let voting=false;
+ const current=()=>host.isConnected&&state.user?.id===userId;
+ async function load(offset=0,focusId){
+  const request=++generation;
+  status.textContent="Loading requests…";
+  try{
+   const {data,error}=await sb.rpc("list_feature_request_ballots",{p_most_voted:sort.value==="top",p_offset:offset});
+   if(error)throw error;
+   if(!current()||request!==generation)return;
+   if(!data.length&&offset)return load(offset-pageSize);
+   status.textContent=data.length?"":"No feature requests are open for voting yet.";
+   host.replaceChildren();
+   for(const row of data.slice(0,pageSize)){
+    const card=document.createElement("article");
+    card.className="bug-report-entry";
+    const title=document.createElement("strong");
+    title.textContent=row.public_title;
+    const vote=document.createElement("button");
+    vote.type="button";
+    vote.className="ghost";
+    vote.setAttribute("aria-pressed",String(row.voted));
+    vote.textContent=(row.voted?"Remove vote":"Upvote")+" · "+Number(row.vote_count).toLocaleString();
+    vote.onclick=async()=>{
+     if(voting||request!==generation)return;
+     voting=true;
+     vote.disabled=true;
+     sort.disabled=true;
+     try{
+      const votes=sb.from("feature_request_votes");
+      const {error}=row.voted?await votes.delete().eq("request_id",row.request_id).eq("voter_id",userId)
+       :await votes.insert({request_id:row.request_id});
+      if(error&&!(error.code==="23505"&&!row.voted))throw error;
+      if(current()&&request===generation)await load(offset,row.request_id);
+     }catch(error){if(current())status.textContent=errorText(error);}
+     finally{voting=false;vote.disabled=false;sort.disabled=false;}
+    };
+    card.append(title,vote);
+    host.append(card);
+    if(focusId===row.request_id)vote.focus();
+   }
+   const actions=document.createElement("div");
+   actions.className="card-actions";
+   function addPage(label,target){
+    const button=document.createElement("button");
+    button.className="ghost";
+    button.type="button";
+    button.textContent=label;
+    button.onclick=()=>{if(!voting)void load(target);};
+    actions.append(button);
+   }
+   if(offset)addPage("Previous",offset-pageSize);
+   if(data.length>pageSize)addPage("Next",offset+pageSize);
+   if(actions.childElementCount)host.append(actions);
+  }catch(error){if(current()&&request===generation)status.textContent=errorText(error);}
+ }
+ sort.onchange=()=>void load();
+ void load();
+}
+
 async function renderFeatureRequests(){
  const v=$("view");if(!v)return;
  if(!wiredStaffAccess){nav("home");return;}
@@ -5147,7 +5215,7 @@ async function loadFeatureRequests(page=0){
  const isCurrent=()=>host.historyRequest===request&&host.isConnected&&state.user?.id===uid&&wiredStaffAccess;
  let data;
  try{
-  const result=await sb.from("feature_requests").select("id,title,request_type,priority,status,created_at").order("created_at",{ascending:false}).order("id",{ascending:false}).range(page*50,page*50+50);
+  const result=await sb.from("feature_requests").select("id,title,request_type,priority,status,created_at,feature_request_ballots(published,public_title)").order("created_at",{ascending:false}).order("id",{ascending:false}).range(page*50,page*50+50);
   if(result.error)throw result.error;
   data=result.data;
  }catch(error){
@@ -5169,7 +5237,33 @@ async function loadFeatureRequests(page=0){
  if(!isCurrent())return;
  const more=(data||[]).length>50;
  if(more)data.pop();
- host.innerHTML=(data||[]).length?data.map(r=>'<article class="bug-report-entry"><strong>'+escapeHTML(r.title)+'</strong><span>'+escapeHTML(r.request_type.replaceAll("_"," "))+' · '+escapeHTML(r.priority)+' priority · '+escapeHTML(r.status)+' · '+escapeHTML(new Date(r.created_at).toLocaleDateString())+'</span></article>').join(''):'<p class="hint">No feature requests submitted yet.</p>';
+ host.innerHTML=(data||[]).length?data.map(r=>'<article class="bug-report-entry"><strong>'+escapeHTML(r.title)+'</strong><span>'+escapeHTML(r.request_type.replaceAll("_"," "))+' · '+escapeHTML(r.priority)+' priority · '+escapeHTML(r.status)+' · '+escapeHTML(new Date(r.created_at).toLocaleDateString())+'</span><button type="button" class="ghost" data-publish-feature="'+escapeHTML(r.id)+'">'+
+  (r.feature_request_ballots?.published?'Unpublish from voting':'Publish for voting')+'</button></article>').join(''):'<p class="hint">No feature requests submitted yet.</p>';
+ host.querySelectorAll("[data-publish-feature]").forEach(button=>button.onclick=async()=>{
+  const row=data.find(item=>item.id===button.dataset.publishFeature);
+  if(!row||button.disabled||!isCurrent())return;
+  button.disabled=true;
+  try{
+   const existing=row.feature_request_ballots;
+   if(existing?.published){
+    if(!await wiredDialog("Remove this request from member voting? Existing votes will be kept.",{danger:false}))return;
+    if(!isCurrent())return;
+    const {error}=await sb.from("feature_request_ballots").update({published:false}).eq("request_id",row.id);
+    if(error)throw error;
+   }else{
+    const title=await wiredDialog("Enter a member-facing title. Only this title will be shared on the voting list.",{input:true,maxLength:140,danger:false,defaultValue:existing?.public_title||""});
+    if(title===null||!isCurrent())return;
+    const public_title=title.trim();
+    if(public_title.length<3){toast("Enter a title of at least 3 characters.");return;}
+    const ballots=sb.from("feature_request_ballots");
+    const {error}=existing?await ballots.update({public_title,published:true}).eq("request_id",row.id)
+     :await ballots.insert({request_id:row.id,public_title});
+    if(error)throw error;
+   }
+   if(isCurrent())await loadFeatureRequests(page);
+  }catch(error){if(isCurrent())toast(errorText(error));}
+  finally{button.disabled=false;}
+ });
  const controls=document.createElement('div');controls.className='section-head';controls.dataset.historyPagination='';
  const previous=document.createElement('button');previous.type='button';previous.className='ghost';previous.textContent='← Previous';previous.disabled=page===0;
  const next=document.createElement('button');next.type='button';next.className='ghost';next.textContent='Next →';next.disabled=!more;
@@ -5345,6 +5439,7 @@ function render(){
  if(Object.hasOwn(PROFILE_PAGES,state.page)){renderProfilePage(v);return;}
  if(state.page==="bugs"){renderBugReports();return;}
  if(state.page==="features"){renderFeatureRequests();return;}
+ if(state.page==="feature-voting"){renderFeatureVoting(v);return;}
  if(state.page==="home"){
   v.innerHTML=`<div class="section-head"><h2>Your WIRED Community</h2><span class="pill">18+ only</span></div><div class="grid"><article class="card"><span class="pill">WELCOME</span><h3>${state.user?`Welcome, ${escapeHTML(state.profile?.username||state.user.email||"member")}`:"Stay connected."}</h3><p>Make new friends, discover interests, and find your members.</p></article><article class="card"><span class="pill">DISCOVER</span><h3>Explore Something New</h3><p>Browse communities built around what you love.</p><button class="ghost" data-go="discover">Explore →</button></article><article class="card"><span class="pill">CREATE</span><h3>Start a Community</h3><p>Bring members together around a shared interest.</p><button class="ghost" data-go="create">Create community →</button></article></div>${recentCommunitiesMarkup()}<div class="section-head"><h2>Communities</h2><button type="button" class="ghost" id="viewAllCommunities">View All Communities →</button></div>${state.user?`<div class="grid">${communityCards(state.communities.slice(0,3))}</div>`:`<div class="empty">Log in to discover and join WIRED communities.</div>`}`;
  }
@@ -9877,7 +9972,7 @@ async function restoreWiredRoute(route){
   if(state.threads.some(thread=>thread.id===route.threadId&&isGlobalThread(thread)))await openThread(route.threadId);
   return true;
  }
- const pages=['home','discover','all-communities','pets','store','profile','communities','people','create','bugs','features'];
+ const pages=['home','discover','all-communities','pets','store','profile','communities','people','create','bugs','features','feature-voting'];
  if(!pages.includes(route.page)||(['bugs','features'].includes(route.page)&&!wiredStaffAccess))return false;
  if(route.page==='profile')state.editAccountOpen=!!route.editAccountOpen;
  nav(route.page,{
@@ -10053,6 +10148,7 @@ function installWiredGlobalDrawer(){
  function open(){
   if(drawer.open||document.querySelector('dialog[open]'))return;
   const links=[['home','Global Home'],['discover','Discover'],['chats','My Chats'],['pets','Yokai Hollow'],['store','Store'],['profile','My Profile']];
+  if(state.user)links.push(['feature-voting','Feature Voting']);
   if(wiredStaffAccess)links.push(['features','Add Features'],['bugs','Report a Bug']);
   const accountLinks=state.user
    ? '<div class="community-side-links"><button type="button" data-wired-invites="received">Staff Invitations</button><button type="button" data-wired-invites="redeem">Redeem Community Invite Code</button><button type="button" data-wired-drawer-action="headerPoints">Points History · '+Number(state.globalStoreBalance||0).toLocaleString()+' points</button><button type="button" data-wired-drawer-action="headerLogoutBtn">Log Out</button></div>'
