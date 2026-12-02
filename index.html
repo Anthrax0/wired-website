@@ -85,6 +85,20 @@
       flex: none;
     }
     .yokai-expedition-companion p { margin: 0; }
+    .store-cosmetic-image {
+      display: block;
+      width: 100%;
+      height: 100%;
+      min-width: 0;
+      object-fit: contain;
+    }
+    .store-item-art > :is(.store-cosmetic-banner, .store-cosmetic-background) {
+      position: absolute;
+      inset: 0;
+      object-fit: cover;
+    }
+    .store-item-art > .store-cosmetic-background { object-position: center top; }
+    .store-item-art > .store-cosmetic-image + .store-preview-caption { display: none; }
   </style>
 </head>
 <body>
@@ -173,7 +187,7 @@
         script.src = sources[index];
         script.onload = function () {
           const app = document.createElement("script");
-          app.src = "app.js?v=chat-bubble-shop-1";
+          app.src = "app.js?v=store-cosmetic-art-1";
           app.onerror = function () {
             document.getElementById("view").innerHTML =
               '<div class="card"><h2>WIRED could not start</h2><p>The app script did not load. Please reload the page.</p><button class="primary" onclick="location.reload()">Reload WIRED</button></div>';
