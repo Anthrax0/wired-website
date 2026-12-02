@@ -1414,7 +1414,18 @@ function renderProfilePage(view){
  }else if(page==="profile-saved"){
   void loadSavedProfilePosts(body,state.user.id);
  }else if(page==="profile-points"){
-  void openPointsHistory(body);
+  const activity=document.createElement('p');
+  activity.className='wired-points-current';
+  activity.textContent='Loading activity XP…';
+  const history=document.createElement('div');
+  body.append(activity,history);
+  void openPointsHistory(history);
+  void sb.rpc('wired_my_activity_xp').then(({data,error})=>{
+   if(!activity.isConnected)return;
+   if(error){activity.textContent='Could not load activity XP.';return;}
+   const chat=Number(data.chat)||0,watch=Number(data.watch)||0;
+   activity.textContent=`Activity XP: ${(chat+watch).toLocaleString()} · Chat: ${chat.toLocaleString()} · Watch Parties: ${watch.toLocaleString()}`;
+  });
  }else{
   body.classList.add("wired-profile-rows");
   void loadProfilePageList(body,page,state.user.id);
@@ -8884,8 +8895,20 @@ function mountWiredWatchParty(){
   clearInterval(interval);
   interval=null;
  }
+ let activityPending=false;
+ const activityTimer=setInterval(async()=>{
+  if(activityPending||!valid()||q('panel').hidden||document.visibilityState!=='visible')return;
+  const provider=youtubeVisible()&&joined&&ready&&row?.playing&&player?.getPlayerState()===1
+   ?'youtube':!q('hyperbeam').hidden&&browser.isStreaming()?'hyperbeam':null;
+  if(!provider)return;
+  activityPending=true;
+  try{await sb.rpc('wired_watch_activity',{tid:thread,provider});}
+  catch(error){console.debug('Watch Party XP heartbeat failed',error);}
+  finally{activityPending=false;}
+ },30000);
  const observer=new MutationObserver(()=>{
   if(valid())return;
+  clearInterval(activityTimer);
   stop();
   observer.disconnect();
   window.removeEventListener('resize',clampPop);
@@ -9283,7 +9306,7 @@ function mountWiredHyperbeam(q,thread,valid){
   applyZoom();
  },{capture:true,passive:false});
  for(const type of ['touchend','touchcancel'])player.addEventListener(type,()=>{pinch=null;},{capture:true});
- let request=null,expiry=null,expiresAt=0,currentUrl=null,client=null,needsReconnect=false,sessionId=null;
+ let request=null,expiry=null,expiresAt=0,currentUrl=null,client=null,needsReconnect=false,sessionId=null,streaming=false;
  const roles=q('browser-roles'),manage=q('browser-manage'),members=q('browser-members');
  const manageStatus=q('browser-manage-status');
  function renderRoles(room){
@@ -9342,6 +9365,7 @@ function mountWiredHyperbeam(q,thread,valid){
   client?.destroy();
   client=null;
   needsReconnect=false;
+  streaming=false;
   pinch=null;
   player.replaceChildren();
   currentUrl=null;
@@ -9430,6 +9454,7 @@ function mountWiredHyperbeam(q,thread,valid){
       timeout:12000,
       onConnectionStateChange:({state:connectionState})=>{
        if(!isMounted())return;
+       streaming=connectionState==='playing';
        needsReconnect=connectionState==='failed';
        if(connectionState==='playing')status.textContent='Shared browser connected.';
        if(connectionState==='reconnecting')status.textContent='Reconnecting the in-chat player…';
@@ -9499,7 +9524,8 @@ function mountWiredHyperbeam(q,thread,valid){
  };
  start.onclick=()=>connect('start');
  join.onclick=()=>connect('join');
- return {close,connect,hasRoom:()=>Date.now()<expiresAt};
+ return {close,connect,hasRoom:()=>Date.now()<expiresAt,
+  isStreaming:()=>streaming&&!!client&&Date.now()<expiresAt};
 }
 function wiredYouTubeId(value){
  try{
