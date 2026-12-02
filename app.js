@@ -3960,6 +3960,12 @@ function yokaiTestSubjectBadge(pet) {
     : '';
 }
 
+function yokaiCompanionPortrait(pet){
+ const species=pet?.pet_species||{};
+ const portrait=yokaiPortraitUrl(species.name,species.slug,Number(pet?.level)>=Number(species.evolution_level||15));
+ return portrait?'<img src="'+escapeHTML(portrait)+'" alt="" loading="lazy">':'<span aria-hidden="true">☾</span>';
+}
+
 function yokaiCompanionPicker(pets, {name, label, selected = '', allowNone = false, attributes = '', showLevel = false, showRarity = false}) {
   const group = escapeHTML(name);
   const choices = pets.map(pet => {
@@ -3970,10 +3976,9 @@ function yokaiCompanionPicker(pets, {name, label, selected = '', allowNone = fal
       showLevel ? 'Level ' + escapeHTML(pet.level ?? 1) : '',
       showRarity && species.rarity ? escapeHTML(species.rarity.toLowerCase().replace(/^./, letter => letter.toUpperCase())) : ''
     ].filter(Boolean).join(' · ');
-    const portrait = yokaiPortraitUrl(species.name,species.slug,Number(pet.level) >= Number(species.evolution_level || 15));
     return '<label class="yokai-companion-option"><input type="radio" name="' + group + '" value="' +
       escapeHTML(pet.id) + '"' + (String(pet.id) === String(selected) ? ' checked' : '') + '>' +
-      (portrait ? '<img src="' + escapeHTML(portrait) + '" alt="" loading="lazy">' : '<span aria-hidden="true">☾</span>') +
+      yokaiCompanionPortrait(pet) +
       '<span><strong>' + escapeHTML(nickname) + '</strong>' +
       (details ? '<small>' + details + '</small>' : '') + yokaiTestSubjectBadge(pet) + '</span></label>';
   });
@@ -5283,7 +5288,8 @@ function bindYokaiExpeditions(panel,pets){
   if(expedition){
    const pet=pets.find(p=>p.id===expedition.pet_id);
    const localReady=Date.now()+Math.max(0,Date.parse(expedition.ready_at)-Date.parse(data.server_time));
-   body.innerHTML='<p><strong>'+escapeHTML(name(pet))+'</strong> · '+Number(expedition.xp)+' base XP · '+Number(expedition.points)+' points</p>'+
+   body.innerHTML='<div class="yokai-expedition-companion">'+yokaiCompanionPortrait(pet)+
+    '<p><strong>'+escapeHTML(name(pet))+'</strong> · '+Number(expedition.xp)+' base XP · '+Number(expedition.points)+' points</p></div>'+
     '<button type="button" class="primary" data-expedition-claim="'+escapeHTML(expedition.id)+'" data-ready-at="'+new Date(localReady).toISOString()+'"></button>';
    updateYokaiExpeditionCountdown();
   }else if(!data.can_start){
@@ -5291,8 +5297,8 @@ function bindYokaiExpeditions(panel,pets){
   }else if(!pets.length){
    body.innerHTML='<p>Adopt a companion in Yokai Hollow to start an expedition.</p>';
   }else{
-   body.innerHTML='<form><label class="field">Companion<select name="pet">'+pets.map(p=>'<option value="'+escapeHTML(p.id)+'">'+escapeHTML(name(p))+'</option>').join('')+
-    '</select></label><label class="field">Expedition length<select name="minutes"><option value="30">30 minutes · 3 base XP · 2 points</option><option value="120">2 hours · 6 base XP · 3 points</option><option value="480">8 hours · 10 base XP · 5 points</option></select></label><button type="submit" class="primary">Start expedition</button></form>';
+   body.innerHTML='<form>'+yokaiCompanionPicker(pets,{name:'pet',label:'Companion',selected:pets[0].id,showLevel:true})+
+    '<label class="field">Expedition length<select name="minutes"><option value="30">30 minutes · 3 base XP · 2 points</option><option value="120">2 hours · 6 base XP · 3 points</option><option value="480">8 hours · 10 base XP · 5 points</option></select></label><button type="submit" class="primary">Start expedition</button></form>';
   }
  }
  async function run(action,args={}){
