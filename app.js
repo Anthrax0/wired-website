@@ -4787,12 +4787,13 @@ function showYokaiDuelResult(duel, actor) {
   if (draw || defeated || duel.reward_points > 0) rewards.push(`+${Number(duel.reward_points ?? 0)} points`);
   const dialog = document.createElement('dialog');
   dialog.className = 'wired-dialog wired-gift-dialog';
+  dialog.style.cssText="position:fixed;inset:0;margin:auto;box-sizing:border-box;width:min(92vw,480px);max-height:90dvh;text-align:center;";
   dialog.setAttribute('aria-labelledby', 'yokai-duel-result-title');
   dialog.innerHTML = `<p class="eyebrow">YOKAI DUEL</p>
-    <h2 id="yokai-duel-result-title">${draw ? 'The duel ended in a draw!' : defeated ? 'You lost the duel' : 'Congratulations! You won!'}</h2>
+    <h2 id="yokai-duel-result-title" style="display:table;margin-inline:auto;text-align:center;max-width:100%;box-sizing:border-box;">${draw ? 'The duel ended in a draw!' : defeated ? 'You lost the duel' : 'Congratulations! You won!'}</h2>
     <p>${escapeHTML(fighter?.name || 'Your Yokai')} ${draw ? 'drew against' : defeated ? 'lost the duel against' : 'won the duel against'} ${escapeHTML(opponent?.name || 'your opponent')}.</p>
     ${rewards.length ? `<p class="wired-gift-points">${rewards.join(' · ')}</p>` : ''}
-    <form method="dialog"><button class="primary" autofocus>Continue</button></form>`;
+    <form method="dialog" style="display:flex;justify-content:center;"><button class="primary" autofocus>Continue</button></form>`;
   dialog.addEventListener('close', () => dialog.remove(), {once:true});
   document.body.append(dialog);
   dialog.showModal();
