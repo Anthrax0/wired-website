@@ -4081,7 +4081,18 @@ function yokaiSummonRarityMarkup(items, renderCard, rarityLabel, collapsed){
   ).join('');
 }
 
-function renderPetParadise(){
+function sortOwnedYokai(pets, order) {
+  const name = pet => yokaiCompanionName(pet.nickname, pet.pet_species?.name) || "Yokai";
+  const compareNames = (a, b) => name(a).localeCompare(name(b), undefined, {sensitivity:"base", numeric:true});
+  return [...pets].sort((a, b) => {
+    if(order === "level"){
+      return (Number(b.level)||1) - (Number(a.level)||1) || compareNames(a,b);
+    }
+    return compareNames(a,b);
+  });
+}
+
+function renderPetParadise(ownedSortOverride){
   const v=$("view");
   if(!state.user){
     v.innerHTML='<section class="pet-hero"><span class="pet-kicker">WHERE MORTALS DARE NOT TREAD</span><h2>Yokai Hollow</h2><p>Encounter unnatural creatures from folklore and bond with a yokai companion.</p><button class="primary" id="petLoginBtn">Log in to meet a yokai</button></section>';
@@ -4093,15 +4104,28 @@ function renderPetParadise(){
   const companionCountLabel=wiredStaffAccess?pets.length+' companions, unlimited capacity':pets.length+' of '+YOKAI_OWNERSHIP_LIMIT+' companions';
   const listingCompanion=pets.find(pet=>pet.id===state.yokaiListingCompanionId)||pets[0];
   const rarityLabel=r=>({common:"Common",uncommon:"Uncommon",rare:"Rare",epic:"Epic",legendary:"Legendary",mythical:"Mythical"}[String(r||"").toLowerCase()]||r);
-  const rarityGroup=(items,renderCard,gridClass)=>groupYokaiByRarity(items).map(([rarity,group])=>group.length?'<section class="yokai-rarity-group"><h3 class="yokai-rarity-heading">'+rarityLabel(rarity)+' <span>('+group.length+')</span></h3><div class="'+gridClass+'">'+group.map(renderCard).join("")+'</div></section>':"").join("");
-  const petCards=rarityGroup(pets,p=>{
+  const sanctuaryView=state.yokaiSanctuaryView||'home';
+  const sortKey='wired:ownedYokaiSort:'+state.user.id;
+  const sortOptions=[['rarity','Rarity'],['level','Level (highest first)'],['name','Name (A–Z)']];
+  let sortOrder='rarity';
+  if(sanctuaryView==='owned'){
+    try{
+      const savedSort=localStorage.getItem(sortKey);
+      if(sortOptions.some(([value])=>value===savedSort))sortOrder=savedSort;
+    }catch{}
+    if(sortOptions.some(([value])=>value===ownedSortOverride))sortOrder=ownedSortOverride;
+  }
+  const renderPetCard=p=>{
     const species=p.pet_species||{},level=Number(p.level)||1,evolved=level>=Number(species.evolution_level||15),ascendant=level>=45,eternal=level>=90;
     const displayName=eternal?(species.fourth_evolved_name||("Eternal "+(species.third_evolved_name||species.name||"Yokai"))):ascendant?(species.third_evolved_name||("Ascendant "+(species.evolved_name||species.name||"Yokai"))):evolved?(species.evolved_name||("Awakened "+(species.name||"Yokai"))):(species.name||"WIRED spirit");
     const portraitUrl=yokaiPortraitUrl(species.name,species.slug,evolved);
     const backgroundSku=state.yokaiBackgrounds?.[p.id]?.sku;
     return '<article data-owned-yokai="'+escapeHTML(p.id)+'" class="pet-card pet-rarity-'+escapeHTML(species.rarity||"common")+'"><div class="pet-card-top"><div class="yokai-card-classification"><span class="pet-rarity">'+rarityLabel(species.rarity||"common")+'</span>'+yokaiTestSubjectBadge(p)+'</div><div class="yokai-card-controls"><span class="pet-level">LVL '+level+'</span>'+ownedYokaiActions(p)+'</div></div><label class="yokai-invite-switch"><span>Allow Invites to Duels</span><input type="checkbox" role="switch" data-duel-invites="'+escapeHTML(p.id)+'"'+(p.allow_duel_invites?' checked':'')+'><span class="yokai-invite-track" aria-hidden="true"></span></label><div class="pet-creature yokai-owned-art yokai-motion yokai-'+escapeHTML(species.slug||"spirit")+(evolved?" yokai-awakened":"")+yokaiBackgroundClass(backgroundSku)+'"'+yokaiBackgroundStyle(backgroundSku)+'><img class="yokai-portrait-image" src="'+portraitUrl+'" alt="'+escapeHTML(yokaiTypeName(displayName))+' gothic anime portrait">' + yokaiAccessoryOverlay((state.petEquipment||[]).filter(x=>x.pet_id===p.id),p) + '</div><h3>'+escapeHTML(yokaiCompanionName(p.nickname,species.name))+'</h3><p class="pet-species">'+escapeHTML(yokaiTypeName(displayName))+(eternal?' <span class="yokai-evolved-tag">✵ ETERNAL</span>':ascendant?' <span class="yokai-evolved-tag">✺ ASCENDANT</span>':evolved?' <span class="yokai-evolved-tag">✦ AWAKENED</span>':'')+'</p>'+yokaiXpProgressMarkup(p,level)+(eternal?'<p class="yokai-evolution-note">✵ '+escapeHTML(species.fourth_evolution_description||"Your yokai has transcended!")+'</p>':ascendant?'<p class="yokai-evolution-note">✺ '+escapeHTML(species.third_evolution_description||"Your yokai has ascended!")+' Next transcendence: level 90.</p>':evolved?'<p class="yokai-evolution-note">✦ '+escapeHTML(species.evolution_description||"Your yokai has awakened!")+' Next ascension: level 45. Transcendence at level 90.</p>':'<p class="yokai-evolution-note">Next awakening: '+escapeHTML(yokaiTypeName(species.evolved_name||"Awakened form"))+' at level '+Number(species.evolution_level||15)+'. Ascension at level 45, transcendence at level 90.</p>')+'<p class="yokai-evolution-note">As your yokai grows, each awakening unlocks one additional skill.</p>'+petStat("Happiness",p.happiness,"🖤")+petStat("Fullness",p.hunger,"🥩")+petStat("Energy",p.energy,"⚡")+'<div class="yokai-whisper" aria-live="polite"><b>☾ Spirit whisper</b><p>'+escapeHTML(yokaiSpeech.get(String(p.id))||((YOKAI_WHISPERS[species.name]||[])[0]||"The veil stirs around us."))+'</p></div>'+yokaiCareSkillsMarkup(p,eternal?4:ascendant?3:evolved?2:1)+'<div class="pet-actions"><button class="pet-action" data-pet-care="'+escapeHTML(p.id)+'" data-action="feed">🥩 Feed</button><button class="pet-action" data-pet-care="'+escapeHTML(p.id)+'" data-action="play">⚔️ Train</button><button class="pet-action" data-pet-care="'+escapeHTML(p.id)+'" data-action="rest">🌙 Rest</button></div><p class="pet-footnote">Your yokai never gets sick or loses progress while you are away.</p></article>';
-  },"pet-collection");
-  const sanctuaryView=state.yokaiSanctuaryView||'home';
+  };
+  const petCards=sanctuaryView!=='owned'?'':sortOrder==='rarity'
+    ?groupYokaiByRarity(pets).map(([rarity,group])=>group.length?'<section class="yokai-rarity-group"><h3 class="yokai-rarity-heading">'+rarityLabel(rarity)+' <span>('+group.length+')</span></h3><div class="pet-collection">'+group.map(renderPetCard).join("")+'</div></section>':'').join('')
+    :'<div class="pet-collection">'+sortOwnedYokai(pets,sortOrder).map(renderPetCard).join("")+'</div>';
+  const sortControl=pets.length>1?'<label class="field">Sort by<select data-owned-yokai-sort>'+sortOptions.map(([value,label])=>'<option value="'+value+'"'+(value===sortOrder?' selected':'')+'>'+label+'</option>').join('')+'</select></label>':'';
   const collapsedRarities=new Set();
   if(sanctuaryView==='summon'){
     try{
@@ -4115,7 +4139,7 @@ function renderPetParadise(){
   },rarityLabel,collapsedRarities):'';
   const hero='<section class="pet-hero"><div><span class="pet-kicker">WHERE MORTALS DARE NOT TREAD</span><h2>Yokai Hollow <span>☾</span></h2><p>Beyond the veil, unnatural creatures gather. Enter their domain and bind your fate to theirs.</p></div><button type="button" class="pet-hero-count" data-yokai-view="owned" aria-label="My Yokai, '+companionCountLabel+'"><b>'+companionCount+'</b><span>'+ (wiredStaffAccess?'unlimited capacity':'companions') +'</span></button></section>';
   const footer='<p class="pet-kindness">☾ Your yokai companions keep their powers while you’re away. In the hush of the sanctuary, they await your return.</p>';
-  const owned='<section class="pet-section"><div class="section-head"><div><h2>My Yokai</h2><p class="hint">Feed their hunger. Sharpen their power. Awaken what lurks within.</p></div></div>'+(pets.length?petCards:'<div class="pet-empty"><div>☾</div><h3>No Yokai Bound to You</h3><p>Enter the summoning chamber to adopt your first yokai.</p></div>')+'</section>';
+  const owned='<section class="pet-section"><div class="section-head"><div><h2>My Yokai</h2><p class="hint">Feed their hunger. Sharpen their power. Awaken what lurks within.</p></div>'+sortControl+'</div>'+(pets.length?petCards:'<div class="pet-empty"><div>☾</div><h3>No Yokai Bound to You</h3><p>Enter the summoning chamber to adopt your first yokai.</p></div>')+'</section>';
   const summon='<section class="pet-section"><div class="section-head"><div><h2>Summon a Yokai</h2><p class="hint">'+(atLimit?'You can own up to '+YOKAI_OWNERSHIP_LIMIT+' yokai companions. Free a spot before adopting another.':first?'Your first Common yokai is on us.':'Collect new companions with your WIRED points.')+'</p></div></div><div class="pet-adoption-grid">'+shop+'</div></section>';
   const compendiumChoice='<button type="button" class="yokai-sanctuary-choice" data-yokai-view="compendium"><span class="yokai-choice-symbol" aria-hidden="true">☷</span><strong>Yokai Compendium</strong><span>Browse species and growth stages</span></button>';
   const choices='<div class="yokai-sanctuary-choices"><button type="button" class="yokai-sanctuary-choice" data-yokai-view="owned"><span class="yokai-choice-symbol">☾</span><strong>My Yokai</strong><span>Visit your bonded companions</span><small>'+pets.length+' '+(pets.length===1?'companion':'companions')+'</small></button><button type="button" class="yokai-sanctuary-choice" data-yokai-view="summon"><span class="yokai-choice-symbol">✧</span><strong>Summon a Yokai</strong><span>Explore the yokai awaiting adoption</span><small>Enter the summoning chamber</small></button><button type="button" class="yokai-sanctuary-choice" data-yokai-view="pound"><span class="yokai-choice-symbol" aria-hidden="true">⚿</span><strong>Yokai Pound</strong><span>Adopt or bid on companions listed by members</span></button><button type="button" class="yokai-sanctuary-choice" data-yokai-view="duels"><span class="yokai-choice-symbol" aria-hidden="true">⚔</span><strong>Duel Arena</strong><span>Challenge members or battle Yokai bots</span></button>'+compendiumChoice+'</div>';
@@ -4180,6 +4204,13 @@ function renderPetParadise(){
       try{sessionStorage.setItem('wired:summonCollapsedRarities',JSON.stringify([...collapsedRarities]));}catch(e){}
     }));
   }
+  v.querySelector('[data-owned-yokai-sort]')?.addEventListener('change',event=>{
+    const nextOrder=event.currentTarget.value;
+    if(!sortOptions.some(([value])=>value===nextOrder))return;
+    try{localStorage.setItem(sortKey,nextOrder);}catch{}
+    renderPetParadise(nextOrder);
+    v.querySelector('[data-owned-yokai-sort]')?.focus({preventScroll:true});
+  });
   if (sanctuaryView === 'compendium') bindYokaiCompendium(v.querySelector('[data-yokai-compendium]'));
   if (sanctuaryView === 'duels') bindYokaiDuelArena(v.querySelector('[data-duel-arena]'));
   if (sanctuaryView === 'pound') void renderYokaiPound(v.querySelector('.yokai-pound'));
