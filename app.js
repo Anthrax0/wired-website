@@ -1100,6 +1100,39 @@ const INBOUND_CHAT_OPTIONS=[
  ["disabled","Disabled"]
 ];
 
+async function mountOnlineVisibilitySetting(host){
+ const owner=state.user?.id;
+ if(!owner)return;
+ const form=document.createElement('form');
+ form.className='settings-form';
+ form.innerHTML='<label class="field">Online visibility<select name="visibility" disabled><option value="visible">Show online status</option><option value="hidden">Hide online status</option></select></label><p class="hint">Hiding your status removes you from community online lists and automatic online duel matching.</p><button type="submit" class="primary" disabled>Save visibility</button><p role="status" class="hint">Loading online visibility…</p>';
+ host.append(form);
+ const select=form.elements.visibility,save=form.querySelector('button'),status=form.querySelector('[role="status"]');
+ const current=()=>form.isConnected&&state.user?.id===owner;
+ async function update(visible){
+  select.disabled=save.disabled=true;
+  status.textContent=visible===undefined?'Loading online visibility…':'Saving online visibility…';
+  let ready=visible!==undefined;
+  try{
+   const {data,error}=await sb.rpc('my_online_visibility',visible===undefined?{}:{p_visible:visible});
+   if(error)throw error;
+   if(!current())return;
+   select.value=data?'visible':'hidden';
+   status.textContent=visible===undefined?'':data?'Online status is visible.':'Online status is hidden.';
+   ready=true;
+  }catch(error){
+   if(current())status.textContent=errorText(error)+(visible===undefined?' Reopen Settings to try again.':'');
+  }finally{
+   if(current())select.disabled=save.disabled=!ready;
+  }
+ }
+ form.addEventListener('submit',event=>{
+  event.preventDefault();
+  if(current()&&!save.disabled)void update(select.value==='visible');
+ });
+ await update();
+}
+
 async function mountInboundChatSettings(host,communityId=null){
  const userId=state.user.id;
  const form=document.createElement("form");
@@ -1319,6 +1352,7 @@ function renderProfilePage(view){
   body.querySelector("#wiredAvatarUpload").onchange=e=>uploadProfileImage(e,"avatar");
   body.querySelector("#wiredCoverUpload").onchange=e=>uploadProfileImage(e,"cover");
  }else if(page==="profile-settings"){
+  void mountOnlineVisibilitySetting(body);
   void mountInboundChatSettings(body);
   void mountCommunityChatSettings(body);
  }else if(page==="profile-account"){
