@@ -4795,25 +4795,31 @@ function showYokaiDuelResult(duel, actor) {
     ${rewards.length ? `<p class="wired-gift-points">${rewards.join(' · ')}</p>` : ''}
     <form method="dialog" style="display:flex;justify-content:center;"><button class="primary" autofocus>Continue</button></form>`;
   const victory = !draw && !defeated && duel.winner === actor;
-  let victoryAudio;
-  if (victory) {
-    victoryAudio = new Audio();
-    victoryAudio.volume = 0.4;
-    victoryAudio.loop = false;
+  const victoryAudio = victory ? document.querySelector('[data-duel-music-player]') : null;
+  if (victoryAudio) {
     dialog.dataset.duelVictory = 'true';
-    document.querySelectorAll('[data-duel-music-player]').forEach(audio => { audio.pause(); delete audio.dataset.track; });
+    victoryAudio.pause();
+    victoryAudio.dataset.track = 'victory';
+    victoryAudio.loop = false;
   }
   dialog.addEventListener('close', () => {
-    if (victoryAudio) { victoryAudio.pause(); victoryAudio.removeAttribute('src'); victoryAudio.load(); }
+    if (victoryAudio) {
+      victoryAudio.pause();
+      victoryAudio.loop = true;
+      delete victoryAudio.dataset.track;
+      delete victoryAudio.dataset.expires;
+      victoryAudio.removeAttribute('src');
+      victoryAudio.load();
+    }
     dialog.remove();
   }, {once:true});
   document.body.append(dialog);
   dialog.showModal();
   if (victoryAudio) void (async () => {
     try {
-      const {data,error} = await sb.storage.from('duel-music.mp3').createSignedUrl('duel-victory.mp3',3600);
-      if (error || !dialog.open || !dialog.isConnected) return;
-      victoryAudio.src = data.signedUrl;
+      const url = Number(victoryAudio.dataset.victoryExpires)>Date.now()+60000 ? victoryAudio.dataset.victoryUrl : await preloadDuelVictory(victoryAudio);
+      if (!url || !dialog.open || !dialog.isConnected) return;
+      victoryAudio.src = url;
       await victoryAudio.play();
     } catch (error) { console.warn('Duel victory audio unavailable', error); }
   })();
@@ -5207,6 +5213,14 @@ function mountYokaiSpectators(panel){
  });
 }
 
+async function preloadDuelVictory(audio){
+ if(audio.dataset.victoryUrl && Number(audio.dataset.victoryExpires)>Date.now()+60000)return audio.dataset.victoryUrl;
+ const {data,error}=await sb.storage.from("duel-music.mp3").createSignedUrl("duel-victory.mp3",3600);
+ if(error)throw error;
+ audio.dataset.victoryUrl=data.signedUrl;
+ audio.dataset.victoryExpires=String(Date.now()+3600000);
+ return data.signedUrl;
+}
 async function preloadDuelMusic(host){
  const audio=host.querySelector('[data-duel-music-player]');
  if(audio.src&&Number(audio.dataset.expires)>Date.now()+60000)return;
@@ -5231,6 +5245,7 @@ function updateDuelMusicVisibility(host){
  void syncDuelMusic(host,Boolean(visible));
 }
 function playDuelMusicFromGesture(host){
+ if(document.querySelector("dialog[data-duel-victory][open]"))return;
  if(host.dataset.duelMusicActive!=="true"&&host.dataset.duelSpectating!=="true")return;
  const audio=host.querySelector('[data-duel-music-player]');
  if(!audio.src)return;
@@ -5241,7 +5256,8 @@ async function syncDuelMusic(host,active){
  host.dataset.duelMusicActive=String(active);
  const audio=host.querySelector('[data-duel-music-player]');
  const status=host.querySelector('[data-duel-music-status]');
- const playing=(active||host.dataset.duelSpectating==="true")&&!document.querySelector("dialog[data-duel-victory][open]");
+ if(document.querySelector("dialog[data-duel-victory][open]"))return;
+ const playing=active||host.dataset.duelSpectating==="true";
  host.querySelector("[data-duel-music-controls]").style.display="none";
  if(!playing){audio.pause();audio.hidden=true;status.textContent="";delete audio.dataset.track;return;}
  if(audio.dataset.track==="active")return;
@@ -5259,6 +5275,7 @@ function bindYokaiDuelArena(host) {
   player.volume=0.4;
   player.loop=true;
   void preloadDuelMusic(host).catch(()=>{});
+  void preloadDuelVictory(player).catch(error=>console.warn("Victory preload failed",error));
   const checkMusic=()=>{if(host.isConnected)updateDuelMusicVisibility(host);};
   window.addEventListener("scroll",checkMusic,true);
   host.addEventListener("submit",event=>{
