@@ -1072,7 +1072,6 @@ function relationshipMarkup(p){
  if(r&&r.status==="accepted")return '<section class="profile-relationship"><h3>In a Relationship</h3><p>Mutually confirmed with this member.</p>'+(p.currentRelationship&&p.currentRelationship.id===r.id?'<button class="ghost" id="relationshipEndBtn">End Relationship</button>':'')+'</section>';
  if(r&&r.status==="pending"&&r.recipient_id===state.user.id)return '<section class="profile-relationship"><h3>Relationship Request</h3><button class="primary" id="relationshipAcceptBtn">Accept</button><button class="ghost" id="relationshipDeclineBtn">Decline</button></section>';
  if(r&&r.status==="pending")return '<section class="profile-relationship"><h3>Relationship Request Sent</h3><button class="ghost" id="relationshipCancelBtn">Cancel</button></section>';
- if(p.friendRequest&&p.friendRequest.status==="accepted"&&!p.currentRelationship)return '<section class="profile-relationship"><h3>Relationship Status</h3><button class="ghost" id="relationshipRequestBtn">Request relationship</button></section>';
  return "";
 }
 async function loadProfileGallery(){
@@ -1647,7 +1646,8 @@ async function copyMemberId(memberId){
  }
 }
 
-function profileActionsMarkup(community, moderation, manageTitles = false) {
+function profileActionsMarkup(community, moderation, manageTitles = false, member = null) {
+ const canRequestRelationship = member?.friendRequest?.status === 'accepted' && !member.currentRelationship && !['accepted','pending'].includes(member.relationshipRequest?.status);
  return `<details class="wired-profile-actions">
    <summary class="ghost" aria-label="${community ? 'Community profile actions' : 'Global profile actions'}">
      <span class="${community ? 'wired-profile-dots' : 'wired-profile-lines'}" aria-hidden="true">${community ? '⋯' : ''}</span>
@@ -1658,6 +1658,8 @@ function profileActionsMarkup(community, moderation, manageTitles = false) {
      <button type="button" data-profile-action="copy-id">Copy Member ID</button>
      ${manageTitles ? '<button type="button" data-profile-action="titles">Manage Titles</button>' : ''}
      ${moderation ? '<button type="button" data-profile-action="moderate">Moderation Tools</button>' : ''}
+     ${member ? '<button type="button" data-profile-action="gift">Send Gift</button><button type="button" data-profile-action="duel">Challenge to Duel</button>' : ''}
+     ${canRequestRelationship ? '<button type="button" data-profile-action="relationship">Request Relationship</button>' : ''}
      <button type="button" data-profile-action="block">Block User</button>
    </div>
  </details>`;
@@ -1694,6 +1696,14 @@ function bindProfileActions(root, member, community = null, moderate = null, man
   close();
   void copyMemberId(member.id);
  };
+ const memberActions = {
+  gift: () => openGiftShopForProfile(member.id, member.username),
+  duel: () => openYokaiDuelChallenge(member),
+  relationship: () => requestRelationship(member.id)
+ };
+ for (const [action, run] of Object.entries(memberActions)) {
+  menu.querySelector('[data-profile-action="' + action + '"]')?.addEventListener('click', () => { close(); void run(); });
+ }
  if (manageTitles) menu.querySelector('[data-profile-action="titles"]').onclick = () => { close(); manageTitles(); };
  if (moderate) menu.querySelector('[data-profile-action="moderate"]').onclick = () => { close(); moderate(); };
 }
@@ -2055,7 +2065,7 @@ function renderMemberProfile(p=state.viewingProfile,v=$('view'),preview=false){
   globalProfileBannerMarkup(null,'profile-cover member-profile-cover');
  const avatar=profilePortraitMarkup(p.avatar_url,p.equipped_frame_item_id,'Profile photo');
  const fr=p.friendRequest;const isMutualFriend=!!(p.isFollowing&&p.followsMe);const friendLabel=isMutualFriend?'Friends':'Follow each other to become friends';
- v.innerHTML='<div class="wired-global-profile-toolbar"><button type="button" class="link" id="backMemberProfile">← Back</button></div>'+coverMarkup+'<section class="card profile-custom-card '+(p.equipped_theme_item_id?'equipped-profile-theme ':'')+theme+' '+(blackRose?'black-rose-theme':'')+'"><div class="wired-global-profile-card-actions">'+profileActionsMarkup(false,false)+'</div><div class="profile-person">'+avatar+'<div><h2 class="'+(p.equipped_nameplate_item_id?'equipped-nameplate':'')+' '+equippedCosmeticClass(p.equipped_nameplate_item_id,'nameplate')+' '+(p.equipped_nameplate_item_id==='8028d5a4-d964-45e8-8241-fb00c652a42a'?'orange-fruit-nameplate':'')+' '+(p.equipped_theme_item_id?'equipped-violet-theme':'')+'">'+'<span style="color:'+(/^#[0-9a-f]{6}$/i.test(p.nickname_color||'')?p.nickname_color:'inherit')+'">'+escapeHTML(p.display_name||p.username||'WIRED member')+'</span>'+aiBotBadge(p)+(p.id_verified?' <span class="pill">✓ Verified</span>':'')+'</h2>'+relationshipSubtitleMarkup(p.displayRelationship,false)+'</div></div>'+relationshipMarkup(p)+profileYokaiMarkup(p.companion)+'<section class="profile-about"><h3>About Me</h3><p>'+escapeHTML(p.bio||'This member hasn’t added a biography yet.')+'</p></section>'+profileMusicMarkup(p.music_youtube_id)+'<div class="profile-social-actions"><button class="primary" id="profileFollowBtn">'+(p.isFollowing?'Following':'＋ Follow')+'</button><span class="profile-friend-status">'+friendLabel+'</span>' +'<button type="button" class="ghost" id="profileSendGiftBtn">🎁 Send Gift</button></div>'+profileCommentsMarkup(p.id,p.comments)+'</section>';
+ v.innerHTML='<div class="wired-global-profile-toolbar"><button type="button" class="link" id="backMemberProfile">← Back</button></div>'+coverMarkup+'<section class="card profile-custom-card '+(p.equipped_theme_item_id?'equipped-profile-theme ':'')+theme+' '+(blackRose?'black-rose-theme':'')+'"><div class="wired-global-profile-card-actions">'+profileActionsMarkup(false,false,false,p)+'</div><div class="profile-person">'+avatar+'<div><h2 class="'+(p.equipped_nameplate_item_id?'equipped-nameplate':'')+' '+equippedCosmeticClass(p.equipped_nameplate_item_id,'nameplate')+' '+(p.equipped_nameplate_item_id==='8028d5a4-d964-45e8-8241-fb00c652a42a'?'orange-fruit-nameplate':'')+' '+(p.equipped_theme_item_id?'equipped-violet-theme':'')+'">'+'<span style="color:'+(/^#[0-9a-f]{6}$/i.test(p.nickname_color||'')?p.nickname_color:'inherit')+'">'+escapeHTML(p.display_name||p.username||'WIRED member')+'</span>'+aiBotBadge(p)+(p.id_verified?' <span class="pill">✓ Verified</span>':'')+'</h2>'+relationshipSubtitleMarkup(p.displayRelationship,false)+'</div></div>'+relationshipMarkup(p)+profileYokaiMarkup(p.companion)+'<section class="profile-about"><h3>About Me</h3><p>'+escapeHTML(p.bio||'This member hasn’t added a biography yet.')+'</p></section>'+profileMusicMarkup(p.music_youtube_id)+'<div class="profile-social-actions"><button class="primary" id="profileFollowBtn">'+(p.isFollowing?'Following':'＋ Follow')+'</button><span class="profile-friend-status">'+friendLabel+'</span></div>'+profileCommentsMarkup(p.id,p.comments)+'</section>';
  if(preview){
   v.querySelectorAll('.wired-global-profile-toolbar,.wired-global-profile-card-actions,.profile-social-actions,form,[data-show-reply]').forEach(element=>element.remove());
   v.querySelectorAll('button:not([data-load-youtube])').forEach(button=>button.disabled=true);
@@ -2069,22 +2079,13 @@ function renderMemberProfile(p=state.viewingProfile,v=$('view'),preview=false){
  attachProfileCommentHandlers(p.id);
  const quick=document.createElement('div');quick.className='profile-social-actions';quick.style.cssText='display:flex;flex-wrap:wrap;gap:8px;margin:12px 0';
  quick.innerHTML=['Followers','Following','Friends'].map((label,i)=>'<button type="button" class="ghost small" data-member-social="'+['followers','following','friends'][i]+'">'+label+'</button>').join('');
- const actions=v.querySelector('.profile-social-actions');if(actions){const gift=actions.querySelector('#profileSendGiftBtn');if(gift)quick.appendChild(gift);}
  const companionSection=v.querySelector('.profile-yokai-card, .profile-companion, .profile-yokai, .bonded-companion, .profile-yokai-section, .profile-companion-section');
  if(companionSection)companionSection.before(quick);else (v.querySelector('.profile-about')||v.querySelector('.profile-person'))?.before(quick);
- const duelButton = document.createElement('button');
- duelButton.type = 'button';
- duelButton.className = 'ghost small';
- duelButton.textContent = 'Challenge to Duel';
- duelButton.onclick = () => openYokaiDuelChallenge(p);
- quick.append(duelButton);
  quick.querySelectorAll('[data-member-social]').forEach(el=>el.addEventListener('click',()=>openViewedMemberSocial(p.id,el.dataset.memberSocial)));
  $('backMemberProfile')?.addEventListener('click',()=>{if(state.profileReturnPage==='community'&&state.activeCommunity){state.page='community';renderCommunity()}else nav('people')});
  $('profileFollowBtn')?.addEventListener('click',()=>toggleFollow(p.id));
 
  bindProfileActions(v,p);
- $('profileSendGiftBtn')?.addEventListener('click',()=>openGiftShopForProfile(p.id,p.username));
- $('relationshipRequestBtn')?.addEventListener('click',()=>requestRelationship(p.id));
  $('relationshipAcceptBtn')?.addEventListener('click',()=>relationshipAction(p.relationshipRequest.id,'accepted'));
  $('relationshipDeclineBtn')?.addEventListener('click',()=>relationshipAction(p.relationshipRequest.id,'declined'));
  $('relationshipCancelBtn')?.addEventListener('click',()=>relationshipAction(p.relationshipRequest.id,'ended'));
