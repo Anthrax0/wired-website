@@ -644,12 +644,84 @@ function renderNotifications(communityId=null,host=$("view")){
  v.querySelector("#markAllNotificationsRead")?.addEventListener("click",event=>communityId?markCommunityNotificationsRead(communityId):markAllNotificationsRead(event.currentTarget));
  v.querySelectorAll("[data-older-notifications]").forEach(button=>button.addEventListener("click",()=>loadOlderNotifications(button,button.dataset.olderNotifications,communityId,host)));
  const rowsByKey=new Map(rows.map(row=>[notificationRowKey(row),row]));
- v.querySelectorAll(".notification-open[data-notification-key]").forEach(button=>button.addEventListener("click",()=>{
+ v.querySelectorAll(".notification-open[data-notification-key]").forEach(button=>{
   const row=rowsByKey.get(button.dataset.notificationKey);
-  if(row)void openNotification(row);
- }));
+  if(!row)return;
+  button.addEventListener("click",()=>void openNotification(row));
+  if(row.request_status!=="pending")bindNotificationSwipe(button,()=>{
+   void deleteSwipedNotification(row,button,communityId,host);
+  });
+ });
  v.querySelectorAll("[data-chat-request]").forEach(b=>b.addEventListener("click",()=>respondToGlobalChatRequest(b.dataset.chatRequest,b.dataset.thread,b.dataset.status,b)));
 }
+function bindNotificationSwipe(button, remove){
+ let gesture=null,suppressClick=false;
+ button.classList.add("notification-swipe");
+ button.addEventListener("dragstart",event=>event.preventDefault());
+ button.addEventListener("pointerdown",event=>{
+  if(!event.isPrimary||event.button!==0||button.disabled)return;
+  suppressClick=false;
+  gesture={id:event.pointerId,x:event.clientX,y:event.clientY,dragging:false};
+  button.setPointerCapture(event.pointerId);
+ });
+ button.addEventListener("pointermove",event=>{
+  if(gesture?.id!==event.pointerId)return;
+  const x=event.clientX-gesture.x,y=event.clientY-gesture.y;
+  if(!gesture.dragging){
+   if(Math.abs(y)>10&&Math.abs(y)>=Math.abs(x)){gesture=null;return;}
+   if(Math.abs(x)<12||Math.abs(x)<=Math.abs(y))return;
+   gesture.dragging=true;
+   suppressClick=true;
+  }
+  button.style.transform="translateX("+x+"px)";
+ });
+ const finish=event=>{
+  if(gesture?.id!==event.pointerId)return;
+  const distance=Math.abs(event.clientX-gesture.x);
+  const threshold=Math.min(90,button.offsetWidth*.25);
+  const shouldRemove=event.type==="pointerup"&&gesture.dragging&&distance>=threshold;
+  gesture=null;
+  button.style.transform="";
+  if(shouldRemove)remove();
+ };
+ for(const type of ["pointerup","pointercancel","lostpointercapture"])button.addEventListener(type,finish);
+ button.addEventListener("click",event=>{
+  if(suppressClick&&event.detail){event.preventDefault();event.stopImmediatePropagation();}
+ },true);
+}
+
+async function deleteSwipedNotification(row,button,communityId,host){
+ const userId=state.user?.id;
+ if(!userId||button.disabled)return;
+ button.disabled=true;
+ const stillViewing=()=>state.user?.id===userId&&host.isConnected&&
+  (communityId?isCommunitySection(communityId,"notifications"):state.page==="notifications");
+ try{
+  const {table}=notificationSources[row.isCommunity?"community":"global"];
+  const {data,error}=await sb.from(table).delete().eq("id",row.id).eq("recipient_id",userId).select("id").maybeSingle();
+  if(error)throw error;
+  if(!data)throw new Error("The notification could not be deleted.");
+  if(state.user?.id!==userId)return;
+  // Invalidate any in-flight read that could restore the deleted notification.
+  notificationAppliedSequence=++notificationLoadSequence;
+  const key=notificationRowKey(row);
+  const keep=item=>notificationRowKey(item)!==key;
+  state.notifications=state.notifications.filter(keep);
+  for(const page of [notificationPages?.global,notificationPages?.community,notificationPages?.local]){
+   if(page)page.rows=page.rows.filter(keep);
+  }
+  if(!row.read_at)state.notificationUnread=Math.max(0,state.notificationUnread-1);
+  updateNotificationBell();
+  if(stillViewing())renderNotifications(communityId,host);
+  await loadGlobalNotifications({preserveOlder:true});
+  if(stillViewing())renderNotifications(communityId,host);
+ }catch(error){
+  if(stillViewing())toast(errorText(error));
+ }finally{
+  if(button.isConnected)button.disabled=false;
+ }
+}
+
 const pendingChatRequestResponses=new Set();
 
 async function respondToGlobalChatRequest(notificationId,threadId,status,button){
