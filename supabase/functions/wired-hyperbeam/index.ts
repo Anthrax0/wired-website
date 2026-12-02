@@ -53,7 +53,9 @@ Deno.serve(async (request) => {
     };
     const state = await room(action);
     if (state.state === "forbidden") return json({ error: "This chat’s shared browser is unavailable to you." }, 403);
-    if (state.state !== "claimed") return json(state);
+    if (state.state !== "claimed") {
+      return json(state.state === "ready" && action === "start" ? { ...state, reused: true } : state);
+    }
 
     const lease = state.lease;
     const key = Deno.env.get("HYPERBEAM_API_KEY");
@@ -71,9 +73,27 @@ Deno.serve(async (request) => {
         signal: AbortSignal.timeout(15000),
       });
       if (!created.ok) return json({ error: `Hyperbeam rejected the session request (HTTP ${created.status}).` }, 502);
-      const { session_id, embed_url } = await created.json();
+      const { session_id, embed_url, admin_token } = await created.json();
       if (typeof session_id === "string" && uuid.test(session_id)) id = session_id;
       if (!id || !embedUrl(embed_url)) return json({ error: "Hyperbeam returned an invalid browser session." }, 502);
+      if (typeof admin_token !== "string" || !admin_token) {
+        return json({ error: "Hyperbeam did not provide browser setup credentials." }, 502);
+      }
+      // Apply the destination to the active tab before sharing the browser link.
+      const navigationUrl = new URL(embed_url);
+      navigationUrl.search = "";
+      navigationUrl.hash = "";
+      navigationUrl.pathname = navigationUrl.pathname.replace(/\/$/, "") + "/tabs.update";
+      const navigation = await fetch(navigationUrl, {
+        method: "POST",
+        headers: { Authorization: `Bearer ${admin_token}`, "Content-Type": "application/json" },
+        body: JSON.stringify([{ url: startUrl }]),
+        redirect: "error",
+        signal: AbortSignal.timeout(6000),
+      });
+      if (!navigation.ok) {
+        return json({ error: "Hyperbeam could not open the selected site. Try again shortly." }, 502);
+      }
       const published = await room("publish", { lease, provider_id: id, provider_url: embed_url });
       if (published.state !== "ready") return json({ error: "The browser session expired during setup. Try again." }, 409);
       id = undefined;
