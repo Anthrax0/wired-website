@@ -7047,11 +7047,29 @@ function mountWiredWatchParty(){
  const thread=state.activeThread,user=state.user?.id,header=document.querySelector('.chat-window-header');
  if(!thread||!user||!header||document.getElementById('wiredWatchParty'))return;
  const panel=document.createElement('section');panel.id='wiredWatchParty';panel.className='card';
- panel.innerHTML='<button type="button" class="ghost small" data-watch-open>Watch Party</button><div data-watch-panel hidden><p role="status" data-watch-status></p><p data-watch-roles></p><details data-watch-manage hidden><summary>Manage Co-hosts</summary><div data-watch-members></div></details><input type="url" placeholder="YouTube link" aria-label="YouTube link" data-watch-url><button type="button" data-watch-add disabled>Add to Up Next</button><button type="button" data-watch-start>Start party</button> <button type="button" data-watch-join>Join party</button><div data-watch-player-shell><button type="button" data-watch-drag hidden aria-label="Move floating player; use arrow keys or drag" style="touch-action:none;cursor:grab;user-select:none;margin-right:6px">⠿ Drag to move</button><button type="button" class="ghost small" data-watch-pop hidden aria-pressed="false">↗ Pop out</button><div data-watch-video></div><button type="button" class="ghost small" data-watch-resume hidden>Tap to resume playback</button></div><section data-watch-queue hidden><h3>Up Next</h3><ol data-watch-list style="padding-inline-start:1.6rem"></ol><p data-watch-empty>No videos queued.</p></section><div data-watch-controls hidden><button type="button" data-watch-play>Play</button> <button type="button" data-watch-pause>Pause</button> <input type="number" min="0" max="86400" aria-label="Seek seconds" data-watch-seconds><button type="button" data-watch-seek>Seek</button> <button type="button" data-watch-skip>Skip</button> <button type="button" data-watch-end>End party</button></div><button type="button" data-watch-leave>Close player</button></div>';
+ panel.innerHTML='<button type="button" class="ghost small" data-watch-open>Watch Party</button><div data-watch-panel hidden><details><summary>Netflix via Teleparty</summary><p class="hint">Create a Netflix party in <a href="https://www.teleparty.org/support" target="_blank" rel="noopener noreferrer">Teleparty</a>, then share its invite with this chat. Playback opens in Teleparty.</p><form data-watch-netflix-form><label for="wiredNetflixPartyInvite">Teleparty invite link</label><input id="wiredNetflixPartyInvite" type="url" required maxlength="1500" placeholder="Paste your Teleparty invite"><button type="submit" class="ghost small">Share Netflix invite</button></form></details><p role="status" data-watch-status></p><p data-watch-roles></p><details data-watch-manage hidden><summary>Manage Co-hosts</summary><div data-watch-members></div></details><input type="url" placeholder="YouTube link" aria-label="YouTube link" data-watch-url><button type="button" data-watch-add disabled>Add to Up Next</button><button type="button" data-watch-start>Start party</button> <button type="button" data-watch-join>Join party</button><div data-watch-player-shell><button type="button" data-watch-drag hidden aria-label="Move floating player; use arrow keys or drag" style="touch-action:none;cursor:grab;user-select:none;margin-right:6px">⠿ Drag to move</button><button type="button" class="ghost small" data-watch-pop hidden aria-pressed="false">↗ Pop out</button><div data-watch-video></div><button type="button" class="ghost small" data-watch-resume hidden>Tap to resume playback</button></div><section data-watch-queue hidden><h3>Up Next</h3><ol data-watch-list style="padding-inline-start:1.6rem"></ol><p data-watch-empty>No videos queued.</p></section><div data-watch-controls hidden><button type="button" data-watch-play>Play</button> <button type="button" data-watch-pause>Pause</button> <input type="number" min="0" max="86400" aria-label="Seek seconds" data-watch-seconds><button type="button" data-watch-seek>Seek</button> <button type="button" data-watch-skip>Skip</button> <button type="button" data-watch-end>End party</button></div><button type="button" data-watch-leave>Close player</button></div>';
  header.after(panel);
  const openButton=panel.querySelector('[data-watch-open]'),mediaMenu=wiredChatMediaMenu();if(mediaMenu){mediaMenu.insertBefore(openButton,mediaMenu.querySelector('#leaveChatBtn'));panel.hidden=true;}
  const q=k=>k==='open'?openButton:panel.querySelector('[data-watch-'+k+']'),status=t=>q('status').textContent=t;
  const valid=()=>panel.isConnected&&state.activeThread===thread&&state.user?.id===user;
+ const netflixForm=q('netflix-form');
+ const netflixInvite=netflixForm.querySelector('input');
+ netflixInvite.addEventListener('input',()=>netflixInvite.setCustomValidity(''));
+ netflixForm.addEventListener('submit',async event=>{
+  event.preventDefault();
+  if(!valid())return;
+  const original=netflixInvite.value;
+  const link=wiredNetflixPartyUrl(original);
+  if(!link){
+   netflixInvite.setCustomValidity('Paste the invite link copied from your Teleparty room.');
+   netflixInvite.reportValidity();
+   return;
+  }
+  await sendChatBody('Netflix via Teleparty: '+link,netflixForm.querySelector('button'),()=>{
+   if(netflixInvite.value===original)netflixInvite.value='';
+   toast('Netflix invite shared in chat.');
+  });
+ });
  let player=null,ready=false,joined=false,row=null,interval=null,generation=0;
  let loadedItem=null,playedItem=null,appliedRevision=null,busy=false,reading=null,renderedQueue='',renderedMembers='';
  const canControl=()=>!!row&&(row.host_id===user||row.cohosts.includes(user));
@@ -7386,7 +7404,23 @@ function bindWiredYouTube(log){
   button.replaceWith(frame);
  });
 }
+function wiredNetflixPartyUrl(value){
+ if(!value||value.length>1500)return null;
+ try{
+  const url=new URL(value.trim());
+  const host=url.hostname.replace(/^www\./,'');
+  if(url.protocol!=='https:'||url.username||url.password||url.port)return null;
+  if(!['teleparty.com','teleparty.org','netflixparty.com'].includes(host))return null;
+  const session=url.searchParams.get('sessionId')||url.searchParams.get('npSessionId');
+  const invitePath=/^\/(?:join|party)\/[A-Za-z0-9_-]+\/?$/.test(url.pathname);
+  const titlePath=/^\/(?:movie|tv|show|watch)\/[A-Za-z0-9_/-]+\/?$/.test(url.pathname);
+  return (invitePath||((titlePath||url.pathname==='/')&&/^[A-Za-z0-9_-]{6,128}$/.test(session||'')))?url.href:null;
+ }catch{return null;}
+}
 function chatStickerMarkup(message){
+ const prefix='Netflix via Teleparty: ';
+ const invite=message.body?.startsWith(prefix)&&wiredNetflixPartyUrl(message.body.slice(prefix.length));
+ if(invite)return editableTextMarkup(message)+'<a class="ghost small" href="'+escapeHTML(invite)+'" target="_blank" rel="noopener noreferrer">Join Netflix via Teleparty</a>';
  const match=/^\[WIRED sticker: ([a-z-]+)\]$/.exec(message.body||'');
  const sticker=match&&Object.hasOwn(WIRED_CHAT_STICKERS,match[1])&&WIRED_CHAT_STICKERS[match[1]];
  if(!sticker)return editableTextMarkup(message)+wiredYouTubeMarkup(message);
