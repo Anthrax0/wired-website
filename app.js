@@ -8858,6 +8858,7 @@ function mountWiredWatchParty(){
   </div>
   <div data-watch-browser-shell hidden>
   <div data-watch-browser-toolbar>
+  <span class="watch-party-visibility" data-watch-browser-visibility role="status" hidden></span>
   <button type="button" class="ghost small" data-watch-browser-drag aria-label="Move mini-player with the arrow keys or by dragging" hidden>Move</button>
   <button type="button" class="ghost small" data-watch-browser-size aria-expanded="true">Pop out</button>
   <button type="button" class="ghost small" data-watch-browser-play>Enable playback</button>
@@ -8931,9 +8932,11 @@ function mountWiredWatchParty(){
    feedback.textContent='Start or join a shared browser before inviting this chat.';
    return;
   }
+  const privateSetup=browser.isPrivate();
+  if(privateSetup&&!window.confirm('Share this browser with the chat? Make sure your video is on screen and any sign-in, account, or payment screens are closed. Once you share, chat members can see the browser.'))return;
   shareBrowser.disabled=true;
   try{
-   if(browser.isPrivate()){
+   if(privateSetup){
     feedback.textContent='Sharing the browser…';
     if(!await browser.connect('share'))return;
    }
@@ -9429,6 +9432,10 @@ function mountWiredHyperbeam(q,thread,valid){
   roles.replaceChildren();
   members.replaceChildren();
   setupPrivate=room?.setup_private===true;
+  const visibility=q('browser-visibility');
+  visibility.hidden=!room;
+  visibility.toggleAttribute('data-private',setupPrivate);
+  visibility.textContent=room?(setupPrivate?'Private setup':'Live in chat'):'';
   const share=q('browser-share');
   share.hidden=setupPrivate&&!room?.can_manage;
   share.textContent=setupPrivate?'Share with chat':'Invite this chat';
