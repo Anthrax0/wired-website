@@ -45,6 +45,10 @@
     section.card.emo-kitty-profile-background {
       background: #110f10 url("assets/profile/emo-kitty/background.webp") center top / 100% auto no-repeat !important;
     }
+    #view section.card.glitched-profile-background,
+    section.card.glitched-profile-background {
+      background: #0b0512 url("assets/profile/glitched/background.webp") center top / 100% auto no-repeat !important;
+    }
     .emo-kitty-chat-text {
       box-sizing: border-box;
       border-style: solid;
@@ -162,7 +166,7 @@
         script.src = sources[index];
         script.onload = function () {
           const app = document.createElement("script");
-          app.src = "app.js?v=expedition-portraits-1";
+          app.src = "app.js?v=glitched-profile-art-1";
           app.onerror = function () {
             document.getElementById("view").innerHTML =
               '<div class="card"><h2>WIRED could not start</h2><p>The app script did not load. Please reload the page.</p><button class="primary" onclick="location.reload()">Reload WIRED</button></div>';
