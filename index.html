@@ -49,19 +49,26 @@
     section.card.glitched-profile-background {
       background: #0b0512 url("assets/profile/glitched/background.webp") center top / 100% auto no-repeat !important;
     }
-    .emo-kitty-chat-text {
+    .profile-chat-text {
       box-sizing: border-box;
       border-style: solid;
       border-color: transparent;
       border-width: 20px 32px 25px;
-      border-image: url("assets/profile/emo-kitty/chat-bubble.webp") 30% 22% 35% fill stretch;
       margin-block: .25rem;
       min-width: 0;
       max-width: 100%;
     }
-    .message-bubble .emo-kitty-chat-text p[data-editable-body] {
+    .emo-kitty-chat-text {
+      border-image: url("assets/profile/emo-kitty/chat-bubble.webp") 30% 22% 35% fill stretch;
+      --chat-text-color: #ff3333;
+    }
+    .glitched-chat-text {
+      border-image: url("assets/profile/glitched/chat-bubble.webp") 25% 24% 40% 20% fill stretch;
+      --chat-text-color: #4ff5ff;
+    }
+    .message-bubble .profile-chat-text p[data-editable-body] {
       margin: 0;
-      color: #ff3333;
+      color: var(--chat-text-color);
       white-space: pre-wrap;
       overflow-wrap: anywhere;
     }
@@ -166,7 +173,7 @@
         script.src = sources[index];
         script.onload = function () {
           const app = document.createElement("script");
-          app.src = "app.js?v=glitched-profile-art-1";
+          app.src = "app.js?v=glitched-chat-1";
           app.onerror = function () {
             document.getElementById("view").innerHTML =
               '<div class="card"><h2>WIRED could not start</h2><p>The app script did not load. Please reload the page.</p><button class="primary" onclick="location.reload()">Reload WIRED</button></div>';

@@ -9840,6 +9840,11 @@ function bindWiredYouTube(log,{playOnClick=false,autoplayProfileMusic=false}={})
 }
 const WIRED_YOUTUBE_PARTY_INVITE='WIRED Watch Party invitation';
 const WIRED_SHARED_BROWSER_INVITE='WIRED shared browser invitation';
+// The fallback IDs keep chat styling available before the store catalog loads.
+const chatBubbleFrames=[
+ ['emo-kitty-profile-frame','386859a0-1a7c-472f-8479-a79979548b1c','emo-kitty'],
+ ['glitched-profile-frame','268a6e15-9b61-4b00-826b-de686e020706','glitched']
+];
 function chatStickerMarkup(message){
  const body=message.body||'';
  if(body===WIRED_YOUTUBE_PARTY_INVITE){
@@ -9852,10 +9857,11 @@ function chatStickerMarkup(message){
  const sticker=match&&Object.hasOwn(WIRED_CHAT_STICKERS,match[1])&&WIRED_CHAT_STICKERS[match[1]];
  if(!sticker){
   const text=editableTextMarkup(message);
-  const frame=(state.globalStoreItems||[]).find(item=>item.sku==='emo-kitty-profile-frame');
-  // Keep chat styling available while the store catalog loads.
-  const emoKittyFrameId=frame?.id||'386859a0-1a7c-472f-8479-a79979548b1c';
-  const bubble=message.frameItemId===emoKittyFrameId?'<div class="emo-kitty-chat-text">'+text+'</div>':text;
+  const family=chatBubbleFrames.find(([sku,id])=>{
+   const frame=state.globalStoreItems.find(item=>item.sku===sku);
+   return message.frameItemId===(frame?.id||id);
+  })?.[2];
+  const bubble=family?'<div class="profile-chat-text '+family+'-chat-text">'+text+'</div>':text;
   return bubble+wiredYouTubeMarkup(message);
  }
  const [glyph,label]=sticker;
