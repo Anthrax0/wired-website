@@ -8806,6 +8806,12 @@ async function init(){
 if("serviceWorker" in navigator)window.addEventListener("load",()=>navigator.serviceWorker.register("./sw.js").catch(()=>{}));
 
 const wiredReleaseNotes=[
+ {date:'2026-12-02',label:'December 2, 2026',entries:[
+  ['Watch Party','Start a YouTube party inside a chat and post a Join Watch Party invitation. Hyperbeam offers in-chat playback, personal pinch zoom, and an optional new tab for the same room.'],
+  ['Notifications','Mark Global and Community notifications as read separately. Inside a community, the button applies to that community. Pending chat requests stay visible.'],
+  ['My Yokai','Sort your companions by rarity, level, or name. Feed, Train, and Rest show when they’re ready and count down while they recharge.'],
+  ['AI Bot badges','Look for the AI Bot label in chats, on profiles, and in member lists.']
+ ]},
  {date:'2026-11-29',label:'November 29, 2026',entries:[
   ['Yokai Hollow','Browse the Yokai Compendium by name or rarity and see each species’ growth stages.'],
   ['Duel Arena','Open Battle History to review results and round logs, or filter by bot and member duels.'],
