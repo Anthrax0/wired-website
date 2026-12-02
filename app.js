@@ -113,7 +113,7 @@ async function api(path,method="GET",body=null){
 async function loadProfile(){
   if(!state.user){state.profile=null;return;}
   const [profileResult,companionResult]=await Promise.all([
-    sb.from("profiles").select("username,display_name,nickname_color,comment_permission,id_verified,is_test_bot,bio,avatar_url,cover_url,music_youtube_id,music_audio_path,music_video_path,background_image_path,equipped_frame_item_id,equipped_nameplate_item_id,equipped_theme_item_id,equipped_banner_item_id,equipped_background_item_id,equipped_chat_bubble_item_id").eq("id",state.user.id).maybeSingle(),
+    sb.from("profiles").select("username,display_name,nickname_color,comment_permission,id_verified,is_test_bot,bio,avatar_url,cover_url,music_youtube_id,music_audio_path,music_video_path,duel_music_path,background_image_path,equipped_frame_item_id,equipped_nameplate_item_id,equipped_theme_item_id,equipped_banner_item_id,equipped_background_item_id,equipped_chat_bubble_item_id").eq("id",state.user.id).maybeSingle(),
     sb.rpc("my_bonded_companion")
   ]);
   if(profileResult.error)throw profileResult.error;
@@ -1410,7 +1410,7 @@ function renderProfilePage(view){
   body.querySelector("#usernameForm").onsubmit=saveUsername;
   body.querySelector("#bioForm").onsubmit=saveBiography;
   mountProfileMusicEditor(body,state.user.id);
-  mountProfileMediaEditor(body,state.user.id,true);
+  mountProfileMediaEditor(body,state.user.id,"video");
    mountProfileMediaEditor(body,state.user.id);
   body.querySelector("#wiredAvatarUpload").onchange=e=>uploadProfileImage(e,"avatar");
   body.querySelector("#wiredCoverUpload").onchange=e=>uploadProfileImage(e,"cover");
@@ -2217,9 +2217,10 @@ async function mountProfileMedia(root){
  }
 }
 
-function mountProfileMediaEditor(body,userId,video=false){
- const column=video?"music_video_path":"music_audio_path";
- const item=video?"music video":"track";
+function mountProfileMediaEditor(body,userId,kind="audio"){
+ const video=kind==="video", duel=kind==="duel";
+ const column=duel?"duel_music_path":video?"music_video_path":"music_audio_path";
+ const item=duel?"duel track":video?"music video":"track";
  const maxMB=video?profileVideoMaxMB:profileAudioMaxMB;
  const maxBytes=maxMB*1024*1024;
  const form=document.createElement("form");
@@ -2228,8 +2229,8 @@ function mountProfileMediaEditor(body,userId,video=false){
   '<h3>Upload Music Video</h3><label class="field">Video file<input name="mediaFile" type="file" accept=".mp4,video/mp4" required></label>'+
   '<p class="hint">MP4, up to '+maxMB+' MB. An uploaded music video takes priority over profile audio and YouTube.</p>'+
   '<button class="primary" type="submit">Upload video</button> <button class="ghost" type="button" data-remove-audio>Remove uploaded video</button>':
-  '<h3>Upload Profile Audio</h3><label class="field">Audio file<input name="mediaFile" type="file" accept=".mp3,.m4a,audio/mpeg,audio/mp4,audio/x-m4a" required></label>'+
-  '<p class="hint">MP3 or M4A, up to '+maxMB+' MB. Upload tracks you have permission to use. An uploaded track takes priority over your YouTube link.</p>'+
+  (duel?'':'<h3>Upload Profile Audio</h3>')+'<label class="field">Audio file<input name="mediaFile" type="file" accept=".mp3,.m4a,audio/mpeg,audio/mp4,audio/x-m4a" required></label>'+
+  '<p class="hint">MP3 or M4A, up to '+maxMB+' MB. '+(duel?'Your track loops during your duels and plays only for you.':'Upload tracks you have permission to use. An uploaded track takes priority over your YouTube link.')+'</p>'+
   '<button class="primary" type="submit">Upload track</button> <button class="ghost" type="button" data-remove-audio>Remove uploaded track</button>')+
   '<p class="hint" role="status"></p>';
  body.append(form);
@@ -2272,7 +2273,13 @@ function mountProfileMediaEditor(body,userId,video=false){
     if(path)await bucket.remove([path]);
     throw new Error("Your profile "+item+" changed in another session. Reload and try again.");
    }
-   if(state.user?.id===userId&&state.profile)state.profile[column]=data[column];
+   if(state.user?.id===userId&&state.profile){
+    state.profile[column]=data[column];
+    if(duel){
+     const arena=body.closest('[data-duel-arena]');
+     if(arena?.isConnected)void syncDuelMusic(arena,arena.dataset.duelMusicActive==="true");
+    }
+   }
    input.value="";
    status.textContent=path?"Profile "+item+" saved.":"Profile "+item+" removed.";
    if(previous){
@@ -5025,6 +5032,7 @@ async function refreshYokaiDuels() {
     }
     const current = duels.filter(duel => duel.status === 'pending' || duel.status === 'active');
     const previous = duels.filter(duel => duel.status !== 'pending' && duel.status !== 'active');
+    void syncDuelMusic(host,current.some(duel => duel.status === 'active'));
     host.querySelector('[data-duel-status]').textContent = current.length ? '' : 'No active matches or pending invitations.';
     const list = host.querySelector('[data-duel-list]');
     renderYokaiDuelMatchList(list, current, actor);
@@ -5168,7 +5176,51 @@ function mountYokaiSpectators(panel){
  });
 }
 
+async function syncDuelMusic(host,active){
+ host.dataset.duelMusicActive=String(active);
+ const audio=host.querySelector('[data-duel-music-player]');
+ const status=host.querySelector('[data-duel-music-status]');
+ const userId=state.user?.id;
+ const path=active&&userId?state.profile?.duel_music_path:"";
+ if((audio.dataset.track||"")===(path||""))return;
+
+ audio.pause();
+ audio.removeAttribute("src");
+ audio.load();
+ audio.hidden=true;
+ status.textContent="";
+ audio.dataset.track=path||"";
+ if(!path)return;
+
+ const stillCurrent=()=>audio.isConnected&&audio.dataset.track===path&&state.user?.id===userId;
+ try{
+  const {data,error}=await sb.storage.from(profileAudioBucket).createSignedUrl(path,3600);
+  if(!stillCurrent())return;
+  if(error)throw error;
+  audio.src=data.signedUrl;
+  audio.hidden=false;
+  try{
+   await audio.play();
+  }catch(error){
+   if(stillCurrent())status.textContent=error.name==="NotAllowedError"?"Tap Play to start duel music.":"Unable to play duel music.";
+  }
+ }catch{
+  if(stillCurrent())status.textContent="Unable to load duel music.";
+ }
+}
+
 function bindYokaiDuelArena(host) {
+  const player=host.querySelector('[data-duel-music-player]');
+  mountProfileMediaEditor(host.querySelector('[data-duel-music-settings]'),state.user.id,"duel");
+  player.addEventListener("play",()=>{host.querySelector('[data-duel-music-status]').textContent="";});
+  const observer=new MutationObserver(()=>{
+    if(host.isConnected)return;
+    player.pause();
+    player.removeAttribute("src");
+    player.load();
+    observer.disconnect();
+  });
+  observer.observe($("view"),{childList:true,subtree:true});
   mountYokaiSpectators(host.querySelector('[data-yokai-spectators]'));
   mountRankedYokaiDuels(host.querySelector('[data-ranked-duels]'));
   async function submit(card, action, params = {}) {
@@ -5474,6 +5526,9 @@ function renderPetParadise(ownedSortOverride){
   </section>`;
   const arena = `<section class="pet-section" data-duel-arena><h2>Duel Arena</h2>
     <p>Welcome to the Duel Arena! Battle a Yokai bot or challenge another member. Open Duel Rules for details on limits, rewards, and moves.</p>
+    <details data-duel-music-settings><summary>Duel Music</summary></details>
+    <audio data-duel-music-player aria-label="Duel music" controls loop preload="none" hidden></audio>
+    <p class="hint" data-duel-music-status role="status"></p>
     <details class="card">
       <summary><strong>Duel Rules</strong></summary>
       <ul>
