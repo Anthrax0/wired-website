@@ -6314,7 +6314,7 @@ function renderCommunity(){
  else if(!joined)html+='<button class="primary" id="joinFromCommunity">'+(c.visibility==='private'?'Request to join':'Join this community')+'</button>';
  if(manager){
   if(state.managerOpen){
-   html+='<section class="manager-panel"><div class="manager-heading"><div><span class="eyebrow">WIRED COMMUNITY TOOLS</span><h2>Community Manager</h2><p class="muted">Manage the look, identity, and settings of your community.</p></div><button class="ghost" id="closeCommunityManager">Back to community</button></div><div class="manager-grid"><article class="manager-tile"><span class="manager-icon">✦</span><b>Appearance</b><small>Theme color and community identity</small></article><article class="manager-tile"><span class="manager-icon">☷</span><b>Community details</b><small>Description, category, rules and welcome</small></article><article class="manager-tile"><span class="manager-icon">⌖</span><b>Discovery</b><small>Visibility in WIRED Discovery</small></article><article class="manager-tile"><span class="manager-icon">♙</span><b>Moderation</b><small>Review member requests below</small></article></div><button type="button" class="ghost" id="communityStaffStatistics">Community Statistics</button>'+(c.owner_id===state.user?.id?'<button type="button" class="ghost" id="communityOwnershipHandoff">Transfer Ownership</button>':'')+'<form id="managerSettingsForm" class="manager-settings"><div class="section-head"><h3>Community Settings</h3><span class="pill">'+escapeHTML(state.activeCommunityRole)+'</span></div><label class="field">Community name<input value="'+escapeHTML(c.name||'')+'" disabled aria-describedby="managerNameHint"></label><p class="hint" id="managerNameHint">Community renaming will be added in a later manager update.</p><label class="field">Community icon<input id="managerIconFile" type="file" accept="image/jpeg,image/png,image/webp,image/gif"></label><label class="field">Community cover image<input id="managerCoverFile" type="file" accept="image/jpeg,image/png,image/webp,image/gif"></label><p class="hint">Upload a JPG, PNG, WEBP, or GIF (up to 10 MB). Leave blank to keep the current image.</p><label class="field">Description<textarea id="managerDescription" maxlength="500">'+escapeHTML(c.description||'')+'</textarea></label><label class="field">Category<input id="managerCategory" maxlength="40" value="'+escapeHTML(c.category||'')+'"></label><label class="field">Community rules<textarea id="managerRules" maxlength="3000">'+escapeHTML(c.rules||'')+'</textarea></label><label class="field">Welcome message<textarea id="managerWelcome" maxlength="1000">'+escapeHTML(c.welcome_message||'')+'</textarea></label><label class="field manager-color-field">Community accent color<input id="managerThemeColor" type="color" value="'+(/^#[0-9a-fA-F]{6}$/.test(c.theme_color||'')?c.theme_color:'#8b5cf6')+'"></label><label class="field">Community visibility<select id="managerVisibility"><option value="public" '+(c.visibility==='public'?'selected':'')+'>Public</option><option value="private" '+(c.visibility==='private'?'selected':'')+'>Private</option></select></label><label class="manager-check"><input id="managerDiscoverable" type="checkbox" '+(c.discoverable!==false?'checked':'')+'> Show this community in Discovery</label><label class="manager-check"><input id="managerAllowTestBots" type="checkbox" '+(c.allow_test_bots===true?'checked':'')+'> Allow Test Bots</label><p class="hint">Permit clearly labeled WIRED test bots to participate under existing community rules.</p><button class="primary">Save community settings</button><p class="hint" id="managerSettingsStatus" aria-live="polite"></p></form></section>';
+   html+='<section class="manager-panel"><div class="manager-heading"><div><span class="eyebrow">WIRED COMMUNITY TOOLS</span><h2>Community Manager</h2><p class="muted">Manage the look, identity, and settings of your community.</p></div><button class="ghost" id="closeCommunityManager">Back to community</button></div><div class="manager-grid"><article class="manager-tile"><span class="manager-icon">✦</span><b>Appearance</b><small>Theme color and community identity</small></article><article class="manager-tile"><span class="manager-icon">☷</span><b>Community details</b><small>Description, category, rules and welcome</small></article><article class="manager-tile"><span class="manager-icon">⌖</span><b>Discovery</b><small>Visibility in WIRED Discovery</small></article><article class="manager-tile"><span class="manager-icon">♙</span><b>Moderation</b><small>Review member requests below</small></article></div><button type="button" class="ghost" id="communityStaffStatistics">Community Statistics</button>'+(c.owner_id===state.user?.id?'<button type="button" class="ghost" id="communityOwnershipHandoff">Transfer Ownership</button><button type="button" class="ghost" id="manageCommunityStaffInvites">Staff Invitations</button><button type="button" class="ghost" id="manageCommunityInviteCodes">Community Invite Codes</button>':'')+'<form id="managerSettingsForm" class="manager-settings"><div class="section-head"><h3>Community Settings</h3><span class="pill">'+escapeHTML(state.activeCommunityRole)+'</span></div><label class="field">Community name<input value="'+escapeHTML(c.name||'')+'" disabled aria-describedby="managerNameHint"></label><p class="hint" id="managerNameHint">Community renaming will be added in a later manager update.</p><label class="field">Community icon<input id="managerIconFile" type="file" accept="image/jpeg,image/png,image/webp,image/gif"></label><label class="field">Community cover image<input id="managerCoverFile" type="file" accept="image/jpeg,image/png,image/webp,image/gif"></label><p class="hint">Upload a JPG, PNG, WEBP, or GIF (up to 10 MB). Leave blank to keep the current image.</p><label class="field">Description<textarea id="managerDescription" maxlength="500">'+escapeHTML(c.description||'')+'</textarea></label><label class="field">Category<input id="managerCategory" maxlength="40" value="'+escapeHTML(c.category||'')+'"></label><label class="field">Community rules<textarea id="managerRules" maxlength="3000">'+escapeHTML(c.rules||'')+'</textarea></label><label class="field">Welcome message<textarea id="managerWelcome" maxlength="1000">'+escapeHTML(c.welcome_message||'')+'</textarea></label><label class="field manager-color-field">Community accent color<input id="managerThemeColor" type="color" value="'+(/^#[0-9a-fA-F]{6}$/.test(c.theme_color||'')?c.theme_color:'#8b5cf6')+'"></label><label class="field">Community visibility<select id="managerVisibility"><option value="public" '+(c.visibility==='public'?'selected':'')+'>Public</option><option value="private" '+(c.visibility==='private'?'selected':'')+'>Private</option></select></label><label class="manager-check"><input id="managerDiscoverable" type="checkbox" '+(c.discoverable!==false?'checked':'')+'> Show this community in Discovery</label><label class="manager-check"><input id="managerAllowTestBots" type="checkbox" '+(c.allow_test_bots===true?'checked':'')+'> Allow Test Bots</label><p class="hint">Permit clearly labeled WIRED test bots to participate under existing community rules.</p><button class="primary">Save community settings</button><p class="hint" id="managerSettingsStatus" aria-live="polite"></p></form></section>';
   }
   if(state.managerOpen){
    html+='<section class="card"><div class="section-head"><h3>Community Rank Titles</h3></div><p class="hint">Rename each level range to fit your community theme. Levels and XP requirements stay the same.</p><form id="communityRankForm" class="manager-settings">'+COMMUNITY_RANKS.map(rank=>'<label class="field">Levels '+rank.min+'–'+(COMMUNITY_RANKS.find(next=>next.min>rank.min)?.min-1||99)+'<input id="communityRankTitle'+rank.min+'" maxlength="32" required value="'+escapeHTML(state.communityRankTitles?.[rank.min]||rank.name)+'"></label>').join('')+'<div class="card-actions"><button type="submit" class="primary">Save rank titles</button><button type="button" class="ghost" id="resetCommunityRanks">Restore defaults</button></div></form></section>';
@@ -6434,6 +6434,8 @@ function renderCommunity(){
  $('communityMemberReports')?.addEventListener('click',()=>openMemberProfileReports(c));
  $('communityStaffStatistics')?.addEventListener('click',()=>openCommunityStaffStatistics(c));
  $('communityOwnershipHandoff')?.addEventListener('click',()=>openCommunityOwnershipHandoff(c));
+ $('manageCommunityStaffInvites')?.addEventListener('click',()=>openCommunityInvitations('staff-list',c));
+ $('manageCommunityInviteCodes')?.addEventListener('click',()=>openCommunityInvitations('code-list',c));
  v.querySelectorAll('[data-report-resolve]').forEach(b=>b.addEventListener('click',()=>resolveCommunityReport(b.dataset.reportResolve)));
  v.querySelectorAll('[data-report-remove]').forEach(b=>b.addEventListener('click',()=>removeReportedPost(b.dataset.reportRemove,b.dataset.reportPost)));
  $('communityHiddenPosts')?.addEventListener('click',()=>openHiddenCommunityPosts(c));
@@ -9532,6 +9534,100 @@ function openWiredChangelog(returnFocus){
  dialog.showModal();
 }
 
+function openCommunityInvitations(mode,community=null){
+ const actor=state.user?.id;
+ if(!actor || (community&&community.owner_id!==actor))return;
+ const staff=mode==='staff-list', codes=mode==='code-list';
+ const candidates=staff?(state.moderationMembers||[]).filter(member=>member.role==='member'&&!member.banned):[];
+ const title=staff?'Manage Staff Invitations':codes?'Community Invite Codes':mode==='redeem'?'Redeem Community Invite Code':'Staff Invitations';
+ const dialog=openProfileReportDialog(title,`
+  ${staff||codes?'<p class="hint">Invitations expire after seven days.</p>':''}
+  ${codes?'<p class="hint">Anyone with an active code can join this community.</p>':''}
+  ${staff&&candidates.length?`<form><label class="field">Invite a moderator<select name="member" required>
+   <option value="" selected disabled>Choose a member</option>
+   ${candidates.map(member=>'<option value="'+escapeHTML(member.user_id)+'">'+escapeHTML(member.username)+'</option>').join('')}
+  </select></label><button type="submit" class="primary">Send Invitation</button></form>`:''}
+  ${codes?'<form><button type="submit" class="primary">Create Code</button></form>':''}
+  ${mode==='redeem'?'<form><label class="field">Invite code<input name="code" required maxlength="36" autocomplete="off" autocapitalize="none" spellcheck="false"></label><button type="submit" class="primary">Join Community</button></form>':''}
+  <p role="status"></p><div data-community-invite-list></div>`);
+ const status=dialog.querySelector('[role="status"]'),list=dialog.querySelector('[data-community-invite-list]');
+ const form=dialog.querySelector('form');
+ const current=()=>dialog.open&&state.user?.id===actor&&(!community||state.activeCommunity?.id===community.id);
+ let busy=false;
+ const button=(action,id,label)=>'<button type="button" class="ghost small" data-invite-action="'+action+'" data-invite-id="'+escapeHTML(id)+'">'+label+'</button>';
+ async function request(action,extra={}){
+  const {data,error}=await sb.rpc('community_invite_action',{p_action:action,p_community:community?.id||null,...extra});
+  if(error)throw error;
+  return data;
+ }
+ async function load(){
+  if(mode==='redeem'||!current())return;
+  list.replaceChildren();
+  status.textContent='Loading invitations…';
+  const rows=await request(mode);
+  if(!current())return;
+  status.textContent=rows.length?'':codes?'No active invite codes.':'No pending staff invitations.';
+  list.innerHTML=rows.map(row=>{
+   const label=codes?'<label class="field">Invite code<input readonly value="'+escapeHTML(row.code)+'"></label>':'<strong>'+escapeHTML(row.name||'WIRED member')+'</strong>';
+   const actions=staff?button('staff-cancel',row.member,'Cancel Invitation')
+    :codes?button('copy',row.code,'Copy Code')+button('code-revoke',row.code,'Revoke Code')
+    :button('accept',row.community,'Accept')+button('decline',row.community,'Decline');
+   return '<article class="card">'+label+'<p class="hint">Expires '+escapeHTML(new Date(row.expires).toLocaleString())+'</p><div class="card-actions">'+actions+'</div></article>';
+  }).join('');
+ }
+ async function run(action,extra){
+  if(busy||!current())return;
+  busy=true;
+  const controls=[...dialog.querySelectorAll('form button, [data-invite-action]')];
+  controls.forEach(control=>control.disabled=true);
+  try{
+   status.textContent='Saving…';
+   const result=await request(action,extra);
+   if(!current())return;
+   if(action==='redeem'){
+    dialog.close();
+    toast('Community invite accepted.');
+    await loadCommunities();
+    if(state.user?.id===actor)await openCommunity(result.community);
+    return;
+   }
+   if(action==='accept'){
+    toast('Moderator invitation accepted.');
+    if(state.page==='community'&&state.activeCommunity?.id===extra.p_community)await openCommunity(extra.p_community);
+   }
+   if(action==='staff-invite')toast('Moderator invitation sent.');
+   await load();
+  }catch(error){if(current())status.textContent=errorText(error);}
+  finally{busy=false;controls.forEach(control=>control.disabled=false);}
+ }
+ if(form)form.onsubmit=event=>{
+  event.preventDefault();
+  if(staff)void run('staff-invite',{p_member:form.elements.member.value});
+  else if(codes)void run('code-create');
+  else{
+   const code=form.elements.code.value.trim();
+   if(!/^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(code)){
+    status.textContent='Enter a valid community invite code.';
+    return;
+   }
+   void run('redeem',{p_code:code});
+  }
+ };
+ list.onclick=async event=>{
+  const target=event.target.closest('[data-invite-action]');
+  if(!target||busy||!current())return;
+  const {inviteAction:action,inviteId:id}=target.dataset;
+  if(action==='copy'){
+   try{await navigator.clipboard.writeText(id);toast('Invite code copied.');}
+   catch{const input=target.closest('article').querySelector('input');input.focus();input.select();}
+   return;
+  }
+  const key=staff?'p_member':codes?'p_code':'p_community';
+  void run(action,{[key]:id});
+ };
+ void load().catch(error=>{if(current())status.textContent=errorText(error);});
+}
+
 function installWiredGlobalDrawer(){
  const brand=document.querySelector('.topbar .brand');
  if(!brand||document.getElementById('wiredGlobalMenuButton'))return;
@@ -9549,7 +9645,7 @@ function installWiredGlobalDrawer(){
   const links=[['home','Global Home'],['discover','Discover'],['chats','My Chats'],['pets','Yokai Hollow'],['store','Store'],['profile','My Profile']];
   if(wiredStaffAccess)links.push(['features','Add Features'],['bugs','Report a Bug']);
   const accountLinks=state.user
-   ? '<div class="community-side-links"><button type="button" data-wired-drawer-action="headerPoints">Points History · '+Number(state.globalStoreBalance||0).toLocaleString()+' points</button><button type="button" data-wired-drawer-action="headerLogoutBtn">Log Out</button></div>'
+   ? '<div class="community-side-links"><button type="button" data-wired-invites="received">Staff Invitations</button><button type="button" data-wired-invites="redeem">Redeem Community Invite Code</button><button type="button" data-wired-drawer-action="headerPoints">Points History · '+Number(state.globalStoreBalance||0).toLocaleString()+' points</button><button type="button" data-wired-drawer-action="headerLogoutBtn">Log Out</button></div>'
    : '';
   drawer.innerHTML='<form method="dialog"><button class="ghost" aria-label="Close navigation">×</button></form><button class="wired-global-menu-brand" type="button" data-wired-drawer-page="home" aria-label="WIRED — Global Home">WIRED</button><nav class="community-side-links" aria-label="Global navigation">'+links.map(([key,label])=>'<button type="button" data-wired-drawer-page="'+key+'" '+(state.page===key?'aria-current="page"':'')+'>'+label+'</button>').join('')+'</nav><div class="community-side-links"><button type="button" data-wired-changelog>What’s New</button></div>'+(wiredStaffAccess?'<div class="community-side-links"><button type="button" data-wired-moderation>Moderation Dashboard</button></div>':'')+accountLinks;
   updateWiredChatBadges();drawer.showModal();button.setAttribute('aria-expanded','true');
@@ -9561,6 +9657,8 @@ function installWiredGlobalDrawer(){
   if(target){drawer.close();nav(target.dataset.wiredDrawerPage);return;}
   if(event.target.closest('[data-wired-changelog]')){drawer.close();openWiredChangelog(button);return;}
   if(event.target.closest('[data-wired-moderation]')){drawer.close();openMemberProfileReports();return;}
+  const invites=event.target.closest('[data-wired-invites]');
+  if(invites){drawer.close();openCommunityInvitations(invites.dataset.wiredInvites);return;}
   const action=event.target.closest('[data-wired-drawer-action]');
   if(action){drawer.close();$(action.dataset.wiredDrawerAction)?.click();return;}
   if(event.target===drawer){const rect=drawer.getBoundingClientRect();if(event.clientX>rect.right)drawer.close();}
