@@ -113,7 +113,7 @@ async function api(path,method="GET",body=null){
 async function loadProfile(){
   if(!state.user){state.profile=null;return;}
   const [profileResult,companionResult]=await Promise.all([
-    sb.from("profiles").select("username,display_name,nickname_color,comment_permission,id_verified,is_test_bot,bio,avatar_url,cover_url,music_youtube_id,music_audio_path,equipped_frame_item_id,equipped_nameplate_item_id,equipped_theme_item_id").eq("id",state.user.id).maybeSingle(),
+    sb.from("profiles").select("username,display_name,nickname_color,comment_permission,id_verified,is_test_bot,bio,avatar_url,cover_url,music_youtube_id,music_audio_path,background_image_path,equipped_frame_item_id,equipped_nameplate_item_id,equipped_theme_item_id").eq("id",state.user.id).maybeSingle(),
     sb.rpc("my_bonded_companion")
   ]);
   if(profileResult.error)throw profileResult.error;
@@ -1369,6 +1369,7 @@ function renderProfilePage(view){
    for(const [slot,label] of [["frame","Profile Frame"],["theme","Profile Background"],["nameplate","Name Badge"]]){
     const section=document.createElement("details");
     const summary=document.createElement("summary");summary.textContent=label;section.append(summary);
+    if(slot==="theme")mountBackgroundEditor(section,userId,null,state.profile?.background_image_path);
     const items=(state.globalStoreItems||[]).filter(item=>owned.has(String(item.id))&&new RegExp(slot,"i").test(String(item.sku||"")+" "+String(item.name||"")));
     if(!items.length){const p=document.createElement("p");p.textContent="No owned cosmetics in this category.";section.append(p);}
     for(const item of items){
@@ -1573,7 +1574,7 @@ async function openMemberProfile(userId){
  try{
   state.profileReturnPage=state.page;
   const [profileResult,companionResult]=await Promise.all([
-   sb.from('profiles').select('id,username,display_name,nickname_color,comment_permission,bio,avatar_url,cover_url,id_verified,is_test_bot,music_youtube_id,music_audio_path,equipped_frame_item_id,equipped_nameplate_item_id,equipped_theme_item_id').eq('id',userId).maybeSingle(),
+   sb.from('profiles').select('id,username,display_name,nickname_color,comment_permission,bio,avatar_url,cover_url,id_verified,is_test_bot,music_youtube_id,music_audio_path,background_image_path,equipped_frame_item_id,equipped_nameplate_item_id,equipped_theme_item_id').eq('id',userId).maybeSingle(),
    sb.rpc('profile_bonded_companion',{p_profile_id:userId})
   ]);
   const {data,error}=profileResult;
@@ -2161,6 +2162,7 @@ function renderMemberProfile(p=state.viewingProfile,v=$('view'),preview=false){
  const avatar=profilePortraitMarkup(p.avatar_url,p.equipped_frame_item_id,'Profile photo');
  const fr=p.friendRequest;const isMutualFriend=!!(p.isFollowing&&p.followsMe);const friendLabel=isMutualFriend?'Friends':'Follow each other to become friends';
  v.innerHTML='<div class="wired-global-profile-toolbar"><button type="button" class="link" id="backMemberProfile">← Back</button></div>'+coverMarkup+'<section class="card profile-custom-card '+(p.equipped_theme_item_id?'equipped-profile-theme ':'')+theme+' '+(blackRose?'black-rose-theme':'')+'"><div class="wired-global-profile-card-actions">'+profileActionsMarkup(false,false,false,p)+'</div><div class="profile-person">'+avatar+'<div><h2 class="'+(p.equipped_nameplate_item_id?'equipped-nameplate':'')+' '+equippedCosmeticClass(p.equipped_nameplate_item_id,'nameplate')+' '+(p.equipped_nameplate_item_id==='8028d5a4-d964-45e8-8241-fb00c652a42a'?'orange-fruit-nameplate':'')+' '+(p.equipped_theme_item_id?'equipped-violet-theme':'')+'">'+'<span style="color:'+(/^#[0-9a-f]{6}$/i.test(p.nickname_color||'')?p.nickname_color:'inherit')+'">'+escapeHTML(p.display_name||p.username||'WIRED member')+'</span>'+aiBotBadge(p)+(p.id_verified?' <span class="pill">✓ Verified</span>':'')+'</h2>'+relationshipSubtitleMarkup(p.displayRelationship,false)+'</div></div>'+relationshipMarkup(p)+profileYokaiMarkup(p.companion)+'<section class="profile-about"><h3>About Me</h3><p>'+escapeHTML(p.bio||'This member hasn’t added a biography yet.')+'</p></section>'+profileMusicMarkup(p.music_youtube_id,p.music_audio_path)+'<div class="profile-social-actions"><button class="primary" id="profileFollowBtn">'+(p.isFollowing?'Following':'＋ Follow')+'</button><span class="profile-friend-status">'+friendLabel+'</span></div>'+profileCommentsMarkup(p.id,p.comments)+'</section>';
+ void paintProfileBackground(v.querySelector('.profile-custom-card'),p.background_image_path);
  if(preview){
   v.querySelectorAll('.wired-global-profile-toolbar,.wired-global-profile-card-actions,.profile-social-actions,form,[data-show-reply]').forEach(element=>element.remove());
   v.querySelectorAll('button:not([data-load-youtube])').forEach(button=>button.disabled=true);
@@ -2291,6 +2293,85 @@ function renderPeople(){
  v.querySelectorAll('[data-decline]').forEach(b=>b.addEventListener('click',()=>respondFriendRequest(b.dataset.decline,'declined')));
  v.querySelectorAll('[data-chat]').forEach(b=>b.addEventListener('click',()=>startDMByUsername(b.dataset.chat)));
 }
+const profileBackgroundBucket="profile-backgrounds";
+
+async function paintProfileBackground(card,path){
+ if(!card)return;
+ card.dataset.profileBackground=path||"";
+ card.style.removeProperty("background");
+ if(!path)return;
+ const {data,error}=await sb.storage.from(profileBackgroundBucket).createSignedUrl(path,3600);
+ if(error||card.dataset.profileBackground!==path)return;
+ const background='linear-gradient(#10091970,#100919a6),url('+JSON.stringify(data.signedUrl)+') center top / cover no-repeat #100919';
+ card.style.setProperty("background",background,"important");
+}
+
+function mountBackgroundEditor(root,userId,communityId,path,onSaved){
+ const form=document.createElement("form");
+ form.className="settings-form";
+ form.innerHTML='<label class="field">Upload background image<input name="backgroundImage" type="file" accept="image/jpeg,image/png,image/webp,image/gif" required></label>'+
+  '<p class="hint">JPG, PNG, WEBP or GIF up to 10 MB. Removing the image restores your equipped theme.</p>'+
+  '<div><button type="submit" class="primary">Save Background</button> <button type="button" class="ghost" data-remove-background>Remove Background</button></div><p role="status"></p>';
+ root.append(form);
+ const input=form.elements.backgroundImage;
+ const submit=form.querySelector('[type="submit"]');
+ const remove=form.querySelector('[data-remove-background]');
+ const status=form.querySelector('[role="status"]');
+ remove.disabled=!path;
+ async function save(file){
+  if(state.user?.id!==userId||submit.disabled)return;
+  const previous=path||null;
+  const bucket=sb.storage.from(profileBackgroundBucket);
+  const table=communityId?"community_profiles":"profiles";
+  let next=null;
+  input.disabled=submit.disabled=remove.disabled=true;
+  status.textContent=file?"Uploading background…":"Removing background…";
+  try{
+   if(file){
+    checkProfileImage(file);
+    if(!file.size)throw new Error("Choose a nonempty image.");
+    if(communityId&&!previous){
+     const {error}=await sb.from(table).upsert({
+      community_id:communityId,user_id:userId,nickname:(state.profile?.username||"Member").slice(0,40)
+     },{onConflict:"community_id,user_id",ignoreDuplicates:true});
+     if(error)throw error;
+    }
+    const extension={"image/jpeg":"jpg","image/png":"png","image/webp":"webp","image/gif":"gif"}[file.type];
+    next=userId+"/"+(communityId||"global")+"/"+crypto.randomUUID()+"."+extension;
+    const {error}=await bucket.upload(next,file,{contentType:file.type,upsert:false});
+    if(error)throw error;
+   }
+   let update=sb.from(table).update({background_image_path:next});
+   update=communityId?update.eq("community_id",communityId).eq("user_id",userId):update.eq("id",userId);
+   update=previous?update.eq("background_image_path",previous):update.is("background_image_path",null);
+   const {data,error}=await update.select("background_image_path").maybeSingle();
+   if(error)throw error;
+   if(!data){
+    if(next)await bucket.remove([next]);
+    throw new Error("The profile changed. Reopen the editor and try again.");
+   }
+   path=data.background_image_path;
+   if(state.user?.id===userId){
+    if(communityId){
+     onSaved?.(path);
+     if(state.activeCommunity?.id===communityId&&state.communityProfileId===userId){
+      void paintProfileBackground($("view")?.querySelector(".community-local-profile-detail"),path);
+     }
+    }else if(state.profile)state.profile.background_image_path=path;
+   }
+   input.value="";
+   status.textContent=path?"Background saved.":"Background removed.";
+   if(previous){
+    const {error:cleanupError}=await bucket.remove([previous]);
+    if(cleanupError)status.textContent+=" The previous image could not be deleted.";
+   }
+  }catch(error){status.textContent=errorText(error);}
+  finally{input.disabled=submit.disabled=false;remove.disabled=!path;}
+ }
+ form.onsubmit=event=>{event.preventDefault();if(input.files[0])void save(input.files[0]);};
+ remove.onclick=()=>void save(null);
+}
+
 function checkProfileImage(file){
  if(!["image/jpeg","image/png","image/webp","image/gif"].includes(file.type))throw new Error("Choose a JPG, PNG, WEBP, or GIF image.");
  if(file.size>10*1024*1024)throw new Error("Images must be under 10 MB each.");
@@ -5730,6 +5811,7 @@ function render(){
   const cover=state.profile?.cover_url||""; const avatar=state.profile?.avatar_url||"";
   const theme=equippedCosmeticClass(state.profile?.equipped_theme_item_id,"theme");
   v.innerHTML=`<div class="section-head wired-profile-heading"><h2>My Profile</h2>${state.user?'<button type="button" class="ghost" id="globalProfilePreview">Preview profile</button> <button type="button" class="ghost" id="copyOwnGlobalMemberId">Copy Member ID</button>':''}</div><section class="card profile-summary-card profile-unified-card ${state.profile?.equipped_theme_item_id?"equipped-profile-theme":""} ${theme} ${state.profile?.equipped_theme_item_id==="d703a32c-2257-4bb6-b18c-9f87d0fdc3a6"?"black-rose-theme":""}">${state.user&&cover?globalProfileBannerMarkup(cover):state.user&&theme==="orange-fruit-theme"?orangeGroveBanner("profile-cover"):state.user&&theme==="emo-kitty-theme"?'<div class="profile-cover emo-kitty-cover"></div>':state.user&&theme==="glitched-theme"?'<div class="profile-cover glitched-cover"></div>':state.user&&theme==="thorn-garden-theme"?'<div class="profile-cover thorn-garden-cover"></div>':state.user?`<div class="profile-cover"></div>`:""}<div class="profile-unified-content">${state.user?'<button type="button" class="ghost wired-profile-menu-button" id="profileMenuBtn" aria-label="Open profile menu"><span aria-hidden="true"></span></button>':""}<div class="profile-person">${profilePortraitMarkup(avatar,state.profile?.equipped_frame_item_id,'Your profile photo')}<div><h3 class="${state.profile?.equipped_nameplate_item_id?"equipped-nameplate":""} ${equippedCosmeticClass(state.profile?.equipped_nameplate_item_id,"nameplate")} ${state.profile?.equipped_nameplate_item_id==="706278b4-ad29-432c-8b91-1bfb713899bf"?"black-rose-nameplate":""} ${state.profile?.equipped_nameplate_item_id==="8028d5a4-d964-45e8-8241-fb00c652a42a"?"orange-fruit-nameplate":""} ${state.profile?.equipped_theme_item_id?"equipped-violet-theme":""}"><span style="color:${/^#[0-9a-f]{6}$/i.test(state.profile?.nickname_color||"")?state.profile.nickname_color:"inherit"}">${state.user?escapeHTML(state.profile?.display_name||state.profile?.username||state.user.email):"Welcome to WIRED"}</span>${aiBotBadge(state.profile)} ${state.profile?.id_verified?`<span class="pill">✓ Verified</span>`:""}</h3>${state.user?relationshipSubtitleMarkup(state.activeRelationship,true):""}${state.user?"":'<p class="muted">Log in or create an account to set up your profile.</p>'}</div></div>${state.user?'<button type="button" class="ghost" id="globalEditProfile">Edit Profile</button>':""}${state.user?profileSocialMarkup():""}${state.user?myRelationshipMarkup():""}${state.user?profileYokaiMarkup(state.profile?.companion,true):""}${state.user?'<section class="profile-about profile-about-own"><h2>About Me</h2><p class="profile-about-text">'+escapeHTML(state.profile?.bio||"Tell the WIRED community a little about yourself.")+'</p><form id="bioForm" class="profile-bio-form"><label class="field">Biography / About me<textarea id="profileBio" maxlength="1000" rows="4" placeholder="Share your interests, hobbies, and a little about yourself…">'+escapeHTML(state.profile?.bio||"")+'</textarea></label><div class="profile-bio-footer"><span class="hint">Up to 1,000 characters. Visible on your public profile.</span><button class="primary" type="submit">Save biography</button></div></form></section>':''}${profileMusicMarkup(state.user&&state.profile?.music_youtube_id,state.user&&state.profile?.music_audio_path)}${state.user?'<button class="primary" id="profileAuth" type="button">Log out</button>':'<div class="profile-auth-actions"><button class="primary" id="profileLogin" type="button">Log in</button><button class="ghost" id="profileSignup" type="button">Sign up</button></div>'}<div class="profile-status-pills"><span class="pill">18+ COMMUNITY</span><span class="pill">OPTIONAL ID VERIFICATION</span></div><p class="hint">A verified badge only appears after a trusted identity provider confirms verification. That provider is not connected yet.</p>${state.user?`<div class="profile-upload-row"><label class="profile-upload">Change profile photo<input id="wiredAvatarUpload" type="file" accept="image/jpeg,image/png,image/webp,image/gif"></label><label class="profile-upload">${cover?"Change profile banner":"Add profile banner"}<input id="wiredCoverUpload" type="file" accept="image/jpeg,image/png,image/webp,image/gif"></label></div>${profileCommentsMarkup(state.user.id,state.profileComments)}<div class="profile-account-settings"><button class="primary" id="editAccountBtn" type="button" aria-expanded="${state.editAccountOpen?"true":"false"}">${state.editAccountOpen?"Close account settings":"Edit account"}</button><div id="accountSettingsPanel" ${state.editAccountOpen?"":"hidden"}><div class="section-head"><h2>Account Settings</h2></div>${profileAccountForms()}</div></div>`:""}</div></section>`;
+  void paintProfileBackground(v.querySelector(".profile-unified-card"),state.profile?.background_image_path);
   $("globalEditProfile")?.addEventListener("click",()=>openProfilePage("profile-edit"));
   $("profileMenuBtn")?.addEventListener("click",()=>openProfilePage("profile-menu"));
   $("bioForm")?.addEventListener("submit",saveBiography);
@@ -7816,18 +7898,21 @@ async function showCommunityAchievements(slot,communityId,memberId,viewerId){
 
 async function openCommunityAesthetic(cid,userId){
  try{
- const [inventory,equipment]=await Promise.all([sb.rpc('my_store_inventory'),sb.from('community_profile_cosmetics').select('slot,purchase_id').eq('community_id',cid).eq('user_id',userId)]);
- if(inventory.error||equipment.error)throw inventory.error||equipment.error;
+ const [inventory,equipment,profile]=await Promise.all([sb.rpc('my_store_inventory'),sb.from('community_profile_cosmetics').select('slot,purchase_id').eq('community_id',cid).eq('user_id',userId),sb.from('community_profiles').select('background_image_path').eq('community_id',cid).eq('user_id',userId).maybeSingle()]);
+ if(inventory.error||equipment.error||profile.error)throw inventory.error||equipment.error||profile.error;
+ let backgroundPath=profile.data?.background_image_path;
  if(state.user?.id!==userId||state.activeCommunity?.id!==cid)return;
  const purchases=inventory.data||[];
  const dialog=openProfileReportDialog('Add Profile Aesthetic',`<p>Only this community profile will change.</p><form>${['theme','frame','nameplate'].map(slot=>`<label>${slot==='frame'?'Avatar Frame':slot==='theme'?'Theme':'Nameplate'}<select name="${slot}"><option value="">None</option>${purchases.filter(p=>{const i=p.global_store_items;return i&&new RegExp(slot,'i').test((i.sku||'')+' '+(i.name||''));}).map(p=>`<option value="${escapeHTML(p.id)}" ${equipment.data.some(e=>e.slot===slot&&e.purchase_id===p.id)?'selected':''}>${escapeHTML(p.global_store_items.name)}</option>`).join('')}</select></label>`).join('')}<button type="button" class="ghost" data-aesthetic-preview>Preview on Profile</button> <button type="submit" class="primary">Save Aesthetic</button><p role="status"></p></form>`);
  const form=dialog.querySelector('form');
+ mountBackgroundEditor(dialog,userId,cid,backgroundPath,path=>{backgroundPath=path;});
  const previewButton=form.querySelector('[data-aesthetic-preview]');
  previewButton.onclick=()=>{
   if(state.user?.id!==userId||state.activeCommunity?.id!==cid)return;
   const source=document.querySelector('#view .community-local-profile-detail');if(!source)return;
   const selected={};for(const slot of ['theme','frame','nameplate']){const p=purchases.find(p=>String(p.id)===form.elements[slot].value);const item=p?.global_store_items;if(item?.id){selected[slot]=item.id;if(!(state.globalStoreItems||[]).some(i=>String(i.id)===String(item.id)))state.globalStoreItems=[...(state.globalStoreItems||[]),item];}}
   const copy=source.cloneNode(true);copy.className='card community-local-profile-detail '+(selected.theme?'equipped-profile-theme ':'')+equippedCosmeticClass(selected.theme,'theme');
+  void paintProfileBackground(copy,backgroundPath);
   const portrait=copy.querySelector('.community-local-avatar-wrap .profile-portrait');if(portrait)portrait.className='profile-portrait '+profileAvatarFrameClass(selected.frame);
   const name=copy.querySelector('.wired-local-profile-identity h2');if(name)name.className=(selected.nameplate?'equipped-nameplate ':'')+equippedCosmeticClass(selected.nameplate,'nameplate');
   copy.querySelectorAll('.wired-local-profile-toolbar,#communityProfileSettings,#communityProfileEditor').forEach(el=>el.remove());
@@ -7860,7 +7945,7 @@ async function openCommunityMemberProfile(userId,cid=state.activeCommunity?.id,s
    return;
   }
   const [{data:local,error},{data:global,error:ge},{data:follows,error:fe},{data:relationships,error:re},titleRows,membership]=await Promise.all([
-   sb.from('community_profiles').select('nickname,bio,avatar_url,cover_url,show_global_companion').eq('community_id',cid).eq('user_id',userId).maybeSingle(),
+   sb.from('community_profiles').select('nickname,bio,avatar_url,cover_url,show_global_companion,background_image_path').eq('community_id',cid).eq('user_id',userId).maybeSingle(),
    sb.from('profiles').select('username,avatar_url,equipped_frame_item_id,is_test_bot').eq('id',userId).maybeSingle(),
    sb.from('community_profile_follows').select('follower_id,following_id').eq('community_id',cid),
    sb.from('community_relationships').select('id,requester_id,recipient_id,status,ended_by').eq('community_id',cid).in('status',['pending','accepted']).or('and(requester_id.eq.'+uid+',recipient_id.eq.'+userId+'),and(requester_id.eq.'+userId+',recipient_id.eq.'+uid+')').limit(1),
@@ -7950,6 +8035,7 @@ async function openCommunityMemberProfile(userId,cid=state.activeCommunity?.id,s
    <section id="communityProfilePosts"></section>
    <div id="communityProfileComments" hidden><p class="hint">Loading comments…</p></div>
   </div>`;
+  void paintProfileBackground(panel,local?.background_image_path);
   if(!own&&!preview)panel.querySelector('.wired-local-profile-body .card-actions').insertAdjacentHTML('beforeend','<button type="button" class="ghost small" id="communitySendGiftBtn">Send Gift</button>');
   const manageTitles=()=>manageCommunityProfileTitles(panel.querySelector('.community-profile-titles'),cid,userId,name,titles,canManageTitles);
   panel.querySelector('#communityManageOwnTitles')?.addEventListener('click',manageTitles);
