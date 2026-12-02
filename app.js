@@ -59,7 +59,7 @@ function communityAvatarLevelBadge(member){
  return '<span class="community-avatar-level community-avatar-level-'+rank.tier+'" title="Level '+level+' · '+escapeHTML(rank.name)+' · '+points+' XP" aria-label="Level '+level+', '+escapeHTML(rank.name)+'"><span class="community-avatar-level-symbol" aria-hidden="true">'+rank.symbol+'</span><span class="community-avatar-level-number">'+level+'</span></span>';
 }
 function communityAvatarWithBadge(url,member,extraClass=''){
- return '<span class="community-avatar-wrap '+extraClass+'">'+(url?'<img class="member-avatar" loading="lazy" decoding="async" src="'+escapeHTML(url)+'" alt="">':'<span class="member-avatar member-avatar-fallback">W</span>')+communityAvatarLevelBadge(member)+'</span>';
+ return '<span class="community-avatar-wrap '+extraClass+'">'+(url?'<img class="member-avatar" loading="lazy" decoding="async" src="'+escapeHTML(url)+'" alt="">':'<span class="member-avatar member-avatar-fallback">W</span>')+communityAvatarLevelBadge(member)+(member.online===true?'<span class="wired-member-presence" role="img" aria-label="Online" title="Online" style="position:absolute;right:0;bottom:0;width:12px;height:12px;border:2px solid #17121d;border-radius:50%;background:#36c76b;z-index:3"></span>':'')+'</span>';
 }
 async function loadCommunityMemberLevels(communityId){
  try{const result=await api('/communities/'+encodeURIComponent(communityId)+'/leaderboard');
@@ -6602,7 +6602,7 @@ function communityDirectoryOnlineMarkup(rows,levels){
  const online=rows.filter(member=>member.online);
  return '<strong class="community-directory-online-count"><span class="wired-online-dot" aria-hidden="true"></span> Members online ('+online.length+')</strong>'+
   (online.length?'<div class="community-directory-online-list">'+online.map(member=>
-   '<button type="button" data-directory-profile="'+escapeHTML(member.user_id)+'">'+communityAvatarWithBadge(member.avatar_url,levels.get(member.user_id)||member)+
+   '<button type="button" data-directory-profile="'+escapeHTML(member.user_id)+'">'+communityAvatarWithBadge(member.avatar_url,{...(levels.get(member.user_id)||member),online:member.online})+
    '<span class="community-directory-name">'+escapeHTML(member.username||'WIRED member')+aiBotBadge(member)+'</span></button>').join('')+'</div>':
    '<p class="hint">No members are online.</p>');
 }
@@ -6622,7 +6622,7 @@ function communityDirectoryMarkup(){
   const id=escapeHTML(member.user_id),name=escapeHTML(member.username||'WIRED member');
   const role=member.role==='owner'?'Owner':member.role==='mod'?'Moderator':'';
   return '<li><button type="button" class="community-directory-profile" data-directory-profile="'+id+'">'+
-   communityAvatarWithBadge(member.avatar_url,levels.get(member.user_id)||member)+
+   communityAvatarWithBadge(member.avatar_url,{...(levels.get(member.user_id)||member),online:member.online})+
    '<span class="community-directory-name"><strong>'+name+'</strong>'+aiBotBadge(member)+(role?'<small>'+role+'</small>':'')+'</span></button>'+
    (member.user_id===state.user.id?'':'<button type="button" class="ghost small community-directory-follow" data-directory-follow="'+id+'">'+
     (member.following?'Unfollow':'Follow')+'</button>')+'</li>';
@@ -6674,7 +6674,7 @@ async function refreshCommunityDirectory(community,periodic=false,requestedPage)
   const updated=rows.map(member=>({...member,following:previousById.get(member.user_id)?.following??member.following}));
   const rosterChanged=result.page!==current?.page||result.memberCount!==current?.memberCount||result.recentCount!==current?.recentCount||updated.length!==previous.length||updated.some((member,index)=>{
    const old=previous[index];
-   return !old||['user_id','role','username','avatar_url','on_page','is_test_bot'].some(key=>member[key]!==old[key]);
+   return !old||['user_id','role','username','avatar_url','on_page','is_test_bot','online'].some(key=>member[key]!==old[key]);
   });
   communityDirectoryResult={...result,rows:updated};
   if(rosterChanged){directory.innerHTML=communityDirectoryMarkup();return;}
