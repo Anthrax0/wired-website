@@ -5032,10 +5032,13 @@ async function refreshYokaiDuels() {
     }
     const current = duels.filter(duel => duel.status === 'pending' || duel.status === 'active');
     const previous = duels.filter(duel => duel.status !== 'pending' && duel.status !== 'active');
-    void syncDuelMusic(host,current.some(duel => duel.status === 'active'));
+
     host.querySelector('[data-duel-status]').textContent = current.length ? '' : 'No active matches or pending invitations.';
     const list = host.querySelector('[data-duel-list]');
+    const musicControls=host.querySelector('[data-duel-music-controls]');
+    if(musicControls.parentNode!==host)host.prepend(musicControls);
     renderYokaiDuelMatchList(list, current, actor);
+    updateDuelMusicVisibility(host);
     const historyFilter = host.querySelector('[data-duel-history-filter]');
     historyFilter.onchange = () => {
       if (state.user?.id === actor) renderYokaiDuelHistory(host, previous, actor, historyFilter.value);
@@ -5193,7 +5196,16 @@ async function preloadDuelMusic(host){
   audio.load();
  }finally{delete audio.dataset.loading;}
 }
+function updateDuelMusicVisibility(host){
+ const cards=[...host.querySelectorAll('[data-duel-list] > [data-status="active"]')];
+ const visible=cards.find(card=>{const r=card.getBoundingClientRect();return r.top<innerHeight*0.75&&r.bottom>innerHeight*0.25;});
+ const controls=host.querySelector('[data-duel-music-controls]');
+ if(visible&&controls.parentNode!==visible)visible.prepend(controls);
+ if(!visible&&controls.parentNode!==host)host.prepend(controls);
+ void syncDuelMusic(host,Boolean(visible));
+}
 function playDuelMusicFromGesture(host){
+ if(host.dataset.duelMusicActive!=="true"&&host.dataset.duelSpectating!=="true")return;
  const audio=host.querySelector('[data-duel-music-player]');
  if(!audio.src)return;
  audio.hidden=false;
@@ -5204,6 +5216,7 @@ async function syncDuelMusic(host,active){
  const audio=host.querySelector('[data-duel-music-player]');
  const status=host.querySelector('[data-duel-music-status]');
  const playing=active||host.dataset.duelSpectating==="true";
+ host.querySelector("[data-duel-music-controls]").style.display=playing?"":"none";
  if(!playing){audio.pause();audio.hidden=true;status.textContent="";delete audio.dataset.track;return;}
  if(audio.dataset.track==="active")return;
  try{
@@ -5220,6 +5233,8 @@ function bindYokaiDuelArena(host) {
   player.volume=0.4;
   player.loop=true;
   void preloadDuelMusic(host).catch(()=>{});
+  const checkMusic=()=>{if(host.isConnected)updateDuelMusicVisibility(host);};
+  window.addEventListener("scroll",checkMusic,true);
   host.addEventListener("submit",event=>{
     if(event.target.closest("[data-duel-bot]")||event.target.closest("[data-duel-id]"))playDuelMusicFromGesture(host);
   },true);
@@ -5235,6 +5250,7 @@ function bindYokaiDuelArena(host) {
     player.pause();
     player.removeAttribute("src");
     player.load();
+    window.removeEventListener("scroll",checkMusic,true);
     observer.disconnect();
   });
   observer.observe($("view"),{childList:true,subtree:true});
@@ -5543,9 +5559,9 @@ function renderPetParadise(ownedSortOverride){
   </section>`;
   const arena = `<section class="pet-section" data-duel-arena><h2>Duel Arena</h2>
     <p>Welcome to the Duel Arena! Battle a Yokai bot or challenge another member. Open Duel Rules for details on limits, rewards, and moves.</p>
-    <button type="button" class="ghost small" data-duel-music-play>▶ Play duel music</button>
+    <div data-duel-music-controls style="display:none"><button type="button" class="ghost small" data-duel-music-play>▶ Play duel music</button>
     <audio data-duel-music-player aria-label="Duel music" controls loop preload="none" hidden></audio>
-    <p class="hint" data-duel-music-status role="status"></p>
+    <p class="hint" data-duel-music-status role="status"></p></div>
     <details class="card">
       <summary><strong>Duel Rules</strong></summary>
       <ul>
