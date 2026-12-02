@@ -8810,7 +8810,7 @@ function mountWiredWatchParty(){
  const thread=state.activeThread,user=state.user?.id,header=document.querySelector('.chat-window-header');
  if(!thread||!user||!header||document.getElementById('wiredWatchParty'))return;
  const panel=document.createElement('section');panel.id='wiredWatchParty';panel.className='card';
- panel.innerHTML='<button type="button" class="ghost small" data-watch-open>Watch Party</button><div data-watch-panel hidden><div role="group" aria-label="Watch Party source" style="display:flex;flex-wrap:wrap;gap:8px;margin-bottom:12px"><button type="button" class="primary" aria-pressed="true" data-watch-source-youtube>YouTube</button><button type="button" class="ghost" aria-pressed="false" data-watch-source-hyperbeam>Hyperbeam</button></div><div data-watch-hyperbeam hidden><label for="wiredHyperbeamSite">Start the browser on</label><select id="wiredHyperbeamSite" data-watch-browser-site><option value="search">Web search</option><option value="netflix">Netflix</option><option value="prime">Prime Video</option><option value="youtube">YouTube</option></select><div style="display:flex;flex-wrap:wrap;gap:8px;margin-top:8px"><button type="button" class="ghost small" data-watch-browser-start>Start shared browser</button> <button type="button" class="ghost small" data-watch-browser-join>Join shared browser</button></div><p role="status" data-watch-browser-status></p><a class="ghost small" data-watch-browser-popout target="_blank" rel="noopener noreferrer" hidden>Open in new tab ↗</a><div data-watch-browser-view hidden><button type="button" class="ghost small" data-watch-browser-share>Invite this chat</button><p role="status" data-watch-browser-invite-status></p> <button type="button" class="ghost small" data-watch-browser-play>Enable playback</button> <label for="wiredHyperbeamZoom">Zoom</label> <select id="wiredHyperbeamZoom" data-watch-browser-zoom><option value="1">100%</option><option value="1.25">125%</option><option value="1.5">150%</option><option value="1.75">175%</option><option value="2">200%</option></select></div><div data-watch-browser-player style="overflow:hidden;touch-action:pan-x pan-y"></div></div><div data-watch-youtube><p role="status" data-watch-status></p><p data-watch-roles></p><details data-watch-manage hidden><summary>Manage Co-hosts</summary><div data-watch-members></div></details><input type="url" placeholder="YouTube link" aria-label="YouTube link" data-watch-url><button type="button" data-watch-add disabled>Add to Up Next</button><button type="button" data-watch-start>Start party</button> <button type="button" data-watch-join>Join party</button> <button type="button" class="ghost small" data-watch-share hidden>Invite this chat</button><div data-watch-player-shell><button type="button" data-watch-drag hidden aria-label="Move floating player; use arrow keys or drag" style="touch-action:none;cursor:grab;user-select:none;margin-right:6px">⠿ Drag to move</button><button type="button" class="ghost small" data-watch-pop hidden aria-pressed="false">↗ Pop out</button><div data-watch-video></div><button type="button" class="ghost small" data-watch-resume hidden>Tap to resume playback</button></div><section data-watch-queue hidden><h3>Up Next</h3><ol data-watch-list style="padding-inline-start:1.6rem"></ol><p data-watch-empty>No videos queued.</p></section><div data-watch-controls hidden><button type="button" data-watch-play>Play</button> <button type="button" data-watch-pause>Pause</button> <input type="number" min="0" max="86400" aria-label="Seek seconds" data-watch-seconds><button type="button" data-watch-seek>Seek</button> <button type="button" data-watch-skip>Skip</button> <button type="button" data-watch-end>End party</button></div></div><button type="button" data-watch-leave>Close Watch Party</button></div>';
+ panel.innerHTML='<button type="button" class="ghost small" data-watch-open>Watch Party</button><div data-watch-panel hidden><div data-watch-sources role="group" aria-label="Watch Party source" style="display:flex;flex-wrap:wrap;gap:8px;margin-bottom:12px"><button type="button" class="primary" aria-pressed="true" data-watch-source-youtube>YouTube</button><button type="button" class="ghost" aria-pressed="false" data-watch-source-hyperbeam>Hyperbeam</button></div><div data-watch-hyperbeam hidden><div data-watch-browser-setup><label for="wiredHyperbeamSite">Start the browser on</label><select id="wiredHyperbeamSite" data-watch-browser-site><option value="search">Web search</option><option value="netflix">Netflix</option><option value="prime">Prime Video</option><option value="youtube">YouTube</option></select><div style="display:flex;flex-wrap:wrap;gap:8px;margin-top:8px"><button type="button" class="ghost small" data-watch-browser-start>Start shared browser</button> <button type="button" class="ghost small" data-watch-browser-join>Join shared browser</button></div><p role="status" data-watch-browser-status></p><a class="ghost small" data-watch-browser-popout target="_blank" rel="noopener noreferrer" hidden>Open in new tab ↗</a></div><div data-watch-browser-view hidden><div data-watch-browser-options><button type="button" class="ghost small" data-watch-browser-share>Invite this chat</button><p role="status" data-watch-browser-invite-status></p><label for="wiredHyperbeamZoom">Zoom</label> <select id="wiredHyperbeamZoom" data-watch-browser-zoom><option value="1">100%</option><option value="1.25">125%</option><option value="1.5">150%</option><option value="1.75">175%</option><option value="2">200%</option></select></div><div data-watch-browser-toolbar><button type="button" class="ghost small" data-watch-browser-size aria-expanded="true">Mini player</button><button type="button" class="ghost small" data-watch-browser-play>Enable playback</button></div></div><div data-watch-browser-player style="overflow:hidden;touch-action:pan-x pan-y"></div></div><div data-watch-youtube><p role="status" data-watch-status></p><p data-watch-roles></p><details data-watch-manage hidden><summary>Manage Co-hosts</summary><div data-watch-members></div></details><input type="url" placeholder="YouTube link" aria-label="YouTube link" data-watch-url><button type="button" data-watch-add disabled>Add to Up Next</button><button type="button" data-watch-start>Start party</button> <button type="button" data-watch-join>Join party</button> <button type="button" class="ghost small" data-watch-share hidden>Invite this chat</button><div data-watch-player-shell><button type="button" data-watch-drag hidden aria-label="Move floating player; use arrow keys or drag" style="touch-action:none;cursor:grab;user-select:none;margin-right:6px">⠿ Drag to move</button><button type="button" class="ghost small" data-watch-pop hidden aria-pressed="false">↗ Pop out</button><div data-watch-video></div><button type="button" class="ghost small" data-watch-resume hidden>Tap to resume playback</button></div><section data-watch-queue hidden><h3>Up Next</h3><ol data-watch-list style="padding-inline-start:1.6rem"></ol><p data-watch-empty>No videos queued.</p></section><div data-watch-controls hidden><button type="button" data-watch-play>Play</button> <button type="button" data-watch-pause>Pause</button> <input type="number" min="0" max="86400" aria-label="Seek seconds" data-watch-seconds><button type="button" data-watch-seek>Seek</button> <button type="button" data-watch-skip>Skip</button> <button type="button" data-watch-end>End party</button></div></div><button type="button" data-watch-leave>Close Watch Party</button></div>';
  header.after(panel);
  const openButton=panel.querySelector('[data-watch-open]'),mediaMenu=wiredChatMediaMenu();if(mediaMenu){mediaMenu.insertBefore(openButton,mediaMenu.querySelector('#leaveChatBtn'));panel.hidden=true;}
  const q=k=>k==='open'?openButton:panel.querySelector('[data-watch-'+k+']'),status=t=>q('status').textContent=t;
@@ -9185,7 +9185,16 @@ function mountWiredHyperbeam(q,thread,valid){
  const details=q('hyperbeam'),start=q('browser-start'),join=q('browser-join');
  const status=q('browser-status'),player=q('browser-player');
  const site=q('browser-site'),view=q('browser-view');
- const popout=q('browser-popout'),zoom=q('browser-zoom');
+ const popout=q('browser-popout'),zoom=q('browser-zoom'),size=q('browser-size');
+ const panel=details.closest('#wiredWatchParty'),chat=panel.closest('.chat-window');
+ function setCompact(compact){
+  panel.toggleAttribute('data-browser-compact',compact);
+  size.textContent=compact?'Expand player':'Mini player';
+  size.setAttribute('aria-expanded',String(!compact));
+  if(!compact&&!chat.classList.contains('community-chat-window'))chat.classList.remove('chat-keyboard-open');
+  updateChatKeyboard();
+ }
+ size.onclick=()=>setCompact(!panel.hasAttribute('data-browser-compact'));
  function applyZoom(){
   const surface=player.firstElementChild;
   if(surface)surface.style.transform='scale('+zoom.value+')';
@@ -9232,6 +9241,7 @@ function mountWiredHyperbeam(q,thread,valid){
   player.replaceChildren();
   currentUrl=null;
   view.hidden=true;
+  setCompact(false);
  }
  function close(){
   request?.abort();
@@ -9294,7 +9304,7 @@ function mountWiredHyperbeam(q,thread,valid){
     if(!current())return;
     const surface=document.createElement('div');
     surface.setAttribute('aria-label','Hyperbeam Watch Party player');
-    surface.style.cssText='width:100%;height:clamp(230px,55vw,560px);background:#100c14';
+    surface.className='wired-hyperbeam-surface';
     player.replaceChildren(surface);
     applyZoom();
     const isMounted=()=>valid()&&player.firstChild===surface;
@@ -9319,6 +9329,7 @@ function mountWiredHyperbeam(q,thread,valid){
     client=connection;
     currentUrl=url.href;
     view.hidden=false;
+    setCompact(matchMedia('(max-width:600px)').matches);
    }
    status.textContent='Tap Enable playback if the shared browser is paused.';
    return true;
@@ -9977,9 +9988,9 @@ function updateChatRejoinButton(){
   }finally{button.disabled=false;}
  };
 }
-function updateCommunityChatKeyboard(){
+function updateChatKeyboard(){
  const viewport=window.visualViewport;
- const chat=$('view')?.querySelector('.community-chat-window');
+ const chat=$('view')?.querySelector('.community-chat-window, .chat-window:has(#wiredWatchParty[data-browser-compact])');
  if(!viewport||!chat)return;
  const keyboardOpen=document.activeElement===$('messageBody')&&viewport.width<=600&&
   window.innerHeight-viewport.height>100&&Math.abs(viewport.scale-1)<0.05;
@@ -9994,13 +10005,13 @@ function updateCommunityChatKeyboard(){
   if(log)log.scrollTop=log.scrollHeight;
  }
 }
-window.visualViewport?.addEventListener('resize',updateCommunityChatKeyboard);
-window.visualViewport?.addEventListener('scroll',updateCommunityChatKeyboard);
+window.visualViewport?.addEventListener('resize',updateChatKeyboard);
+window.visualViewport?.addEventListener('scroll',updateChatKeyboard);
 document.addEventListener('focusin',event=>{
- if(event.target.id==='messageBody')updateCommunityChatKeyboard();
+ if(event.target.id==='messageBody')updateChatKeyboard();
 });
 document.addEventListener('focusout',event=>{
- if(event.target.id==='messageBody')requestAnimationFrame(updateCommunityChatKeyboard);
+ if(event.target.id==='messageBody')requestAnimationFrame(updateChatKeyboard);
 });
 
 function chatDraftKey(user,thread){return 'wired:chat-draft:'+user+':'+thread;}
@@ -10149,13 +10160,12 @@ function renderThread(){updateCommunitySidebar();const v=$("view");const thread=
  <button type="button" class="primary small" data-send-voice>Send voice clip</button>
  <button type="button" class="ghost small" data-discard-voice>Discard</button></div></div>`}</section>`;if(thread&&!thread.direct_archived)mountWiredWatchParty();mountWiredCallButtons(thread);if(thread&&!thread.direct_archived)wiredChatMediaMenu();bindChatProfiles(v);$("backChats").addEventListener("click",()=>state.page==='community'?openCommunitySection('chats'):nav("chats",{chatSection:state.globalChatSection}));updateChatRejoinButton();$("inviteFollowersBtn")?.addEventListener("click",toggleFollowerInvitePanel);$("leaveChatBtn")?.addEventListener("click",async()=>{const tid=state.activeThread,cid=thread?.community_id;if(!confirm("Leave this chat? You will no longer receive its messages."))return;const btn=$("leaveChatBtn");btn.disabled=true;try{await api("/threads/"+encodeURIComponent(tid)+"/leave","POST",{});state.activeThread=null;try{sessionStorage.removeItem("wired:lastThread");}catch(e){}await loadThreads();if(cid&&state.activeCommunity)openCommunitySection("chats");else nav("chats",{chatSection:thread?.kind==="group"?"groups":"direct"});toast("You left the chat.");}catch(e){toast(errorText(e));btn.disabled=false;}});if(!thread?.direct_archived){$("messageForm").addEventListener("submit",sendMessage);bindChatDraft($("messageBody"),state.user?.id,state.activeThread);bindChatStickerPicker($("messageForm"));attachMessageActions($('chatLog'));$('openChatMessageSearch').onclick=openChatMessageSearch;renderChatReplyTarget();attachVoiceRecorder($('chatVoiceTools'),$('chatLog'),state.activeThread);attachChatImages($('chatImageTools'),$('chatLog'),state.activeThread);}renderThreadMessages();
  mountChatSlowMode(v,thread);
- if(thread?.community_id){
-  // Keep the composer in place between pressing Send and submitting the form.
-  v.querySelector('.chat-composer button')?.addEventListener('pointerdown',event=>{
-   if(event.currentTarget.closest('.chat-keyboard-open'))event.preventDefault();
-  });
-  updateCommunityChatKeyboard();
- }else $("messageBody")?.focus();
+ // Keep the composer in place between pressing Send and submitting the form.
+ v.querySelector('.chat-composer button')?.addEventListener('pointerdown',event=>{
+  if(event.currentTarget.closest('.chat-keyboard-open'))event.preventDefault();
+ });
+ if(thread?.community_id)updateChatKeyboard();
+ else $("messageBody")?.focus();
 }
 async function toggleFollowerInvitePanel(){const panel=$("inviteFollowersPanel");if(!panel)return;if(!panel.hidden){panel.hidden=true;return;}panel.hidden=false;const tid=state.activeThread,communityChat=!!state.threads.find(t=>String(t.id)===String(tid))?.community_id;panel.textContent="Loading followers…";try{const d=await api("/threads/"+encodeURIComponent(tid)+"/followers");const people=d.items||[],selected=new Set();for(let i=0;i<people.length;i+=100){const {data}=await sb.from("profiles").select("id,avatar_url").in("id",people.slice(i,i+100).map(p=>p.id));for(const p of data||[]){const target=people.find(x=>x.id===p.id);if(target)target.avatar_url=p.avatar_url;}}panel.innerHTML='<div class="chat-invite-heading"><strong>Invite '+(communityChat?'community':'global')+' followers</strong><button type="button" class="chat-invite-close" id="closeFollowerInvite" aria-label="Close">×</button></div><input type="search" id="chatInviteSearch" placeholder="Search followers"><div id="chatInviteChoices" style="max-height:280px;overflow:auto"></div><p class="hint" id="chatInviteCount">0 selected</p><button type="button" class="primary" id="sendSelectedInvites" disabled>Send chat requests</button>';const sent=new Set(),draw=()=>{const q=$("chatInviteSearch").value.toLowerCase();$("chatInviteChoices").innerHTML=people.filter(p=>String(p.username).toLowerCase().includes(q)).map(p=>'<label style="display:flex;align-items:center;gap:12px;padding:10px 4px"><span style="width:36px;height:36px;border-radius:50%;overflow:hidden;display:grid;place-items:center;background:#38234e">'+(p.avatar_url?'<img loading="lazy" decoding="async" style="width:100%;height:100%;object-fit:cover" src="'+escapeHTML(p.avatar_url)+'" alt="">':'W')+'</span><strong style="flex:1">'+escapeHTML(p.username)+'</strong>'+(sent.has(p.id)?'Invited':'<input type="checkbox" style="width:20px;height:20px;accent-color:#a855f7" data-invite-choice="'+escapeHTML(p.id)+'" '+(selected.has(p.id)?'checked':'')+'>')+'</label>').join('')||'<p class="hint">No matching followers.</p>';panel.querySelectorAll('[data-invite-choice]').forEach(c=>c.onchange=()=>{if(c.checked)selected.add(c.dataset.inviteChoice);else selected.delete(c.dataset.inviteChoice);update();});};const update=()=>{$("chatInviteCount").textContent=selected.size+" selected";$("sendSelectedInvites").disabled=!selected.size;};$("closeFollowerInvite").onclick=()=>panel.hidden=true;$("chatInviteSearch").oninput=draw;$("sendSelectedInvites").onclick=async()=>{const btn=$("sendSelectedInvites");btn.disabled=true;let count=0;for(const id of [...selected]){try{const result=await api("/threads/"+encodeURIComponent(tid)+"/invite","POST",{user_id:id});sent.add(id);selected.delete(id);if(result.pending)toast("Chat request already pending.");else count++;}catch(e){toast(errorText(e));}}if(state.activeThread!==tid||!$("chatInviteChoices"))return;draw();update();if(count)toast(count+" chat request(s) sent.");};draw();update();}catch(e){panel.textContent=errorText(e);}}
 async function inviteGlobalFollower(userId,button){if(!userId||!button)return;button.disabled=true;button.textContent="Inviting…";try{await api("/threads/"+encodeURIComponent(state.activeThread)+"/invite","POST",{user_id:userId});button.textContent="Invited";button.classList.add("invited");toast("Follower invited to chat.");}catch(e){button.disabled=false;button.textContent="Invite";toast(errorText(e));}}

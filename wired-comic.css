@@ -722,3 +722,66 @@ body #view .chat-window .chat-composer .primary {border:0!important;border-radiu
 body #view .chat-window :is(.chat-image-tools,.chat-voice-tools) {border:0!important;background:#17101f!important;}
 body #view .chat-window #openChatMessageSearch {border:0!important;box-shadow:none!important;background:#ffffff08!important;border-radius:10px!important;color:#cbb6df!important;}
 body #view .chat-window .chat-image img {border-radius:12px;}
+
+/* Keep the same Hyperbeam surface mounted in both player sizes. */
+.wired-hyperbeam-surface {
+ width:100%;
+ height:clamp(230px,55vw,560px);
+ background:#100c14;
+}
+[data-watch-browser-toolbar] {
+ display:flex;
+ flex-wrap:wrap;
+ gap:6px;
+ margin-block:6px;
+}
+body #view .chat-window #wiredWatchParty[data-browser-compact] {
+ padding:6px 8px;
+ margin-block:4px;
+}
+#wiredWatchParty[data-browser-compact] :is([data-watch-sources],[data-watch-browser-setup],[data-watch-browser-options],[data-watch-leave]) {
+ display:none;
+}
+#wiredWatchParty[data-browser-compact] [data-watch-hyperbeam] {
+ display:flex;
+ align-items:center;
+ gap:8px;
+}
+#wiredWatchParty[data-browser-compact] [data-watch-browser-toolbar] {
+ flex-direction:column;
+ margin:0;
+}
+#wiredWatchParty[data-browser-compact] [data-watch-browser-player] {
+ flex:1;
+ min-width:0;
+}
+#wiredWatchParty[data-browser-compact] .wired-hyperbeam-surface {
+ height:clamp(90px,29vw,150px);
+}
+@media(max-width:600px) {
+ body #view .chat-window.chat-keyboard-open:has(#wiredWatchParty[data-browser-compact]) {
+  position:fixed;
+  inset:var(--chat-viewport-top) 0 auto;
+  z-index:100;
+  height:var(--chat-viewport-height);
+  min-height:0;
+  max-width:none;
+  margin:0;
+  overflow:hidden;
+ }
+ body #view .chat-window.chat-keyboard-open:has(#wiredWatchParty[data-browser-compact]) .chat-log {
+  min-height:0;
+  max-height:none;
+  overscroll-behavior:contain;
+ }
+ body #view .chat-window.chat-keyboard-open:has(#wiredWatchParty[data-browser-compact])
+ :is(.chat-window-header,#openChatMessageSearch,.chat-image-tools,.chat-voice-tools,.chat-invite-panel) {
+  display:none;
+ }
+ body #view .chat-window.chat-keyboard-open:has(#wiredWatchParty[data-browser-compact]) .chat-composer {
+  flex:none;
+ }
+ .chat-keyboard-open #wiredWatchParty[data-browser-compact] .wired-hyperbeam-surface {
+  height:clamp(60px,calc(var(--chat-viewport-height) * .24),100px);
+ }
+}
