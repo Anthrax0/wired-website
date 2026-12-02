@@ -99,7 +99,9 @@
       --chat-text-color: #ff3333;
     }
     .glitched-chat-text {
-      border-image: url("assets/profile/glitched/chat-bubble.webp") 25% 24% 40% 20% fill stretch;
+      /* Keep both butterflies inside the corners and scale all four slices equally. */
+      border-width: 23.4px 49.5px 31.86px 34.2px;
+      border-image: url("assets/profile/glitched/chat-bubble.webp") 130 275 177 190 fill stretch;
       --chat-text-color: #4ff5ff;
     }
     .thorn-garden-chat-text {
