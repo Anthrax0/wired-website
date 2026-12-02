@@ -1352,13 +1352,13 @@ function renderProfilePage(view){
   cosmetics.className="wired-profile-rows";
   cosmetics.innerHTML='<h3>Profile Cosmetics</h3><div id="profileOwnedCosmetics">Loading owned cosmetics…</div><button type="button" class="ghost" id="profileCosmeticStore">Browse cosmetics</button>';
   body.prepend(cosmetics);
-  const banner=document.createElement("section");
-  banner.innerHTML='<h3>Profile Banner</h3><div id="globalBannerPreview">'+
+  const banner=document.createElement("details");
+  banner.innerHTML='<summary>Profile Banner</summary><div id="globalBannerPreview">'+
    globalProfileBannerMarkup(state.profile?.cover_url)+'</div><div class="profile-upload-row">'+
    '<button type="button" class="profile-upload" id="globalBannerPicker">'+
    (state.profile?.cover_url?"Change profile banner":"Add profile banner")+'</button>'+
    '<input id="wiredCoverUpload" type="file" accept="image/jpeg,image/png,image/webp,image/gif" hidden></div>';
-  body.prepend(banner);
+  cosmetics.insertBefore(banner,cosmetics.querySelector("#profileCosmeticStore"));
   banner.querySelector("#globalBannerPicker").onclick=()=>banner.querySelector("#wiredCoverUpload").click();
   cosmetics.querySelector("#profileCosmeticStore").onclick=()=>nav("store",{storeSection:"profile"});
   const host=cosmetics.querySelector("#profileOwnedCosmetics");
@@ -2210,7 +2210,12 @@ async function uploadProfileImage(event,kind){
   $("globalBannerPreview").innerHTML=globalProfileBannerMarkup(url);
   picker.textContent="Change profile banner";
  }
+ const keepBannerOpen=picker?.isConnected&&picker.closest("details")?.open;
  toast(kind==="avatar"?"Profile photo saved!":"Profile banner saved!");render();
+ if(keepBannerOpen){
+  const banner=$("globalBannerPicker")?.closest("details");
+  if(banner)banner.open=true;
+ }
  }catch(err){if(state.user?.id===userId)toast(errorText(err));}finally{
   input.value="";
   input.disabled=false;
