@@ -1115,6 +1115,7 @@ const PROFILE_PAGES={
  "profile-account":"Account",
  "profile-settings":"Settings",
  "profile-points":"Point stash",
+ "profile-saved":"Saved Posts",
  "profile-blocked":"Blocked Users"
 };
 function openProfilePage(page){
@@ -1307,7 +1308,7 @@ function renderProfilePage(view){
  const body=view.querySelector("#profilePageBody");
  view.querySelector("#profilePageBack").onclick=()=>openProfilePage(["profile-menu","profile-edit"].includes(page)?"profile":"profile-menu");
  if(page==="profile-menu"){
-  const items=["profile-communities","profile-settings","profile-account","profile-points","store","profile-blocked"];
+  const items=["profile-communities","profile-saved","profile-settings","profile-account","profile-points","store","profile-blocked"];
   body.classList.add("wired-profile-rows");
   for(const target of items){
    const button=document.createElement("button");
@@ -1387,11 +1388,84 @@ function renderProfilePage(view){
   body.querySelector("#usernameForm").onsubmit=saveUsername;
   body.querySelector("#emailForm").onsubmit=saveEmail;
   body.querySelector("#passwordForm").onsubmit=savePassword;
+ }else if(page==="profile-saved"){
+  void loadSavedProfilePosts(body,state.user.id);
  }else if(page==="profile-points"){
   void openPointsHistory(body);
  }else{
   body.classList.add("wired-profile-rows");
   void loadProfilePageList(body,page,state.user.id);
+ }
+}
+async function loadSavedProfilePosts(body,userId,offset=0){
+ const pageSize=30;
+ const current=()=>body.isConnected&&state.page==="profile-saved"&&state.user?.id===userId;
+ body.innerHTML='<p class="hint" role="status">Loading saved posts…</p>';
+ try{
+  const {data,error}=await sb.from("community_saved_posts")
+   .select("post_id,posts!inner(title,community_id,kind)")
+   .eq("user_id",userId).order("saved_at",{ascending:false}).order("post_id").range(offset,offset+pageSize);
+  if(error)throw error;
+  if(!current())return;
+  body.replaceChildren();
+  if(!data.length){
+   if(offset)return loadSavedProfilePosts(body,userId,offset-pageSize);
+   body.innerHTML='<p class="hint">You have no saved posts available.</p>';
+   return;
+  }
+  const list=document.createElement("div");
+  list.className="wired-profile-rows";
+  const status=document.createElement("p");
+  status.className="hint";
+  status.setAttribute("role","status");
+  for(const saved of data.slice(0,pageSize)){
+   const post=saved.posts;
+   const row=document.createElement("div");
+   row.className="wired-profile-row";
+   const open=document.createElement("button");
+   open.type="button";
+   open.className="ghost";
+   open.innerHTML=profilePageRow(post.title||"Untitled post",state.communities.find(c=>c.id===post.community_id)?.name||"Community post");
+   const remove=document.createElement("button");
+   remove.type="button";
+   remove.className="ghost small";
+   remove.textContent="Unsave";
+   remove.setAttribute("aria-label","Unsave "+(post.title||"untitled post"));
+   open.onclick=async()=>{
+    open.disabled=true;
+    try{
+     await revealCommunityPost(post.community_id,saved.post_id,isCommunityWiki(post)?"wiki":"saved",userId);
+    }catch(error){toast(errorText(error));}
+    finally{open.disabled=false;}
+   };
+   remove.onclick=async()=>{
+    remove.disabled=true;
+    try{
+     const {error}=await sb.from("community_saved_posts").delete().eq("user_id",userId).eq("post_id",saved.post_id);
+     if(error)throw error;
+     if(current())await loadSavedProfilePosts(body,userId,offset);
+    }catch(error){
+     if(current())status.textContent=errorText(error);
+    }finally{remove.disabled=false;}
+   };
+   row.append(open,remove);
+   list.append(row);
+  }
+  body.append(list,status);
+  const paging=document.createElement("div");
+  function pageButton(label,nextOffset){
+   const button=document.createElement("button");
+   button.type="button";
+   button.className="ghost";
+   button.textContent=label;
+   button.onclick=()=>void loadSavedProfilePosts(body,userId,nextOffset);
+   paging.append(button);
+  }
+  if(offset)pageButton("Previous",offset-pageSize);
+  if(data.length>pageSize)pageButton("Next",offset+pageSize);
+  if(paging.childElementCount)body.append(paging);
+ }catch(error){
+  if(current())body.querySelector('[role="status"]').textContent=errorText(error);
  }
 }
 async function loadProfilePageList(body,page,userId){
@@ -5745,24 +5819,30 @@ async function openSharedCommunityPost(){
  if(!uuid.test(communityId||'')||!uuid.test(postId||''))return false;
  if(!state.user){openAuth();return false;}
  const userId=state.user.id;
- const section=wikiId?'wiki':'latest';
+ const revealed=await revealCommunityPost(communityId,postId,wikiId?'wiki':'latest',userId,()=>location.href===url.href);
+ if(revealed){
+  url.searchParams.delete('community');
+  url.searchParams.delete('wiki');
+  url.searchParams.delete('post');
+  history.replaceState(history.state,'',url);
+ }
+ return true;
+}
+
+async function revealCommunityPost(communityId,postId,section,userId,stillCurrent=()=>true){
  await openCommunity(communityId,section);
- if(state.user?.id!==userId||state.page!=='community'||state.activeCommunity?.id!==communityId||location.href!==url.href)return true;
+ if(state.user?.id!==userId||state.page!=='community'||state.activeCommunity?.id!==communityId||!stillCurrent())return false;
  const entries=communityFeedPosts(section,state.posts,state.communityPostCollections);
  const index=entries.findIndex(post=>post.id===postId);
  if(!state.activeCommunityRole||index<0){
-  toast(wikiId?'This wiki entry is unavailable.':'This post is unavailable.');
- }else if(wikiId){
+  toast(section==='wiki'?'This wiki entry is unavailable.':'This post is unavailable.');
+ }else if(section==='wiki'){
   openCommunityWiki(entries,postId);
  }else{
   wiredFeedPage={scope:communityFeedPageScope(userId,communityId,section),page:Math.floor(index/COMMUNITY_FEED_PAGE_SIZE)};
   renderCommunity();
   $('view').querySelector('[data-community-post="'+CSS.escape(postId)+'"]')?.scrollIntoView({block:'center'});
  }
- url.searchParams.delete('community');
- url.searchParams.delete('wiki');
- url.searchParams.delete('post');
- history.replaceState(history.state,'',url);
  return true;
 }
 
