@@ -27,6 +27,21 @@ function embedUrl(value: unknown) {
   }
 }
 
+async function openSite(embed: string, adminToken: string, url: string) {
+  const endpoint = new URL(embed);
+  endpoint.search = "";
+  endpoint.hash = "";
+  endpoint.pathname = endpoint.pathname.replace(/\/$/, "") + "/tabs.update";
+  const response = await fetch(endpoint, {
+    method: "POST",
+    headers: { Authorization: `Bearer ${adminToken}`, "Content-Type": "application/json" },
+    body: JSON.stringify([{ url }]),
+    redirect: "error",
+    signal: AbortSignal.timeout(6000),
+  });
+  return response.ok;
+}
+
 Deno.serve(async (request) => {
   if (request.method === "OPTIONS") return new Response(null, { status: 204, headers });
   if (request.method !== "POST") return json({ error: "Method not allowed." }, 405);
@@ -53,9 +68,22 @@ Deno.serve(async (request) => {
     };
     const state = await room(action);
     if (state.state === "forbidden") return json({ error: "This chat’s shared browser is unavailable to you." }, 403);
-    if (state.state !== "claimed") {
-      return json(state.state === "ready" && action === "start" ? { ...state, reused: true } : state);
+    if (state.state === "ready" && action === "start") {
+      const target = await room("navigate");
+      if (target.state !== "ready") {
+        return json({ error: "A shared browser is already running. Select Join shared browser and ask the host to open the site." }, 409);
+      }
+      if (!embedUrl(target.url) || typeof target.admin_token !== "string" || !target.admin_token) {
+        return json({ error: "This room started before site switching was available. Join it and open the site in its address bar, or try again after the room expires." }, 409);
+      }
+      try {
+        if (await openSite(target.url, target.admin_token, startUrl!)) return json(state);
+      } catch {
+        // The selected site could not be opened in this room.
+      }
+      return json({ error: "Hyperbeam could not open the selected site. Try again shortly." }, 502);
     }
+    if (state.state !== "claimed") return json(state);
 
     const lease = state.lease;
     const key = Deno.env.get("HYPERBEAM_API_KEY");
@@ -79,22 +107,10 @@ Deno.serve(async (request) => {
       if (typeof admin_token !== "string" || !admin_token) {
         return json({ error: "Hyperbeam did not provide browser setup credentials." }, 502);
       }
-      // Apply the destination to the active tab before sharing the browser link.
-      const navigationUrl = new URL(embed_url);
-      navigationUrl.search = "";
-      navigationUrl.hash = "";
-      navigationUrl.pathname = navigationUrl.pathname.replace(/\/$/, "") + "/tabs.update";
-      const navigation = await fetch(navigationUrl, {
-        method: "POST",
-        headers: { Authorization: `Bearer ${admin_token}`, "Content-Type": "application/json" },
-        body: JSON.stringify([{ url: startUrl }]),
-        redirect: "error",
-        signal: AbortSignal.timeout(6000),
-      });
-      if (!navigation.ok) {
+      if (!await openSite(embed_url, admin_token, startUrl!)) {
         return json({ error: "Hyperbeam could not open the selected site. Try again shortly." }, 502);
       }
-      const published = await room("publish", { lease, provider_id: id, provider_url: embed_url });
+      const published = await room("publish", { lease, provider_id: id, provider_url: JSON.stringify({ url: embed_url, admin_token }) });
       if (published.state !== "ready") return json({ error: "The browser session expired during setup. Try again." }, 409);
       id = undefined;
       return json(published);
