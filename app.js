@@ -7108,63 +7108,24 @@ async function strikeCommunityMember(community,userId){
   toast('Strike recorded and member notified.');
  }catch(error){toast(errorText(error));}
 }
-function manageCommunityProfileTitles(badges, cid, userId, name, titles) {
- const dialog = openProfileReportDialog('Manage Titles', `<p>${escapeHTML(name)}</p>
-  <ul class="community-title-editor-list"></ul>
-  <form>
-   <label>New title <input name="title" maxlength="40" required></label>
-   <button type="submit" class="primary small">Add Title</button>
-   <p class="hint" role="status"></p>
-  </form>`);
- const list = dialog.querySelector('ul');
- const form = dialog.querySelector('form');
- const input = form.elements.title;
- const status = dialog.querySelector('[role="status"]');
- const table = sb.from('community_profile_titles');
- const renderTitles = () => {
-  badges.innerHTML = titles.map(title => `<li>${escapeHTML(title)}</li>`).join('');
-  badges.hidden = titles.length === 0;
-  list.innerHTML = titles.map((title, index) => `<li><span>${escapeHTML(title)}</span>
-   <button type="button" class="ghost small" data-remove-title="${index}" aria-label="Remove title ${escapeHTML(title)}">Remove</button></li>`).join('');
+function manageCommunityProfileTitles(badges,cid,userId,name,titles,canAssign=true) {
+ const own=userId===state.user?.id;
+ const dialog=openProfileReportDialog('Manage Titles',`<p>${escapeHTML(name)}</p><ul class="community-title-editor-list"></ul>${canAssign?'<form><label>New title <input name="title" maxlength="40" required></label><button type="submit" class="primary small">Add Title</button></form>':''}<p class="hint" role="status"></p>`);
+ const list=dialog.querySelector('ul'),form=dialog.querySelector('form'),status=dialog.querySelector('[role="status"]');
+ let busy=false;
+ const table=()=>sb.from('community_profile_titles');
+ const render=()=>{
+  badges.innerHTML=titles.map(title=>`<li>${escapeHTML(title)}</li>`).join('');
+  badges.hidden=!titles.length;
+  list.innerHTML=titles.map((title,index)=>`<li><span>${escapeHTML(title)}</span>${own?`<button type="button" data-move="-1" data-index="${index}" aria-label="Move title up" ${index===0?'disabled':''}>↑</button><button type="button" data-move="1" data-index="${index}" aria-label="Move title down" ${index===titles.length-1?'disabled':''}>↓</button>`:''}<button type="button" data-remove-title="${index}">Remove</button></li>`).join('');
  };
- const save = async (title, remove) => {
-  const controls = [...dialog.querySelectorAll('form input, form button, [data-remove-title]')];
-  controls.forEach(control => { control.disabled = true; });
-  status.textContent = '';
-  try {
-   const query = remove
-    ? table.delete().eq('community_id', cid).eq('user_id', userId).eq('title', title)
-    : table.insert({community_id:cid,user_id:userId,title});
-   const {data,error} = await query.select('title').single();
-   if (error) throw error;
-   if (remove) titles.splice(titles.indexOf(data.title), 1);
-   else { titles.push(data.title); input.value = ''; }
-   renderTitles();
-   status.textContent = remove ? 'Title removed.' : 'Title added.';
-  } catch (error) {
-   status.textContent = error.code === '23505' ? 'This title is already assigned.' : errorText(error);
-  } finally {
-   controls.forEach(control => { control.disabled = false; });
-   if (dialog.open) input.focus();
-  }
- };
- form.onsubmit = event => {
-  event.preventDefault();
-  const title = input.value.trim();
-  if (title) void save(title, false);
-  else status.textContent = 'Enter a title.';
- };
- list.onclick = event => {
-  const button = event.target.closest('[data-remove-title]');
-  if (button) void save(titles[Number(button.dataset.removeTitle)], true);
- };
- dialog.addEventListener('cancel', event => {
-  if (input.disabled) event.preventDefault();
- });
- const close = dialog.querySelector('[data-profile-report-close]');
- close.onclick = () => { if (!input.disabled) dialog.close(); };
- renderTitles();
- input.focus();
+ const reload=async()=>{const {data,error}=await table().select('title').eq('community_id',cid).eq('user_id',userId).order('display_order').order('created_at').order('title');if(error)throw error;titles.splice(0,titles.length,...data.map(row=>row.title));};
+ const run=async action=>{if(busy)return;busy=true;dialog.querySelectorAll('button,input').forEach(el=>el.disabled=true);try{await action();await reload();status.textContent='Titles updated.';}catch(error){status.textContent=errorText(error);try{await reload();}catch{}}finally{busy=false;dialog.querySelectorAll('button,input').forEach(el=>el.disabled=false);render();}};
+ if(form)form.onsubmit=event=>{event.preventDefault();const title=form.elements.title.value.trim();if(title)void run(async()=>{const {error}=await table().insert({community_id:cid,user_id:userId,title});if(error)throw error;form.reset();});};
+ list.onclick=event=>{const b=event.target.closest('button');if(!b||busy)return;if(b.hasAttribute('data-remove-title')){const title=titles[Number(b.dataset.removeTitle)];void run(async()=>{const {error}=await table().delete().eq('community_id',cid).eq('user_id',userId).eq('title',title).select('title').single();if(error)throw error;});}else if(own&&b.hasAttribute('data-move')){const from=Number(b.dataset.index),to=from+Number(b.dataset.move);if(to<0||to>=titles.length)return;const next=[...titles];[next[from],next[to]]=[next[to],next[from]];void run(async()=>{for(let index=0;index<next.length;index++){const {error}=await table().update({display_order:index}).eq('community_id',cid).eq('user_id',userId).eq('title',next[index]).select('title').single();if(error)throw error;}});}};
+ dialog.addEventListener('cancel',event=>{if(busy)event.preventDefault();});
+ dialog.querySelector('[data-profile-report-close]').onclick=()=>{if(!busy)dialog.close();};
+ render();
 }
 
 let communityProfileRequest=0;
@@ -7212,7 +7173,7 @@ async function openCommunityMemberProfile(userId,cid=state.activeCommunity?.id,s
    sb.from('profiles').select('username,avatar_url,equipped_frame_item_id,is_test_bot').eq('id',userId).maybeSingle(),
    sb.from('community_profile_follows').select('follower_id,following_id').eq('community_id',cid),
    sb.from('community_relationships').select('id,requester_id,recipient_id,status,ended_by').eq('community_id',cid).in('status',['pending','accepted']).or('and(requester_id.eq.'+uid+',recipient_id.eq.'+userId+'),and(requester_id.eq.'+userId+',recipient_id.eq.'+uid+')').limit(1),
-   sb.from('community_profile_titles').select('title').eq('community_id',cid).eq('user_id',userId).order('created_at').order('title'),
+   sb.from('community_profile_titles').select('title').eq('community_id',cid).eq('user_id',userId).order('display_order').order('created_at').order('title'),
    staff ? sb.from('community_members').select('banned,banned_until').eq('community_id',cid).eq('user_id',userId).maybeSingle() : {data:null}
   ]);
   if(!isCurrent())return;
@@ -7261,7 +7222,7 @@ async function openCommunityMemberProfile(userId,cid=state.activeCommunity?.id,s
   const editor=own?'<details class="card community-local-profile" id="communityProfileEditor"><summary>Edit community profile</summary><div id="communityLocalProfile">Loading…</div></details>':'';
   panel.innerHTML=`${profileHidden?'<p class="hint">This profile is hidden from other community members.</p>':''}<header class="wired-local-profile-hero">
    ${cover?`<img class="wired-local-profile-cover" src="${escapeHTML(cover)}" alt="">`:""}
-   <div class="wired-local-profile-toolbar"><button type="button" class="ghost small" id="closeLocalProfile">${preview?'Close preview':'← Back'}</button>${preview?'<span>Profile preview</span>':own?`<details class="wired-profile-actions"><summary class="ghost" aria-label="Community profile options"><span class="wired-profile-dots" aria-hidden="true">⋯</span></summary><div class="wired-profile-action-panel"><button type="button" id="communityProfilePoints">Point stash</button>${canManageTitles?'<button type="button" id="communityManageOwnTitles">Manage Titles</button>':''}<button type="button" id="communityProfileEdit">Edit profile</button><button type="button" id="communityProfilePreview">Preview profile</button><button type="button" id="copyOwnCommunityMemberId">Copy Member ID</button><button type="button" id="communityOpenProfileSettings">Settings</button></div></details>`:profileActionsMarkup(true,canModerate,canManageTitles)}</div>
+   <div class="wired-local-profile-toolbar"><button type="button" class="ghost small" id="closeLocalProfile">${preview?'Close preview':'← Back'}</button>${preview?'<span>Profile preview</span>':own?`<details class="wired-profile-actions"><summary class="ghost" aria-label="Community profile options"><span class="wired-profile-dots" aria-hidden="true">⋯</span></summary><div class="wired-profile-action-panel"><button type="button" id="communityProfileEdit">Edit Profile</button><button type="button" id="communityProfileAesthetic">Add Profile Aesthetic</button><button type="button" id="communityManageOwnTitles">Manage Titles</button><button type="button" id="communityProfilePreview">Preview Profile</button><button type="button" id="communityProfilePoints">Point Stash</button><button type="button" id="copyOwnCommunityMemberId">Copy Member ID</button><button type="button" id="communityOpenProfileSettings">Settings</button></div></details>`:profileActionsMarkup(true,canModerate,canManageTitles)}</div>
    <div class="wired-local-profile-identity">
     <span class="community-local-avatar-wrap">${profilePortraitMarkup(avatar,global?.equipped_frame_item_id)}${communityAvatarLevelBadge({communityPoints:profileCommunityPoints})}</span>
     <small>${escapeHTML(community.name||"Community")}</small><h2>${escapeHTML(name)}${aiBotBadge(global)}</h2>
@@ -7290,13 +7251,14 @@ async function openCommunityMemberProfile(userId,cid=state.activeCommunity?.id,s
    <div id="communityProfileComments" hidden><p class="hint">Loading comments…</p></div>
   </div>`;
   if(!own&&!preview)panel.querySelector('.wired-local-profile-body .card-actions').insertAdjacentHTML('beforeend','<button type="button" class="ghost small" id="communitySendGiftBtn">Send Gift</button>');
-  const manageTitles=()=>manageCommunityProfileTitles(panel.querySelector('.community-profile-titles'),cid,userId,name,titles);
+  const manageTitles=()=>manageCommunityProfileTitles(panel.querySelector('.community-profile-titles'),cid,userId,name,titles,canManageTitles);
   panel.querySelector('#communityManageOwnTitles')?.addEventListener('click',manageTitles);
   if(!own&&!preview)bindProfileActions(panel,{id:userId,username:name},community,canModerate?()=>openMemberModeration(panel,community,userId,name):null,canManageTitles?manageTitles:null);
   if(own){
    const menu=panel.querySelector('.wired-profile-actions');
    menu.addEventListener('click',event=>{if(event.target.closest('button'))menu.open=false;});
    menu.addEventListener('keydown',event=>{if(event.key==='Escape'){menu.open=false;menu.querySelector('summary').focus();}});
+   panel.querySelector('#communityProfileAesthetic').addEventListener('click',()=>nav('store',{storeSection:'profile'}));
    panel.querySelector('#communityOpenProfileSettings').addEventListener('click',()=>{
     const settings=panel.querySelector('#communityProfileSettings');
     settings.open=true;settings.scrollIntoView({block:'nearest'});settings.querySelector('summary')?.focus();
