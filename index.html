@@ -26,21 +26,53 @@
   <link rel="stylesheet" href="styles.css?v=notification-swipe-1-glitched-nameplate">
   <link rel="stylesheet" href="wired-comic.css?v=28-watch-party-options">
   <style>
+    .wired-presence-avatar {
+      position: relative;
+      overflow: visible !important;
+    }
+    .wired-presence-avatar > img { border-radius: 50%; }
     .wired-account-presence {
-      display: inline-block;
-      vertical-align: .06em;
-      width: .66em;
-      height: .66em;
+      position: absolute;
+      right: 0;
+      bottom: 0;
+      z-index: 3;
+      width: var(--presence-dot-size, 11px);
+      height: var(--presence-dot-size, 11px);
       box-sizing: border-box;
-      border: 1px solid #a29aad;
+      border: 2px solid #140c21;
       border-radius: 50%;
-      background: #62596e;
+      background: #82778e;
+      box-shadow: 0 0 0 1px #b5a7c4;
+    }
+    .profile-portrait > .wired-account-presence {
+      --presence-dot-size: 17px;
+      right: 8%;
+      bottom: 8%;
     }
     .wired-account-presence[data-online="true"] {
-      border-color: #9ff8bb;
       background: #36c76b;
+      box-shadow: 0 0 0 1px #9ff8bb;
     }
     .wired-account-presence[hidden] { display: none; }
+    .wired-compact-avatar {
+      --presence-dot-size: 8px;
+      display: inline-grid;
+      place-items: center;
+      width: 22px;
+      height: 22px;
+      margin-right: 4px;
+      border-radius: 50%;
+      background: #301e42;
+      color: #f8edff;
+      font-size: 11px;
+      vertical-align: middle;
+      flex: none;
+    }
+    .wired-compact-avatar > img {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+    }
     #view section.card.emo-kitty-profile-background,
     section.card.emo-kitty-profile-background {
       background: #110f10 url("assets/profile/emo-kitty/background.webp") center top / 100% auto no-repeat !important;
@@ -196,7 +228,7 @@
         script.src = sources[index];
         script.onload = function () {
           const app = document.createElement("script");
-          app.src = "app.js?v=watch-viewer-count-1";
+          app.src = "app.js?v=watch-viewer-count-1-avatar-presence";
           app.onerror = function () {
             document.getElementById("view").innerHTML =
               '<div class="card"><h2>WIRED could not start</h2><p>The app script did not load. Please reload the page.</p><button class="primary" onclick="location.reload()">Reload WIRED</button></div>';
