@@ -113,7 +113,7 @@ async function api(path,method="GET",body=null){
 async function loadProfile(){
   if(!state.user){state.profile=null;return;}
   const [profileResult,companionResult]=await Promise.all([
-    sb.from("profiles").select("username,display_name,nickname_color,comment_permission,id_verified,is_test_bot,bio,avatar_url,cover_url,music_youtube_id,music_audio_path,background_image_path,equipped_frame_item_id,equipped_nameplate_item_id,equipped_theme_item_id,equipped_banner_item_id,equipped_background_item_id").eq("id",state.user.id).maybeSingle(),
+    sb.from("profiles").select("username,display_name,nickname_color,comment_permission,id_verified,is_test_bot,bio,avatar_url,cover_url,music_youtube_id,music_audio_path,background_image_path,equipped_frame_item_id,equipped_nameplate_item_id,equipped_theme_item_id,equipped_banner_item_id,equipped_background_item_id,equipped_chat_bubble_item_id").eq("id",state.user.id).maybeSingle(),
     sb.rpc("my_bonded_companion")
   ]);
   if(profileResult.error)throw profileResult.error;
@@ -1380,7 +1380,7 @@ function renderProfilePage(view){
    if(!host.isConnected||state.user?.id!==userId||state.page!=="profile-edit")return;
    host.replaceChildren();
    const owned=new Set((state.globalStorePurchases||[]).map(p=>String(p.item_id)));
-   for(const [slot,label] of [["frame","Profile Frame"],["theme","Theme"],["nameplate","Name Badge"],["banner","Profile Banner Cosmetics"],["background","Profile Background"]]){
+   for(const [slot,label] of [["frame","Profile Frame"],["theme","Theme"],["nameplate","Name Badge"],["banner","Profile Banner Cosmetics"],["background","Profile Background"],["chat_bubble","Chat Bubble"]]){
     const section=document.createElement("details");
     const summary=document.createElement("summary");summary.textContent=label;section.append(summary);
     if(slot==="background")mountBackgroundEditor(section,userId,null,state.profile?.background_image_path);
@@ -1599,7 +1599,7 @@ async function openMemberProfile(userId){
  try{
   state.profileReturnPage=state.page;
   const [profileResult,companionResult]=await Promise.all([
-   sb.from('profiles').select('id,username,display_name,nickname_color,comment_permission,bio,avatar_url,cover_url,id_verified,is_test_bot,music_youtube_id,music_audio_path,background_image_path,equipped_frame_item_id,equipped_nameplate_item_id,equipped_theme_item_id,equipped_banner_item_id,equipped_background_item_id').eq('id',userId).maybeSingle(),
+   sb.from('profiles').select('id,username,display_name,nickname_color,comment_permission,bio,avatar_url,cover_url,id_verified,is_test_bot,music_youtube_id,music_audio_path,background_image_path,equipped_frame_item_id,equipped_nameplate_item_id,equipped_theme_item_id,equipped_banner_item_id,equipped_background_item_id,equipped_chat_bubble_item_id').eq('id',userId).maybeSingle(),
    sb.rpc('profile_bonded_companion',{p_profile_id:userId})
   ]);
   const {data,error}=profileResult;
@@ -2936,9 +2936,10 @@ async function toggleGlobalStoreCosmetic(id,button){
   state.profile.equipped_theme_item_id=data.theme||null;
   state.profile.equipped_banner_item_id=data.banner||null;
   state.profile.equipped_background_item_id=data.background||null;
+  state.profile.equipped_chat_bubble_item_id=data.chat_bubble||null;
   // Never overwrite the transaction result with an older asynchronous profile read.
   render();
-  toast('Profile '+data.slot+' '+data.action+'.');
+  toast('Profile '+data.slot.replace('_',' ')+' '+data.action+'.');
   // Keep the result visible; the next navigation reloads the server state.
  }catch(e){toast(errorText(e));if(button){button.disabled=false;button.textContent=wasUnequip?'Unequip':'Equip';}}
 }
@@ -3026,7 +3027,7 @@ function profileBackgroundClass(item){
  return family?family+'-profile-background':'';
 }
 function profileCosmeticFitsSlot(item,slot){
- return !!item&&new RegExp(slot,'i').test((item.sku||'')+' '+(item.name||''));
+ return !!item&&new RegExp(slot.replace("_","[- ]"),'i').test((item.sku||'')+' '+(item.name||''));
 }
 function communityProfileCover(cover,art){
  const image=profileArtworkUrl(art,'banner')||cover;
@@ -3051,6 +3052,8 @@ function storeCosmeticType(item){
  return family+'-'+kind;
 }
 function storeItemArt(item){
+ const bubble=chatBubbleStyles.find(style=>style.sku===item?.sku);
+ if(bubble)return '<img src="assets/profile/'+bubble.family+'/chat-bubble.webp" alt="" loading="lazy" style="display:block;width:100%;height:100%;max-height:180px;object-fit:contain">';
  const type=storeCosmeticType(item);
  const artwork=profileArtworkUrl(item,'banner')||profileArtworkUrl(item,'background');
  if(artwork)return '<img src="'+artwork+'" alt="" loading="lazy" style="display:block;width:100%;height:100%;max-height:180px;object-fit:cover">';
@@ -3568,7 +3571,7 @@ function renderGlobalStore(){
  const profileShop=profileItems.length?'<section class="store-category-section"><div class="section-head"><div><h2>✨ Profile Cosmetics</h2><p class="hint">Customize your global profile.</p></div></div><div class="store-grid">'+profileItems.map(item=>'<article class="card store-item"><div class="store-item-art store-art-'+storeCosmeticType(item)+'">'+storeItemArt(item)+'<span class="store-preview-caption">PROFILE PREVIEW</span></div><span class="pill">'+escapeHTML(item.category||'Digital item')+'</span><h3>'+escapeHTML(item.name)+'</h3><p>'+escapeHTML(item.description||'')+'</p><div class="store-item-buy"><b>◉ '+Number(item.price_points)+' points</b><button class="primary" data-store-buy="'+escapeHTML(item.id)+'" '+(ownedItemIds.has(String(item.id))||Number(state.globalStoreBalance)<Number(item.price_points)?'disabled':'')+'>'+(ownedItemIds.has(String(item.id))?'Owned':'Purchase')+'</button></div></article>').join('')+'</div></section>':'';
  const isYokaiItemEquipped=(itemId,petId)=>{const sku=(state.globalStoreItems||[]).find(i=>String(i.id)===String(itemId))?.sku;return (state.petEquipment||[]).some(e=>String(e.pet_id)===String(petId)&&(String(e.item_id||'')===String(itemId)||!!sku&&String(e.global_store_items?.sku||e.sku||'')===String(sku)));};
  const petInventory=showYokai?(petPurchases.length?petPurchases.map(p=>'<article class="store-purchase-row pet-merch-inventory"><span class="store-purchase-icon pet-inventory-emoji">'+petStoreEmoji({sku:p.global_store_items?.sku})+'</span><div><b>'+escapeHTML(p.global_store_items?.name||'Yokai merchandise')+'</b><small>'+escapeHTML(p.global_store_items?.description||'')+'</small>'+yokaiCompanionPicker(state.userPets||[],{name:'equip-'+p.item_id,label:'Equip to',selected:state.userPets?.[0]?.id,attributes:'data-yokai-target="'+escapeHTML(p.item_id)+'"'})+'</div><div class="yokai-wardrobe-actions"><button class="ghost" data-pet-equip-item="'+escapeHTML(p.item_id)+'" '+(!(state.userPets||[]).length||isYokaiItemEquipped(p.item_id,state.userPets[0]?.id)?'disabled':'')+'>'+(isYokaiItemEquipped(p.item_id,state.userPets[0]?.id)?'Equipped':'Equip to yokai')+'</button>'+('<button class="ghost" data-store-recycle="'+escapeHTML(p.id)+'">Recycle · +'+Math.floor(Math.max(0,Number(p.price_points)||0)*.25)+' points</button>')+'</div></article>').join(''):'<div class="empty">Your yokai wardrobe is empty. Choose a charm or relic above!</div>'):'';
- const equippedProfileIds=new Set([state.profile?.equipped_frame_item_id,state.profile?.equipped_nameplate_item_id,state.profile?.equipped_theme_item_id,state.profile?.equipped_banner_item_id,state.profile?.equipped_background_item_id].filter(Boolean).map(String));
+ const equippedProfileIds=new Set([state.profile?.equipped_frame_item_id,state.profile?.equipped_nameplate_item_id,state.profile?.equipped_theme_item_id,state.profile?.equipped_banner_item_id,state.profile?.equipped_background_item_id,state.profile?.equipped_chat_bubble_item_id].filter(Boolean).map(String));
  const profileInventory=showProfile?(profilePurchases.length?profilePurchases.map(p=>'<article class="store-purchase-row profile-purchase-row purchase-'+storeCosmeticType(p.global_store_items||p)+'"><span class="store-purchase-icon">'+storeItemArt(p.global_store_items||p)+'</span><div><b>'+escapeHTML(p.global_store_items?.name||'WIRED store item')+'</b><small>'+escapeHTML(p.global_store_items?.description||'')+'</small></div><button class="ghost" data-store-equip="'+escapeHTML(p.item_id)+'" '+(equippedProfileIds.has(String(p.item_id))?'aria-label="Unequip item"':'')+'>'+(equippedProfileIds.has(String(p.item_id))?'Unequip':'Equip')+'</button>'+('<button class="ghost" data-store-recycle="'+escapeHTML(p.id)+'">Recycle · +'+Math.floor(Math.max(0,Number(p.price_points)||0)*.25)+' points</button>')+'</article>').join(''):'<div class="empty">No profile cosmetics purchased yet.</div>'):'';
  const storeHome='<div class="wired-store-choices"><button type="button" class="wired-store-choice" data-store-section="profile"><span class="wired-store-choice-icon">✦</span><strong>Profile Cosmetics</strong><small>Themes, banners, backgrounds, frames &amp; nameplates</small><span>Browse →</span></button><button type="button" class="wired-store-choice" data-store-section="yokai"><span class="wired-store-choice-icon">☯</span><strong>Yokai Backgrounds</strong><small>Spooky scenes for your companions</small><span>Browse →</span></button><button type="button" class="wired-store-choice" data-store-section="gifts"><span class="wired-store-choice-icon">🎁</span><strong>Gifts</strong><small>Send gifts to any WIRED member</small><span>Browse →</span></button></div>';
  const back='<button type="button" class="ghost wired-store-back" data-store-section="home">← All Shop Categories</button>';
@@ -8593,14 +8596,14 @@ async function deleteThread(id){const thread=state.threads.find(t=>String(t.id)=
   ++inboxRefreshSequence;if(state.activeThread===id){if(state.realtimeChannel){await sb.removeChannel(state.realtimeChannel);state.realtimeChannel=null;}state.activeThread=null;}state.threads=state.threads.filter(t=>String(t.id)!==String(id));if(state.page==="chats")render();const {data:membership,error:membershipError}=await sb.from("thread_members").select("hidden_at").eq("thread_id",id).eq("user_id",state.user.id).maybeSingle();if(membershipError)throw membershipError;if(!membership?.hidden_at)throw new Error("The server did not persist the chat removal. Please try again.");await loadThreads();if(state.page==="chats")render();toast("Chat removed from your inbox.");}catch(e){state.deletedThreadIds?.delete(String(id));toast(errorText(e));if(btn&&btn.isConnected){btn.disabled=false;btn.textContent="Delete";}}}
 async function loadThreadMessages(thread,after,before){
  let query=sb.from('messages')
-  .select('id,thread_id,author_id,body,created_at,unsent_at,edited_at,voice_path,image_path,reply_to_id,profiles!messages_author_id_fkey(username,is_test_bot,equipped_frame_item_id)')
+  .select('id,thread_id,author_id,body,created_at,unsent_at,edited_at,voice_path,image_path,reply_to_id,profiles!messages_author_id_fkey(username,is_test_bot,equipped_chat_bubble_item_id)')
   .eq('thread_id',thread).order('id',{ascending:after!=null}).limit(100);
  if(after!=null)query=query.gt('id',after);
  if(before!=null)query=query.lt('id',before);
  const {data,error}=await query;
  if(error)throw error;
  if(after==null)data.reverse();
- const messages=data.map(({profiles,...message})=>({...message,username:profiles?.username||'Member',is_test_bot:profiles?.is_test_bot,frameItemId:profiles?.equipped_frame_item_id}));
+ const messages=data.map(({profiles,...message})=>({...message,username:profiles?.username||'Member',is_test_bot:profiles?.is_test_bot,chatBubbleItemId:profiles?.equipped_chat_bubble_item_id}));
  const pageIds=new Set(messages.map(message=>String(message.id)));
  const replyIds=[...new Set(messages.map(message=>message.reply_to_id)
   .filter(id=>id!=null&&!pageIds.has(String(id))))];
@@ -9840,10 +9843,9 @@ function bindWiredYouTube(log,{playOnClick=false,autoplayProfileMusic=false}={})
 }
 const WIRED_YOUTUBE_PARTY_INVITE='WIRED Watch Party invitation';
 const WIRED_SHARED_BROWSER_INVITE='WIRED shared browser invitation';
-// The fallback IDs keep chat styling available before the store catalog loads.
-const chatBubbleFrames=[
- ['emo-kitty-profile-frame','386859a0-1a7c-472f-8479-a79979548b1c','emo-kitty'],
- ['glitched-profile-frame','268a6e15-9b61-4b00-826b-de686e020706','glitched']
+const chatBubbleStyles=[
+ {sku:'emo-kitty-chat-bubble',id:'5a904a84-fb6f-48f7-ac59-937b3a83010a',family:'emo-kitty'},
+ {sku:'glitched-chat-bubble',id:'a0acddfc-817d-405e-87bb-ab523209d0bf',family:'glitched'}
 ];
 function chatStickerMarkup(message){
  const body=message.body||'';
@@ -9857,10 +9859,7 @@ function chatStickerMarkup(message){
  const sticker=match&&Object.hasOwn(WIRED_CHAT_STICKERS,match[1])&&WIRED_CHAT_STICKERS[match[1]];
  if(!sticker){
   const text=editableTextMarkup(message);
-  const family=chatBubbleFrames.find(([sku,id])=>{
-   const frame=state.globalStoreItems.find(item=>item.sku===sku);
-   return message.frameItemId===(frame?.id||id);
-  })?.[2];
+  const family=chatBubbleStyles.find(style=>style.id===message.chatBubbleItemId)?.family;
   const bubble=family?'<div class="profile-chat-text '+family+'-chat-text">'+text+'</div>':text;
   return bubble+wiredYouTubeMarkup(message);
  }
