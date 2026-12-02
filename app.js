@@ -739,8 +739,31 @@ function renderNotifications(communityId=null,host=$("view")){
  v.querySelectorAll("[data-chat-request]").forEach(b=>b.addEventListener("click",()=>respondToGlobalChatRequest(b.dataset.chatRequest,b.dataset.thread,b.dataset.status,b)));
 }
 function bindNotificationSwipe(button, remove){
- let gesture=null,suppressClick=false;
+ const row=button.parentElement;
+ const action=document.createElement("button");
+ action.type="button";
+ action.className="danger notification-swipe-delete";
+ action.textContent="Delete";
+ action.setAttribute("aria-label","Delete notification");
+ action.hidden=true;
+ row.insertBefore(action,button);
  button.classList.add("notification-swipe");
+
+ let gesture=null,open=false,suppressClick=false;
+ const revealWidth=88;
+ function setOpen(value){
+  open=value;
+  action.hidden=!value;
+  row.classList.toggle("notification-delete-open",value);
+  button.style.transform="";
+ }
+ action.onclick=remove;
+ row.addEventListener("keydown",event=>{
+  if(event.key==="Escape"&&open){
+   setOpen(false);
+   button.focus();
+  }
+ });
  button.addEventListener("dragstart",event=>event.preventDefault());
  button.addEventListener("pointerdown",event=>{
   if(!event.isPrimary||event.button!==0||button.disabled)return;
@@ -757,20 +780,24 @@ function bindNotificationSwipe(button, remove){
    gesture.dragging=true;
    suppressClick=true;
   }
-  button.style.transform="translateX("+x+"px)";
+  action.hidden=!(open||x<0);
+  const position=Math.max(-revealWidth,Math.min(0,(open?-revealWidth:0)+x));
+  button.style.transform="translateX("+position+"px)";
  });
  const finish=event=>{
   if(gesture?.id!==event.pointerId)return;
-  const distance=Math.abs(event.clientX-gesture.x);
-  const threshold=Math.min(90,button.offsetWidth*.25);
-  const shouldRemove=event.type==="pointerup"&&gesture.dragging&&distance>=threshold;
+  const distance=event.clientX-gesture.x;
+  const completed=event.type==="pointerup"&&gesture.dragging;
   gesture=null;
-  button.style.transform="";
-  if(shouldRemove)remove();
+  setOpen(completed&&distance<=-35?true:completed&&distance>=35?false:open);
  };
  for(const type of ["pointerup","pointercancel","lostpointercapture"])button.addEventListener(type,finish);
  button.addEventListener("click",event=>{
-  if(suppressClick&&event.detail){event.preventDefault();event.stopImmediatePropagation();}
+  if((suppressClick&&event.detail)||open){
+   if(open&&!(suppressClick&&event.detail))setOpen(false);
+   event.preventDefault();
+   event.stopImmediatePropagation();
+  }
  },true);
 }
 
