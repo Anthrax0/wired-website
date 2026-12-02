@@ -1356,9 +1356,12 @@ function renderProfilePage(view){
    globalProfileBannerMarkup(state.profile?.cover_url)+'</div><div class="profile-upload-row">'+
    '<button type="button" class="profile-upload" id="globalBannerPicker">'+
    (state.profile?.cover_url?"Change profile banner":"Add profile banner")+'</button>'+
+   '<button type="button" class="ghost" id="globalBannerRemove"'+
+   (state.profile?.cover_url?"":" hidden")+'>Remove profile banner</button>'+
    '<input id="wiredCoverUpload" type="file" accept="image/jpeg,image/png,image/webp,image/gif" hidden></div>';
   cosmetics.insertBefore(banner,cosmetics.querySelector("#profileCosmeticStore"));
   banner.querySelector("#globalBannerPicker").onclick=()=>banner.querySelector("#wiredCoverUpload").click();
+  banner.querySelector("#globalBannerRemove").onclick=()=>removeGlobalProfileBanner(banner);
   cosmetics.querySelector("#profileCosmeticStore").onclick=()=>nav("store",{storeSection:"profile"});
   const host=cosmetics.querySelector("#profileOwnedCosmetics");
   const userId=state.user.id;
@@ -2379,6 +2382,31 @@ function mountBackgroundEditor(root,userId,communityId,path,onSaved){
 function checkProfileImage(file){
  if(!["image/jpeg","image/png","image/webp","image/gif"].includes(file.type))throw new Error("Choose a JPG, PNG, WEBP, or GIF image.");
  if(file.size>10*1024*1024)throw new Error("Images must be under 10 MB each.");
+}
+async function removeGlobalProfileBanner(banner){
+ const userId=state.user?.id, cover=state.profile?.cover_url;
+ if(!userId||!cover)return;
+ const picker=banner.querySelector("#globalBannerPicker");
+ const remove=banner.querySelector("#globalBannerRemove");
+ const input=banner.querySelector("#wiredCoverUpload");
+ if(input.disabled)return;
+ input.disabled=picker.disabled=remove.disabled=true;
+ try{
+  const {data,error}=await sb.from("profiles").update({cover_url:null})
+   .eq("id",userId).eq("cover_url",cover).select("cover_url").maybeSingle();
+  if(error)throw error;
+  if(!data)throw new Error("The banner changed. Reopen Edit Profile and try again.");
+  if(state.user?.id!==userId)return;
+  state.profile.cover_url=data.cover_url;
+  banner.querySelector("#globalBannerPreview").replaceChildren();
+  picker.textContent="Add profile banner";
+  remove.hidden=true;
+  toast("Profile banner removed.");
+ }catch(err){
+  if(state.user?.id===userId)toast(errorText(err));
+ }finally{
+  input.disabled=picker.disabled=remove.disabled=false;
+ }
 }
 async function uploadProfileImage(event,kind){
  const input=event.target,userId=state.user?.id,file=input.files?.[0];
