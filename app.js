@@ -6973,7 +6973,8 @@ function openMemberModeration(panel,community,userId,name){
  dialog.addEventListener('close',()=>{
   dialog.remove();
   if(!current())return;
-  trigger.focus();
+  trigger?.focus();
+  if(action==='hide-profile'||action==='restore-profile')void changeCommunityProfileVisibility(community,userId,action==='hide-profile');
   if(action==='strike')void strikeCommunityMember(community,userId);
   if(action==='ban'||action==='unban')void setMemberBanned(userId,action==='ban');
  },{once:true});
@@ -6999,11 +7000,12 @@ function openMemberModeration(panel,community,userId,name){
  if(userId===state.user?.id)return;
  void (async()=>{
   try{
-   const [membership,banStatus]=await Promise.all([
+   const [membership,banStatus,visibility]=await Promise.all([
     sb.from('community_members').select('role').eq('community_id',community.id).eq('user_id',userId).maybeSingle(),
-    sb.from('community_bans').select('former_role,expires_at').eq('community_id',community.id).eq('user_id',userId).maybeSingle()
+    sb.from('community_bans').select('former_role,expires_at').eq('community_id',community.id).eq('user_id',userId).maybeSingle(),
+    sb.rpc('community_profile_is_hidden',{p_community_id:community.id,p_user_id:userId})
    ]);
-   if(membership.error||banStatus.error)throw membership.error||banStatus.error;
+   if(membership.error||banStatus.error||visibility.error)throw membership.error||banStatus.error||visibility.error;
    const ban=banStatus.data,banned=!!ban&&(!ban.expires_at||Date.parse(ban.expires_at)>Date.now());
    const role=banned?ban.former_role:membership.data?.role;
    if(!dialog.open||!current()||!role||role==='owner'||userId===community.owner_id||
@@ -7011,6 +7013,9 @@ function openMemberModeration(panel,community,userId,name){
    const actions=dialog.querySelector('.member-moderation-actions');
    actions.insertAdjacentHTML('beforeend',(banned?'':'<button class="ghost" type="button" data-member-sanction="strike">Issue strike</button>')+
     '<button class="ghost" type="button" data-member-sanction="'+(banned?'unban':'ban')+'">'+(banned?'Lift ban':'Ban member')+'</button>');
+   if(!banned)actions.insertAdjacentHTML('beforeend',visibility.data
+    ? '<button type="button" class="ghost" data-member-sanction="restore-profile">Restore Profile</button>'
+    : '<button type="button" class="ghost" data-member-sanction="hide-profile">Hide Profile</button>');
    actions.querySelectorAll('[data-member-sanction]').forEach(button=>button.addEventListener('click',()=>{
     action=button.dataset.memberSanction;
     dialog.close();
@@ -7019,6 +7024,23 @@ function openMemberModeration(panel,community,userId,name){
    if(dialog.open&&current())toast(errorText(error));
   }
  })();
+}
+async function changeCommunityProfileVisibility(community,userId,hide){
+ const actor = state.user?.id;
+ const current = () => state.page==='community'&&state.activeCommunity===community&&state.user?.id===actor;
+ const reason = await wiredDialog(hide?'Reason for hiding this community profile':'Reason for restoring this community profile',{
+  input:true,multiline:true,maxLength:500,danger:hide
+ });
+ if(reason===null||!current())return;
+ if(!reason.trim()){toast('Enter a moderation reason.');return;}
+ try{
+  const {error}=await sb.rpc('set_community_profile_hidden',{
+   p_community_id:community.id,p_user_id:userId,p_hidden:hide,p_reason:reason.trim()
+  });
+  if(error)throw error;
+  toast(hide?'Community profile hidden.':'Community profile restored.');
+  if(current()&&state.communityProfileId===userId)await openCommunityMemberProfile(userId,community.id);
+ }catch(error){toast(errorText(error));}
 }
 async function strikeCommunityMember(community,userId){
  const reason=await wiredDialog('Reason for the strike',{input:true,multiline:true,maxLength:500,danger:true});
@@ -7119,6 +7141,16 @@ async function openCommunityMemberProfile(userId,cid=state.activeCommunity?.id,s
  saveWiredRoute();
  try{
   const staff=!community.is_banned&&['owner','mod'].includes(state.activeCommunityRole);
+  const {data:profileHidden,error:visibilityError}=await sb.rpc('community_profile_is_hidden',{
+   p_community_id:cid,p_user_id:userId
+  });
+  if(!isCurrent())return;
+  if(visibilityError)throw visibilityError;
+  if(profileHidden&&(preview||(!staff&&userId!==uid))){
+   $('view').innerHTML='<section class="card"><button type="button" class="ghost small" id="backHiddenCommunityProfile">← Back</button><h2>Community Profile Hidden</h2><p>This profile is hidden by community staff.</p></section>';
+   $('backHiddenCommunityProfile').onclick=()=>preview?openCommunityMemberProfile(userId,cid):openCommunity(cid);
+   return;
+  }
   const [{data:local,error},{data:global,error:ge},{data:follows,error:fe},{data:relationships,error:re},titleRows,membership]=await Promise.all([
    sb.from('community_profiles').select('nickname,bio,avatar_url,cover_url,show_global_companion').eq('community_id',cid).eq('user_id',userId).maybeSingle(),
    sb.from('profiles').select('username,avatar_url,equipped_frame_item_id,is_test_bot').eq('id',userId).maybeSingle(),
@@ -7171,7 +7203,7 @@ async function openCommunityMemberProfile(userId,cid=state.activeCommunity?.id,s
   const cover=local?.cover_url;
   const memberStats=[['following','Following'],['followers','Followers'],['friends','Friends']];
   const editor=own?'<details class="card community-local-profile" id="communityProfileEditor"><summary>Edit community profile</summary><div id="communityLocalProfile">Loading…</div></details>':'';
-  panel.innerHTML=`<header class="wired-local-profile-hero">
+  panel.innerHTML=`${profileHidden?'<p class="hint">This profile is hidden from other community members.</p>':''}<header class="wired-local-profile-hero">
    ${cover?`<img class="wired-local-profile-cover" src="${escapeHTML(cover)}" alt="">`:""}
    <div class="wired-local-profile-toolbar"><button type="button" class="ghost small" id="closeLocalProfile">${preview?'Close preview':'← Back'}</button>${preview?'<span>Profile preview</span>':own?'<button type="button" class="ghost small" id="communityProfilePoints">Point stash</button>':profileActionsMarkup(true,canModerate,canManageTitles)}</div>
    <div class="wired-local-profile-identity">
