@@ -3958,7 +3958,8 @@ function yokaiDuelCard(duel, actor) {
         const name = yokaiDuelMoveName(pet, index);
         return `<button class="ghost" type="button" data-duel-move="${index}" ${duel.my_move !== null || cooldown ? 'disabled' : ''}>
           ${escapeHTML(name)}${cooldown ? ` · ${cooldown} round${cooldown === 1 ? '' : 's'}` : ''}</button>`;
-      }).join('')}</div><button class="ghost" type="button" data-duel-leave>Forfeit</button>`;
+      }).join('')}</div><button class="ghost" type="button" data-duel-leave>Forfeit</button>
+      ${duel.is_bot?'':`<button class="ghost small" type="button" data-spectator-consent="${!duel.my_spectator_consent}" aria-pressed="${Boolean(duel.my_spectator_consent)}">${duel.my_spectator_consent?'Stop allowing spectators':'Allow spectators'}</button><p class="hint">${duel.spectators_allowed?'Spectators can watch this duel.':'Both players must allow spectators.'}</p>`}`;
   } else {
     const defeated = isYokaiDuelDefeat(duel, actor);
     const outcome = defeated ? 'You lost' : duel.winner === actor ? 'You won' : duel.opponent_fighter ? 'Draw' : 'Invitation closed';
@@ -4189,13 +4190,70 @@ function mountRankedYokaiDuels(panel){
  void update('poll');
 }
 
+async function yokaiSpectatorRequest(action,args={}){
+ const {data,error}=await sb.rpc('yokai_spectators',{p_action:action,...args});
+ if(error)throw error;
+ return data;
+}
+
+function mountYokaiSpectators(panel){
+ const owner=state.user?.id,body=panel.querySelector('[data-spectator-content]');
+ const current=()=>panel.isConnected&&state.user?.id===owner&&panel.open;
+ let selected=null,timer,version=0,markup='';
+ async function refresh(){
+  clearTimeout(timer);
+  if(!current())return;
+  if(document.hidden){timer=setTimeout(refresh,2500);return;}
+  const request=++version;
+  try{
+   const matches=await yokaiSpectatorRequest(selected?'watch':'list',selected?{p_duel:selected}:{});
+   if(!current()||request!==version)return;
+   let next;
+   if(selected){
+    const duel=matches[0];
+    const back='<button type="button" class="ghost small" data-spectator-back>Back to live duels</button>';
+    if(!duel)next=back+'<p role="status">This duel ended or is no longer open to spectators.</p>';
+    else{
+     const round=duel.last_round;
+     const move=(fighter,index)=>escapeHTML(index===-1?'Skipped turn':yokaiDuelMoveName(fighter,index));
+     next=back+'<div class="yokai-duel-fighters">'+
+      yokaiDuelFighterMarkup(duel.challenger_fighter,duel.challenger_hp,duel.challenger_name)+
+      yokaiDuelFighterMarkup(duel.opponent_fighter,duel.opponent_hp,duel.opponent_name)+'</div>'+
+      (round?'<p><strong>Round '+Number(round.turn)+'</strong> · '+move(duel.challenger_fighter,round.a)+' / '+move(duel.opponent_fighter,round.b)+'</p>':'<p>Waiting for the first round to resolve…</p>');
+    }
+   }else next=matches.length?matches.map(duel=>'<p><button type="button" class="ghost small" data-spectator-watch="'+escapeHTML(duel.id)+'">Watch '+escapeHTML(duel.challenger_name)+' vs '+escapeHTML(duel.opponent_name)+(duel.ranked?' · Ranked':'')+'</button></p>').join(''):'<p>No live duels are open to spectators.</p>';
+   if(next!==markup){body.innerHTML=next;markup=next;}
+   if(selected&&!matches.length)return;
+  }catch(error){
+   if(!current()||request!==version)return;
+   body.textContent='Could not load live duels. Retrying…';
+   markup='';
+  }
+  if(current()&&request===version)timer=setTimeout(refresh,2500);
+ }
+ panel.addEventListener('toggle',()=>{
+  if(panel.open)void refresh();
+  else{clearTimeout(timer);version++;selected=null;markup='';body.replaceChildren();}
+ });
+ panel.addEventListener('click',event=>{
+  const watch=event.target.closest('[data-spectator-watch]');
+  if(!watch&&!event.target.closest('[data-spectator-back]'))return;
+  selected=watch?.dataset.spectatorWatch||null;
+  markup='';
+  body.textContent='Loading live duel…';
+  void refresh();
+ });
+}
+
 function bindYokaiDuelArena(host) {
+  mountYokaiSpectators(host.querySelector('[data-yokai-spectators]'));
   mountRankedYokaiDuels(host.querySelector('[data-ranked-duels]'));
   async function submit(card, action, params = {}) {
     if (card.dataset.working === 'true') return;
     card.dataset.working = 'true';
     try {
-      await yokaiDuelRequest(action, {p_id:card.dataset.duelId, ...params});
+      if(action==='spectator-consent')await yokaiSpectatorRequest('consent',{p_duel:card.dataset.duelId,...params});
+      else await yokaiDuelRequest(action, {p_id:card.dataset.duelId, ...params});
       if (action === 'accept') activeDuelToFocus = {id:card.dataset.duelId};
     } catch (error) {
       toast(errorText(error));
@@ -4246,6 +4304,8 @@ function bindYokaiDuelArena(host) {
     if (!card) return;
     if (button.hasAttribute('data-duel-move')) {
       void submit(card, 'move', {p_turn:Number(card.dataset.turn), p_move:Number(button.dataset.duelMove)});
+    } else if (button.hasAttribute('data-spectator-consent')) {
+      void submit(card,'spectator-consent',{p_allowed:button.dataset.spectatorConsent==='true'});
     } else if (button.hasAttribute('data-duel-leave')) {
       if (card.dataset.status !== 'active' || window.confirm('Forfeit this duel?')) void submit(card, 'leave');
     }
@@ -4512,6 +4572,7 @@ function renderPetParadise(ownedSortOverride){
      <p role="status" class="hint"></p>
      <details data-ranked-board><summary>Ranked Leaderboard</summary><div data-ranked-scores></div></details>
     </section>
+    <details class="card" data-yokai-spectators><summary><strong>Watch Live Duels</strong></summary><div data-spectator-content></div></details>
     <h3>Current Matches</h3><p data-duel-status role="status">Loading duels…</p><div data-duel-list></div>
     <details class="card"><summary><strong>Battle History</strong></summary>
       <label class="field">Match type<select data-duel-history-filter><option value="all">All matches</option><option value="bot">Bot duels</option><option value="member">Member duels</option></select></label>
