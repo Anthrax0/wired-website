@@ -6640,6 +6640,24 @@ function manageCommunityProfileTitles(badges, cid, userId, name, titles) {
 }
 
 let communityProfileRequest=0;
+const communityAchievementLabels={
+ first_checkin:'First Check-in',
+ first_post:'First Post',
+ first_poll:'First Poll Vote'
+};
+async function showCommunityAchievements(slot,communityId,memberId,viewerId){
+ try{
+  const {data,error}=await sb.rpc('community_profile_achievements',{p_community:communityId,p_member:memberId});
+  if(error)throw error;
+  if(!slot.isConnected||state.user?.id!==viewerId||state.activeCommunity?.id!==communityId)return;
+  const earned=(data||[]).filter(key=>Object.hasOwn(communityAchievementLabels,key));
+  if(!earned.length)return;
+  slot.innerHTML='<h3>Achievements</h3><ul class="community-profile-titles" aria-label="Earned achievements">'+
+   earned.map(key=>'<li>'+escapeHTML(communityAchievementLabels[key])+'</li>').join('')+'</ul>';
+  slot.hidden=false;
+ }catch(error){console.warn('Community achievements unavailable',error);}
+}
+
 async function openCommunityMemberProfile(userId,cid=state.activeCommunity?.id,stillSelected=()=>true,preview=false){
  const community=state.activeCommunity,uid=state.user?.id;
  preview=preview&&userId===uid;
@@ -6721,6 +6739,7 @@ async function openCommunityMemberProfile(userId,cid=state.activeCommunity?.id,s
    ${memberStats.map(([key,label])=>`<button type="button" data-community-social="${key}"><strong>${socialGroups[key].length}</strong><span>${label}</span></button>`).join("")}
   </div>
   <div class="wired-local-profile-body">
+   <section data-community-achievements hidden></section>
    ${local?.show_global_companion?`<section class="community-companion-section">${companion?profileYokaiMarkup(companion):`<p class="hint">${escapeHTML(companionMessage)}</p>`}</section>`:""}
    <section class="community-profile-biography"><h3>Bio</h3><p id="communityProfileBio">${escapeHTML(local?.bio||"No community biography yet.")}</p>${own&&!local?.bio?'<button type="button" class="link" id="communityAddBio">Add a bio</button>':""}</section>
    ${userId===uid&&myPartner?`<p class="hint">In a community relationship · <button type="button" class="link" data-community-profile-partner="${escapeHTML(myPartner)}">View partner profile</button></p>`:""}
@@ -6741,6 +6760,7 @@ async function openCommunityMemberProfile(userId,cid=state.activeCommunity?.id,s
   const host=document.getElementById('view');
   if(!host)throw new Error('Community page is not available.');
   host.replaceChildren(panel);
+  void showCommunityAchievements(panel.querySelector('[data-community-achievements]'),cid,userId,uid);
   if(own)bindInboundChatSettings(panel.querySelector("#communityProfileSettings"),cid);
   let wallLoaded=false;
   let contentRequest=0;
