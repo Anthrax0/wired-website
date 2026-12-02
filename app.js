@@ -5178,43 +5178,54 @@ function mountYokaiSpectators(panel){
  });
 }
 
+async function preloadDuelMusic(host){
+ const audio=host.querySelector('[data-duel-music-player]');
+ if(audio.src&&Number(audio.dataset.expires)>Date.now()+60000)return;
+ if(audio.dataset.loading)return;
+ audio.dataset.loading="true";
+ try{
+  const {data,error}=await sb.storage.from("duel-music.mp3").createSignedUrl("duel-music.mp3.mp3",3600);
+  if(error)throw error;
+  if(!host.isConnected)return;
+  audio.src=data.signedUrl;
+  audio.dataset.expires=String(Date.now()+3600000);
+  audio.preload="auto";
+  audio.load();
+ }finally{delete audio.dataset.loading;}
+}
+function playDuelMusicFromGesture(host){
+ const audio=host.querySelector('[data-duel-music-player]');
+ if(!audio.src)return;
+ audio.hidden=false;
+ audio.play().catch(()=>{});
+}
 async function syncDuelMusic(host,active){
  host.dataset.duelMusicActive=String(active);
  const audio=host.querySelector('[data-duel-music-player]');
  const status=host.querySelector('[data-duel-music-status]');
- const userId=state.user?.id;
- const path=(active||host.dataset.duelSpectating==="true")&&userId?"duel-music.mp3.mp3":"";
- if((audio.dataset.track||"")===(path||""))return;
-
- audio.pause();
- audio.removeAttribute("src");
- audio.load();
- audio.hidden=true;
- status.textContent="";
- audio.dataset.track=path||"";
- if(!path)return;
-
- const stillCurrent=()=>audio.isConnected&&audio.dataset.track===path&&state.user?.id===userId;
+ const playing=active||host.dataset.duelSpectating==="true";
+ if(!playing){audio.pause();audio.hidden=true;status.textContent="";delete audio.dataset.track;return;}
+ if(audio.dataset.track==="active")return;
  try{
-  const {data,error}=await sb.storage.from("duel-music.mp3").createSignedUrl(path,3600);
-  if(!stillCurrent())return;
-  if(error)throw error;
-  audio.src=data.signedUrl;
+  await preloadDuelMusic(host);
+  if(!host.isConnected||!(host.dataset.duelMusicActive==="true"||host.dataset.duelSpectating==="true")||!audio.src)return;
+  audio.dataset.track="active";
   audio.hidden=false;
-  try{
-   await audio.play();
-  }catch(error){
-   if(stillCurrent())status.textContent=error.name==="NotAllowedError"?"Tap Play to start duel music.":"Unable to play duel music.";
-  }
- }catch(error){
-  if(stillCurrent()){status.textContent="Unable to load duel music: "+errorText(error);delete audio.dataset.track;}
- }
+  if(audio.paused)await audio.play();
+ }catch(error){status.textContent=error.name==="NotAllowedError"?"Tap Play to start duel music.":"Unable to play duel music: "+errorText(error);}
 }
 
 function bindYokaiDuelArena(host) {
   const player=host.querySelector('[data-duel-music-player]');
   player.volume=0.4;
   player.loop=true;
+  void preloadDuelMusic(host).catch(()=>{});
+  host.addEventListener("submit",event=>{
+    if(event.target.closest("[data-duel-bot]")||event.target.closest("[data-duel-id]"))playDuelMusicFromGesture(host);
+  },true);
+  host.addEventListener("click",event=>{
+    if(event.target.closest("[data-spectator-watch],[data-resume-bot-duel],[data-duel-move]"))playDuelMusicFromGesture(host);
+  },true);
   const musicButton=host.querySelector("[data-duel-music-play]");
   musicButton.onclick=()=>{if(!player.src){host.querySelector("[data-duel-music-status]").textContent="Start a duel first, or wait for the soundtrack to load.";if(host.dataset.duelMusicActive==="true"||host.dataset.duelSpectating==="true"){delete player.dataset.track;void syncDuelMusic(host,host.dataset.duelMusicActive==="true");}return;}player.muted=false;player.play().catch(e=>{host.querySelector("[data-duel-music-status]").textContent="Playback failed: "+e.message;});};
   player.addEventListener("error",()=>{host.querySelector("[data-duel-music-status]").textContent="Audio could not be loaded (code "+(player.error?.code||0)+"). Tap Play to retry.";});
