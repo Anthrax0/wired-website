@@ -2762,6 +2762,98 @@ async function wiredTransaction_purchaseFriendGift(event){
   if(button)button.disabled=false;
  }
 }
+function mountGiftWishlists(view){
+ const owner=view.querySelector("#myGiftWishlist");
+ const recipientList=view.querySelector("#recipientGiftWishlist");
+ const recipient=view.querySelector("#giftFriendRecipient");
+ const userId=state.user?.id;
+ if(!owner||!recipientList||!recipient||!userId)return;
+ const current=()=>owner.isConnected&&state.user?.id===userId;
+ async function loadWishes(id){
+  const {data,error}=await sb.from("gift_wishlist_items").select("gift_key").eq("user_id",id);
+  if(error)throw error;
+  return new Set((data||[]).map(item=>item.gift_key));
+ }
+ const status=owner.querySelector("[role=status]");
+ const choices=owner.querySelector("[data-gift-wishes]");
+ owner.addEventListener("toggle",async()=>{
+  if(!owner.open||owner.dataset.loaded)return;
+  owner.dataset.loaded="pending";
+  status.textContent="Loading wishlist…";
+  try{
+   const wishes=await loadWishes(userId);
+   if(!current())return;
+   for(const [key,icon,name] of WIRED_FRIEND_GIFTS){
+    const label=document.createElement("label");
+    const input=document.createElement("input");
+    input.type="checkbox";
+    input.checked=wishes.has(key);
+    input.onchange=async()=>{
+     const checked=input.checked;
+     input.disabled=true;
+     try{
+      const table=sb.from("gift_wishlist_items");
+      const {error}=checked?await table.insert({gift_key:key})
+       :await table.delete().eq("user_id",userId).eq("gift_key",key);
+      if(error&&!(checked&&error.code==="23505"))throw error;
+      if(current())status.textContent=checked?"Added to wishlist.":"Removed from wishlist.";
+     }catch(error){
+      if(current()){
+       input.checked=!checked;
+       status.textContent=errorText(error);
+      }
+     }finally{input.disabled=false;}
+    };
+    label.append(input,document.createTextNode(" "+icon+" "+name));
+    choices.append(label);
+   }
+   owner.dataset.loaded="true";
+   status.textContent="";
+  }catch(error){
+   if(!current())return;
+   delete owner.dataset.loaded;
+   status.textContent="Could not load your wishlist. Reopen it to retry.";
+  }
+ });
+ let request=0;
+ async function loadRecipientWishes(){
+  const sequence=++request;
+  const id=recipient.value;
+  recipientList.replaceChildren();
+  recipientList.hidden=!id;
+  if(!id)return;
+  const heading=document.createElement("h4");
+  heading.textContent="Recipient’s Wishlist";
+  const message=document.createElement("p");
+  message.className="hint";
+  message.setAttribute("role","status");
+  message.textContent="Loading wishlist…";
+  recipientList.append(heading,message);
+  try{
+   const keys=await loadWishes(id);
+   if(!current()||sequence!==request)return;
+   const gifts=WIRED_FRIEND_GIFTS.filter(gift=>keys.has(gift[0]));
+   if(!gifts.length){message.textContent="No wishlist items available.";return;}
+   message.remove();
+   for(const [key,icon,name] of gifts){
+    const pick=document.createElement("button");
+    pick.type="button";
+    pick.className="ghost small";
+    pick.textContent=icon+" "+name;
+    pick.onclick=()=>{
+     view.querySelector('[data-select-gift="'+CSS.escape(key)+'"]')?.click();
+     view.querySelector("#giftTypeSelect")?.focus();
+    };
+    recipientList.append(pick);
+   }
+  }catch(error){
+   if(current()&&sequence===request)message.textContent="Could not load this wishlist.";
+  }
+ }
+ recipient.addEventListener("change",loadRecipientWishes);
+ void loadRecipientWishes();
+}
+
 function updateGiftPrice(){
  const gift=WIRED_FRIEND_GIFTS.find(x=>x[0]===document.getElementById('giftTypeSelect')?.value);
  const target=document.getElementById('friendGiftPrice');if(!target||!gift)return;
@@ -2871,7 +2963,7 @@ function renderGlobalStore(){
  const back='<button type="button" class="ghost wired-store-back" data-store-section="home">← All Shop Categories</button>';
  const inventoryProfile='<section class="store-purchases"><div class="section-head"><h2>✨ My Profile Purchases</h2><span>Your account inventory</span></div>'+profileInventory+'</section>';
  const inventoryYokai='<section class="store-purchases"><div class="section-head"><div><h2>🐾 Yokai Wardrobe</h2><span>Choose a companion to equip each item to.</span></div></div>'+petInventory+'</section>';
- const giftShop=showGifts?('<section class="card wired-gift-shop"><div class="section-head"><h2>🎁 Gifts</h2></div><p>Purchase gifts first and save them in your gift inventory. Send gifts to any WIRED member, without following or friendship requirements. Recipients receive the gift value plus a 10% bonus when accepted.</p><form id="purchaseFriendGiftForm"><label class="field">Choose a gift<select id="giftTypeSelect" required>'+WIRED_FRIEND_GIFTS.map(g=>'<option value="'+g[0]+'">'+g[1]+' '+g[2]+' · '+g[3]+' points</option>').join('')+'</select></label><div class="wired-gift-grid">'+WIRED_FRIEND_GIFTS.map(g=>'<button type="button" class="wired-gift-tile" data-select-gift="'+g[0]+'"><span>'+g[1]+'</span><strong>'+g[2]+'</strong><small>'+g[3]+' points</small></button>').join('')+'</div><p class="hint" id="friendGiftPrice"></p><button type="submit" class="primary">Purchase gift</button></form><section class="wired-returned-gifts"><h3>🎁 My Gift Inventory</h3><p class="hint">Purchased and rejected gifts are stored here. Sending a gift costs no additional points.</p><label class="field">Send inventory gift to member<select id="giftFriendRecipient"><option value="">Choose a recipient</option>'+(wiredGiftTarget&&!wiredGiftFriends.some(f=>f.id===wiredGiftTarget.id)?'<option value="'+escapeHTML(wiredGiftTarget.id)+'">'+escapeHTML(wiredGiftTarget.username)+' (selected profile)</option>':'')+wiredGiftFriends.map(f=>'<option value="'+escapeHTML(f.id)+'">'+escapeHTML(f.username)+'</option>').join('')+'</select></label><div class="wired-gift-grid">'+(wiredGiftInventory.map(g=>'<article class="wired-gift-tile"><span>'+escapeHTML(g.gift_emoji)+'</span><strong>'+escapeHTML(g.gift_name)+'</strong><small>Purchased for '+Number(g.base_points)+' points</small><button type="button" class="ghost" data-resend-gift="'+escapeHTML(g.id)+'">Send gift</button><button type="button" class="ghost" data-recycle-gift="'+escapeHTML(g.id)+'">Recycle · +'+giftRecycleRefund(g).toLocaleString()+' points</button></article>').join('')||'<p class="hint">Your gift inventory is empty.</p>')+'</div></section></section>'):'';
+ const giftShop=showGifts?('<section class="card wired-gift-shop"><div class="section-head"><h2>🎁 Gifts</h2></div><p>Purchase gifts first and save them in your gift inventory. Send gifts to any WIRED member, without following or friendship requirements. Recipients receive the gift value plus a 10% bonus when accepted.</p><form id="purchaseFriendGiftForm"><label class="field">Choose a gift<select id="giftTypeSelect" required>'+WIRED_FRIEND_GIFTS.map(g=>'<option value="'+g[0]+'">'+g[1]+' '+g[2]+' · '+g[3]+' points</option>').join('')+'</select></label><div class="wired-gift-grid">'+WIRED_FRIEND_GIFTS.map(g=>'<button type="button" class="wired-gift-tile" data-select-gift="'+g[0]+'"><span>'+g[1]+'</span><strong>'+g[2]+'</strong><small>'+g[3]+' points</small></button>').join('')+'</div><p class="hint" id="friendGiftPrice"></p><button type="submit" class="primary">Purchase gift</button></form><details id="myGiftWishlist"><summary>My Gift Wishlist</summary><p class="hint">Members who can send you gifts can see your picks.</p><div class="wired-gift-grid" data-gift-wishes></div><p class="hint" role="status"></p></details><section class="wired-returned-gifts"><h3>🎁 My Gift Inventory</h3><p class="hint">Purchased and rejected gifts are stored here. Sending a gift costs no additional points.</p><label class="field">Send inventory gift to member<select id="giftFriendRecipient"><option value="">Choose a recipient</option>'+(wiredGiftTarget&&!wiredGiftFriends.some(f=>f.id===wiredGiftTarget.id)?'<option value="'+escapeHTML(wiredGiftTarget.id)+'">'+escapeHTML(wiredGiftTarget.username)+' (selected profile)</option>':'')+wiredGiftFriends.map(f=>'<option value="'+escapeHTML(f.id)+'">'+escapeHTML(f.username)+'</option>').join('')+'</select></label><section id="recipientGiftWishlist" hidden></section><div class="wired-gift-grid">'+(wiredGiftInventory.map(g=>'<article class="wired-gift-tile"><span>'+escapeHTML(g.gift_emoji)+'</span><strong>'+escapeHTML(g.gift_name)+'</strong><small>Purchased for '+Number(g.base_points)+' points</small><button type="button" class="ghost" data-resend-gift="'+escapeHTML(g.id)+'">Send gift</button><button type="button" class="ghost" data-recycle-gift="'+escapeHTML(g.id)+'">Recycle · +'+giftRecycleRefund(g).toLocaleString()+' points</button></article>').join('')||'<p class="hint">Your gift inventory is empty.</p>')+'</div></section></section>'):'';
  const contents=showProfile?back+(profileShop||'<div class="empty">No profile cosmetics available yet.</div>')+inventoryProfile:showYokai?back+(petShop||'<div class="empty">No yokai backgrounds available yet.</div>')+yokaiBackgroundInventory(backgroundPurchases)+(petPurchases.length?inventoryYokai:''):showGifts?back+giftShop:storeHome;
  v.innerHTML='<div class="store-heading"><div class="section-head"><div><span class="pill">APP-WIDE STORE</span><h2>WIRED Global Store</h2><p>Choose a shop category to browse its products.</p></div><button type="button" class="store-wallet store-wallet-history" aria-label="View points transaction history" title="View points earned and spent"><span>Your points</span><b>◉ '+Number(state.globalStoreBalance||0)+'</b></button></div></div>'+contents;
  v.querySelector('#purchaseFriendGiftForm')?.addEventListener('submit',purchaseFriendGift);
@@ -2880,7 +2972,7 @@ function renderGlobalStore(){
  v.querySelectorAll('[data-resend-gift]').forEach(button=>button.addEventListener('click',()=>resendReturnedGift(button.dataset.resendGift)));
  v.querySelector('#giftTypeSelect')?.addEventListener('change',updateGiftPrice);
  v.querySelectorAll('[data-select-gift]').forEach(button=>button.addEventListener('click',()=>{const select=v.querySelector('#giftTypeSelect');if(select){select.value=button.dataset.selectGift;updateGiftPrice();}v.querySelectorAll('[data-select-gift]').forEach(tile=>tile.classList.toggle('selected',tile===button));}));
- if(wiredStoreSection==='gifts')updateGiftPrice();
+ if(wiredStoreSection==='gifts'){updateGiftPrice();mountGiftWishlists(v);}
  v.querySelector('.store-wallet-history')?.addEventListener('click',()=>void openPointsHistory());
  v.querySelectorAll('[data-store-section]').forEach(b=>b.addEventListener('click',()=>{wiredStoreSection=b.dataset.storeSection;if(wiredStoreSection!=='gifts')wiredGiftTarget=null;try{sessionStorage.setItem('wired:storeSection',wiredStoreSection);}catch(e){}saveWiredRoute();if(wiredStoreSection==='gifts')Promise.all([loadGiftFriends(),loadReturnedGiftInventory()]).then(()=>{if(state.page==='store'&&wiredStoreSection==='gifts')renderGlobalStore()}).catch(e=>toast(errorText(e)));renderGlobalStore();}));
 
