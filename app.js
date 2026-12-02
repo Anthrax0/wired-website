@@ -1875,6 +1875,30 @@ function nav(page,{chatSection="home",loadChatInbox=true,storeSection="home",gif
 document.querySelectorAll("[data-page]").forEach(b=>b.addEventListener("click",()=>nav(b.dataset.page)));
 document.querySelectorAll("[data-go]").forEach(b=>b.addEventListener("click",()=>nav(b.dataset.go)));
 $("notificationsBtn")?.addEventListener("click",openNotifications);
+const recentCommunityLimit=6;
+function recentCommunityIds(userId){
+ try{
+  const ids=JSON.parse(localStorage.getItem('wired:recentCommunities:'+userId)||'[]');
+  return Array.isArray(ids)?ids.filter(id=>typeof id==='string').slice(0,recentCommunityLimit):[];
+ }catch{return [];}
+}
+function canViewRecentCommunity(community,userId,role){
+ return Boolean(community&&!community.is_banned&&(community.visibility==='public'||role||community.role||community.joined||community.owner_id===userId));
+}
+function rememberRecentCommunity(userId,id){
+ const ids=[id,...recentCommunityIds(userId).filter(previous=>previous!==id)].slice(0,recentCommunityLimit);
+ try{localStorage.setItem('wired:recentCommunities:'+userId,JSON.stringify(ids));}catch{}
+}
+function recentCommunitiesMarkup(){
+ const userId=state.user?.id;
+ if(!userId)return '';
+ const accessible=new Map(state.communities.filter(community=>canViewRecentCommunity(community,userId)).map(community=>[community.id,community]));
+ const communities=recentCommunityIds(userId).map(id=>accessible.get(id)).filter(Boolean);
+ if(!communities.length)return '';
+ return '<section class="card" aria-labelledby="recentCommunitiesHeading"><h2 id="recentCommunitiesHeading">Recently Visited Communities</h2><div style="display:flex;flex-wrap:wrap;gap:8px">'+
+  communities.map(community=>'<button type="button" class="ghost" data-open-community="'+escapeHTML(community.id)+'">'+escapeHTML(community.name)+'</button>').join('')+'</div></section>';
+}
+
 function communityCards(items){
   if(!items.length)return `<div class="empty">No communities to show yet. Create the first one!</div>`;
   return '<div class="amino-community-grid">'+items.map(c=>{
@@ -4616,7 +4640,7 @@ function render(){
  if(state.page==="bugs"){renderBugReports();return;}
  if(state.page==="features"){renderFeatureRequests();return;}
  if(state.page==="home"){
-  v.innerHTML=`<div class="section-head"><h2>Your WIRED Community</h2><span class="pill">18+ only</span></div><div class="grid"><article class="card"><span class="pill">WELCOME</span><h3>${state.user?`Welcome, ${escapeHTML(state.profile?.username||state.user.email||"member")}`:"Stay connected."}</h3><p>Make new friends, discover interests, and find your members.</p></article><article class="card"><span class="pill">DISCOVER</span><h3>Explore Something New</h3><p>Browse communities built around what you love.</p><button class="ghost" data-go="discover">Explore →</button></article><article class="card"><span class="pill">CREATE</span><h3>Start a Community</h3><p>Bring members together around a shared interest.</p><button class="ghost" data-go="create">Create community →</button></article></div><div class="section-head"><h2>Communities</h2><button type="button" class="ghost" id="viewAllCommunities">View All Communities →</button></div>${state.user?`<div class="grid">${communityCards(state.communities.slice(0,3))}</div>`:`<div class="empty">Log in to discover and join WIRED communities.</div>`}`;
+  v.innerHTML=`<div class="section-head"><h2>Your WIRED Community</h2><span class="pill">18+ only</span></div><div class="grid"><article class="card"><span class="pill">WELCOME</span><h3>${state.user?`Welcome, ${escapeHTML(state.profile?.username||state.user.email||"member")}`:"Stay connected."}</h3><p>Make new friends, discover interests, and find your members.</p></article><article class="card"><span class="pill">DISCOVER</span><h3>Explore Something New</h3><p>Browse communities built around what you love.</p><button class="ghost" data-go="discover">Explore →</button></article><article class="card"><span class="pill">CREATE</span><h3>Start a Community</h3><p>Bring members together around a shared interest.</p><button class="ghost" data-go="create">Create community →</button></article></div>${recentCommunitiesMarkup()}<div class="section-head"><h2>Communities</h2><button type="button" class="ghost" id="viewAllCommunities">View All Communities →</button></div>${state.user?`<div class="grid">${communityCards(state.communities.slice(0,3))}</div>`:`<div class="empty">Log in to discover and join WIRED communities.</div>`}`;
  }
 
  if(state.page==="home")v.querySelector('#viewAllCommunities')?.addEventListener('click',()=>nav('all-communities'));
@@ -5077,6 +5101,7 @@ async function toggleCommunityPostCollection(button){
  finally{button.disabled=false;}
 }
 async function openCommunity(id,section='latest'){
+ const visitor=state.user?.id;
  try{
   ++communityProfileRequest;
   state.activeThread=null;
@@ -5104,6 +5129,7 @@ async function openCommunity(id,section='latest'){
   if(featureAccess.error)console.warn('Community post featuring permission unavailable',featureAccess.error);
   state.canFeatureCommunityPosts=featureAccess.data===true;
   state.activeCommunityAppOwner=role.app_owner===true;c.is_banned=!!role.is_banned;state.activeCommunityRole=role.role||((c.owner_id&&state.user?.id===c.owner_id)?'owner':null);state.communityCheckinState={checked_in_today:false,points:0,streak:0};state.communityLeaderboard=[];state.leaderboardOpen=false;
+  if(visitor&&state.user?.id===visitor&&canViewRecentCommunity(c,visitor,state.activeCommunityRole))rememberRecentCommunity(visitor,id);
   if(!state.activeCommunityRole&&!(state.canFeatureCommunityPosts&&['latest','featured'].includes(state.communityTab)))state.communityTab='overview';
   if(state.communityTab==='overview'){renderCommunity();window.scrollTo({top:0});}
   else if(['latest','featured','wiki','activities','saved'].includes(state.communityTab))renderCommunity();
