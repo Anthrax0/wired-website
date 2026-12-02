@@ -8821,7 +8821,7 @@ function mountWiredWatchParty(){
  const thread=state.activeThread,user=state.user?.id,header=document.querySelector('.chat-window-header');
  if(!thread||!user||!header||document.getElementById('wiredWatchParty'))return;
  const panel=document.createElement('section');panel.id='wiredWatchParty';panel.className='card';
- panel.innerHTML='<button type="button" class="ghost small" data-watch-open>Watch Party</button><div data-watch-panel hidden><div data-watch-sources role="group" aria-label="Watch Party source" style="display:flex;flex-wrap:wrap;gap:8px;margin-bottom:12px"><button type="button" class="primary" aria-pressed="true" data-watch-source-youtube>YouTube</button><button type="button" class="ghost" aria-pressed="false" data-watch-source-hyperbeam>Hyperbeam</button></div><div data-watch-hyperbeam hidden><div data-watch-browser-setup><label for="wiredHyperbeamSite">Start the browser on</label><select id="wiredHyperbeamSite" data-watch-browser-site><option value="hbomax">HBO Max</option><option value="hulu">Hulu</option><option value="netflix">Netflix</option><option value="peacock">Peacock</option><option value="prime">Prime Video</option><option value="tubi">Tubi</option><option value="search" selected>Web search</option><option value="youtube">YouTube Browser</option></select><div style="display:flex;flex-wrap:wrap;gap:8px;margin-top:8px"><button type="button" class="ghost small" data-watch-browser-start>Start shared browser</button> <button type="button" class="ghost small" data-watch-browser-join>Join shared browser</button></div><p role="status" data-watch-browser-status></p><a class="ghost small" data-watch-browser-popout target="_blank" rel="noopener noreferrer" hidden>Open in new tab ↗</a> <button type="button" class="ghost small" data-watch-browser-window hidden>Open in separate window</button></div><div data-watch-browser-view hidden><div data-watch-browser-options><p data-watch-browser-roles hidden></p><details data-watch-browser-manage hidden><summary>Manage Co-hosts</summary><div data-watch-browser-members></div><p data-watch-browser-manage-status role="status"></p></details><button type="button" class="ghost small" data-watch-browser-share>Invite this chat</button><p role="status" data-watch-browser-invite-status></p><label for="wiredHyperbeamZoom">Zoom</label> <select id="wiredHyperbeamZoom" data-watch-browser-zoom><option value="1">100%</option><option value="1.25">125%</option><option value="1.5">150%</option><option value="1.75">175%</option><option value="2">200%</option></select></div></div><div data-watch-browser-shell hidden><div data-watch-browser-toolbar><button type="button" class="ghost small" data-watch-browser-drag aria-label="Move mini-player with the arrow keys or by dragging" hidden>Move</button><button type="button" class="ghost small" data-watch-browser-size aria-expanded="true">Pop out</button><button type="button" class="ghost small" data-watch-browser-play>Enable playback</button><button type="button" class="ghost small" data-watch-browser-pip>Picture in Picture</button></div><div data-watch-browser-player style="overflow:hidden;touch-action:pan-x pan-y"></div></div></div><div data-watch-youtube><p role="status" data-watch-status></p><p data-watch-roles></p><details data-watch-manage hidden><summary>Manage Co-hosts</summary><div data-watch-members></div></details><input type="url" placeholder="YouTube link" aria-label="YouTube link" data-watch-url><button type="button" data-watch-add disabled>Add to Up Next</button><button type="button" data-watch-start>Start party</button> <button type="button" data-watch-join>Join party</button> <button type="button" class="ghost small" data-watch-share hidden>Invite this chat</button><div data-watch-player-shell><button type="button" data-watch-drag hidden aria-label="Move floating player; use arrow keys or drag" style="touch-action:none;cursor:grab;user-select:none;margin-right:6px">⠿ Drag to move</button><button type="button" class="ghost small" data-watch-pop hidden aria-pressed="false">↗ Pop out</button><div data-watch-video></div><button type="button" class="ghost small" data-watch-resume hidden>Tap to resume playback</button></div><section data-watch-queue hidden><h3>Up Next</h3><ol data-watch-list style="padding-inline-start:1.6rem"></ol><p data-watch-empty>No videos queued.</p></section><div data-watch-controls hidden><button type="button" data-watch-play>Play</button> <button type="button" data-watch-pause>Pause</button> <input type="number" min="0" max="86400" aria-label="Seek seconds" data-watch-seconds><button type="button" data-watch-seek>Seek</button> <button type="button" data-watch-skip>Skip</button> <button type="button" data-watch-end>End party</button></div></div><button type="button" data-watch-leave>Close Watch Party</button></div>';
+ panel.innerHTML='<button type="button" class="ghost small" data-watch-open>Watch Party</button><div data-watch-panel hidden><div data-watch-sources role="group" aria-label="Watch Party source" style="display:flex;flex-wrap:wrap;gap:8px;margin-bottom:12px"><button type="button" class="primary" aria-pressed="true" data-watch-source-youtube>YouTube</button><button type="button" class="ghost" aria-pressed="false" data-watch-source-hyperbeam>Hyperbeam</button></div><div data-watch-hyperbeam hidden><div data-watch-browser-setup><label for="wiredHyperbeamSite">Start the browser on</label><select id="wiredHyperbeamSite" data-watch-browser-site><option value="hbomax">HBO Max</option><option value="hulu">Hulu</option><option value="netflix">Netflix</option><option value="peacock">Peacock</option><option value="prime">Prime Video</option><option value="tubi">Tubi</option><option value="search" selected>Web search</option><option value="youtube">YouTube Browser</option></select><div style="display:flex;flex-wrap:wrap;gap:8px;margin-top:8px"><button type="button" class="ghost small" data-watch-browser-start>Open private browser</button> <button type="button" class="ghost small" data-watch-browser-join>Join shared browser</button></div><p role="status" data-watch-browser-status></p><a class="ghost small" data-watch-browser-popout target="_blank" rel="noopener noreferrer" hidden>Open in new tab ↗</a> <button type="button" class="ghost small" data-watch-browser-window hidden>Open in separate window</button></div><div data-watch-browser-view hidden><div data-watch-browser-options><p data-watch-browser-roles hidden></p><details data-watch-browser-manage hidden><summary>Manage Co-hosts</summary><div data-watch-browser-members></div><p data-watch-browser-manage-status role="status"></p></details><button type="button" class="ghost small" data-watch-browser-share>Share with chat</button><p role="status" data-watch-browser-invite-status></p><label for="wiredHyperbeamZoom">Zoom</label> <select id="wiredHyperbeamZoom" data-watch-browser-zoom><option value="1">100%</option><option value="1.25">125%</option><option value="1.5">150%</option><option value="1.75">175%</option><option value="2">200%</option></select></div></div><div data-watch-browser-shell hidden><div data-watch-browser-toolbar><button type="button" class="ghost small" data-watch-browser-drag aria-label="Move mini-player with the arrow keys or by dragging" hidden>Move</button><button type="button" class="ghost small" data-watch-browser-size aria-expanded="true">Pop out</button><button type="button" class="ghost small" data-watch-browser-play>Enable playback</button><button type="button" class="ghost small" data-watch-browser-pip>Picture in Picture</button></div><div data-watch-browser-player style="overflow:hidden;touch-action:pan-x pan-y"></div></div></div><div data-watch-youtube><p role="status" data-watch-status></p><p data-watch-roles></p><details data-watch-manage hidden><summary>Manage Co-hosts</summary><div data-watch-members></div></details><input type="url" placeholder="YouTube link" aria-label="YouTube link" data-watch-url><button type="button" data-watch-add disabled>Add to Up Next</button><button type="button" data-watch-start>Start party</button> <button type="button" data-watch-join>Join party</button> <button type="button" class="ghost small" data-watch-share hidden>Invite this chat</button><div data-watch-player-shell><button type="button" data-watch-drag hidden aria-label="Move floating player; use arrow keys or drag" style="touch-action:none;cursor:grab;user-select:none;margin-right:6px">⠿ Drag to move</button><button type="button" class="ghost small" data-watch-pop hidden aria-pressed="false">↗ Pop out</button><div data-watch-video></div><button type="button" class="ghost small" data-watch-resume hidden>Tap to resume playback</button></div><section data-watch-queue hidden><h3>Up Next</h3><ol data-watch-list style="padding-inline-start:1.6rem"></ol><p data-watch-empty>No videos queued.</p></section><div data-watch-controls hidden><button type="button" data-watch-play>Play</button> <button type="button" data-watch-pause>Pause</button> <input type="number" min="0" max="86400" aria-label="Seek seconds" data-watch-seconds><button type="button" data-watch-seek>Seek</button> <button type="button" data-watch-skip>Skip</button> <button type="button" data-watch-end>End party</button></div></div><button type="button" data-watch-leave>Close Watch Party</button></div>';
  header.after(panel);
  const openButton=panel.querySelector('[data-watch-open]'),mediaMenu=wiredChatMediaMenu();if(mediaMenu){mediaMenu.insertBefore(openButton,mediaMenu.querySelector('#leaveChatBtn'));panel.hidden=true;}
  const q=k=>k==='open'?openButton:panel.querySelector('[data-watch-'+k+']'),status=t=>q('status').textContent=t;
@@ -8849,15 +8849,22 @@ function mountWiredWatchParty(){
    feedback.textContent='Start or join a shared browser before inviting this chat.';
    return;
   }
-  feedback.textContent='Sending invitation…';
+  shareBrowser.disabled=true;
   try{
+   if(browser.isPrivate()){
+    feedback.textContent='Sharing the browser…';
+    if(!await browser.connect('share'))return;
+   }
+   if(!valid())return;
+   feedback.textContent='Sending invitation…';
+   shareBrowser.disabled=false;
    const sent=await sendChatBody(WIRED_SHARED_BROWSER_INVITE,shareBrowser);
    if(valid())feedback.textContent=sent
     ?'Invitation posted. Chat members can tap Join Watch Party in the message.'
-    :'Could not post the invitation. Tap Invite this chat to retry.';
+    :'The browser is shared. Tap Invite this chat to retry posting the invitation.';
   }catch(error){
    if(valid())feedback.textContent='Could not post the invitation: '+errorText(error);
-  }
+  }finally{shareBrowser.disabled=false;}
  };
  const youtubeVisible=()=>valid()&&!q('panel').hidden&&!q('youtube').hidden;
  let player=null,ready=false,joined=false,row=null,interval=null,generation=0;
@@ -9332,14 +9339,19 @@ function mountWiredHyperbeam(q,thread,valid){
   applyZoom();
  },{capture:true,passive:false});
  for(const type of ['touchend','touchcancel'])player.addEventListener(type,()=>{pinch=null;},{capture:true});
- let request=null,expiry=null,expiresAt=0,currentUrl=null,client=null,needsReconnect=false,sessionId=null,streaming=false;
+ let request=null,expiry=null,expiresAt=0,currentUrl=null,client=null,needsReconnect=false,sessionId=null,streaming=false,setupPrivate=false;
  const roles=q('browser-roles'),manage=q('browser-manage'),members=q('browser-members');
  const manageStatus=q('browser-manage-status');
  function renderRoles(room){
   sessionId=room?.session_id||null;
   roles.replaceChildren();
   members.replaceChildren();
-  manage.hidden=!room?.can_manage;
+  setupPrivate=room?.setup_private===true;
+  const share=q('browser-share');
+  share.hidden=setupPrivate&&!room?.can_manage;
+  share.textContent=setupPrivate?'Share with chat':'Invite this chat';
+  start.textContent=!room?'Open private browser':setupPrivate?'Open site privately':'Open site in shared browser';
+  manage.hidden=!room?.can_manage||setupPrivate;
   if(manage.hidden)manage.open=false;
   for(const member of room?.members||[]){
    if(member.role!=='member'){
@@ -9406,13 +9418,14 @@ function mountWiredHyperbeam(q,thread,valid){
   clearRoom();
  }
  async function connect(action,member=null){
-  if(request||!valid()||(member&&!sessionId))return;
-  const feedback=member?manageStatus:status;
+  const sharing=action==='share',switching=action==='switch';
+  if(request||!valid()||((member||sharing||switching)&&!sessionId))return;
+  const feedback=member?manageStatus:sharing?q('browser-invite-status'):status;
   request=new AbortController();
   const pending=request;
   const current=()=>request===pending&&valid()&&!details.hidden&&!q('panel').hidden;
   start.disabled=join.disabled=site.disabled=true;
-  feedback.textContent=member?'Updating co-hosts…':action==='start'?'Opening the shared browser…':'Looking for a shared browser…';
+  feedback.textContent=member?'Updating co-hosts…':sharing?'Sharing the browser…':action==='start'||switching?'Opening the browser…':'Looking for a shared browser…';
   try{
    const {data:{session}}=await sb.auth.getSession();
    if(!current())return;
@@ -9424,13 +9437,18 @@ function mountWiredHyperbeam(q,thread,valid){
     response=await fetch(SUPABASE_URL+'/functions/v1/wired-hyperbeam',{
      method:'POST',
      headers:{'Content-Type':'application/json',apikey:SUPABASE_PUBLISHABLE_KEY,Authorization:'Bearer '+session.access_token},
-     body:JSON.stringify({thread,action,...(member?{member,session_id:sessionId}:action==='start'?{site:site.value}:{})}),
+     body:JSON.stringify({thread,action,...(member?{member}:{}),...(member||sharing||switching?{session_id:sessionId}:{}),...(action==='start'||switching?{site:site.value}:{})}),
      signal:pending.signal
     });
     room=await response.json();
    }finally{clearTimeout(timeout);}
    if(!current())return;
    if(!response.ok)throw new Error(room.error||'Could not open the shared browser.');
+   if(sharing){
+    renderRoles(room);
+    status.textContent='Browser shared. Chat members can now join.';
+    return true;
+   }
    if(member){
     renderRoles(room);
     feedback.textContent=action==='appoint'?'Co-host added.':'Co-host removed.';
@@ -9439,7 +9457,8 @@ function mountWiredHyperbeam(q,thread,valid){
    if(room.state!=='ready'){
     clearRoom();
     status.textContent={
-     empty:'No shared browser is running in this chat. Select Start shared browser.',
+     empty:'No shared browser is running. Select Open private browser to host.',
+     private:'The host is setting up privately. You can join once they share the browser.',
      starting:'A chat member is opening the browser. Try Join shared browser again in a moment.',
      limited:'You recently started a shared browser. Wait a moment before starting another.'
     }[room.state]||'The shared browser is unavailable.';
@@ -9482,7 +9501,7 @@ function mountWiredHyperbeam(q,thread,valid){
        if(!isMounted())return;
        streaming=connectionState==='playing';
        needsReconnect=connectionState==='failed';
-       if(connectionState==='playing')status.textContent='Shared browser connected.';
+       if(connectionState==='playing')status.textContent=setupPrivate?'Private setup. Finish signing in and close any account or payment screens before sharing.':'Shared browser connected.';
        if(connectionState==='reconnecting')status.textContent='Reconnecting the in-chat player…';
        if(connectionState==='failed')status.textContent='Connection lost. Tap Enable playback to reconnect, or use YouTube in this chat.';
       }
@@ -9496,7 +9515,7 @@ function mountWiredHyperbeam(q,thread,valid){
     currentUrl=url.href;
     view.hidden=shell.hidden=false;
    }
-   status.textContent='Tap Enable playback if the shared browser is paused.';
+   status.textContent=setupPrivate?'Private setup. Finish signing in and close any account or payment screens before sharing.':'Tap Enable playback if the shared browser is paused.';
    return true;
   }catch(error){
    if(current())feedback.textContent=pending.signal.aborted?'The shared browser took too long to respond. Try again.':error.message;
@@ -9548,9 +9567,9 @@ function mountWiredHyperbeam(q,thread,valid){
    clearPlayer();
   }else status.textContent='Shared browser connected.';
  };
- start.onclick=()=>connect('start');
+ start.onclick=()=>connect(sessionId&&!setupPrivate?'switch':'start');
  join.onclick=()=>connect('join');
- return {close,connect,hasRoom:()=>Date.now()<expiresAt,
+ return {close,connect,isPrivate:()=>setupPrivate,hasRoom:()=>Date.now()<expiresAt,
   isStreaming:()=>streaming&&!!client&&Date.now()<expiresAt};
 }
 function wiredYouTubeId(value){
