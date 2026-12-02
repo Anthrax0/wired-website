@@ -70,6 +70,11 @@
       border-image: url("assets/profile/glitched/chat-bubble.webp") 25% 24% 40% 20% fill stretch;
       --chat-text-color: #4ff5ff;
     }
+    .thorn-garden-chat-text {
+      border-width: 22px 42px 40px;
+      border-image: url("assets/profile/thorn-garden/chat-bubble.webp") 35% 27% 64% 28% fill stretch;
+      --chat-text-color: #ff6b89;
+    }
     .message-bubble .profile-chat-text p[data-editable-body] {
       margin: 0;
       color: var(--chat-text-color);
@@ -191,7 +196,7 @@
         script.src = sources[index];
         script.onload = function () {
           const app = document.createElement("script");
-          app.src = "app.js?v=watch-party-options-1";
+          app.src = "app.js?v=thorn-garden-chat-1";
           app.onerror = function () {
             document.getElementById("view").innerHTML =
               '<div class="card"><h2>WIRED could not start</h2><p>The app script did not load. Please reload the page.</p><button class="primary" onclick="location.reload()">Reload WIRED</button></div>';
