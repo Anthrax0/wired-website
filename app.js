@@ -8826,6 +8826,19 @@ function mountWiredWatchParty(){
  const openButton=panel.querySelector('[data-watch-open]'),mediaMenu=wiredChatMediaMenu();if(mediaMenu){mediaMenu.insertBefore(openButton,mediaMenu.querySelector('#leaveChatBtn'));panel.hidden=true;}
  const q=k=>k==='open'?openButton:panel.querySelector('[data-watch-'+k+']'),status=t=>q('status').textContent=t;
  const valid=()=>panel.isConnected&&state.activeThread===thread&&state.user?.id===user;
+ const restoreKey=`wired:watch-party:${user}:${thread}`;
+ function rememberWatchParty(){
+  try{
+   if(q('panel').hidden)sessionStorage.removeItem(restoreKey);
+   else sessionStorage.setItem(restoreKey,q('youtube').hidden?'hyperbeam':'youtube');
+  }catch{}
+ }
+ function setWatchPartyOpen(open){
+  q('panel').hidden=!open;
+  if(mediaMenu)panel.hidden=!open;
+  if(!open)stop();
+  rememberWatchParty();
+ }
  const browser=mountWiredHyperbeam(q,thread,valid);
  const closeBrowser=browser.close;
  const shareBrowser=q('browser-share');
@@ -9142,6 +9155,7 @@ function mountWiredWatchParty(){
   stop();
   q('youtube').hidden=!youtube;
   q('hyperbeam').hidden=youtube;
+  rememberWatchParty();
   for(const name of ['hyperbeam','youtube']){
    const button=q('source-'+name),selected=source===name;
    button.setAttribute('aria-pressed',String(selected));
@@ -9152,8 +9166,7 @@ function mountWiredWatchParty(){
  $('chatLog')?.addEventListener('click',action(async event=>{
   const invite=event.target.closest('[data-wired-join-watch]');
   if(!invite||!valid())return;
-  q('panel').hidden=false;
-  panel.hidden=false;
+  setWatchPartyOpen(true);
   if(invite.dataset.wiredJoinWatch==='hyperbeam'){
    selectSource('hyperbeam');
    q('browser-status').scrollIntoView({block:'nearest'});
@@ -9173,10 +9186,8 @@ function mountWiredWatchParty(){
  q('source-hyperbeam').onclick=action(()=>selectSource('hyperbeam'));
  q('source-youtube').onclick=action(()=>selectSource('youtube'));
  q('open').onclick=action(()=>{
-  q('panel').hidden=!q('panel').hidden;
-  if(mediaMenu)panel.hidden=q('panel').hidden;
-  if(q('panel').hidden){stop();return;}
-  return startYouTubePolling();
+  setWatchPartyOpen(q('panel').hidden);
+  if(!q('panel').hidden)return startYouTubePolling();
  });
  async function submit(operation){
   const id=wiredYouTubeId(q('url').value);
@@ -9202,7 +9213,22 @@ function mountWiredWatchParty(){
  q('seek').onclick=action(()=>command('playback',{should_play:row.playing,at_seconds:Math.min(player.getDuration()||86400,Math.max(0,Number(q('seconds').value)))}));
  q('skip').onclick=action(()=>command('advance'));
  q('end').onclick=action(()=>command('end'));
- q('leave').onclick=()=>{stop();q('panel').hidden=true;if(mediaMenu)panel.hidden=true;};
+ q('leave').onclick=()=>setWatchPartyOpen(false);
+
+ const restoreWatchParty=action(async()=>{
+  let source;
+  try{source=sessionStorage.getItem(restoreKey);}catch{return;}
+  if(!valid()||(source!=='youtube'&&source!=='hyperbeam'))return;
+  setWatchPartyOpen(true);
+  if(source==='hyperbeam'){
+   selectSource(source);
+   await browser.connect('join');
+   return;
+  }
+  await startYouTubePolling();
+  if(youtubeVisible()&&row?.video_id)await join();
+ });
+ void restoreWatchParty();
 }
 function mountWiredHyperbeam(q,thread,valid){
  const details=q('hyperbeam'),start=q('browser-start'),join=q('browser-join');
