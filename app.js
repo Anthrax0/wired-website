@@ -7296,7 +7296,7 @@ function mountWiredWatchParty(){
  const thread=state.activeThread,user=state.user?.id,header=document.querySelector('.chat-window-header');
  if(!thread||!user||!header||document.getElementById('wiredWatchParty'))return;
  const panel=document.createElement('section');panel.id='wiredWatchParty';panel.className='card';
- panel.innerHTML='<button type="button" class="ghost small" data-watch-open>Watch Party</button><div data-watch-panel hidden><div role="group" aria-label="Watch Party source" style="display:flex;flex-wrap:wrap;gap:8px;margin-bottom:12px"><button type="button" class="primary" aria-pressed="true" data-watch-source-hyperbeam>Hyperbeam</button><button type="button" class="ghost" aria-pressed="false" data-watch-source-youtube>YouTube</button></div><div data-watch-hyperbeam><label for="wiredHyperbeamSite">Start the browser on</label><select id="wiredHyperbeamSite" data-watch-browser-site><option value="search">Web search</option><option value="netflix">Netflix</option><option value="prime">Prime Video</option><option value="youtube">YouTube</option></select><div style="display:flex;flex-wrap:wrap;gap:8px;margin-top:8px"><button type="button" class="ghost small" data-watch-browser-start>Start shared browser</button> <button type="button" class="ghost small" data-watch-browser-join>Join shared browser</button></div><p role="status" data-watch-browser-status></p><div data-watch-browser-view hidden><a class="ghost small" data-watch-browser-tab target="_blank" rel="noopener noreferrer">Open Hyperbeam in a new tab</a> <button type="button" class="ghost small" data-watch-browser-inline>Show inside chat</button> <button type="button" class="ghost small" data-watch-browser-share>Share WIRED room in chat</button></div><div data-watch-browser-player></div><details><summary>Share a Hyperbeam room invite</summary><p class="hint"><a href="https://watch.hyperbeam.com/" target="_blank" rel="noopener noreferrer">Open Hyperbeam Watch Party</a>, then copy your room invite and share it here. For a browser started in WIRED, use Share WIRED room in chat above.</p><form data-watch-hyperbeam-form><label for="wiredHyperbeamInvite">Hyperbeam room invite link</label><input id="wiredHyperbeamInvite" type="url" required maxlength="1500" placeholder="Paste your Hyperbeam room invite"><button type="submit" class="ghost small">Share Hyperbeam invite</button></form></details></div><div data-watch-youtube hidden><p role="status" data-watch-status></p><p data-watch-roles></p><details data-watch-manage hidden><summary>Manage Co-hosts</summary><div data-watch-members></div></details><input type="url" placeholder="YouTube link" aria-label="YouTube link" data-watch-url><button type="button" data-watch-add disabled>Add to Up Next</button><button type="button" data-watch-start>Start party</button> <button type="button" data-watch-join>Join party</button><div data-watch-player-shell><button type="button" data-watch-drag hidden aria-label="Move floating player; use arrow keys or drag" style="touch-action:none;cursor:grab;user-select:none;margin-right:6px">⠿ Drag to move</button><button type="button" class="ghost small" data-watch-pop hidden aria-pressed="false">↗ Pop out</button><div data-watch-video></div><button type="button" class="ghost small" data-watch-resume hidden>Tap to resume playback</button></div><section data-watch-queue hidden><h3>Up Next</h3><ol data-watch-list style="padding-inline-start:1.6rem"></ol><p data-watch-empty>No videos queued.</p></section><div data-watch-controls hidden><button type="button" data-watch-play>Play</button> <button type="button" data-watch-pause>Pause</button> <input type="number" min="0" max="86400" aria-label="Seek seconds" data-watch-seconds><button type="button" data-watch-seek>Seek</button> <button type="button" data-watch-skip>Skip</button> <button type="button" data-watch-end>End party</button></div></div><button type="button" data-watch-leave>Close Watch Party</button></div>';
+ panel.innerHTML='<button type="button" class="ghost small" data-watch-open>Watch Party</button><div data-watch-panel hidden><div role="group" aria-label="Watch Party source" style="display:flex;flex-wrap:wrap;gap:8px;margin-bottom:12px"><button type="button" class="primary" aria-pressed="true" data-watch-source-youtube>YouTube</button><button type="button" class="ghost" aria-pressed="false" data-watch-source-hyperbeam>Hyperbeam</button></div><div data-watch-hyperbeam hidden><label for="wiredHyperbeamSite">Start the browser on</label><select id="wiredHyperbeamSite" data-watch-browser-site><option value="search">Web search</option><option value="netflix">Netflix</option><option value="prime">Prime Video</option><option value="youtube">YouTube</option></select><div style="display:flex;flex-wrap:wrap;gap:8px;margin-top:8px"><button type="button" class="ghost small" data-watch-browser-start>Start shared browser</button> <button type="button" class="ghost small" data-watch-browser-join>Join shared browser</button></div><p role="status" data-watch-browser-status></p><div data-watch-browser-view hidden><button type="button" class="ghost small" data-watch-browser-share>Invite this chat</button></div><div data-watch-browser-player></div></div><div data-watch-youtube><p role="status" data-watch-status></p><p data-watch-roles></p><details data-watch-manage hidden><summary>Manage Co-hosts</summary><div data-watch-members></div></details><input type="url" placeholder="YouTube link" aria-label="YouTube link" data-watch-url><button type="button" data-watch-add disabled>Add to Up Next</button><button type="button" data-watch-start>Start party</button> <button type="button" data-watch-join>Join party</button> <button type="button" class="ghost small" data-watch-share hidden>Invite this chat</button><div data-watch-player-shell><button type="button" data-watch-drag hidden aria-label="Move floating player; use arrow keys or drag" style="touch-action:none;cursor:grab;user-select:none;margin-right:6px">⠿ Drag to move</button><button type="button" class="ghost small" data-watch-pop hidden aria-pressed="false">↗ Pop out</button><div data-watch-video></div><button type="button" class="ghost small" data-watch-resume hidden>Tap to resume playback</button></div><section data-watch-queue hidden><h3>Up Next</h3><ol data-watch-list style="padding-inline-start:1.6rem"></ol><p data-watch-empty>No videos queued.</p></section><div data-watch-controls hidden><button type="button" data-watch-play>Play</button> <button type="button" data-watch-pause>Pause</button> <input type="number" min="0" max="86400" aria-label="Seek seconds" data-watch-seconds><button type="button" data-watch-seek>Seek</button> <button type="button" data-watch-skip>Skip</button> <button type="button" data-watch-end>End party</button></div></div><button type="button" data-watch-leave>Close Watch Party</button></div>';
  header.after(panel);
  const openButton=panel.querySelector('[data-watch-open]'),mediaMenu=wiredChatMediaMenu();if(mediaMenu){mediaMenu.insertBefore(openButton,mediaMenu.querySelector('#leaveChatBtn'));panel.hidden=true;}
  const q=k=>k==='open'?openButton:panel.querySelector('[data-watch-'+k+']'),status=t=>q('status').textContent=t;
@@ -7314,28 +7314,6 @@ function mountWiredWatchParty(){
    });
   }finally{shareBrowser.disabled=false;}
  };
- const hyperbeamForm=q('hyperbeam-form');
- const hyperbeamInvite=hyperbeamForm.querySelector('input');
- hyperbeamInvite.addEventListener('input',()=>hyperbeamInvite.setCustomValidity(''));
- hyperbeamForm.addEventListener('submit',async event=>{
-  event.preventDefault();
-  if(!valid())return;
-  const original=hyperbeamInvite.value;
-  const link=wiredHyperbeamRoomUrl(original);
-  if(!link){
-   let wiredRoom=false;
-   try{wiredRoom=new URL(original.trim()).hostname.endsWith('.hyperbeam.com')&&!original.trim().startsWith('https://watch.hyperbeam.com/');}catch{}
-   hyperbeamInvite.setCustomValidity(wiredRoom
-    ? 'For a WIRED room, use Share WIRED room in chat above. Chat members can tap Join shared browser.'
-    : 'Paste the invite link copied from your Hyperbeam room.');
-   hyperbeamInvite.reportValidity();
-   return;
-  }
-  await sendChatBody(WIRED_HYPERBEAM_INVITE_PREFIX+link,hyperbeamForm.querySelector('button'),()=>{
-   if(hyperbeamInvite.value===original)hyperbeamInvite.value='';
-   toast('Hyperbeam invite shared in chat.');
-  });
- });
  const youtubeVisible=()=>valid()&&!q('panel').hidden&&!q('youtube').hidden;
  let player=null,ready=false,joined=false,row=null,interval=null,generation=0;
  let loadedItem=null,playedItem=null,appliedRevision=null,busy=false,reading=null,renderedQueue='',renderedMembers='';
@@ -7414,6 +7392,7 @@ function mountWiredWatchParty(){
   return titles.get(id);
  }
  function render(){
+  q('share').hidden=!row?.video_id;
   const original=row?.host_id===user,operator=canControl();
   status(row?(row.video_id?'Watch Party available':'Queue finished. Add or select a video to continue.'):'No active Watch Party');
   q('queue').hidden=!row;
@@ -7626,16 +7605,26 @@ function mountWiredWatchParty(){
   }
   return startYouTubePolling();
  }
- $('chatLog')?.addEventListener('click',async event=>{
-  if(!event.target.closest('[data-wired-join-browser]')||!valid())return;
+ $('chatLog')?.addEventListener('click',action(async event=>{
+  const invite=event.target.closest('[data-wired-join-watch]');
+  if(!invite||!valid())return;
   q('panel').hidden=false;
   panel.hidden=false;
-  selectSource('hyperbeam');
-  q('browser-status').scrollIntoView({block:'center'});
-  if(await browser.connect('join')&&valid()&&!q('hyperbeam').hidden&&!q('panel').hidden){
-   if(!q('browser-inline').hidden&&!q('browser-player').firstChild)q('browser-inline').click();
-   q('browser-tab').focus({preventScroll:true});
+  if(invite.dataset.wiredJoinWatch==='hyperbeam'){
+   selectSource('hyperbeam');
+   q('browser-status').scrollIntoView({block:'nearest'});
+   await browser.connect('join');
+   return;
   }
+  await (selectSource('youtube')||startYouTubePolling()||refresh());
+  if(!youtubeVisible())return;
+  q('status').scrollIntoView({block:'nearest'});
+  if(!row?.video_id){status('There is no active Watch Party in this chat.');return;}
+  await join();
+ }));
+ q('share').onclick=action(async()=>{
+  if(!youtubeVisible()||!row?.video_id)return;
+  await sendChatBody(WIRED_YOUTUBE_PARTY_INVITE,q('share'),()=>toast('Watch Party invitation posted in chat.'));
  });
  q('source-hyperbeam').onclick=action(()=>selectSource('hyperbeam'));
  q('source-youtube').onclick=action(()=>selectSource('youtube'));
@@ -7673,23 +7662,14 @@ function mountWiredWatchParty(){
 }
 function mountWiredHyperbeam(q,thread,valid){
  const details=q('hyperbeam'),start=q('browser-start'),join=q('browser-join');
- const status=q('browser-status'),player=q('browser-player'),tab=q('browser-tab');
- const site=q('browser-site'),view=q('browser-view'),inline=q('browser-inline');
- // On iOS, open the room as a top-level page so Hyperbeam handles taps directly.
- const opensInTab=/iPhone|iPad|iPod/i.test(navigator.userAgent)||
-  (navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
- if(opensInTab){
-  inline.hidden=true;
-  tab.textContent='Open shared browser';
- }
-
- let request=null,expiry=null;
+ const status=q('browser-status'),player=q('browser-player');
+ const site=q('browser-site'),view=q('browser-view');
+ let request=null,expiry=null,currentUrl=null;
  function clearPlayer(){
   clearTimeout(expiry);
   player.replaceChildren();
-  tab.removeAttribute('href');
+  currentUrl=null;
   view.hidden=true;
-  inline.textContent='Show inside chat';
  }
  function close(){
   request?.abort();
@@ -7737,16 +7717,20 @@ function mountWiredHyperbeam(q,thread,valid){
    if(url.protocol!=='https:'||url.username||url.password||url.port||
       !url.hostname.endsWith('.hyperbeam.com')||!url.searchParams.get('token')||
       !Number.isFinite(remaining)||remaining<=0)throw new Error('The shared browser link has expired. Try again.');
-   if(tab.getAttribute('href')!==url.href){
+   if(currentUrl!==url.href){
     clearPlayer();
-    tab.href=url.href;
+    const frame=document.createElement('iframe');
+    frame.title='Hyperbeam Watch Party';
+    frame.allow='autoplay; fullscreen; gamepad';
+    frame.allowFullscreen=true;
+    frame.referrerPolicy='no-referrer';
+    frame.style.cssText='width:100%;height:clamp(230px,55vw,560px);border:0;display:block;background:#100c14';
+    frame.src=url.href;
+    player.replaceChildren(frame);
+    currentUrl=url.href;
     view.hidden=false;
    }
-   status.textContent=room.reused
-    ? 'Rejoined the existing shared browser. Change sites in its address bar, or wait for the session to expire before starting a new one.'
-    : opensInTab
-     ? 'Tap Open shared browser to use Hyperbeam in its own tab.'
-     : 'Open Hyperbeam, then tap the large Play icon if it appears.';
+   status.textContent='Tap Play in the player to join. If the video cannot play here, try a YouTube Watch Party.';
    clearTimeout(expiry);
    expiry=setTimeout(()=>{
     clearPlayer();
@@ -7762,23 +7746,6 @@ function mountWiredHyperbeam(q,thread,valid){
    }
   }
  }
- inline.onclick=()=>{
-  if(opensInTab||view.hidden||!valid())return;
-  if(player.firstChild){
-   player.replaceChildren();
-   inline.textContent='Show inside chat';
-   return;
-  }
-   const frame=document.createElement('iframe');
-   frame.title='Hyperbeam shared browser';
-   frame.allow='autoplay; fullscreen; gamepad';
-   frame.allowFullscreen=true;
-   frame.referrerPolicy='no-referrer';
-   frame.style.cssText='width:100%;height:clamp(230px,55vw,560px);border:0;display:block;background:#100c14';
-   frame.src=tab.href;
-   player.replaceChildren(frame);
-  inline.textContent='Hide in-chat browser';
- };
  start.onclick=()=>connect('start');
  join.onclick=()=>connect('join');
  return {close,connect};
@@ -7814,47 +7781,16 @@ function bindWiredYouTube(log){
   button.replaceWith(frame);
  });
 }
-function wiredNetflixPartyUrl(value){
- if(!value||value.length>1500)return null;
- try{
-  const url=new URL(value.trim());
-  const host=url.hostname.replace(/^www\./,'');
-  if(url.protocol!=='https:'||url.username||url.password||url.port)return null;
-  if(!['teleparty.com','teleparty.org','netflixparty.com'].includes(host))return null;
-  const session=url.searchParams.get('sessionId')||url.searchParams.get('npSessionId');
-  const invitePath=/^\/(?:join|party)\/[A-Za-z0-9_-]+\/?$/.test(url.pathname);
-  const titlePath=/^\/(?:movie|tv|show|watch)\/[A-Za-z0-9_/-]+\/?$/.test(url.pathname);
-  return (invitePath||((titlePath||url.pathname==='/')&&/^[A-Za-z0-9_-]{6,128}$/.test(session||'')))?url.href:null;
- }catch{return null;}
-}
-const WIRED_HYPERBEAM_INVITE_PREFIX='Hyperbeam Watch Party: ';
-
-function wiredHyperbeamRoomUrl(value){
- if(!value||value.length>1500)return null;
- try{
-  const url=new URL(value.trim());
-  if(url.protocol!=='https:'||url.username||url.password||url.port)return null;
-  if(url.hostname==='hyperbeam.com'||url.hostname==='www.hyperbeam.com'){
-   return /^\/(?:app\/room|i)\/[A-Za-z0-9_-]{6,128}\/?$/.test(url.pathname)?url.href:null;
-  }
-  if(url.hostname!=='watch.hyperbeam.com')return null;
-  if(url.pathname==='/'&&!url.search&&!url.hash)return null;
-  return url.href;
- }catch{return null;}
-}
-
+const WIRED_YOUTUBE_PARTY_INVITE='WIRED Watch Party invitation';
 const WIRED_SHARED_BROWSER_INVITE='WIRED shared browser invitation';
 function chatStickerMarkup(message){
  const body=message.body||'';
- if(body===WIRED_SHARED_BROWSER_INVITE||body==='A WIRED shared browser is open in this chat. Open Watch Party → Hyperbeam → Join shared browser.'){
-  return '<p>'+WIRED_SHARED_BROWSER_INVITE+'</p><button type="button" class="ghost small" data-wired-join-browser>Join shared browser</button>';
+ if(body===WIRED_YOUTUBE_PARTY_INVITE){
+  return '<p>Watch together in this chat</p><button type="button" class="ghost small" data-wired-join-watch="youtube">Join Watch Party</button>';
  }
- const room=wiredHyperbeamRoomUrl(body.startsWith(WIRED_HYPERBEAM_INVITE_PREFIX)
-  ?body.slice(WIRED_HYPERBEAM_INVITE_PREFIX.length):body);
- if(room)return editableTextMarkup(message)+'<a class="ghost small" href="'+escapeHTML(room)+'" target="_blank" rel="noopener noreferrer">Join Hyperbeam Room</a>';
- const prefix='Netflix via Teleparty: ';
- const invite=message.body?.startsWith(prefix)&&wiredNetflixPartyUrl(message.body.slice(prefix.length));
- if(invite)return editableTextMarkup(message)+'<a class="ghost small" href="'+escapeHTML(invite)+'" target="_blank" rel="noopener noreferrer">Join Netflix via Teleparty</a>';
+ if(body===WIRED_SHARED_BROWSER_INVITE||body==='A WIRED shared browser is open in this chat. Open Watch Party → Hyperbeam → Join shared browser.'){
+  return '<p>Shared Hyperbeam session in this chat</p><button type="button" class="ghost small" data-wired-join-watch="hyperbeam">Join Watch Party</button>';
+ }
  const match=/^\[WIRED sticker: ([a-z-]+)\]$/.exec(message.body||'');
  const sticker=match&&Object.hasOwn(WIRED_CHAT_STICKERS,match[1])&&WIRED_CHAT_STICKERS[match[1]];
  if(!sticker)return editableTextMarkup(message)+wiredYouTubeMarkup(message);
