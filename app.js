@@ -6332,8 +6332,8 @@ function renderCommunity(){
   html+='<button type="button" class="ghost" id="communityMemberReports">Community Reports</button>';
   html+='<div class="section-head"><h3>Open Reports ('+state.moderationReports.length+')</h3></div>';
   html+=state.moderationReports.map(r=>'<article class="moderation-row"><div><b>'+escapeHTML(r.reason||'Reported content')+'</b><p class="hint">Post · '+escapeHTML(r.target_id)+'</p></div><div class="card-actions"><button class="ghost small" data-report-resolve="'+escapeHTML(r.id)+'">Resolve</button><button class="primary small" data-report-remove="'+escapeHTML(r.id)+'" data-report-post="'+escapeHTML(r.target_id)+'">Remove post</button></div></article>').join('')||'<div class="empty">No open reports for this community.</div>';
-  html+='<div class="section-head"><h3>Community Posts · Moderation</h3></div>';
-  html+=state.posts.map(p=>'<article class="moderation-row"><div><b>'+escapeHTML(p.title||'Post')+'</b><p class="hint">By '+escapeHTML(p.username||'WIRED member')+'</p></div><button class="ghost small" data-moderate-remove-post="'+escapeHTML(p.id)+'">Remove post</button></article>').join('')||'<div class="empty">No posts to moderate.</div>';
+  html+='<div class="section-head"><h3>Community Posts · Moderation</h3><button type="button" class="ghost small" id="communityHiddenPosts">Hidden Posts</button></div>';
+  html+=state.posts.map(p=>'<article class="moderation-row"><div><b>'+escapeHTML(p.title||'Post')+'</b><p class="hint">By '+escapeHTML(p.username||'WIRED member')+'</p></div><div class="card-actions"><button type="button" class="ghost small" data-hide-community-post="'+escapeHTML(p.id)+'">Hide Post</button><button class="ghost small" data-moderate-remove-post="'+escapeHTML(p.id)+'">Remove post</button></div></article>').join('')||'<div class="empty">No posts to moderate.</div>';
   html+='<div class="section-head"><h3>Moderator Activity Log</h3></div>';html+=state.moderationActions.map(a=>'<article class="moderation-row"><div><b>'+escapeHTML(a.action.replaceAll('_',' '))+'</b><p class="hint">'+new Date(a.created_at).toLocaleString()+'</p><p class="hint">'+escapeHTML(a.details||'')+'</p></div></article>').join('')||'<div class="empty">No moderation activity yet.</div>';html+='<div class="section-head"><h3>Member Warnings</h3></div>';html+=state.moderationWarnings.map(w=>'<article class="moderation-row"><div><b>Warning</b><p class="hint">'+escapeHTML(w.reason)+' · '+new Date(w.created_at).toLocaleString()+'</p></div></article>').join('')||'<div class="empty">No warnings issued.</div>';html+='</section>';
  }
  if(joined&&activeTab==='latest'&&state.moderationWarnings.length&&!manager){html+='<div class="section-head"><h2>Your Community Warnings</h2></div>';html+=state.moderationWarnings.map(w=>'<article class="moderation-row"><div><b>Moderator warning</b><p class="hint">'+escapeHTML(w.reason)+' · '+new Date(w.created_at).toLocaleString()+'</p></div></article>').join('');}
@@ -6436,6 +6436,13 @@ function renderCommunity(){
  $('communityOwnershipHandoff')?.addEventListener('click',()=>openCommunityOwnershipHandoff(c));
  v.querySelectorAll('[data-report-resolve]').forEach(b=>b.addEventListener('click',()=>resolveCommunityReport(b.dataset.reportResolve)));
  v.querySelectorAll('[data-report-remove]').forEach(b=>b.addEventListener('click',()=>removeReportedPost(b.dataset.reportRemove,b.dataset.reportPost)));
+ $('communityHiddenPosts')?.addEventListener('click',()=>openHiddenCommunityPosts(c));
+ v.querySelectorAll('[data-hide-community-post]').forEach(button=>button.addEventListener('click',async()=>{
+  if(button.disabled) return;
+  button.disabled = true;
+  try{await changeCommunityPostVisibility(c,button.dataset.hideCommunityPost,'hide');}
+  finally{button.disabled = false;}
+ }));
  v.querySelectorAll('[data-moderate-remove-post]').forEach(b=>b.addEventListener('click',()=>moderateRemovePost(b.dataset.moderateRemovePost)));
  v.querySelectorAll('[data-approve-request]').forEach(b=>b.addEventListener('click',()=>reviewJoinRequest(b.dataset.approveRequest,'approved')));
  v.querySelectorAll('[data-decline-request]').forEach(b=>b.addEventListener('click',()=>reviewJoinRequest(b.dataset.declineRequest,'declined')));
@@ -6595,6 +6602,72 @@ async function resolveCommunityReport(reportId){
 async function removeReportedPost(reportId,postId){
  await moderateRemovePost(postId,reportId);
 }
+async function changeCommunityPostVisibility(community, postId, action){
+ const isCurrent = () => state.page === 'community' && state.activeCommunity === community;
+ const hiding = action === 'hide';
+ const reason = await wiredDialog(hiding ? 'Reason for hiding this post' : 'Reason for restoring this post', {
+  input:true, multiline:true, maxLength:500, danger:hiding
+ });
+ if(reason === null || !isCurrent()) return false;
+ if(!reason.trim()){toast('Enter a moderation reason.');return false;}
+ try{
+  const {error} = await sb.rpc('community_post_visibility', {
+   p_community_id:community.id, p_action:action, p_post_id:postId, p_reason:reason.trim()
+  });
+  if(error) throw error;
+ }catch(error){toast(errorText(error));return false;}
+ toast(hiding ? 'Post hidden.' : 'Post restored.');
+ if(isCurrent()){
+  if(hiding) state.posts = state.posts.filter(post => String(post.id) !== postId);
+  try{
+   await refreshCommunityPosts();
+   if(isCurrent() && state.managerOpen) await loadModerationData(community.id,isCurrent);
+  }catch(error){toast('The change was saved. ' + errorText(error));}
+  if(isCurrent() && state.managerOpen) renderCommunity();
+ }
+ return true;
+}
+
+function openHiddenCommunityPosts(community){
+ const userId = state.user?.id;
+ const dialog = openProfileReportDialog('Hidden Community Posts', '<p role="status"></p><div data-hidden-posts></div><button type="button" class="ghost" data-retry-hidden hidden>Retry</button>');
+ const status = dialog.querySelector('[role="status"]');
+ const list = dialog.querySelector('[data-hidden-posts]');
+ const retry = dialog.querySelector('[data-retry-hidden]');
+ const current = () => dialog.open && state.user?.id === userId && state.activeCommunity === community;
+ async function load(){
+  if(!current()) return;
+  retry.hidden = true;
+  list.replaceChildren();
+  status.textContent = 'Loading hidden posts…';
+  try{
+   const {data,error} = await sb.rpc('community_post_visibility',{p_community_id:community.id,p_action:'list'});
+   if(!current()) return;
+   if(error) throw error;
+   status.textContent = data.length ? '' : 'No hidden posts.';
+   list.innerHTML = data.map(post => `<article class="moderation-row"><strong>${escapeHTML(post.title || 'Post')}</strong>
+    <button type="button" class="ghost small" data-restore-community-post="${escapeHTML(post.id)}">Restore Post</button></article>`).join('');
+  }catch(error){
+   if(!current()) return;
+   status.textContent = errorText(error);
+   retry.hidden = false;
+  }
+ }
+ retry.onclick = () => void load();
+ list.onclick = async event => {
+  const button = event.target.closest('[data-restore-community-post]');
+  if(!button || button.disabled || !current()) return;
+  const buttons = list.querySelectorAll('button');
+  buttons.forEach(control => control.disabled = true);
+  try{
+   if(await changeCommunityPostVisibility(community,button.dataset.restoreCommunityPost,'restore')) await load();
+  }finally{
+   buttons.forEach(control => control.disabled = false);
+  }
+ };
+ void load();
+}
+
 async function moderateRemovePost(postId,reportId=null){
  const community=state.activeCommunity;
  if(!community||!await wiredDialog('Remove this post from the community?'))return;
