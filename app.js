@@ -7257,7 +7257,7 @@ async function openCommunityMemberProfile(userId,cid=state.activeCommunity?.id,s
   </div>
   <div class="wired-local-profile-body">
    <section data-community-achievements hidden></section>
-   ${local?.show_global_companion?`<section class="community-companion-section">${companion?profileYokaiMarkup(companion):`<p class="hint">${escapeHTML(companionMessage)}</p>`}</section>`:""}
+   ${local?.show_global_companion?`<section class="community-companion-section">${companion?profileYokaiMarkup(companion,own):`<p class="hint">${escapeHTML(companionMessage)}</p>`}</section>`:""}
    <section class="community-profile-biography"><h3>Bio</h3><p id="communityProfileBio">${escapeHTML(local?.bio||"No community biography yet.")}</p></section>
    ${userId===uid&&myPartner?`<p class="hint">In a community relationship · <button type="button" class="link" data-community-profile-partner="${escapeHTML(myPartner)}">View partner profile</button></p>`:""}
    ${own?'<details class="card" id="communityProfileSettings" hidden><summary>Settings</summary></details>':""}
@@ -7442,7 +7442,7 @@ async function loadCommunityLocalProfile(){
    if(!detail.isConnected)return;
    let section=detail.querySelector('.community-companion-section');
    if(!section){section=document.createElement('section');section.className='community-companion-section';detail.querySelector('.community-social-counts')?.after(section);}
-   section.innerHTML=''+(pet&&!petError?profileYokaiMarkup(pet):'<p class="hint">'+escapeHTML(petError?errorText(petError):'No global companion equipped.')+'</p>');
+   section.innerHTML=''+(pet&&!petError?profileYokaiMarkup(pet,true):'<p class="hint">'+escapeHTML(petError?errorText(petError):'No global companion equipped.')+'</p>');
   }
   refreshCommunityProfileDisplay().catch(err=>console.warn('Community profile refresh failed:',err));
   // Safari can restore stale form values on refresh, overriding the server-selected option.
@@ -7467,7 +7467,7 @@ async function loadCommunityLocalProfile(){
       let section=detail.querySelector('.community-companion-section');
       if(next){
        if(!section){section=document.createElement('section');section.className='community-companion-section';const counts=detail.querySelector('.community-social-counts');if(counts)counts.after(section);}
-       if(section)section.innerHTML=''+(pet?profileYokaiMarkup(pet):'<p class="hint">Companion unavailable. Reopen your profile to retry.</p>');
+       if(section)section.innerHTML=''+(pet?profileYokaiMarkup(pet,true):'<p class="hint">Companion unavailable. Reopen your profile to retry.</p>');
       }else section?.remove();
      }
     }catch(err){companionSelect.value=previous;toast('Could not update companion: '+errorText(err));}
