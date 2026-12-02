@@ -8578,14 +8578,14 @@ async function deleteThread(id){const thread=state.threads.find(t=>String(t.id)=
   ++inboxRefreshSequence;if(state.activeThread===id){if(state.realtimeChannel){await sb.removeChannel(state.realtimeChannel);state.realtimeChannel=null;}state.activeThread=null;}state.threads=state.threads.filter(t=>String(t.id)!==String(id));if(state.page==="chats")render();const {data:membership,error:membershipError}=await sb.from("thread_members").select("hidden_at").eq("thread_id",id).eq("user_id",state.user.id).maybeSingle();if(membershipError)throw membershipError;if(!membership?.hidden_at)throw new Error("The server did not persist the chat removal. Please try again.");await loadThreads();if(state.page==="chats")render();toast("Chat removed from your inbox.");}catch(e){state.deletedThreadIds?.delete(String(id));toast(errorText(e));if(btn&&btn.isConnected){btn.disabled=false;btn.textContent="Delete";}}}
 async function loadThreadMessages(thread,after,before){
  let query=sb.from('messages')
-  .select('id,thread_id,author_id,body,created_at,unsent_at,edited_at,voice_path,image_path,reply_to_id,profiles!messages_author_id_fkey(username,is_test_bot)')
+  .select('id,thread_id,author_id,body,created_at,unsent_at,edited_at,voice_path,image_path,reply_to_id,profiles!messages_author_id_fkey(username,is_test_bot,equipped_frame_item_id)')
   .eq('thread_id',thread).order('id',{ascending:after!=null}).limit(100);
  if(after!=null)query=query.gt('id',after);
  if(before!=null)query=query.lt('id',before);
  const {data,error}=await query;
  if(error)throw error;
  if(after==null)data.reverse();
- const messages=data.map(({profiles,...message})=>({...message,username:profiles?.username||'Member',is_test_bot:profiles?.is_test_bot}));
+ const messages=data.map(({profiles,...message})=>({...message,username:profiles?.username||'Member',is_test_bot:profiles?.is_test_bot,frameItemId:profiles?.equipped_frame_item_id}));
  const pageIds=new Set(messages.map(message=>String(message.id)));
  const replyIds=[...new Set(messages.map(message=>message.reply_to_id)
   .filter(id=>id!=null&&!pageIds.has(String(id))))];
@@ -9835,7 +9835,14 @@ function chatStickerMarkup(message){
  }
  const match=/^\[WIRED sticker: ([a-z-]+)\]$/.exec(message.body||'');
  const sticker=match&&Object.hasOwn(WIRED_CHAT_STICKERS,match[1])&&WIRED_CHAT_STICKERS[match[1]];
- if(!sticker)return editableTextMarkup(message)+wiredYouTubeMarkup(message);
+ if(!sticker){
+  const text=editableTextMarkup(message);
+  const frame=(state.globalStoreItems||[]).find(item=>item.sku==='emo-kitty-profile-frame');
+  // Keep chat styling available while the store catalog loads.
+  const emoKittyFrameId=frame?.id||'386859a0-1a7c-472f-8479-a79979548b1c';
+  const bubble=message.frameItemId===emoKittyFrameId?'<div class="emo-kitty-chat-text">'+text+'</div>':text;
+  return bubble+wiredYouTubeMarkup(message);
+ }
  const [glyph,label]=sticker;
  return '<p role="img" aria-label="'+label+' sticker" style="font-size:3rem;line-height:1.2;margin:.25rem 0">'+glyph+'</p>';
 }

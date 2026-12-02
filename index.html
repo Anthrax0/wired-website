@@ -45,6 +45,22 @@
     section.card.emo-kitty-profile-background {
       background: #110f10 url("assets/profile/emo-kitty/background.webp") center top / 100% auto no-repeat !important;
     }
+    .emo-kitty-chat-text {
+      box-sizing: border-box;
+      border-style: solid;
+      border-color: transparent;
+      border-width: 20px 32px 25px;
+      border-image: url("assets/profile/emo-kitty/chat-bubble.webp") 30% 22% 35% fill stretch;
+      margin-block: .25rem;
+      min-width: 0;
+      max-width: 100%;
+    }
+    .message-bubble .emo-kitty-chat-text p[data-editable-body] {
+      margin: 0;
+      color: #ff3333;
+      white-space: pre-wrap;
+      overflow-wrap: anywhere;
+    }
   </style>
 </head>
 <body>
@@ -133,7 +149,7 @@
         script.src = sources[index];
         script.onload = function () {
           const app = document.createElement("script");
-          app.src = "app.js?v=emo-kitty-pieces-1";
+          app.src = "app.js?v=emo-kitty-chat-1";
           app.onerror = function () {
             document.getElementById("view").innerHTML =
               '<div class="card"><h2>WIRED could not start</h2><p>The app script did not load. Please reload the page.</p><button class="primary" onclick="location.reload()">Reload WIRED</button></div>';
