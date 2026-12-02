@@ -1674,7 +1674,7 @@ function openMemberProfileReports(community = null) {
   const reportStatus = filter.value;
   try {
    let query = sb.from('member_profile_reports')
-    .select('id,member_id,reason,created_at,message_id,message_excerpt,member:profiles!member_profile_reports_member_id_fkey(username),community:communities(name)')
+    .select('id,member_id,reason,created_at,message_id,message_excerpt,message_removed_at,message_removal_reason,member:profiles!member_profile_reports_member_id_fkey(username),community:communities(name)')
     .eq('scope', community ? 'community' : 'app').eq('status', reportStatus)
     .order('created_at', {ascending:reportStatus === 'open'}).order('id')
     .range(page * pageSize, (page + 1) * pageSize);
@@ -1691,8 +1691,11 @@ function openMemberProfileReports(community = null) {
      <p class="hint">${report.message_id != null ? 'Chat Message' : 'Member Profile'}</p>
      ${report.message_id != null ? `<blockquote class="wired-profile-report-reason">${escapeHTML(report.message_excerpt || '')}</blockquote>` : ''}
      <p class="wired-profile-report-reason">${escapeHTML(report.reason)}</p>
+     ${report.message_removed_at ? `<p class="hint">Message removed · ${escapeHTML(new Date(report.message_removed_at).toLocaleString())}</p>
+     <p class="wired-profile-report-reason">${escapeHTML(report.message_removal_reason || '')}</p>` : ''}
      <div class="card-actions"><button type="button" class="ghost" data-view-reported-member="${escapeHTML(report.member_id)}">View Profile</button>
-     ${reportStatus === 'open' ? `<button type="button" class="ghost" data-resolve-profile-report="${escapeHTML(report.id)}">Resolve</button>` : ''}</div>
+     ${reportStatus === 'open' ? `<button type="button" class="ghost" data-resolve-profile-report="${escapeHTML(report.id)}">Resolve</button>
+     ${report.message_id != null ? `<button type="button" class="ghost" data-remove-reported-message="${escapeHTML(report.id)}">Remove Message</button>` : ''}` : ''}</div>
    </article>`).join('');
   } catch (error) {
    if (!isCurrent()) return;
@@ -1717,16 +1720,35 @@ function openMemberProfileReports(community = null) {
    else await openMemberProfile(id);
    return;
   }
-  const button = event.target.closest('[data-resolve-profile-report]');
+  const button = event.target.closest('[data-resolve-profile-report], [data-remove-reported-message]');
   if (!button || button.disabled) return;
   const controls = dialog.querySelectorAll('select, [data-report-prev], [data-report-next], [data-profile-report-list] button');
   controls.forEach(control => control.disabled = true);
   try {
-   const {data, error} = await sb.from('member_profile_reports').update({status:'resolved'})
-    .eq('id',button.dataset.resolveProfileReport).eq('status','open').select('id').maybeSingle();
-   if (!isCurrent()) return;
-   if (error) throw error;
-   toast(data ? 'Report resolved.' : 'This report is no longer open.');
+   const removalId = button.dataset.removeReportedMessage;
+   if (removalId) {
+    const reason = await wiredDialog('Reason for removing this message from the chat', {
+     input:true, multiline:true, maxLength:500, danger:true
+    });
+    if (!isCurrent() || reason === null) return;
+    if (!reason.trim()) { status.textContent = 'Enter a reason to remove this message.'; return; }
+    const {data, error} = await sb.rpc('remove_flagged_chat_message', {
+     p_report_id:removalId, p_reason:reason.trim()
+    });
+    if (!isCurrent()) return;
+    if (error) throw error;
+    if (data === 'unavailable') {
+     status.textContent = 'This message is no longer in the chat. You can resolve the report.';
+     return;
+    }
+    toast(data === 'removed' ? 'Message removed and report resolved.' : 'This report is no longer open.');
+   } else {
+    const {data, error} = await sb.from('member_profile_reports').update({status:'resolved'})
+     .eq('id',button.dataset.resolveProfileReport).eq('status','open').select('id').maybeSingle();
+    if (!isCurrent()) return;
+    if (error) throw error;
+    toast(data ? 'Report resolved.' : 'This report is no longer open.');
+   }
    page = 0;
    await load();
   } catch (error) {
