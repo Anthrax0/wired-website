@@ -2746,11 +2746,13 @@ button.post-author:hover,button.post-author:focus-visible{color:var(--bright);te
   display: inline-block;
   min-width: 0;
   max-width: 100%;
-  padding: .55em 1.55em !important;
+  padding: .55em 1.8em !important;
   border: 0 !important;
   --nameplate-art: url("assets/profile/glitched/nameplate.webp");
-  --nameplate-slices: 140 220;
-  --nameplate-edges: .9em 1.414em;
+  --nameplate-slices: 100 220 95;
+  --nameplate-edges: 33.333% 1.65em 31.667%;
+  --nameplate-repeat: stretch;
+  line-height: 1.15;
   box-shadow: none !important;
   color: #f9edff !important;
   text-align: center;
@@ -2983,7 +2985,7 @@ img.profile-portrait-photo {
   border-image-source: var(--nameplate-art);
   border-image-slice: var(--nameplate-slices);
   border-image-width: var(--nameplate-edges);
-  border-image-repeat: repeat;
+  border-image-repeat: var(--nameplate-repeat, repeat);
   pointer-events: none;
 }
 .profile-person :is(h2,h3).equipped-nameplate {
