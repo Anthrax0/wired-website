@@ -1958,6 +1958,11 @@ function openGlobalProfilePreview(){
  dialog.setAttribute('aria-label','Global profile preview');
  dialog.innerHTML='<h2>Global profile preview</h2><form method="dialog"><button class="ghost" autofocus>Close preview</button></form><div></div>';
  const profile={...state.profile,id:state.user.id,displayRelationship:state.activeRelationship,comments:state.profileComments||[]};
+ const backgroundMusic=$('view')?.querySelector('[data-profile-music]:has(iframe)');
+ if(backgroundMusic&&profile.music_youtube_id){
+  backgroundMusic.outerHTML=profileMusicMarkup(profile.music_youtube_id);
+  bindWiredYouTube($('view'),{playOnClick:true});
+ }
  renderMemberProfile(profile,dialog.lastElementChild,true);
  dialog.addEventListener('close',()=>dialog.remove(),{once:true});
  document.body.append(dialog);
@@ -2054,7 +2059,7 @@ function renderMemberProfile(p=state.viewingProfile,v=$('view'),preview=false){
  if(preview){
   v.querySelectorAll('.wired-global-profile-toolbar,.wired-global-profile-card-actions,.profile-social-actions,form,[data-show-reply]').forEach(element=>element.remove());
   v.querySelectorAll('button:not([data-load-youtube])').forEach(button=>button.disabled=true);
-  bindWiredYouTube(v,{playOnClick:true});
+  bindWiredYouTube(v,{playOnClick:true,autoplayProfileMusic:true});
   v.querySelectorAll('[tabindex]').forEach(element=>element.removeAttribute('tabindex'));
   void loadProfileCommentImages(v);
   return;
