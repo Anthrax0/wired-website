@@ -270,7 +270,7 @@ body :is(button, a, input, select, textarea):focus-visible {
 
   body:not(.wired-inside-community) { padding-bottom: calc(65px + env(safe-area-inset-bottom)); }
   body #app > .tabs {
-    grid-template-columns: repeat(6, minmax(0, 1fr)) !important;
+    grid-template-columns: repeat(5, minmax(0, 1fr)) !important;
     gap: 1px !important;
     padding: 3px max(3px, env(safe-area-inset-right)) calc(3px + env(safe-area-inset-bottom)) max(3px, env(safe-area-inset-left));
   }
