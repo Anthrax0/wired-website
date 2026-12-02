@@ -9261,7 +9261,7 @@ function mountWiredHyperbeam(q,thread,valid){
    const {data:{session}}=await sb.auth.getSession();
    if(!current())return;
    if(!session)throw new Error('Sign in to open a shared browser.');
-   const timeout=setTimeout(()=>pending.abort(),25000);
+   const timeout=setTimeout(()=>pending.abort(),32000);
    let response;
    let room;
    try{
@@ -9280,21 +9280,21 @@ function mountWiredHyperbeam(q,thread,valid){
     status.textContent={
      empty:'No shared browser is running in this chat. Select Start shared browser.',
      starting:'A chat member is opening the browser. Try Join shared browser again in a moment.',
-     limited:'You recently started a shared browser. Wait for that session to expire before starting another.'
+     limited:'You recently started a shared browser. Wait a moment before starting another.'
     }[room.state]||'The shared browser is unavailable.';
     return;
    }
    const url=new URL(room.url);
-   const deadline=Date.parse(room.expires_at);
+   const deadline=room.expires_at===null?Infinity:Date.parse(room.expires_at);
    const remaining=deadline-Date.now();
    if(url.protocol!=='https:'||url.username||url.password||url.port||
       !url.hostname.endsWith('.hyperbeam.com')||!url.searchParams.get('token')||
-      !Number.isFinite(remaining)||remaining<=0)throw new Error('The shared browser link has expired. Try again.');
+      Number.isNaN(remaining)||remaining<=0)throw new Error('The shared browser link has expired. Try again.');
    expiresAt=deadline;
    popout.href=url.href;
    popout.hidden=false;
    clearTimeout(expiry);
-   expiry=setTimeout(()=>{
+   if(Number.isFinite(remaining))expiry=setTimeout(()=>{
     clearRoom();
     if(valid())status.textContent='This shared browser session expired. Start a new one to continue.';
    },remaining);
@@ -9348,7 +9348,8 @@ function mountWiredHyperbeam(q,thread,valid){
   const media=Array.from(surface?.shadowRoot?.querySelectorAll('video, audio')||[]);
   if(needsReconnect||!media.length){
    status.textContent='Reconnecting the in-chat player…';
-   client.reconnect();
+   await connect('join');
+   if(client&&needsReconnect)client.reconnect();
    return;
   }
   const results=await Promise.allSettled(media.map(element=>{

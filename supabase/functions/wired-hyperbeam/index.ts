@@ -42,6 +42,9 @@ async function openSite(embed: string, adminToken: string, url: string) {
   return response.ok;
 }
 
+function roomResponse(state: { state: string; url?: string; expires_at?: string | null }) {
+  return state.state === "ready" ? { state: state.state, url: state.url, expires_at: state.expires_at } : state;
+}
 Deno.serve(async (request) => {
   if (request.method === "OPTIONS") return new Response(null, { status: 204, headers });
   if (request.method !== "POST") return json({ error: "Method not allowed." }, 405);
@@ -66,7 +69,27 @@ Deno.serve(async (request) => {
       if (result.error) throw new Error("Room lookup failed");
       return result.data;
     };
-    const state = await room(action);
+    const key = Deno.env.get("HYPERBEAM_API_KEY");
+    const providerHeaders = { Authorization: `Bearer ${key}`, "Content-Type": "application/json" };
+    let state = await room(action);
+    if (state.state === "ready" && state.expires_at === null) {
+      if (!key) return json({ error: "Hyperbeam is not configured on WIRED." }, 503);
+      if (typeof state.session_id !== "string" || !uuid.test(state.session_id)) {
+        return json({ error: "Could not identify the shared browser." }, 502);
+      }
+      const check = await fetch(`${engine}/${state.session_id}`, {
+        headers: providerHeaders,
+        signal: AbortSignal.timeout(5000),
+      });
+      if (!check.ok && check.status !== 404 && check.status !== 410) {
+        return json({ error: "Could not check whether the shared browser is still running. Try again shortly." }, 502);
+      }
+      const ended = !check.ok || typeof (await check.json()).termination_date === "string";
+      if (ended) {
+        await room("discard_ended", { provider_id: state.session_id });
+        state = await room(action);
+      }
+    }
     if (state.state === "forbidden") return json({ error: "This chat’s shared browser is unavailable to you." }, 403);
     if (state.state === "ready" && action === "start") {
       const target = await room("navigate");
@@ -77,17 +100,15 @@ Deno.serve(async (request) => {
         return json({ error: "This room started before site switching was available. Join it and open the site in its address bar, or try again after the room expires." }, 409);
       }
       try {
-        if (await openSite(target.url, target.admin_token, startUrl!)) return json(state);
+        if (await openSite(target.url, target.admin_token, startUrl!)) return json(roomResponse(state));
       } catch {
         // The selected site could not be opened in this room.
       }
       return json({ error: "Hyperbeam could not open the selected site. Try again shortly." }, 502);
     }
-    if (state.state !== "claimed") return json(state);
+    if (state.state !== "claimed") return json(roomResponse(state));
 
     const lease = state.lease;
-    const key = Deno.env.get("HYPERBEAM_API_KEY");
-    const providerHeaders = { Authorization: `Bearer ${key}`, "Content-Type": "application/json" };
     let id: string | undefined;
     try {
       if (!key) return json({ error: "Hyperbeam is not configured on WIRED." }, 503);
@@ -96,7 +117,7 @@ Deno.serve(async (request) => {
         headers: providerHeaders,
         body: JSON.stringify({
           start_url: startUrl,
-          timeout: { absolute: 1200, offline: 1200 },
+          offline_timeout: 1200,
         }),
         signal: AbortSignal.timeout(15000),
       });
@@ -110,10 +131,10 @@ Deno.serve(async (request) => {
       if (!await openSite(embed_url, admin_token, startUrl!)) {
         return json({ error: "Hyperbeam could not open the selected site. Try again shortly." }, 502);
       }
-      const published = await room("publish", { lease, provider_id: id, provider_url: JSON.stringify({ url: embed_url, admin_token }) });
+      const published = await room("publish", { lease, provider_id: id, provider_url: JSON.stringify({ url: embed_url, admin_token, no_deadline: true }) });
       if (published.state !== "ready") return json({ error: "The browser session expired during setup. Try again." }, 409);
       id = undefined;
-      return json(published);
+      return json(roomResponse(published));
     } catch {
       return json({ error: "Could not start the shared browser. Try again shortly." }, 502);
     } finally {
