@@ -493,7 +493,7 @@ body #wiredFriendGiftPopup .wired-gift-dialog {
  border-radius:5px!important;box-shadow:5px 5px 0 #050307!important;
  overflow-wrap:anywhere;
 }
-body :is(.wired-dialog,.relationship-end-dialog,.wired-points-dialog,.yokai-acquisition-box,dialog:not(:is(#wiredGlobalMenu,#communityMenu,.wiki-reader))) h2,
+body :is(.wired-dialog,.relationship-end-dialog,.wired-points-dialog,.yokai-acquisition-box,dialog:not(:is(#wiredGlobalMenu,#communityMenu,.wiki-reader))) h2:not(:where(.profile-custom-card .profile-person h2)),
 body #wiredFriendGiftPopup .wired-gift-dialog h2 {
  display:table;max-width:100%;padding:.25em .55em;
  background:var(--comic-paper)!important;color:var(--comic-ink)!important;
