@@ -9327,11 +9327,14 @@ function mountWiredHyperbeam(q,thread,valid){
     return;
    }
    const url=new URL(room.url);
-   const deadline=room.expires_at===null?Infinity:Date.parse(room.expires_at);
+   const deadline=room.no_deadline===true||room.expires_at===null?Infinity:Date.parse(room.expires_at);
    const remaining=deadline-Date.now();
    if(url.protocol!=='https:'||url.username||url.password||url.port||
-      !url.hostname.endsWith('.hyperbeam.com')||!url.searchParams.get('token')||
-      Number.isNaN(remaining)||remaining<=0)throw new Error('The shared browser link has expired. Try again.');
+      !url.hostname.endsWith('.hyperbeam.com')||!url.searchParams.get('token')){
+    throw new Error('Hyperbeam returned an invalid shared browser link.');
+   }
+   if(Number.isNaN(remaining))throw new Error('WIRED could not read the shared browser deadline. Refresh and try again.');
+   if(remaining<=0)throw new Error('The shared browser link has expired. Start a new shared browser.');
    expiresAt=deadline;
    renderRoles(room);
    popout.href=url.href;

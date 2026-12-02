@@ -43,7 +43,14 @@ async function openSite(embed: string, adminToken: string, url: string) {
 }
 
 function roomResponse(state: { state: string; url?: string; expires_at?: string | null; session_id?: string; can_manage?: boolean; members?: unknown }) {
-  return state.state === "ready" ? { state: state.state, url: state.url, expires_at: state.expires_at, session_id: state.session_id, can_manage: state.can_manage, members: state.members } : state;
+  if (state.state !== "ready") return state;
+  const noDeadline = state.expires_at === null;
+  // Older tabs require a date and pass its delay to setTimeout, which is limited to about 24.8 days.
+  const expiresAt = noDeadline ? new Date(Date.now() + 24 * 86400 * 1000).toISOString() : state.expires_at;
+  return {
+    state: state.state, url: state.url, expires_at: expiresAt, no_deadline: noDeadline,
+    session_id: state.session_id, can_manage: state.can_manage, members: state.members,
+  };
 }
 Deno.serve(async (request) => {
   if (request.method === "OPTIONS") return new Response(null, { status: 204, headers });
