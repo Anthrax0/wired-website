@@ -615,13 +615,26 @@ async function openNotifications(){
  }
 }
 let mobileNotificationSection="global";
+const notificationSelections=new WeakMap();
+
 function renderNotifications(communityId=null,host=$("view")){
  const v=host,pages=notificationPages?.userId===state.user?.id?notificationPages:null;
  const local=pages?.communityId===communityId?pages?.local:null;
  const items=communityId?(local?.rows||[]):[...(pages?.global.rows||[]),...(pages?.community.rows||[])];
  const rows=items.filter(n=>!n.read_at||n.request_status==="pending").sort((a,b)=>new Date(b.created_at)-new Date(a.created_at));
  const olderButton=(scope,page)=>page&&Object.values(page.cursors).some(Boolean)?'<button type="button" class="ghost" data-older-notifications="'+scope+'">Load older notifications</button>':'';
- const heading='<div class="section-head"><h2>'+(communityId?'Community notifications':'Notifications')+'</h2><button class="ghost" id="markAllNotificationsRead" '+(rows.length?'':'disabled')+'>Mark all read</button></div>';
+ let selection=notificationSelections.get(host);
+ if(selection?.userId!==state.user?.id||selection?.communityId!==communityId||
+    !host.querySelector("[data-notification-selection]")){
+  notificationSelections.delete(host);
+  selection=null;
+ }
+ const selectable=new Map(rows.filter(row=>row.request_status!=="pending").map(row=>[notificationRowKey(row),row]));
+ if(selection)for(const key of selection.keys)if(!selectable.has(key))selection.keys.delete(key);
+ const heading='<div class="section-head"><h2>'+(communityId?'Community notifications':'Notifications')+'</h2><button type="button" class="ghost" id="markAllNotificationsRead" '+(rows.length&&!selection?'':'disabled')+'>Mark all read</button></div>'+
+  '<div class="wired-notification-selection" data-notification-selection>'+
+  (selection?'<button type="button" class="ghost" data-notification-select>Cancel</button><button type="button" class="danger" data-notification-delete disabled>Delete selected</button>':
+   '<button type="button" class="ghost" data-notification-select '+(selectable.size?'':'disabled')+'>Select</button>')+'</div>';
  const renderList=(items,empty)=>'<div class="notification-list">'+(items.length?items.map(n=>{
   const who=escapeHTML(n.actor?.username||"WIRED member"),isComment=n.notification_type==="profile_comment";
   const isChat=n.notification_type==="global_chat_request",isCommunity=!!n.isCommunity,isLeave=n.notification_type==="global_chat_leave"||(isCommunity&&n.notification_type==="community_chat"&&String(n.details||"").endsWith(" has left the chat."));
@@ -644,12 +657,67 @@ function renderNotifications(communityId=null,host=$("view")){
  v.querySelector("#markAllNotificationsRead")?.addEventListener("click",event=>communityId?markCommunityNotificationsRead(communityId):markAllNotificationsRead(event.currentTarget));
  v.querySelectorAll("[data-older-notifications]").forEach(button=>button.addEventListener("click",()=>loadOlderNotifications(button,button.dataset.olderNotifications,communityId,host)));
  const rowsByKey=new Map(rows.map(row=>[notificationRowKey(row),row]));
+ const selectButton=v.querySelector("[data-notification-select]");
+ const deleteButton=v.querySelector("[data-notification-delete]");
+ function updateSelection(){
+  if(!selection)return;
+  const count=selection.keys.size;
+  selectButton.disabled=selection.busy;
+  deleteButton.disabled=!count||selection.busy;
+  deleteButton.textContent=selection.busy?"Deleting…":count?"Delete selected ("+count+")":"Delete selected";
+ }
+ selectButton.onclick=()=>{
+  if(selection)notificationSelections.delete(host);
+  else notificationSelections.set(host,{userId:state.user?.id,communityId,keys:new Set(),busy:false});
+  renderNotifications(communityId,host);
+  host.querySelector("[data-notification-select]")?.focus();
+ };
+ if(deleteButton)deleteButton.onclick=async()=>{
+  if(selection.busy||!selection.keys.size)return;
+  selection.busy=true;
+  updateSelection();
+  try{
+   await deleteNotifications([...selection.keys].map(key=>selectable.get(key)),communityId,host);
+  }finally{
+   selection.busy=false;
+   if(notificationSelections.get(host)===selection&&notificationViewIsCurrent(selection.userId,communityId,host)){
+    if(!selection.keys.size)notificationSelections.delete(host);
+    renderNotifications(communityId,host);
+    host.querySelector("[data-notification-select]")?.focus();
+   }
+  }
+ };
+ updateSelection();
  v.querySelectorAll(".notification-open[data-notification-key]").forEach(button=>{
-  const row=rowsByKey.get(button.dataset.notificationKey);
+  const key=button.dataset.notificationKey,row=rowsByKey.get(key);
   if(!row)return;
-  button.addEventListener("click",()=>void openNotification(row));
-  if(row.request_status!=="pending")bindNotificationSwipe(button,()=>{
-   void deleteSwipedNotification(row,button,communityId,host);
+  if(selection){
+   if(!selectable.has(key)){button.disabled=true;return;}
+   const marker=document.createElement("span");
+   marker.className="wired-notification-check";
+   marker.setAttribute("aria-hidden","true");
+   button.prepend(marker);
+   const paint=()=>{
+    const selected=selection.keys.has(key);
+    marker.textContent=selected?"☑":"☐";
+    button.setAttribute("aria-pressed",String(selected));
+   };
+   paint();
+   button.onclick=()=>{
+    if(selection.busy)return;
+    if(selection.keys.has(key))selection.keys.delete(key);
+    else selection.keys.add(key);
+    paint();
+    updateSelection();
+   };
+   return;
+  }
+  button.onclick=()=>void openNotification(row);
+  if(selectable.has(key))bindNotificationSwipe(button,async()=>{
+   if(button.disabled)return;
+   button.disabled=true;
+   try{await deleteNotifications([row],communityId,host);}
+   finally{button.disabled=false;}
   });
  });
  v.querySelectorAll("[data-chat-request]").forEach(b=>b.addEventListener("click",()=>respondToGlobalChatRequest(b.dataset.chatRequest,b.dataset.thread,b.dataset.status,b)));
@@ -690,35 +758,52 @@ function bindNotificationSwipe(button, remove){
  },true);
 }
 
-async function deleteSwipedNotification(row,button,communityId,host){
- const userId=state.user?.id;
- if(!userId||button.disabled)return;
- button.disabled=true;
- const stillViewing=()=>state.user?.id===userId&&host.isConnected&&
+function notificationViewIsCurrent(userId,communityId,host){
+ return state.user?.id===userId&&host.isConnected&&
   (communityId?isCommunitySection(communityId,"notifications"):state.page==="notifications");
- try{
-  const {table}=notificationSources[row.isCommunity?"community":"global"];
-  const {data,error}=await sb.from(table).delete().eq("id",row.id).eq("recipient_id",userId).select("id").maybeSingle();
-  if(error)throw error;
-  if(!data)throw new Error("The notification could not be deleted.");
-  if(state.user?.id!==userId)return;
-  // Invalidate any in-flight read that could restore the deleted notification.
+}
+
+async function deleteNotifications(rows,communityId,host){
+ const userId=state.user?.id;
+ if(!userId||!rows.length)return;
+ const stillViewing=()=>notificationViewIsCurrent(userId,communityId,host);
+ const deleted=new Map();
+ const failures=[];
+ for(const source of ["global","community"]){
+  const group=rows.filter(row=>Boolean(row.isCommunity)===(source==="community"));
+  for(let offset=0;offset<group.length&&state.user?.id===userId;offset+=notificationPageSize){
+   const batch=group.slice(offset,offset+notificationPageSize);
+   try{
+    const {data,error}=await sb.from(notificationSources[source].table).delete()
+     .eq("recipient_id",userId).in("id",batch.map(row=>row.id)).select("id");
+    if(error)throw error;
+    const confirmed=new Set((data||[]).map(row=>row.id));
+    for(const row of batch)if(confirmed.has(row.id))deleted.set(notificationRowKey(row),row);
+   }catch(error){failures.push(error);}
+  }
+ }
+ if(state.user?.id!==userId)return;
+ if(deleted.size){
+  // Prevent an earlier read from restoring a deleted row.
   notificationAppliedSequence=++notificationLoadSequence;
-  const key=notificationRowKey(row);
-  const keep=item=>notificationRowKey(item)!==key;
+  const keep=row=>!deleted.has(notificationRowKey(row));
   state.notifications=state.notifications.filter(keep);
   for(const page of [notificationPages?.global,notificationPages?.community,notificationPages?.local]){
    if(page)page.rows=page.rows.filter(keep);
   }
-  if(!row.read_at)state.notificationUnread=Math.max(0,state.notificationUnread-1);
+  state.notificationUnread=Math.max(0,state.notificationUnread-[...deleted.values()].filter(row=>!row.read_at).length);
   updateNotificationBell();
   if(stillViewing())renderNotifications(communityId,host);
+ }
+ if(stillViewing()&&deleted.size!==rows.length){
+  toast(deleted.size?"Some notifications could not be deleted.":"Could not delete the selected notifications."+
+   (failures.length?" "+errorText(failures[0]):""));
+ }
+ try{
   await loadGlobalNotifications({preserveOlder:true});
   if(stillViewing())renderNotifications(communityId,host);
  }catch(error){
-  if(stillViewing())toast(errorText(error));
- }finally{
-  if(button.isConnected)button.disabled=false;
+  if(stillViewing())toast("Could not refresh notifications: "+errorText(error));
  }
 }
 
