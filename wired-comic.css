@@ -291,12 +291,6 @@ body :is(button, a, input, select, textarea):focus-visible {
     margin-bottom: 3px;
   }
 
-  .wired-has-global-menu #app > .tabs :is([data-page="features"], [data-page="bugs"]) {
-    display: none !important;
-  }
-
-  #app > .hero.hero-discover { display: none; }
-
   #view {
     padding-inline: max(12px, env(safe-area-inset-left)) max(12px, env(safe-area-inset-right));
   }
@@ -722,3 +716,55 @@ body #view .chat-window .chat-composer .primary {border:0!important;border-radiu
 body #view .chat-window :is(.chat-image-tools,.chat-voice-tools) {border:0!important;background:#17101f!important;}
 body #view .chat-window #openChatMessageSearch {border:0!important;box-shadow:none!important;background:#ffffff08!important;border-radius:10px!important;color:#cbb6df!important;}
 body #view .chat-window .chat-image img {border-radius:12px;}
+
+/* Global navigation and Home */
+body #app > .tabs {
+ grid-template-columns:repeat(5,minmax(0,1fr))!important;
+ gap:4px!important;
+ background:#100817!important;
+ border:0!important;
+ box-shadow:none!important;
+}
+body #app > .tabs .tab {
+ grid-area:auto;
+ position:relative;
+ min-height:46px;
+ background:transparent!important;
+ border:1px solid transparent!important;
+ border-radius:6px!important;
+ box-shadow:none!important;
+}
+body #app > .tabs .tab:is(.active,:hover) {
+ background:#30203b!important;
+ color:#f6e7ff!important;
+}
+body #app > .tabs .tab.active {border-bottom-color:var(--comic-purple)!important;}
+body .topbar {
+ height:64px!important;
+ min-height:64px;
+ padding-block:0!important;
+ justify-content:flex-start;
+ gap:8px;
+}
+body .topbar .header-actions {margin-inline-start:auto;}
+.wired-has-global-menu .topbar :is(#headerPoints,#headerLogoutBtn),
+.topbar #accountBtn[hidden],
+#app > .hero[hidden] {display:none!important;}
+.wired-home-heading {
+ display:flex;
+ align-items:baseline;
+ justify-content:space-between;
+ flex-wrap:wrap;
+ gap:12px;
+ margin:0 0 16px;
+}
+.wired-home-heading h1 {margin:0;font-size:clamp(1.5rem,4vw,2.25rem);line-height:1.2;overflow-wrap:anywhere;}
+.wired-home-actions {display:flex;flex-wrap:wrap;gap:8px;}
+.wired-home-actions button {min-height:44px;}
+@media(min-width:651px) {
+ body #app > .tabs {top:64px;padding:6px 12px;margin-bottom:16px;}
+}
+@media(max-width:650px) {
+ body #app > .tabs {border-top:1px solid var(--comic-line)!important;}
+ body .topbar {gap:4px;}
+}
