@@ -1152,8 +1152,8 @@ async function mountInboundChatSettings(host,communityId=null){
   const {data,error}=await (communityId?query.eq("community_id",communityId):query.is("community_id",null)).maybeSingle();
   if(error)throw error;
   if(!isCurrent())return;
-  select.value=data?.permission||"";
-  status.textContent=data?"":"Your current chat request rules apply until you save a choice.";
+  select.value=data?.permission||"everyone";
+  status.textContent=data?"":"Everyone can send chat requests until you change this setting.";
   select.disabled=false;
  }catch(error){
   if(isCurrent())status.textContent=errorText(error);
