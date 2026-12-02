@@ -2097,11 +2097,11 @@ function openGlobalProfilePreview(){
 }
 
 function profileMusicMarkup(id,audioPath){
- if(audioPath)return '<section class="profile-about" data-profile-music><h3>Profile Music</h3>'+
+ if(audioPath)return '<section class="profile-about" data-profile-music aria-label="Profile music">'+
   '<audio controls preload="none" aria-label="Profile music" style="width:100%;max-width:300px" data-profile-audio="'+escapeHTML(audioPath)+'"></audio>'+
   '<p class="hint" role="status" hidden></p></section>';
  if(!/^[A-Za-z0-9_-]{11}$/.test(id||""))return "";
- return '<section class="profile-about" data-profile-music><h3>Profile Music</h3>'+
+ return '<section class="profile-about" data-profile-music aria-label="Profile music">'+
   wiredYouTubeMarkup({body:"https://youtu.be/"+id},"▶ Play")+'</section>';
 }
 
