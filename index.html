@@ -29,8 +29,17 @@
     .wired-presence-avatar {
       position: relative;
       overflow: visible !important;
+      flex-shrink: 0;
     }
-    .wired-presence-avatar > img { border-radius: 50%; }
+    .wired-presence-avatar > img {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      display: block;
+      object-fit: cover;
+      border-radius: 50%;
+    }
     .wired-account-presence {
       position: absolute;
       right: 0;
