@@ -5206,8 +5206,8 @@ async function syncDuelMusic(host,active){
   }catch(error){
    if(stillCurrent())status.textContent=error.name==="NotAllowedError"?"Tap Play to start duel music.":"Unable to play duel music.";
   }
- }catch{
-  if(stillCurrent())status.textContent="Unable to load duel music.";
+ }catch(error){
+  if(stillCurrent()){status.textContent="Unable to load duel music: "+errorText(error);delete audio.dataset.track;}
  }
 }
 
@@ -5215,6 +5215,9 @@ function bindYokaiDuelArena(host) {
   const player=host.querySelector('[data-duel-music-player]');
   player.volume=0.4;
   player.loop=true;
+  const musicButton=host.querySelector("[data-duel-music-play]");
+  musicButton.onclick=()=>{if(!player.src){host.querySelector("[data-duel-music-status]").textContent="Start a duel first, or wait for the soundtrack to load.";if(host.dataset.duelMusicActive==="true"||host.dataset.duelSpectating==="true"){delete player.dataset.track;void syncDuelMusic(host,host.dataset.duelMusicActive==="true");}return;}player.muted=false;player.play().catch(e=>{host.querySelector("[data-duel-music-status]").textContent="Playback failed: "+e.message;});};
+  player.addEventListener("error",()=>{host.querySelector("[data-duel-music-status]").textContent="Audio could not be loaded (code "+(player.error?.code||0)+"). Tap Play to retry.";});
   player.addEventListener("play",()=>{host.querySelector('[data-duel-music-status]').textContent="";});
   const observer=new MutationObserver(()=>{
     if(host.isConnected)return;
@@ -5529,7 +5532,7 @@ function renderPetParadise(ownedSortOverride){
   </section>`;
   const arena = `<section class="pet-section" data-duel-arena><h2>Duel Arena</h2>
     <p>Welcome to the Duel Arena! Battle a Yokai bot or challenge another member. Open Duel Rules for details on limits, rewards, and moves.</p>
-    <p class="hint">Duel soundtrack · use the player to pause, mute or adjust volume.</p>
+    <button type="button" class="ghost small" data-duel-music-play>▶ Play duel music</button>
     <audio data-duel-music-player aria-label="Duel music" controls loop preload="none" hidden></audio>
     <p class="hint" data-duel-music-status role="status"></p>
     <details class="card">
