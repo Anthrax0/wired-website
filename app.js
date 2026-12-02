@@ -5134,7 +5134,7 @@ function communityPostFeatureButton(post){
  if(!state.canFeatureCommunityPosts||!collections||collections.loading||collections.error)return '';
  const featured=collections.featured.has(post.id);
  return '<button type="button" class="ghost small" data-post-collection="featured" data-post-id="'+escapeHTML(post.id)+
-  '" aria-pressed="'+featured+'">'+(featured?'Unfeature post':'Feature post')+'</button>';
+  '" aria-pressed="'+featured+'">'+(featured?'Unpin announcement':'Pin announcement')+'</button>';
 }
 function communityFeaturingCard(post){
  const mediaUrls=Array.isArray(post.media_urls)?post.media_urls:(post.media_url?[post.media_url]:[]);
@@ -5740,6 +5740,18 @@ function communityFeedNavigation(active){
  ).join('')+'</nav>';
 }
 
+function pinnedCommunityAnnouncements(){
+ const collections=state.communityPostCollections;
+ if(state.communityFeedLoading||state.communityFeedError||!collections||collections.loading||collections.error)return [];
+ return communityFeedPosts('featured',state.posts,collections);
+}
+function communityOverviewAnnouncements(){
+ const pins=pinnedCommunityAnnouncements();
+ if(!pins.length)return '';
+ return '<section class="card" aria-labelledby="communityOverviewPins"><div class="section-head"><h2 id="communityOverviewPins">Pinned Announcements</h2><button type="button" class="ghost small" data-community-destination="featured">View announcements</button></div><ul>'+
+  pins.slice(0,5).map(post=>'<li>'+escapeHTML(post.title||'Untitled post')+'</li>').join('')+'</ul></section>';
+}
+
 function renderCommunityOverview(community,view,joined){
  const action=community.is_banned?'You are banned from this community.'
   :joined?'<button type="button" class="primary" id="communityOverviewEnter">Enter Community</button>'
@@ -5747,6 +5759,7 @@ function renderCommunityOverview(community,view,joined){
   :'<button type="button" class="primary" id="communityOverviewJoin">'+(community.visibility==='private'?'Request to Join':'Join Community')+'</button>';
  view.innerHTML='<section class="wired-community-overview">'+communityHeaderMarkup(community,joined,null)+
   communityActivityMarkup()+
+  (joined&&!community.is_banned?communityOverviewAnnouncements():'')+
   '<div class="wired-community-overview-action">'+action+
   (!joined&&state.canFeatureCommunityPosts?'<button type="button" class="ghost" id="communityOverviewFeature">Manage featured posts</button>':'')+'</div>'+
   '<article class="card"><h2>Description</h2><p class="wired-community-description">'+escapeHTML(community.description?.trim()||'This community hasn’t added a description yet.')+'</p></article></section>';
@@ -6032,16 +6045,15 @@ function renderCommunity(){
  if((joined||featuringOnly)&&!state.managerOpen&&['latest','featured','wiki','activities','saved'].includes(activeTab)){
   const [,title,empty]=COMMUNITY_SECTIONS[activeTab];
   const collections=state.communityPostCollections;
-  const posts=communityFeedPosts(activeTab,state.posts,collections);
+  const pinned=activeTab==='latest'?pinnedCommunityAnnouncements():[];
+  const pinnedIds=new Set(pinned.map(post=>post.id));
+  const posts=communityFeedPosts(activeTab,state.posts,collections).filter(post=>!pinnedIds.has(post.id));
   const scope=communityFeedPageScope(state.user?.id,c.id,activeTab);
   if(wiredFeedPage.scope!==scope)wiredFeedPage={scope,page:0};
   const size=COMMUNITY_FEED_PAGE_SIZE,last=Math.max(0,Math.ceil(posts.length/size)-1);
  
   html+='<div class="wired-feed-heading"><h2>'+title+'</h2></div>';
-  if(activeTab==='latest'&&!state.communityFeedLoading&&!state.communityFeedError&&!collections.loading&&!collections.error){
-   const pinned=communityFeedPosts('featured',state.posts,collections);
-   if(pinned.length)html+='<section aria-label="Pinned announcements"><div class="section-head"><h3>📌 Pinned Announcements</h3></div>'+pinned.map(postCard).join('')+'</section>';
-  }
+  if(pinned.length)html+='<section aria-label="Pinned announcements"><div class="section-head"><h3>📌 Pinned Announcements</h3></div>'+pinned.map(postCard).join('')+'</section>';
   const collectionFeed=['saved','featured'].includes(activeTab);
   if(state.communityFeedError||collectionFeed&&collections.error){
    html+='<div class="empty"><p>Could not load this feed.</p><button type="button" class="ghost" id="retryCommunityFeed">Retry</button></div>';
@@ -6051,7 +6063,7 @@ function renderCommunity(){
    wiredFeedPage.page=Math.min(last,wiredFeedPage.page);
    const page=wiredFeedPage.page,visible=posts.slice(page*size,(page+1)*size);
    html+=(visible.length&&activeTab==='wiki'?'<div class="wiki-library">'+visible.map(wikiTileMarkup).join('')+'</div>':
-    visible.map(postCard).join(''))||'<div class="empty">'+empty+'</div>';
+    visible.map(postCard).join(''))||(pinned.length?'':'<div class="empty">'+empty+'</div>');
    if(last)html+='<div class="section-head"><button type="button" class="ghost" data-feed-page="prev" '+(page===0?'disabled':'')+'>← Previous</button><span>Page '+(page+1)+' of '+(last+1)+'</span><button type="button" class="ghost" data-feed-page="next" '+(page===last?'disabled':'')+'>Next →</button></div>';
   }
  }
