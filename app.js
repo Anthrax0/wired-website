@@ -113,7 +113,7 @@ async function api(path,method="GET",body=null){
 async function loadProfile(){
   if(!state.user){state.profile=null;return;}
   const [profileResult,companionResult]=await Promise.all([
-    sb.from("profiles").select("username,display_name,nickname_color,comment_permission,id_verified,is_test_bot,bio,avatar_url,cover_url,equipped_frame_item_id,equipped_nameplate_item_id,equipped_theme_item_id").eq("id",state.user.id).maybeSingle(),
+    sb.from("profiles").select("username,display_name,nickname_color,comment_permission,id_verified,is_test_bot,bio,avatar_url,cover_url,music_youtube_id,equipped_frame_item_id,equipped_nameplate_item_id,equipped_theme_item_id").eq("id",state.user.id).maybeSingle(),
     sb.rpc("my_bonded_companion")
   ]);
   if(profileResult.error)throw profileResult.error;
@@ -1377,6 +1377,7 @@ function renderProfilePage(view){
   }).catch(e=>{if(host.isConnected)host.textContent="Unable to load cosmetics. Reopen Edit Profile to retry.";});
   body.querySelector("#usernameForm").onsubmit=saveUsername;
   body.querySelector("#bioForm").onsubmit=saveBiography;
+  mountProfileMusicEditor(body,state.user.id);
   body.querySelector("#wiredAvatarUpload").onchange=e=>uploadProfileImage(e,"avatar");
   body.querySelector("#wiredCoverUpload").onchange=e=>uploadProfileImage(e,"cover");
  }else if(page==="profile-settings"){
@@ -1564,7 +1565,7 @@ async function openMemberProfile(userId){
  try{
   state.profileReturnPage=state.page;
   const [profileResult,companionResult]=await Promise.all([
-   sb.from('profiles').select('id,username,display_name,nickname_color,comment_permission,bio,avatar_url,cover_url,id_verified,is_test_bot,equipped_frame_item_id,equipped_nameplate_item_id,equipped_theme_item_id').eq('id',userId).maybeSingle(),
+   sb.from('profiles').select('id,username,display_name,nickname_color,comment_permission,bio,avatar_url,cover_url,id_verified,is_test_bot,music_youtube_id,equipped_frame_item_id,equipped_nameplate_item_id,equipped_theme_item_id').eq('id',userId).maybeSingle(),
    sb.rpc('profile_bonded_companion',{p_profile_id:userId})
   ]);
   const {data,error}=profileResult;
@@ -1883,6 +1884,73 @@ function openGlobalProfilePreview(){
  dialog.showModal();
 }
 
+function profileMusicMarkup(id){
+ if(!/^[A-Za-z0-9_-]{11}$/.test(id||""))return "";
+ return '<section class="profile-about"><h3>Profile Music</h3>'+
+  wiredYouTubeMarkup({body:"https://youtu.be/"+id},"▶ Play")+'</section>';
+}
+
+function mountProfileMusicEditor(body,userId){
+ const form=document.createElement("form");
+ form.className="settings-form";
+ form.innerHTML='<h3>Profile Music</h3><label class="field">YouTube link<input name="track" type="url" maxlength="2048"></label>'+
+  '<button type="button" class="ghost" data-preview-track>Preview track</button> '+
+  '<button type="submit" class="primary">Save track</button> '+
+  '<button type="button" class="ghost" data-remove-track>Remove track</button>'+
+  '<p class="hint" role="status"></p><div data-music-preview></div>';
+ body.append(form);
+ const input=form.elements.track;
+ const status=form.querySelector('[role="status"]');
+ const preview=form.querySelector("[data-music-preview]");
+ const buttons=form.querySelectorAll("button");
+ const remove=form.querySelector("[data-remove-track]");
+ const url=id=>id?"https://youtu.be/"+id:"";
+ input.value=url(state.profile?.music_youtube_id);
+ remove.disabled=!state.profile?.music_youtube_id;
+ const current=()=>form.isConnected&&state.user?.id===userId;
+ function selectedTrack(){
+  const id=wiredYouTubeId(input.value);
+  if(!id)status.textContent="Enter a valid YouTube video link.";
+  return id;
+ }
+ input.oninput=()=>{preview.replaceChildren();status.textContent="";};
+ form.querySelector("[data-preview-track]").onclick=()=>{
+  const id=selectedTrack();
+  if(!id)return;
+  status.textContent="";
+  preview.innerHTML=profileMusicMarkup(id);
+  bindWiredYouTube(preview,{playOnClick:true});
+ };
+ async function save(id){
+  buttons.forEach(button=>button.disabled=true);
+  input.disabled=true;
+  try{
+   const {data,error}=await sb.from("profiles").update({music_youtube_id:id})
+    .eq("id",userId).select("music_youtube_id").single();
+   if(error)throw error;
+   if(state.user?.id===userId&&state.profile)state.profile.music_youtube_id=data.music_youtube_id;
+   if(current()){
+    input.value=url(data.music_youtube_id);
+    preview.replaceChildren();
+    status.textContent=id?"Profile track saved.":"Profile track removed.";
+   }
+  }catch(error){if(current())status.textContent=errorText(error);}
+  finally{
+   if(current()){
+    input.disabled=false;
+    buttons.forEach(button=>button.disabled=false);
+    remove.disabled=!state.profile?.music_youtube_id;
+   }
+  }
+ }
+ form.onsubmit=event=>{
+  event.preventDefault();
+  const id=selectedTrack();
+  if(id)void save(id);
+ };
+ remove.onclick=()=>void save(null);
+}
+
 function renderMemberProfile(p=state.viewingProfile,v=$('view'),preview=false){
  if(!p)return;
  if(p.wiredBlocked){v.innerHTML='<button type="button" class="link" id="backBlockedProfile">← Back</button><section class="card"><h2>Blocked</h2><p>You blocked this member across WIRED.</p><button type="button" class="ghost" id="profileBlockBtn">Blocked</button></section>';v.querySelector('#backBlockedProfile').onclick=()=>openProfilePage(state.profileReturnPage==='profile-blocked'?'profile-blocked':'people');v.querySelector('#profileBlockBtn')?.addEventListener('click',()=>toggleWiredBlock(p.id));return;}const cover=p.cover_url?'url("'+escapeHTML(p.cover_url)+'")':'linear-gradient(120deg,#49246b,#171020 60%,#29133b)';
@@ -1896,14 +1964,16 @@ function renderMemberProfile(p=state.viewingProfile,v=$('view'),preview=false){
   '<div class="profile-cover member-profile-cover" style="background-image:'+cover+'"></div>';
  const avatar=profilePortraitMarkup(p.avatar_url,p.equipped_frame_item_id,'Profile photo');
  const fr=p.friendRequest;const isMutualFriend=!!(p.isFollowing&&p.followsMe);const friendLabel=isMutualFriend?'Friends':'Follow each other to become friends';
- v.innerHTML='<div class="wired-global-profile-toolbar"><button type="button" class="link" id="backMemberProfile">← Back</button></div>'+coverMarkup+'<section class="card profile-custom-card '+(p.equipped_theme_item_id?'equipped-profile-theme ':'')+theme+' '+(blackRose?'black-rose-theme':'')+'"><div class="wired-global-profile-card-actions">'+profileActionsMarkup(false,false)+'</div><div class="profile-person">'+avatar+'<div><h2 class="'+(p.equipped_nameplate_item_id?'equipped-nameplate':'')+' '+equippedCosmeticClass(p.equipped_nameplate_item_id,'nameplate')+' '+(p.equipped_nameplate_item_id==='8028d5a4-d964-45e8-8241-fb00c652a42a'?'orange-fruit-nameplate':'')+' '+(p.equipped_theme_item_id?'equipped-violet-theme':'')+'">'+'<span style="color:'+(/^#[0-9a-f]{6}$/i.test(p.nickname_color||'')?p.nickname_color:'inherit')+'">'+escapeHTML(p.display_name||p.username||'WIRED member')+'</span>'+aiBotBadge(p)+(p.id_verified?' <span class="pill">✓ Verified</span>':'')+'</h2>'+relationshipSubtitleMarkup(p.displayRelationship,false)+'</div></div>'+relationshipMarkup(p)+profileYokaiMarkup(p.companion)+'<section class="profile-about"><h3>About Me</h3><p>'+escapeHTML(p.bio||'This member hasn’t added a biography yet.')+'</p></section><div class="profile-social-actions"><button class="primary" id="profileFollowBtn">'+(p.isFollowing?'Following':'＋ Follow')+'</button><span class="profile-friend-status">'+friendLabel+'</span>' +'<button type="button" class="ghost" id="profileSendGiftBtn">🎁 Send Gift</button></div>'+profileCommentsMarkup(p.id,p.comments)+'</section>';
+ v.innerHTML='<div class="wired-global-profile-toolbar"><button type="button" class="link" id="backMemberProfile">← Back</button></div>'+coverMarkup+'<section class="card profile-custom-card '+(p.equipped_theme_item_id?'equipped-profile-theme ':'')+theme+' '+(blackRose?'black-rose-theme':'')+'"><div class="wired-global-profile-card-actions">'+profileActionsMarkup(false,false)+'</div><div class="profile-person">'+avatar+'<div><h2 class="'+(p.equipped_nameplate_item_id?'equipped-nameplate':'')+' '+equippedCosmeticClass(p.equipped_nameplate_item_id,'nameplate')+' '+(p.equipped_nameplate_item_id==='8028d5a4-d964-45e8-8241-fb00c652a42a'?'orange-fruit-nameplate':'')+' '+(p.equipped_theme_item_id?'equipped-violet-theme':'')+'">'+'<span style="color:'+(/^#[0-9a-f]{6}$/i.test(p.nickname_color||'')?p.nickname_color:'inherit')+'">'+escapeHTML(p.display_name||p.username||'WIRED member')+'</span>'+aiBotBadge(p)+(p.id_verified?' <span class="pill">✓ Verified</span>':'')+'</h2>'+relationshipSubtitleMarkup(p.displayRelationship,false)+'</div></div>'+relationshipMarkup(p)+profileYokaiMarkup(p.companion)+'<section class="profile-about"><h3>About Me</h3><p>'+escapeHTML(p.bio||'This member hasn’t added a biography yet.')+'</p></section>'+profileMusicMarkup(p.music_youtube_id)+'<div class="profile-social-actions"><button class="primary" id="profileFollowBtn">'+(p.isFollowing?'Following':'＋ Follow')+'</button><span class="profile-friend-status">'+friendLabel+'</span>' +'<button type="button" class="ghost" id="profileSendGiftBtn">🎁 Send Gift</button></div>'+profileCommentsMarkup(p.id,p.comments)+'</section>';
  if(preview){
   v.querySelectorAll('.wired-global-profile-toolbar,.wired-global-profile-card-actions,.profile-social-actions,form,[data-show-reply]').forEach(element=>element.remove());
-  v.querySelectorAll('button').forEach(button=>button.disabled=true);
+  v.querySelectorAll('button:not([data-load-youtube])').forEach(button=>button.disabled=true);
+  bindWiredYouTube(v,{playOnClick:true});
   v.querySelectorAll('[tabindex]').forEach(element=>element.removeAttribute('tabindex'));
   void loadProfileCommentImages(v);
   return;
  }
+ bindWiredYouTube(v,{playOnClick:true});
  mountLinkedCommunities(v,p.id);
  attachProfileCommentHandlers(p.id);
  const quick=document.createElement('div');quick.className='profile-social-actions';quick.style.cssText='display:flex;flex-wrap:wrap;gap:8px;margin:12px 0';
@@ -5271,10 +5341,11 @@ function render(){
  if(state.page==="profile"){
   const cover=state.profile?.cover_url||""; const avatar=state.profile?.avatar_url||"";
   const theme=equippedCosmeticClass(state.profile?.equipped_theme_item_id,"theme");
-  v.innerHTML=`<div class="section-head wired-profile-heading"><h2>My Profile</h2>${state.user?'<button type="button" class="ghost" id="globalProfilePreview">Preview profile</button> <button type="button" class="ghost" id="copyOwnGlobalMemberId">Copy Member ID</button>':''}</div><section class="card profile-summary-card profile-unified-card ${state.profile?.equipped_theme_item_id?"equipped-profile-theme":""} ${theme} ${state.profile?.equipped_theme_item_id==="d703a32c-2257-4bb6-b18c-9f87d0fdc3a6"?"black-rose-theme":""}">${state.user&&theme==="orange-fruit-theme"?orangeGroveBanner("profile-cover"):state.user&&theme==="emo-kitty-theme"?'<div class="profile-cover emo-kitty-cover"></div>':state.user&&theme==="glitched-theme"?'<div class="profile-cover glitched-cover"></div>':state.user&&theme==="thorn-garden-theme"?'<div class="profile-cover thorn-garden-cover"></div>':state.user&&cover?`<div class="profile-cover" style="background-image:url(&quot;${escapeHTML(cover)}&quot;)"></div>`:state.user?`<div class="profile-cover"></div>`:""}<div class="profile-unified-content">${state.user?'<button type="button" class="ghost wired-profile-menu-button" id="profileMenuBtn" aria-label="Open profile menu"><span aria-hidden="true"></span></button>':""}<div class="profile-person">${profilePortraitMarkup(avatar,state.profile?.equipped_frame_item_id,'Your profile photo')}<div><h3 class="${state.profile?.equipped_nameplate_item_id?"equipped-nameplate":""} ${equippedCosmeticClass(state.profile?.equipped_nameplate_item_id,"nameplate")} ${state.profile?.equipped_nameplate_item_id==="706278b4-ad29-432c-8b91-1bfb713899bf"?"black-rose-nameplate":""} ${state.profile?.equipped_nameplate_item_id==="8028d5a4-d964-45e8-8241-fb00c652a42a"?"orange-fruit-nameplate":""} ${state.profile?.equipped_theme_item_id?"equipped-violet-theme":""}"><span style="color:${/^#[0-9a-f]{6}$/i.test(state.profile?.nickname_color||"")?state.profile.nickname_color:"inherit"}">${state.user?escapeHTML(state.profile?.display_name||state.profile?.username||state.user.email):"Welcome to WIRED"}</span>${aiBotBadge(state.profile)} ${state.profile?.id_verified?`<span class="pill">✓ Verified</span>`:""}</h3>${state.user?relationshipSubtitleMarkup(state.activeRelationship,true):""}${state.user?"":'<p class="muted">Log in or create an account to set up your profile.</p>'}</div></div>${state.user?'<button type="button" class="ghost" id="globalEditProfile">Edit Profile</button>':""}${state.user?profileSocialMarkup():""}${state.user?myRelationshipMarkup():""}${state.user?profileYokaiMarkup(state.profile?.companion,true):""}${state.user?'<section class="profile-about profile-about-own"><h2>About Me</h2><p class="profile-about-text">'+escapeHTML(state.profile?.bio||"Tell the WIRED community a little about yourself.")+'</p><form id="bioForm" class="profile-bio-form"><label class="field">Biography / About me<textarea id="profileBio" maxlength="1000" rows="4" placeholder="Share your interests, hobbies, and a little about yourself…">'+escapeHTML(state.profile?.bio||"")+'</textarea></label><div class="profile-bio-footer"><span class="hint">Up to 1,000 characters. Visible on your public profile.</span><button class="primary" type="submit">Save biography</button></div></form></section>':''}${state.user?'<button class="primary" id="profileAuth" type="button">Log out</button>':'<div class="profile-auth-actions"><button class="primary" id="profileLogin" type="button">Log in</button><button class="ghost" id="profileSignup" type="button">Sign up</button></div>'}<div class="profile-status-pills"><span class="pill">18+ COMMUNITY</span><span class="pill">OPTIONAL ID VERIFICATION</span></div><p class="hint">A verified badge only appears after a trusted identity provider confirms verification. That provider is not connected yet.</p>${state.user?`<div class="profile-upload-row"><label class="profile-upload">Change profile photo<input id="wiredAvatarUpload" type="file" accept="image/jpeg,image/png,image/webp,image/gif"></label><label class="profile-upload">Change cover image<input id="wiredCoverUpload" type="file" accept="image/jpeg,image/png,image/webp,image/gif"></label></div>${profileCommentsMarkup(state.user.id,state.profileComments)}<div class="profile-account-settings"><button class="primary" id="editAccountBtn" type="button" aria-expanded="${state.editAccountOpen?"true":"false"}">${state.editAccountOpen?"Close account settings":"Edit account"}</button><div id="accountSettingsPanel" ${state.editAccountOpen?"":"hidden"}><div class="section-head"><h2>Account Settings</h2></div>${profileAccountForms()}</div></div>`:""}</div></section>`;
+  v.innerHTML=`<div class="section-head wired-profile-heading"><h2>My Profile</h2>${state.user?'<button type="button" class="ghost" id="globalProfilePreview">Preview profile</button> <button type="button" class="ghost" id="copyOwnGlobalMemberId">Copy Member ID</button>':''}</div><section class="card profile-summary-card profile-unified-card ${state.profile?.equipped_theme_item_id?"equipped-profile-theme":""} ${theme} ${state.profile?.equipped_theme_item_id==="d703a32c-2257-4bb6-b18c-9f87d0fdc3a6"?"black-rose-theme":""}">${state.user&&theme==="orange-fruit-theme"?orangeGroveBanner("profile-cover"):state.user&&theme==="emo-kitty-theme"?'<div class="profile-cover emo-kitty-cover"></div>':state.user&&theme==="glitched-theme"?'<div class="profile-cover glitched-cover"></div>':state.user&&theme==="thorn-garden-theme"?'<div class="profile-cover thorn-garden-cover"></div>':state.user&&cover?`<div class="profile-cover" style="background-image:url(&quot;${escapeHTML(cover)}&quot;)"></div>`:state.user?`<div class="profile-cover"></div>`:""}<div class="profile-unified-content">${state.user?'<button type="button" class="ghost wired-profile-menu-button" id="profileMenuBtn" aria-label="Open profile menu"><span aria-hidden="true"></span></button>':""}<div class="profile-person">${profilePortraitMarkup(avatar,state.profile?.equipped_frame_item_id,'Your profile photo')}<div><h3 class="${state.profile?.equipped_nameplate_item_id?"equipped-nameplate":""} ${equippedCosmeticClass(state.profile?.equipped_nameplate_item_id,"nameplate")} ${state.profile?.equipped_nameplate_item_id==="706278b4-ad29-432c-8b91-1bfb713899bf"?"black-rose-nameplate":""} ${state.profile?.equipped_nameplate_item_id==="8028d5a4-d964-45e8-8241-fb00c652a42a"?"orange-fruit-nameplate":""} ${state.profile?.equipped_theme_item_id?"equipped-violet-theme":""}"><span style="color:${/^#[0-9a-f]{6}$/i.test(state.profile?.nickname_color||"")?state.profile.nickname_color:"inherit"}">${state.user?escapeHTML(state.profile?.display_name||state.profile?.username||state.user.email):"Welcome to WIRED"}</span>${aiBotBadge(state.profile)} ${state.profile?.id_verified?`<span class="pill">✓ Verified</span>`:""}</h3>${state.user?relationshipSubtitleMarkup(state.activeRelationship,true):""}${state.user?"":'<p class="muted">Log in or create an account to set up your profile.</p>'}</div></div>${state.user?'<button type="button" class="ghost" id="globalEditProfile">Edit Profile</button>':""}${state.user?profileSocialMarkup():""}${state.user?myRelationshipMarkup():""}${state.user?profileYokaiMarkup(state.profile?.companion,true):""}${state.user?'<section class="profile-about profile-about-own"><h2>About Me</h2><p class="profile-about-text">'+escapeHTML(state.profile?.bio||"Tell the WIRED community a little about yourself.")+'</p><form id="bioForm" class="profile-bio-form"><label class="field">Biography / About me<textarea id="profileBio" maxlength="1000" rows="4" placeholder="Share your interests, hobbies, and a little about yourself…">'+escapeHTML(state.profile?.bio||"")+'</textarea></label><div class="profile-bio-footer"><span class="hint">Up to 1,000 characters. Visible on your public profile.</span><button class="primary" type="submit">Save biography</button></div></form></section>':''}${profileMusicMarkup(state.user&&state.profile?.music_youtube_id)}${state.user?'<button class="primary" id="profileAuth" type="button">Log out</button>':'<div class="profile-auth-actions"><button class="primary" id="profileLogin" type="button">Log in</button><button class="ghost" id="profileSignup" type="button">Sign up</button></div>'}<div class="profile-status-pills"><span class="pill">18+ COMMUNITY</span><span class="pill">OPTIONAL ID VERIFICATION</span></div><p class="hint">A verified badge only appears after a trusted identity provider confirms verification. That provider is not connected yet.</p>${state.user?`<div class="profile-upload-row"><label class="profile-upload">Change profile photo<input id="wiredAvatarUpload" type="file" accept="image/jpeg,image/png,image/webp,image/gif"></label><label class="profile-upload">Change cover image<input id="wiredCoverUpload" type="file" accept="image/jpeg,image/png,image/webp,image/gif"></label></div>${profileCommentsMarkup(state.user.id,state.profileComments)}<div class="profile-account-settings"><button class="primary" id="editAccountBtn" type="button" aria-expanded="${state.editAccountOpen?"true":"false"}">${state.editAccountOpen?"Close account settings":"Edit account"}</button><div id="accountSettingsPanel" ${state.editAccountOpen?"":"hidden"}><div class="section-head"><h2>Account Settings</h2></div>${profileAccountForms()}</div></div>`:""}</div></section>`;
   $("globalEditProfile")?.addEventListener("click",()=>openProfilePage("profile-edit"));
   $("profileMenuBtn")?.addEventListener("click",()=>openProfilePage("profile-menu"));
   $("bioForm")?.addEventListener("submit",saveBiography);
+  bindWiredYouTube(v,{playOnClick:true});
   $("globalProfilePreview")?.addEventListener("click",openGlobalProfilePreview);
   $("copyOwnGlobalMemberId")?.addEventListener("click",()=>void copyMemberId(state.user?.id));
   $("relationshipEndOwnBtn")?.addEventListener("click",()=>{if(state.activeRelationship)relationshipAction(state.activeRelationship.id,"ended")});
@@ -8771,18 +8842,18 @@ function wiredYouTubeId(value){
   return /^[A-Za-z0-9_-]{11}$/.test(id||'')?id:null;
  }catch{return null;}
 }
-function wiredYouTubeMarkup(message){
+function wiredYouTubeMarkup(message,buttonLabel="▶ Watch YouTube video"){
  const id=wiredYouTubeId(message.body);
  if(!id)return '';
- return '<div data-wired-youtube="'+id+'"><button type="button" class="ghost small" data-load-youtube>▶ Watch YouTube video</button> <a href="https://www.youtube.com/watch?v='+id+'" target="_blank" rel="noopener noreferrer">Open on YouTube</a></div>';
+ return '<div data-wired-youtube="'+id+'"><button type="button" class="ghost small" data-load-youtube>'+escapeHTML(buttonLabel)+'</button> <a href="https://www.youtube.com/watch?v='+id+'" target="_blank" rel="noopener noreferrer">Open on YouTube</a></div>';
 }
-function bindWiredYouTube(log){
+function bindWiredYouTube(log,{playOnClick=false}={}){
  log.querySelectorAll('[data-load-youtube]').forEach(button=>button.onclick=()=>{
   const host=button.closest('[data-wired-youtube]'),id=host?.dataset.wiredYoutube;
   if(!/^[A-Za-z0-9_-]{11}$/.test(id||''))return;
   const frame=document.createElement('iframe');
-  frame.src='https://www.youtube-nocookie.com/embed/'+id;
-  frame.title='YouTube video';frame.allow='encrypted-media; picture-in-picture; fullscreen';
+  frame.src='https://www.youtube-nocookie.com/embed/'+id+(playOnClick?'?autoplay=1&playsinline=1':'');
+  frame.title='YouTube video';frame.allow=(playOnClick?'autoplay; ':'')+'encrypted-media; picture-in-picture; fullscreen';
   frame.allowFullscreen=true;frame.referrerPolicy='strict-origin-when-cross-origin';
   frame.style.cssText='width:100%;min-width:200px;min-height:200px;aspect-ratio:16/9;border:0;';
   button.replaceWith(frame);
