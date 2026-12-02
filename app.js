@@ -6314,7 +6314,7 @@ function renderCommunity(){
  else if(!joined)html+='<button class="primary" id="joinFromCommunity">'+(c.visibility==='private'?'Request to join':'Join this community')+'</button>';
  if(manager){
   if(state.managerOpen){
-   html+='<section class="manager-panel"><div class="manager-heading"><div><span class="eyebrow">WIRED COMMUNITY TOOLS</span><h2>Community Manager</h2><p class="muted">Manage the look, identity, and settings of your community.</p></div><button class="ghost" id="closeCommunityManager">Back to community</button></div><div class="manager-grid"><article class="manager-tile"><span class="manager-icon">✦</span><b>Appearance</b><small>Theme color and community identity</small></article><article class="manager-tile"><span class="manager-icon">☷</span><b>Community details</b><small>Description, category, rules and welcome</small></article><article class="manager-tile"><span class="manager-icon">⌖</span><b>Discovery</b><small>Visibility in WIRED Discovery</small></article><article class="manager-tile"><span class="manager-icon">♙</span><b>Moderation</b><small>Review member requests below</small></article></div><button type="button" class="ghost" id="communityStaffStatistics">Community Statistics</button>'+(c.owner_id===state.user?.id?'<button type="button" class="ghost" id="communityOwnershipHandoff">Transfer Ownership</button><button type="button" class="ghost" id="manageCommunityStaffInvites">Staff Invitations</button><button type="button" class="ghost" id="manageCommunityInviteCodes">Community Invite Codes</button>':'')+'<form id="managerSettingsForm" class="manager-settings"><div class="section-head"><h3>Community Settings</h3><span class="pill">'+escapeHTML(state.activeCommunityRole)+'</span></div><label class="field">Community name<input value="'+escapeHTML(c.name||'')+'" disabled aria-describedby="managerNameHint"></label><p class="hint" id="managerNameHint">Community renaming will be added in a later manager update.</p><label class="field">Community icon<input id="managerIconFile" type="file" accept="image/jpeg,image/png,image/webp,image/gif"></label><label class="field">Community cover image<input id="managerCoverFile" type="file" accept="image/jpeg,image/png,image/webp,image/gif"></label><p class="hint">Upload a JPG, PNG, WEBP, or GIF (up to 10 MB). Leave blank to keep the current image.</p><label class="field">Description<textarea id="managerDescription" maxlength="500">'+escapeHTML(c.description||'')+'</textarea></label><label class="field">Category<input id="managerCategory" maxlength="40" value="'+escapeHTML(c.category||'')+'"></label><label class="field">Community rules<textarea id="managerRules" maxlength="3000">'+escapeHTML(c.rules||'')+'</textarea></label><label class="field">Welcome message<textarea id="managerWelcome" maxlength="1000">'+escapeHTML(c.welcome_message||'')+'</textarea></label><label class="field manager-color-field">Community accent color<input id="managerThemeColor" type="color" value="'+(/^#[0-9a-fA-F]{6}$/.test(c.theme_color||'')?c.theme_color:'#8b5cf6')+'"></label><label class="field">Community visibility<select id="managerVisibility"><option value="public" '+(c.visibility==='public'?'selected':'')+'>Public</option><option value="private" '+(c.visibility==='private'?'selected':'')+'>Private</option></select></label><label class="manager-check"><input id="managerDiscoverable" type="checkbox" '+(c.discoverable!==false?'checked':'')+'> Show this community in Discovery</label><label class="manager-check"><input id="managerAllowTestBots" type="checkbox" '+(c.allow_test_bots===true?'checked':'')+'> Allow Test Bots</label><p class="hint">Permit clearly labeled WIRED test bots to participate under existing community rules.</p><button class="primary">Save community settings</button><p class="hint" id="managerSettingsStatus" aria-live="polite"></p></form></section>';
+   html+='<section class="manager-panel"><div class="manager-heading"><div><span class="eyebrow">WIRED COMMUNITY TOOLS</span><h2>Community Manager</h2><p class="muted">Manage the look, identity, and settings of your community.</p></div><button class="ghost" id="closeCommunityManager">Back to community</button></div><div class="manager-grid"><article class="manager-tile"><span class="manager-icon">✦</span><b>Appearance</b><small>Theme color and community identity</small></article><article class="manager-tile"><span class="manager-icon">☷</span><b>Community details</b><small>Description, category, rules and welcome</small></article><article class="manager-tile"><span class="manager-icon">⌖</span><b>Discovery</b><small>Visibility in WIRED Discovery</small></article><article class="manager-tile"><span class="manager-icon">♙</span><b>Moderation</b><small>Review member requests below</small></article></div><button type="button" class="ghost" id="communityStaffStatistics">Community Statistics</button><button type="button" class="ghost" id="communityMemberActivity">Member Activity</button>'+(c.owner_id===state.user?.id?'<button type="button" class="ghost" id="communityOwnershipHandoff">Transfer Ownership</button><button type="button" class="ghost" id="manageCommunityStaffInvites">Staff Invitations</button><button type="button" class="ghost" id="manageCommunityInviteCodes">Community Invite Codes</button>':'')+'<form id="managerSettingsForm" class="manager-settings"><div class="section-head"><h3>Community Settings</h3><span class="pill">'+escapeHTML(state.activeCommunityRole)+'</span></div><label class="field">Community name<input value="'+escapeHTML(c.name||'')+'" disabled aria-describedby="managerNameHint"></label><p class="hint" id="managerNameHint">Community renaming will be added in a later manager update.</p><label class="field">Community icon<input id="managerIconFile" type="file" accept="image/jpeg,image/png,image/webp,image/gif"></label><label class="field">Community cover image<input id="managerCoverFile" type="file" accept="image/jpeg,image/png,image/webp,image/gif"></label><p class="hint">Upload a JPG, PNG, WEBP, or GIF (up to 10 MB). Leave blank to keep the current image.</p><label class="field">Description<textarea id="managerDescription" maxlength="500">'+escapeHTML(c.description||'')+'</textarea></label><label class="field">Category<input id="managerCategory" maxlength="40" value="'+escapeHTML(c.category||'')+'"></label><label class="field">Community rules<textarea id="managerRules" maxlength="3000">'+escapeHTML(c.rules||'')+'</textarea></label><label class="field">Welcome message<textarea id="managerWelcome" maxlength="1000">'+escapeHTML(c.welcome_message||'')+'</textarea></label><label class="field manager-color-field">Community accent color<input id="managerThemeColor" type="color" value="'+(/^#[0-9a-fA-F]{6}$/.test(c.theme_color||'')?c.theme_color:'#8b5cf6')+'"></label><label class="field">Community visibility<select id="managerVisibility"><option value="public" '+(c.visibility==='public'?'selected':'')+'>Public</option><option value="private" '+(c.visibility==='private'?'selected':'')+'>Private</option></select></label><label class="manager-check"><input id="managerDiscoverable" type="checkbox" '+(c.discoverable!==false?'checked':'')+'> Show this community in Discovery</label><label class="manager-check"><input id="managerAllowTestBots" type="checkbox" '+(c.allow_test_bots===true?'checked':'')+'> Allow Test Bots</label><p class="hint">Permit clearly labeled WIRED test bots to participate under existing community rules.</p><button class="primary">Save community settings</button><p class="hint" id="managerSettingsStatus" aria-live="polite"></p></form></section>';
   }
   if(state.managerOpen){
    html+='<section class="card"><div class="section-head"><h3>Community Rank Titles</h3></div><p class="hint">Rename each level range to fit your community theme. Levels and XP requirements stay the same.</p><form id="communityRankForm" class="manager-settings">'+COMMUNITY_RANKS.map(rank=>'<label class="field">Levels '+rank.min+'–'+(COMMUNITY_RANKS.find(next=>next.min>rank.min)?.min-1||99)+'<input id="communityRankTitle'+rank.min+'" maxlength="32" required value="'+escapeHTML(state.communityRankTitles?.[rank.min]||rank.name)+'"></label>').join('')+'<div class="card-actions"><button type="submit" class="primary">Save rank titles</button><button type="button" class="ghost" id="resetCommunityRanks">Restore defaults</button></div></form></section>';
@@ -6433,6 +6433,7 @@ function renderCommunity(){
  v.querySelectorAll('[data-member-ban]').forEach(b=>b.addEventListener('click',()=>setMemberBanned(b.dataset.memberBan,b.dataset.banned!=='true')));v.querySelectorAll('[data-member-warning]').forEach(b=>b.addEventListener('click',async()=>{const reason=await wiredDialog('Enter the reason for this member warning:',{input:true,danger:false});if(reason?.trim())try{await issueMemberWarning(b.dataset.memberWarning,reason.trim())}catch(e){toast(errorText(e))}}));
  $('communityMemberReports')?.addEventListener('click',()=>openMemberProfileReports(c));
  $('communityStaffStatistics')?.addEventListener('click',()=>openCommunityStaffStatistics(c));
+ $('communityMemberActivity')?.addEventListener('click',()=>openCommunityMemberActivity(c));
  $('communityOwnershipHandoff')?.addEventListener('click',()=>openCommunityOwnershipHandoff(c));
  $('manageCommunityStaffInvites')?.addEventListener('click',()=>openCommunityInvitations('staff-list',c));
  $('manageCommunityInviteCodes')?.addEventListener('click',()=>openCommunityInvitations('code-list',c));
@@ -6488,6 +6489,59 @@ function openCommunityOwnershipHandoff(community){
   toast('Community ownership transferred.');
   await openCommunity(community.id);
  };
+}
+
+function openCommunityMemberActivity(community){
+ const userId=state.user?.id;
+ if(!userId || state.activeCommunity?.id!==community.id)return;
+ const dialog=openProfileReportDialog('Member Activity',`
+  <label class="field">Activity period<select data-activity-days>
+   <option value="7">Last 7 days</option><option value="30">Last 30 days</option>
+  </select></label>
+  <p role="status"></p><div data-activity-list></div>
+  <div class="card-actions">
+   <button type="button" class="ghost" data-activity-prev hidden>Previous</button>
+   <button type="button" class="ghost" data-activity-next hidden>Next</button>
+   <button type="button" class="ghost" data-activity-retry hidden>Retry</button>
+  </div>`);
+ const status=dialog.querySelector('[role="status"]');
+ const list=dialog.querySelector('[data-activity-list]');
+ const days=dialog.querySelector('[data-activity-days]');
+ const prev=dialog.querySelector('[data-activity-prev]');
+ const next=dialog.querySelector('[data-activity-next]');
+ const retry=dialog.querySelector('[data-activity-retry]');
+ const current=()=>dialog.open&&state.user?.id===userId&&state.activeCommunity?.id===community.id;
+ let page=0;
+ async function load(){
+  if(!current())return;
+  days.disabled=true;
+  prev.hidden=next.hidden=retry.hidden=true;
+  list.replaceChildren();
+  status.textContent='Loading member activity…';
+  try{
+   const {data,error}=await sb.rpc('community_member_activity',{
+    p_community_id:community.id,p_days:Number(days.value),p_page:page
+   });
+   if(!current())return;
+   if(error)throw error;
+   status.textContent=data.length?'Page '+(page+1):'No members on this page.';
+   next.hidden=data.length<=20;
+   list.innerHTML=data.slice(0,20).map(member=>`<article class="moderation-row"><div>
+    <strong>${escapeHTML(member.name||'WIRED member')}</strong>
+    <p class="hint">Joined ${escapeHTML(new Date(member.joined).toLocaleDateString())}</p>
+    <p>${Number(member.posts).toLocaleString()} posts · ${Number(member.comments).toLocaleString()} post comments · ${Number(member.checkins).toLocaleString()} check-ins</p>
+   </div></article>`).join('');
+  }catch(error){
+   if(current()){status.textContent=errorText(error);retry.hidden=false;}
+  }finally{
+   if(current()){prev.hidden=page===0;days.disabled=false;}
+  }
+ }
+ days.onchange=()=>{page=0;void load();};
+ prev.onclick=()=>{page--;void load();};
+ next.onclick=()=>{page++;void load();};
+ retry.onclick=()=>void load();
+ void load();
 }
 
 function openCommunityStaffStatistics(community){
