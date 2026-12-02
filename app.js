@@ -3249,6 +3249,7 @@ function bindYokaiCareSkills(section, pet) {
 setInterval(()=>{
  if(state.page!=="pets")return;
  updateYokaiCareButtons();
+ updateYokaiExpeditionCountdown();
  document.querySelectorAll('[data-yokai-care-skills] [data-care-skill]').forEach(button=>{
   if (button.disabled) return;
   const id = button.closest('[data-yokai-care-skills]').dataset.yokaiCareSkills;
@@ -4254,6 +4255,75 @@ function sortOwnedYokai(pets, order) {
   });
 }
 
+function bindYokaiExpeditions(panel,pets){
+ const owner=state.user.id,body=panel.querySelector('[data-expedition-body]'),status=panel.querySelector('[role="status"]');
+ const current=()=>panel.isConnected&&state.user?.id===owner;
+ let busy=false;
+ const rpc=async (action,args={})=>{
+  const {data,error}=await sb.rpc('yokai_expedition',{p_action:action,...args});
+  if(error)throw error;
+  return data;
+ };
+ const name=pet=>yokaiCompanionName(pet?.nickname,pet?.pet_species?.name)||'Yokai';
+ function display(data){
+  const expedition=data.active;
+  if(expedition){
+   const pet=pets.find(p=>p.id===expedition.pet_id);
+   const localReady=Date.now()+Math.max(0,Date.parse(expedition.ready_at)-Date.parse(data.server_time));
+   body.innerHTML='<p><strong>'+escapeHTML(name(pet))+'</strong> · '+Number(expedition.xp)+' base XP · '+Number(expedition.points)+' points</p>'+
+    '<button type="button" class="primary" data-expedition-claim="'+escapeHTML(expedition.id)+'" data-ready-at="'+new Date(localReady).toISOString()+'"></button>';
+   updateYokaiExpeditionCountdown();
+  }else if(!data.can_start){
+   body.innerHTML='<p>Today’s expedition is complete. You can start another after midnight UTC.</p>';
+  }else if(!pets.length){
+   body.innerHTML='<p>Adopt a companion in Yokai Hollow to start an expedition.</p>';
+  }else{
+   body.innerHTML='<form><label class="field">Companion<select name="pet">'+pets.map(p=>'<option value="'+escapeHTML(p.id)+'">'+escapeHTML(name(p))+'</option>').join('')+
+    '</select></label><label class="field">Expedition length<select name="minutes"><option value="30">30 minutes · 3 base XP · 2 points</option><option value="120">2 hours · 6 base XP · 3 points</option><option value="480">8 hours · 10 base XP · 5 points</option></select></label><button type="submit" class="primary">Start expedition</button></form>';
+  }
+ }
+ async function run(action,args={}){
+  if(busy||!current())return;
+  busy=true;
+  status.textContent=action==='status'?'Loading expeditions…':action==='start'?'Starting expedition…':'Claiming rewards…';
+  try{
+   let data=await rpc(action,args);
+   if(!current())return;
+   if(action==='claim'){
+    status.textContent='Claimed '+Number(data.xp)+' XP and '+Number(data.points)+' WIRED points.';
+    body.replaceChildren();
+    void Promise.allSettled([loadPetParadise(),loadGlobalStore()]);
+    data=await rpc('status');
+   }else status.textContent='';
+   if(current())display(data);
+  }catch(error){
+   if(!current())return;
+   status.textContent+=(status.textContent.startsWith('Claimed')?' Could not refresh: ':' ')+errorText(error);
+   if(!body.firstChild)body.innerHTML='<button type="button" class="ghost" data-expedition-retry>Retry</button>';
+  }finally{busy=false;}
+ }
+ panel.addEventListener('submit',event=>{
+  event.preventDefault();
+  const form=new FormData(event.target);
+  void run('start',{p_pet:form.get('pet'),p_minutes:Number(form.get('minutes'))});
+ });
+ panel.addEventListener('click',event=>{
+  const claim=event.target.closest('[data-expedition-claim]');
+  if(claim&&!claim.disabled)void run('claim',{p_expedition:claim.dataset.expeditionClaim});
+  if(event.target.closest('[data-expedition-retry]'))void run('status');
+ });
+ void run('status');
+}
+
+function updateYokaiExpeditionCountdown(){
+ const button=document.querySelector('[data-expedition-claim]');
+ if(!button)return;
+ const remaining=yokaiRechargeLabel(button.dataset.readyAt);
+ button.disabled=Boolean(remaining);
+ const label=remaining?'Ready in '+remaining:'Claim rewards';
+ if(button.textContent!==label)button.textContent=label;
+}
+
 function renderPetParadise(ownedSortOverride){
   const v=$("view");
   if(!state.user){
@@ -4304,7 +4374,7 @@ function renderPetParadise(ownedSortOverride){
   const owned='<section class="pet-section"><div class="section-head"><div><h2>My Yokai</h2><p class="hint">Feed their hunger. Sharpen their power. Awaken what lurks within.</p></div>'+sortControl+'</div>'+(pets.length?petCards:'<div class="pet-empty"><div>☾</div><h3>No Yokai Bound to You</h3><p>Enter the summoning chamber to adopt your first yokai.</p></div>')+'</section>';
   const summon='<section class="pet-section"><div class="section-head"><div><h2>Summon a Yokai</h2><p class="hint">'+(atLimit?'You can own up to '+YOKAI_OWNERSHIP_LIMIT+' yokai companions. Free a spot before adopting another.':first?'Your first Common yokai is on us.':'Collect new companions with your WIRED points.')+'</p></div></div><div class="pet-adoption-grid">'+shop+'</div></section>';
   const compendiumChoice='<button type="button" class="yokai-sanctuary-choice" data-yokai-view="compendium"><span class="yokai-choice-symbol" aria-hidden="true">☷</span><strong>Yokai Compendium</strong><span>Browse species and growth stages</span></button>';
-  const choices='<div class="yokai-sanctuary-choices"><button type="button" class="yokai-sanctuary-choice" data-yokai-view="owned"><span class="yokai-choice-symbol">☾</span><strong>My Yokai</strong><span>Visit your bonded companions</span><small>'+pets.length+' '+(pets.length===1?'companion':'companions')+'</small></button><button type="button" class="yokai-sanctuary-choice" data-yokai-view="summon"><span class="yokai-choice-symbol">✧</span><strong>Summon a Yokai</strong><span>Explore the yokai awaiting adoption</span><small>Enter the summoning chamber</small></button><button type="button" class="yokai-sanctuary-choice" data-yokai-view="pound"><span class="yokai-choice-symbol" aria-hidden="true">⚿</span><strong>Yokai Pound</strong><span>Adopt or bid on companions listed by members</span></button><button type="button" class="yokai-sanctuary-choice" data-yokai-view="duels"><span class="yokai-choice-symbol" aria-hidden="true">⚔</span><strong>Duel Arena</strong><span>Challenge members or battle Yokai bots</span></button>'+compendiumChoice+'</div>';
+  const choices='<div class="yokai-sanctuary-choices"><button type="button" class="yokai-sanctuary-choice" data-yokai-view="owned"><span class="yokai-choice-symbol">☾</span><strong>My Yokai</strong><span>Visit your bonded companions</span><small>'+pets.length+' '+(pets.length===1?'companion':'companions')+'</small></button><button type="button" class="yokai-sanctuary-choice" data-yokai-view="summon"><span class="yokai-choice-symbol">✧</span><strong>Summon a Yokai</strong><span>Explore the yokai awaiting adoption</span><small>Enter the summoning chamber</small></button><button type="button" class="yokai-sanctuary-choice" data-yokai-view="pound"><span class="yokai-choice-symbol" aria-hidden="true">⚿</span><strong>Yokai Pound</strong><span>Adopt or bid on companions listed by members</span></button><button type="button" class="yokai-sanctuary-choice" data-yokai-view="duels"><span class="yokai-choice-symbol" aria-hidden="true">⚔</span><strong>Duel Arena</strong><span>Challenge members or battle Yokai bots</span></button>'+compendiumChoice+'<button type="button" class="yokai-sanctuary-choice" data-yokai-view="expeditions"><span class="yokai-choice-symbol" aria-hidden="true">✦</span><strong>Expeditions</strong><span>Send a companion out to earn XP and points</span></button></div>';
   const back='<button type="button" class="ghost yokai-sanctuary-back" data-yokai-view="home">← Back to Yokai Hollow</button>';
   const listingDuration = '<label class="field">Listing duration<select name="hours"><option value="1">1 hour</option><option value="6">6 hours</option><option value="12">12 hours</option><option value="24" selected>1 day</option><option value="72">3 days</option><option value="168">7 days</option></select></label>';
   const poundHeader = `<h2>Yokai Pound</h2>
@@ -4356,7 +4426,7 @@ function renderPetParadise(ownedSortOverride){
     <details class="card"><summary><strong>Battle History</strong></summary>
       <label class="field">Match type<select data-duel-history-filter><option value="all">All matches</option><option value="bot">Bot duels</option><option value="member">Member duels</option></select></label>
       <p class="hint" role="status" data-duel-history-status>Loading past matches…</p><div data-duel-history></div></details></section>`;
-  v.innerHTML=hero+(sanctuaryView==='owned'?back+owned:sanctuaryView==='summon'?back+summon:sanctuaryView==='pound'?back+pound:sanctuaryView==='exchange'?back+exchange:sanctuaryView==='duels'?back+arena:sanctuaryView==='compendium'?back+yokaiCompendiumMarkup(state.petSpecies):choices)+footer;
+  v.innerHTML=hero+(sanctuaryView==='owned'?back+owned:sanctuaryView==='summon'?back+summon:sanctuaryView==='pound'?back+pound:sanctuaryView==='exchange'?back+exchange:sanctuaryView==='duels'?back+arena:sanctuaryView==='compendium'?back+yokaiCompendiumMarkup(state.petSpecies):sanctuaryView==='expeditions'?back+'<section class="pet-section" data-yokai-expeditions><h2>Yokai Expeditions</h2><p>Start one expedition per UTC day. Return to claim XP and points when your companion is back.</p><p role="status" class="hint"></p><div data-expedition-body></div></section>':choices)+footer;
   if(sanctuaryView==='summon'){
     v.querySelectorAll('[data-summon-rarity]').forEach(group=>group.addEventListener('toggle',()=>{
       if(!group.isConnected)return;
@@ -4373,6 +4443,7 @@ function renderPetParadise(ownedSortOverride){
     renderPetParadise(nextOrder);
     v.querySelector('[data-owned-yokai-sort]')?.focus({preventScroll:true});
   });
+  if (sanctuaryView === 'expeditions') bindYokaiExpeditions(v.querySelector('[data-yokai-expeditions]'),pets);
   if (sanctuaryView === 'compendium') bindYokaiCompendium(v.querySelector('[data-yokai-compendium]'));
   if (sanctuaryView === 'duels') bindYokaiDuelArena(v.querySelector('[data-duel-arena]'));
   if (sanctuaryView === 'pound') void renderYokaiPound(v.querySelector('.yokai-pound'));
@@ -8951,7 +9022,7 @@ async function restoreWiredRoute(route){
   storeSection:['profile','yokai','gifts'].includes(route.storeSection)?route.storeSection:'home',
   giftTarget:route.giftTarget||null,
   sanctuaryCompanionId:route.sanctuaryCompanionId,
-  sanctuaryView:['owned','summon','pound','exchange','duels','compendium'].includes(route.sanctuaryView)?route.sanctuaryView:route.sanctuaryView==='duel-results'?'duels':'home'
+  sanctuaryView:['owned','summon','pound','exchange','duels','compendium','expeditions'].includes(route.sanctuaryView)?route.sanctuaryView:route.sanctuaryView==='duel-results'?'duels':'home'
  });
  return true;
 }
