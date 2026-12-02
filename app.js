@@ -8829,6 +8829,7 @@ function mountWiredWatchParty(){
   <button type="button" class="primary" aria-pressed="true" data-watch-source-youtube>YouTube</button>
   <button type="button" class="ghost" aria-pressed="false" data-watch-source-hyperbeam>Hyperbeam</button>
   </div>
+  <button type="button" class="ghost small" data-watch-chat-view aria-pressed="false">Chat view</button>
   <button type="button" data-watch-leave aria-label="Close Watch Party" title="Close Watch Party">×</button>
   </div>
   <div data-watch-hyperbeam hidden>
@@ -8910,6 +8911,22 @@ function mountWiredWatchParty(){
  const q=k=>k==='open'?openButton:panel.querySelector('[data-watch-'+k+']'),status=t=>q('status').textContent=t;
  const valid=()=>panel.isConnected&&state.activeThread===thread&&state.user?.id===user;
  const restoreKey=`wired:watch-party:${user}:${thread}`;
+ const layoutKey=`wired:watch-party-layout:${user}:${thread}`;
+ const chat=panel.closest('.chat-window'),layoutButton=q('chat-view');
+ let chatView=false;
+ try{chatView=localStorage.getItem(layoutKey)==='chat';}catch{}
+ function applyChatView(){
+  chat.toggleAttribute('data-watch-chat-view',chatView&&!q('panel').hidden);
+  layoutButton.setAttribute('aria-pressed',String(chatView));
+  layoutButton.textContent=chatView?'Expand video':'Chat view';
+  updateChatKeyboard();
+ }
+ layoutButton.onclick=()=>{
+  chatView=!chatView;
+  if(chatView){setPop(false);browser.dock();}
+  try{localStorage.setItem(layoutKey,chatView?'chat':'expanded');}catch{}
+  applyChatView();
+ };
  function rememberWatchParty(){
   try{
    if(q('panel').hidden)sessionStorage.removeItem(restoreKey);
@@ -8920,6 +8937,7 @@ function mountWiredWatchParty(){
   q('panel').hidden=!open;
   if(mediaMenu)panel.hidden=!open;
   if(!open)stop();
+  applyChatView();
   rememberWatchParty();
  }
  const browser=mountWiredHyperbeam(q,thread,valid);
@@ -9658,7 +9676,7 @@ function mountWiredHyperbeam(q,thread,valid){
  };
  start.onclick=()=>connect(sessionId&&!setupPrivate?'switch':'start');
  join.onclick=()=>connect('join');
- return {close,connect,isPrivate:()=>setupPrivate,hasRoom:()=>Date.now()<expiresAt,
+ return {close,connect,dock:()=>setCompact(false),isPrivate:()=>setupPrivate,hasRoom:()=>Date.now()<expiresAt,
   isStreaming:()=>streaming&&!!client&&Date.now()<expiresAt};
 }
 function wiredYouTubeId(value){
@@ -10286,7 +10304,7 @@ function updateChatRejoinButton(){
 }
 function updateChatKeyboard(){
  const viewport=window.visualViewport;
- const chat=$('view')?.querySelector('.community-chat-window, .chat-window:has(#wiredWatchParty[data-browser-compact])');
+ const chat=$('view')?.querySelector('.community-chat-window, .chat-window[data-watch-chat-view], .chat-window:has(#wiredWatchParty[data-browser-compact]), .chat-window.chat-keyboard-open');
  if(!viewport||!chat)return;
  const keyboardOpen=document.activeElement===$('messageBody')&&viewport.width<=600&&
   window.innerHeight-viewport.height>100&&Math.abs(viewport.scale-1)<0.05;
