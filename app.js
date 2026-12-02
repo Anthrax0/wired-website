@@ -2167,7 +2167,8 @@ function mountProfileMusicEditor(body,userId){
 }
 
 const profileAudioBucket="profile-audio";
-const profileAudioMaxBytes=6*1024*1024;
+const profileAudioMaxMB=16;
+const profileAudioMaxBytes=profileAudioMaxMB*1024*1024;
 const profileAudioTypes={mp3:["audio/mpeg"],m4a:["audio/mp4","audio/x-m4a"]};
 
 async function mountProfileAudio(root){
@@ -2196,7 +2197,7 @@ function mountProfileAudioEditor(body,userId){
  const form=document.createElement("form");
  form.className="settings-form";
  form.innerHTML='<h3>Upload Profile Audio</h3><label class="field">Audio file<input name="audioFile" type="file" accept=".mp3,.m4a,audio/mpeg,audio/mp4,audio/x-m4a" required></label>'+
-  '<p class="hint">MP3 or M4A, up to 6 MB. Upload tracks you have permission to use. An uploaded track takes priority over your YouTube link.</p>'+
+  '<p class="hint">MP3 or M4A, up to '+profileAudioMaxMB+' MB. Upload tracks you have permission to use. An uploaded track takes priority over your YouTube link.</p>'+
   '<button class="primary" type="submit">Upload track</button> <button class="ghost" type="button" data-remove-audio>Remove uploaded track</button>'+
   '<p class="hint" role="status"></p>';
  body.append(form);
@@ -2214,7 +2215,7 @@ function mountProfileAudioEditor(body,userId){
    const allowed=Object.hasOwn(profileAudioTypes,extension)?profileAudioTypes[extension]:null;
    if(!allowed){status.textContent="Choose a file ending in .mp3 or .m4a.";return;}
    if(!file.size){status.textContent="This audio file is empty.";return;}
-   if(file.size>profileAudioMaxBytes){status.textContent="This track is "+(file.size/1048576).toFixed(2)+" MB. The maximum is 6 MB.";return;}
+   if(file.size>profileAudioMaxBytes){status.textContent="This track is "+(file.size/1048576).toFixed(2)+" MB. The maximum is "+profileAudioMaxMB+" MB.";return;}
    const reportedType=(file.type||"").toLowerCase();
    const aliases=extension==="mp3"?["audio/mp3","audio/x-mp3","audio/mpeg3","audio/x-mpeg-3"]:["audio/m4a","audio/x-mp4"];
    if(reportedType&&!allowed.includes(reportedType)&&!aliases.includes(reportedType)&&reportedType!=="application/octet-stream"){
