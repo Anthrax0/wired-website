@@ -7615,7 +7615,9 @@ function mountWiredHyperbeam(q,thread,valid){
     tab.href=url.href;
     view.hidden=false;
    }
-   status.textContent='Open Hyperbeam, then tap the large Play icon if it appears.';
+   status.textContent=room.reused
+    ? 'Rejoined the existing shared browser. Change sites in its address bar, or wait for the session to expire before starting a new one.'
+    : 'Open Hyperbeam, then tap the large Play icon if it appears.';
    clearTimeout(expiry);
    expiry=setTimeout(()=>{
     clearPlayer();
