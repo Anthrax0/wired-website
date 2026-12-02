@@ -1802,7 +1802,6 @@ let wiredStaffAccess=false;
 async function refreshWiredStaffAccess(){
  wiredStaffAccess=false;
  if(state.user){const {data,error}=await sb.rpc("is_wired_staff");wiredStaffAccess=!error&&data===true;}
- document.querySelectorAll('.tab[data-page="bugs"],.tab[data-page="features"]').forEach(tab=>tab.hidden=!wiredStaffAccess);
  if(!wiredStaffAccess&&(state.page==="bugs"||state.page==="features"))state.page="home";
 }
 async function refreshUser(){
@@ -1814,7 +1813,7 @@ async function refreshUser(){
   if(!wiredRestoringRoute)render();
 }
 function updateCommunityNavigation(){
- const accountButton=$("accountBtn");if(accountButton)accountButton.textContent=state.user?"My account":"Log in";const headerLogout=$("headerLogoutBtn");if(headerLogout)headerLogout.hidden=!state.user;updateNotificationBell();
+ const accountButton=$("accountBtn");if(accountButton)accountButton.hidden=!!state.user;const headerLogout=$("headerLogoutBtn");if(headerLogout)headerLogout.hidden=!state.user;updateNotificationBell();
  const inside=state.page==='community'&&!!state.activeCommunity;
  updateCommunitySidebar();
  const labels={home:inside?'Community Home':'Home',chats:inside?'Community Chats':'Chats',profile:inside?'Community Profile':'Me'};
@@ -4512,10 +4511,15 @@ function bindGlobalChatPagination(view,lists,renderCards){
 
 function render(){
  updateCommunityNavigation();
+ document.querySelectorAll("#app > .tabs .tab").forEach(button=>{
+  const current=button.dataset.page===state.page;
+  button.classList.toggle("active",current);
+  if(current)button.setAttribute("aria-current","page");
+  else button.removeAttribute("aria-current");
+ });
  const hero=document.querySelector("#app > .hero");
  if(hero){
-  hero.hidden=!(state.page==="home"||state.page==="discover");
-  hero.classList.toggle("hero-discover",state.page==="discover");
+  hero.hidden=state.page!=="home"||!!state.user;
  }
  if(state.activeThread&&$("backChats")&&(state.page==="chats"||state.page==="community"))return;
  const v=$("view");
@@ -4523,7 +4527,14 @@ function render(){
  if(state.page==="bugs"){renderBugReports();return;}
  if(state.page==="features"){renderFeatureRequests();return;}
  if(state.page==="home"){
-  v.innerHTML=`<div class="section-head"><h2>Your WIRED Community</h2><span class="pill">18+ only</span></div><div class="grid"><article class="card"><span class="pill">WELCOME</span><h3>${state.user?`Welcome, ${escapeHTML(state.profile?.username||state.user.email||"member")}`:"Stay connected."}</h3><p>Make new friends, discover interests, and find your members.</p></article><article class="card"><span class="pill">DISCOVER</span><h3>Explore Something New</h3><p>Browse communities built around what you love.</p><button class="ghost" data-go="discover">Explore →</button></article><article class="card"><span class="pill">CREATE</span><h3>Start a Community</h3><p>Bring members together around a shared interest.</p><button class="ghost" data-go="create">Create community →</button></article></div><div class="section-head"><h2>Communities</h2><button type="button" class="ghost" id="viewAllCommunities">View All Communities →</button></div>${state.user?`<div class="grid">${communityCards(state.communities.slice(0,3))}</div>`:`<div class="empty">Log in to discover and join WIRED communities.</div>`}`;
+  v.innerHTML=`<div class="wired-home-heading">
+    <h1>${state.user ? `Welcome${state.profile?.username ? ', '+escapeHTML(state.profile.username) : ''}` : 'Communities'}</h1>
+    <div class="wired-home-actions">
+      <button type="button" class="ghost" id="viewAllCommunities">All communities</button>
+      ${state.user ? '<button type="button" class="ghost" data-go="create">Create community</button>' : ''}
+    </div>
+  </div>
+  ${state.user ? `<div class="grid">${communityCards(state.communities.slice(0,3))}</div>` : '<div class="empty">Log in to discover and join WIRED communities.</div>'}`;
  }
 
  if(state.page==="home")v.querySelector('#viewAllCommunities')?.addEventListener('click',()=>nav('all-communities'));
@@ -8694,7 +8705,7 @@ function installWiredGlobalDrawer(){
  if(!brand||document.getElementById('wiredGlobalMenuButton'))return;
  document.body.classList.add('wired-has-global-menu');
  const button=document.createElement('button');
- button.id='wiredGlobalMenuButton';button.type='button';button.className='ghost';button.textContent='☰';button.setAttribute('aria-label','Open WIRED navigation');button.setAttribute('aria-haspopup','dialog');button.setAttribute('aria-expanded','false');
+ button.id='wiredGlobalMenuButton';button.type='button';button.className='ghost';button.textContent='☰';button.setAttribute('aria-label','Open WIRED navigation');button.setAttribute('aria-haspopup','dialog');button.setAttribute('aria-controls','wiredGlobalMenu');button.setAttribute('aria-expanded','false');
  brand.before(button);
  const back=document.createElement('button');back.id='wiredBackButton';back.type='button';back.className='ghost';back.textContent='←';back.setAttribute('aria-label','Go back');back.hidden=true;back.addEventListener('click',wiredGoBack);brand.before(back);
 
