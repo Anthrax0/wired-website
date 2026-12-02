@@ -8958,6 +8958,7 @@ function mountWiredWatchParty(){
   <button type="button" class="primary" aria-pressed="true" data-watch-source-youtube>YouTube</button>
   <button type="button" class="ghost" aria-pressed="false" data-watch-source-hyperbeam>Hyperbeam</button>
   </div>
+  <button type="button" class="ghost small" data-watch-options aria-expanded="true">Hide options ▴</button>
   <button type="button" class="ghost small" data-watch-chat-view aria-pressed="false">Chat view</button>
   <button type="button" data-watch-leave aria-label="Close Watch Party" title="Close Watch Party">×</button>
   </div>
@@ -9038,6 +9039,12 @@ function mountWiredWatchParty(){
  header.after(panel);
  const openButton=panel.querySelector('[data-watch-open]'),mediaMenu=wiredChatMediaMenu();if(mediaMenu){mediaMenu.insertBefore(openButton,mediaMenu.querySelector('#leaveChatBtn'));panel.hidden=true;}
  const q=k=>k==='open'?openButton:panel.querySelector('[data-watch-'+k+']'),status=t=>q('status').textContent=t;
+ const optionsButton=q('options');
+ optionsButton.onclick=()=>{
+  const collapsed=panel.toggleAttribute('data-options-collapsed');
+  optionsButton.setAttribute('aria-expanded',String(!collapsed));
+  optionsButton.textContent=collapsed?'Watch Party options ▾':'Hide options ▴';
+ };
  const valid=()=>panel.isConnected&&state.activeThread===thread&&state.user?.id===user;
  const restoreKey=`wired:watch-party:${user}:${thread}`;
  const layoutKey=`wired:watch-party-layout:${user}:${thread}`;
