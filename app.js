@@ -2743,24 +2743,71 @@ function yokaiReaction(pet,action){
   const quote=mood!=="steady"&&Math.random()<0.45?moods[mood]:lines[Math.floor(Math.random()*lines.length)];
   return prefix+" "+quote;
 }
-async function careForPet(id,action,button){
-  if(button){button.disabled=true;button.textContent=action==="feed"?"Feeding…":action==="play"?"Training…":"Resting…";}
+const yokaiCareActions = {
+  feed: "🥩 Feed",
+  play: "⚔️ Train",
+  rest: "🌙 Rest"
+};
+const pendingYokaiCare = new Set();
+
+function yokaiCareButtonStatus(petId, action) {
+  const key = petId + ":" + action;
+  if(pendingYokaiCare.has(key))return {disabled:true,label:"Working…"};
+  const remaining = yokaiRechargeLabel(state.yokaiCareRecharges?.[key]);
+  return {disabled:Boolean(remaining),label:remaining || "Ready"};
+}
+
+function yokaiCareButtonsMarkup(petId) {
+  return Object.entries(yokaiCareActions).map(([action,label])=>{
+    const status = yokaiCareButtonStatus(petId,action);
+    return '<button type="button" class="pet-action" data-pet-care="'+escapeHTML(petId)+'" data-action="'+action+'"'+(status.disabled?' disabled':'')+'>'+label+'<br><span data-care-status>'+status.label+'</span></button>';
+  }).join('');
+}
+
+function updateYokaiCareButtons() {
+  document.querySelectorAll("[data-pet-care]").forEach(button=>{
+    const status = yokaiCareButtonStatus(button.dataset.petCare,button.dataset.action);
+    button.disabled = status.disabled;
+    const label = button.querySelector("[data-care-status]");
+    if(label.textContent !== status.label)label.textContent = status.label;
+  });
+}
+
+async function careForPet(id,action){
+  if(yokaiCareButtonStatus(id,action).disabled)return;
+  const owner = state.user?.id;
+  const key = id + ":" + action;
+  const startedAt = Date.now();
+  pendingYokaiCare.add(key);
+  updateYokaiCareButtons();
   try{
     const {error}=await sb.rpc("care_for_pet",{p_pet_id:id,p_action:action});
-    if(error)throw error;
-    await Promise.all([loadPetParadise(),loadGlobalStore()]);
+    if(error){
+      if(state.user?.id===owner)await loadPetParadise().catch(()=>{});
+      throw error;
+    }
+    if(state.user?.id!==owner)return;
+    // Use the existing 15-minute cooldown until the refresh returns a server timestamp.
+    state.yokaiCareRecharges ??= {};
+    state.yokaiCareRecharges[key] = new Date(startedAt + 15 * 60 * 1000).toISOString();
+    await Promise.allSettled([loadPetParadise(),loadGlobalStore()]);
+    if(state.user?.id!==owner)return;
     const caredPet=(state.userPets||[]).find(p=>String(p.id)===String(id));
     if(caredPet)yokaiSpeech.set(String(id),yokaiReaction(caredPet,action));
     render();
-    // Read the actual server-awarded reward rather than displaying a stale fixed amount.
-    // Each care action is recorded by the care_for_pet RPC in pet_actions.
     const {data:careHistory,error:careHistoryError}=await sb.from("pet_actions")
       .select("points_awarded").eq("pet_id",id).eq("action_type",action)
       .order("created_at",{ascending:false}).limit(1);
+    if(state.user?.id!==owner)return;
     const reward=careHistoryError?null:careHistory?.[0]?.points_awarded;
     const message=action==="feed"?"Yum! Your pet enjoyed its snack.":action==="play"?"Training complete!":"Your pet is feeling refreshed.";
-    toast(message+(Number.isFinite(Number(reward))&&reward!==null?" +"+Number(reward)+" WIRED points! ✨":" Points awarded to your wallet."));
-  }catch(e){toast(errorText(e));if(button)button.disabled=false;}
+    toast(message+(reward!=null&&Number.isFinite(Number(reward))?" +"+Number(reward)+" WIRED points! ✨":" Points awarded to your wallet."));
+  }catch(e){
+    if(state.user?.id===owner)toast(errorText(e));
+  }finally{
+    pendingYokaiCare.delete(key);
+    updateYokaiCareButtons();
+  }
 }
 async function invokeEternalYokaiSkill(id,button){
  if(button){button.disabled=true;button.textContent="Invoking eternal skill…";}
@@ -3078,15 +3125,7 @@ function bindYokaiCareSkills(section, pet) {
 
 setInterval(()=>{
  if(state.page!=="pets")return;
- document.querySelectorAll("[data-pet-care]").forEach(button=>{
-  const action=button.dataset.action,id=button.dataset.petCare;
-  const key=String(id)+":"+action;
-  const until=state.yokaiCareRecharges?.[key];
-  const remaining=until?yokaiRechargeLabel(until):null;
-  const label=action==="feed"?"🥩 Feed":action==="play"?"⚔️ Train":"🌙 Rest";
-  if(remaining){button.disabled=true;button.textContent=label+" · "+remaining;}
-  else if(until){delete state.yokaiCareRecharges[key];button.disabled=false;button.textContent=label;}
- });
+ updateYokaiCareButtons();
  document.querySelectorAll('[data-yokai-care-skills] [data-care-skill]').forEach(button=>{
   if (button.disabled) return;
   const id = button.closest('[data-yokai-care-skills]').dataset.yokaiCareSkills;
@@ -4120,7 +4159,7 @@ function renderPetParadise(ownedSortOverride){
     const displayName=eternal?(species.fourth_evolved_name||("Eternal "+(species.third_evolved_name||species.name||"Yokai"))):ascendant?(species.third_evolved_name||("Ascendant "+(species.evolved_name||species.name||"Yokai"))):evolved?(species.evolved_name||("Awakened "+(species.name||"Yokai"))):(species.name||"WIRED spirit");
     const portraitUrl=yokaiPortraitUrl(species.name,species.slug,evolved);
     const backgroundSku=state.yokaiBackgrounds?.[p.id]?.sku;
-    return '<article data-owned-yokai="'+escapeHTML(p.id)+'" class="pet-card pet-rarity-'+escapeHTML(species.rarity||"common")+'"><div class="pet-card-top"><div class="yokai-card-classification"><span class="pet-rarity">'+rarityLabel(species.rarity||"common")+'</span>'+yokaiTestSubjectBadge(p)+'</div><div class="yokai-card-controls"><span class="pet-level">LVL '+level+'</span>'+ownedYokaiActions(p)+'</div></div><label class="yokai-invite-switch"><span>Allow Invites to Duels</span><input type="checkbox" role="switch" data-duel-invites="'+escapeHTML(p.id)+'"'+(p.allow_duel_invites?' checked':'')+'><span class="yokai-invite-track" aria-hidden="true"></span></label><div class="pet-creature yokai-owned-art yokai-motion yokai-'+escapeHTML(species.slug||"spirit")+(evolved?" yokai-awakened":"")+yokaiBackgroundClass(backgroundSku)+'"'+yokaiBackgroundStyle(backgroundSku)+'><img class="yokai-portrait-image" src="'+portraitUrl+'" alt="'+escapeHTML(yokaiTypeName(displayName))+' gothic anime portrait">' + yokaiAccessoryOverlay((state.petEquipment||[]).filter(x=>x.pet_id===p.id),p) + '</div><h3>'+escapeHTML(yokaiCompanionName(p.nickname,species.name))+'</h3><p class="pet-species">'+escapeHTML(yokaiTypeName(displayName))+(eternal?' <span class="yokai-evolved-tag">✵ ETERNAL</span>':ascendant?' <span class="yokai-evolved-tag">✺ ASCENDANT</span>':evolved?' <span class="yokai-evolved-tag">✦ AWAKENED</span>':'')+'</p>'+yokaiXpProgressMarkup(p,level)+(eternal?'<p class="yokai-evolution-note">✵ '+escapeHTML(species.fourth_evolution_description||"Your yokai has transcended!")+'</p>':ascendant?'<p class="yokai-evolution-note">✺ '+escapeHTML(species.third_evolution_description||"Your yokai has ascended!")+' Next transcendence: level 90.</p>':evolved?'<p class="yokai-evolution-note">✦ '+escapeHTML(species.evolution_description||"Your yokai has awakened!")+' Next ascension: level 45. Transcendence at level 90.</p>':'<p class="yokai-evolution-note">Next awakening: '+escapeHTML(yokaiTypeName(species.evolved_name||"Awakened form"))+' at level '+Number(species.evolution_level||15)+'. Ascension at level 45, transcendence at level 90.</p>')+'<p class="yokai-evolution-note">As your yokai grows, each awakening unlocks one additional skill.</p>'+petStat("Happiness",p.happiness,"🖤")+petStat("Fullness",p.hunger,"🥩")+petStat("Energy",p.energy,"⚡")+'<div class="yokai-whisper" aria-live="polite"><b>☾ Spirit whisper</b><p>'+escapeHTML(yokaiSpeech.get(String(p.id))||((YOKAI_WHISPERS[species.name]||[])[0]||"The veil stirs around us."))+'</p></div>'+yokaiCareSkillsMarkup(p,eternal?4:ascendant?3:evolved?2:1)+'<div class="pet-actions"><button class="pet-action" data-pet-care="'+escapeHTML(p.id)+'" data-action="feed">🥩 Feed</button><button class="pet-action" data-pet-care="'+escapeHTML(p.id)+'" data-action="play">⚔️ Train</button><button class="pet-action" data-pet-care="'+escapeHTML(p.id)+'" data-action="rest">🌙 Rest</button></div><p class="pet-footnote">Your yokai never gets sick or loses progress while you are away.</p></article>';
+    return '<article data-owned-yokai="'+escapeHTML(p.id)+'" class="pet-card pet-rarity-'+escapeHTML(species.rarity||"common")+'"><div class="pet-card-top"><div class="yokai-card-classification"><span class="pet-rarity">'+rarityLabel(species.rarity||"common")+'</span>'+yokaiTestSubjectBadge(p)+'</div><div class="yokai-card-controls"><span class="pet-level">LVL '+level+'</span>'+ownedYokaiActions(p)+'</div></div><label class="yokai-invite-switch"><span>Allow Invites to Duels</span><input type="checkbox" role="switch" data-duel-invites="'+escapeHTML(p.id)+'"'+(p.allow_duel_invites?' checked':'')+'><span class="yokai-invite-track" aria-hidden="true"></span></label><div class="pet-creature yokai-owned-art yokai-motion yokai-'+escapeHTML(species.slug||"spirit")+(evolved?" yokai-awakened":"")+yokaiBackgroundClass(backgroundSku)+'"'+yokaiBackgroundStyle(backgroundSku)+'><img class="yokai-portrait-image" src="'+portraitUrl+'" alt="'+escapeHTML(yokaiTypeName(displayName))+' gothic anime portrait">' + yokaiAccessoryOverlay((state.petEquipment||[]).filter(x=>x.pet_id===p.id),p) + '</div><h3>'+escapeHTML(yokaiCompanionName(p.nickname,species.name))+'</h3><p class="pet-species">'+escapeHTML(yokaiTypeName(displayName))+(eternal?' <span class="yokai-evolved-tag">✵ ETERNAL</span>':ascendant?' <span class="yokai-evolved-tag">✺ ASCENDANT</span>':evolved?' <span class="yokai-evolved-tag">✦ AWAKENED</span>':'')+'</p>'+yokaiXpProgressMarkup(p,level)+(eternal?'<p class="yokai-evolution-note">✵ '+escapeHTML(species.fourth_evolution_description||"Your yokai has transcended!")+'</p>':ascendant?'<p class="yokai-evolution-note">✺ '+escapeHTML(species.third_evolution_description||"Your yokai has ascended!")+' Next transcendence: level 90.</p>':evolved?'<p class="yokai-evolution-note">✦ '+escapeHTML(species.evolution_description||"Your yokai has awakened!")+' Next ascension: level 45. Transcendence at level 90.</p>':'<p class="yokai-evolution-note">Next awakening: '+escapeHTML(yokaiTypeName(species.evolved_name||"Awakened form"))+' at level '+Number(species.evolution_level||15)+'. Ascension at level 45, transcendence at level 90.</p>')+'<p class="yokai-evolution-note">As your yokai grows, each awakening unlocks one additional skill.</p>'+petStat("Happiness",p.happiness,"🖤")+petStat("Fullness",p.hunger,"🥩")+petStat("Energy",p.energy,"⚡")+'<div class="yokai-whisper" aria-live="polite"><b>☾ Spirit whisper</b><p>'+escapeHTML(yokaiSpeech.get(String(p.id))||((YOKAI_WHISPERS[species.name]||[])[0]||"The veil stirs around us."))+'</p></div>'+yokaiCareSkillsMarkup(p,eternal?4:ascendant?3:evolved?2:1)+'<div class="pet-actions">'+yokaiCareButtonsMarkup(p.id)+'</div><p class="pet-footnote">Your yokai never gets sick or loses progress while you are away.</p></article>';
   };
   const petCards=sanctuaryView!=='owned'?'':sortOrder==='rarity'
     ?groupYokaiByRarity(pets).map(([rarity,group])=>group.length?'<section class="yokai-rarity-group"><h3 class="yokai-rarity-heading">'+rarityLabel(rarity)+' <span>('+group.length+')</span></h3><div class="pet-collection">'+group.map(renderPetCard).join("")+'</div></section>':'').join('')
@@ -4240,7 +4279,7 @@ function renderPetParadise(ownedSortOverride){
 
   v.querySelectorAll("[data-duel-invites]").forEach(input=>input.addEventListener("change",async()=>{const pet=pets.find(p=>String(p.id)===input.dataset.duelInvites);if(!pet||!state.user)return;const previous=Boolean(pet.allow_duel_invites),next=input.checked;input.disabled=true;try{const {data,error}=await sb.from("user_pets").update({allow_duel_invites:next}).eq("id",pet.id).eq("owner_id",state.user.id).select("id,allow_duel_invites").single();if(error)throw error;pet.allow_duel_invites=data.allow_duel_invites;input.checked=data.allow_duel_invites;toast("Duel invitation preference saved.");}catch(error){input.checked=previous;toast(errorText(error));}finally{input.disabled=false;}}));
   v.querySelectorAll("[data-pet-adopt]").forEach(b=>b.addEventListener("click",()=>adoptPet(b.dataset.petAdopt)));
-  v.querySelectorAll("[data-pet-care]").forEach(b=>b.addEventListener("click",()=>careForPet(b.dataset.petCare,b.dataset.action,b)));
+  v.querySelectorAll("[data-pet-care]").forEach(b=>b.addEventListener("click",()=>careForPet(b.dataset.petCare,b.dataset.action)));
   v.querySelectorAll('[data-yokai-care-skills]').forEach(section=>{
     const pet = pets.find(pet => String(pet.id) === section.dataset.yokaiCareSkills);
     if (pet) bindYokaiCareSkills(section, pet);
