@@ -280,9 +280,9 @@ function commentAuthorMarkup(name,createdAt,userId,avatarUrl){
   '<time datetime="'+date.toISOString()+'" title="'+escapeHTML(date.toLocaleString())+'">'+escapeHTML(date.toLocaleDateString(undefined,{month:'short',day:'numeric',year:'numeric'}))+'</time>':'';
  return '<div class="profile-comment-top"><strong>'+compactMemberAvatarMarkup(avatarUrl,userId,name)+escapeHTML(name||'WIRED member')+'</strong>'+time+'</div>';
 }
-function profileCommentsMarkup(profileId,comments,kind='profile'){
- const p=state.viewingProfile;
- const restricted=kind==="profile"&&state.user&&state.user.id!==profileId&&p?.id===profileId&&(p.comment_permission==="nobody"||(p.comment_permission==="friends"&&!(p.isFollowing&&p.followsMe)));
+function profileCommentsMarkup(profileId,comments,kind='profile',{profile=state.viewingProfile,preview=false}={}){
+ const p=profile;
+ const restricted=kind==="profile"&&state.user&&(preview||state.user.id!==profileId)&&p?.id===profileId&&(p.comment_permission==="nobody"||(p.comment_permission==="friends"&&!(p.isFollowing&&p.followsMe)));
  const isPost=kind==='post';
  const canComment=!!state.user&&!restricted&&(!isPost||!!state.activeCommunityRole);
  const maxLength=isPost?4000:1000;
@@ -300,10 +300,10 @@ function profileCommentsMarkup(profileId,comments,kind='profile'){
  for(const root of roots)walk(root,0);
  for(const item of rows)if(!seen.has(String(item.id)))walk(item,0);
  const renderOne=(x,depth)=>{
-  const id=escapeHTML(x.id),canDelete=state.user&&(state.user.id===x.author_id||state.user.id===profileId);
+  const id=escapeHTML(x.id),canDelete=!preview&&state.user&&(state.user.id===x.author_id||state.user.id===profileId);
   const parent=depth&&x.parent_comment_id?byId.get(String(x.parent_comment_id)):null;
   const replyLabel=depth?'<div class="profile-reply-context">↳ Reply to '+escapeHTML(parent?.author?.username||parent?.username||'comment')+'</div>':'';
-  return '<article class="profile-comment'+(depth?' profile-comment-reply-item':'')+'" style="'+(depth?'margin-left:'+Math.min(depth*12,36)+'px;':'')+'"'+(isPost?'':' id="profile-comment-'+id+'"')+commentActionAttributes(kind,x.id,!!state.user&&state.user.id===x.author_id,canDelete)+'>'+replyLabel+commentAuthorMarkup(x.author?.username||x.username,x.created_at,x.author_id,x.author?.avatar_url)+editableTextMarkup(x)+(x.has_image?'<img class="wired-comment-image" data-comment-image="'+escapeHTML(profileCommentImagePath(kind,x.author_id,x.id))+'" alt="Comment attachment" loading="lazy">':'')+(canComment?'<button type="button" class="profile-comment-reply" data-show-reply="'+id+'">Reply</button><form class="profile-reply-form" data-reply-form="'+id+'" hidden><textarea name="body" maxlength="'+maxLength+'" rows="2" aria-label="Write a reply" placeholder="Write a reply…"></textarea>'+profileCommentImagePicker()+'<div class="profile-comment-footer"><button class="primary small" type="submit">Send reply</button></div></form>':'')+'</article>';
+  return '<article class="profile-comment'+(depth?' profile-comment-reply-item':'')+'" style="'+(depth?'margin-left:'+Math.min(depth*12,36)+'px;':'')+'"'+(isPost?'':' id="profile-comment-'+id+'"')+commentActionAttributes(kind,x.id,!preview&&!!state.user&&state.user.id===x.author_id,canDelete)+'>'+replyLabel+commentAuthorMarkup(x.author?.username||x.username,x.created_at,x.author_id,x.author?.avatar_url)+editableTextMarkup(x)+(x.has_image?'<img class="wired-comment-image" data-comment-image="'+escapeHTML(profileCommentImagePath(kind,x.author_id,x.id))+'" alt="Comment attachment" loading="lazy">':'')+(canComment?'<button type="button" class="profile-comment-reply" data-show-reply="'+id+'">Reply</button><form class="profile-reply-form" data-reply-form="'+id+'" hidden><textarea name="body" maxlength="'+maxLength+'" rows="2" aria-label="Write a reply" placeholder="Write a reply…"></textarea>'+profileCommentImagePicker()+'<div class="profile-comment-footer"><button class="primary small" type="submit">Send reply</button></div></form>':'')+'</article>';
  };
  return '<section class="profile-comments comment-section" aria-label="'+(isPost?'Post comments':'Profile comments')+'">'+commentHeading(rows.length,isPost?'h4':'h3')+(canComment?'<details class="comment-disclosure"><summary>Comment</summary><form'+composerId+' class="profile-comment-form"><label class="field"><span class="sr-only">Write a comment</span><textarea'+bodyId+' maxlength="'+maxLength+'" rows="3" placeholder="'+(isPost?'Write a comment on this post…':'Write a comment on this profile…')+'"></textarea></label>'+profileCommentImagePicker()+'<div class="profile-comment-footer"><button class="primary small" type="submit">Post comment</button></div></form></details>':'<p class="hint">'+(restricted?'This member restricts profile comments.':isPost&&state.user?'Join this community to leave a comment.':'Log in to leave a comment.')+'</p>')+'<div class="profile-comment-list">'+(ordered.length?ordered.map(({item,depth})=>renderOne(item,depth)).join(''):'<p class="empty">No comments yet.</p>')+'</div></section>';
 }
@@ -350,13 +350,9 @@ async function renderCommunityProfileComments(panel,cid,profileId,preview=false)
   const comments=await loadCommunityProfileComments(cid,profileId);
   if(!slot.isConnected)return;
   // Reuse the global profile comment tree, reply indentation and controls.
-  slot.innerHTML=profileCommentsMarkup(profileId,comments,'community-profile').replace('id="profileCommentForm"','id="communityProfileCommentForm"').replace('id="profileCommentBody"','id="communityProfileCommentBody"');
+  slot.innerHTML=profileCommentsMarkup(profileId,comments,'community-profile',{preview}).replace('id="profileCommentForm"','id="communityProfileCommentForm"').replace('id="profileCommentBody"','id="communityProfileCommentBody"');
   void loadProfileCommentImages(slot);
-  if(preview){
-   slot.querySelectorAll('form,[data-show-reply]').forEach(node=>node.remove());
-   slot.querySelectorAll('[tabindex]').forEach(node=>node.removeAttribute('tabindex'));
-   return;
-  }
+  if(preview){bindPreviewCommentControls(slot);return;}
   slot.querySelectorAll('#communityProfileCommentForm,[data-reply-form]').forEach(form=>form.addEventListener('submit',async event=>{
    event.preventDefault();
    const posted=await submitProfileComment(form,profileId,cid);
@@ -1303,7 +1299,7 @@ function profilePageRow(label,detail=""){
 function profilePageAvatar(url,userId){
  return `<span class="profile-social-avatar${userId?' wired-presence-avatar':''}">${url?`<img loading="lazy" decoding="async" src="${escapeHTML(url)}" alt="">`:"W"}${accountPresenceMarkup(userId)}</span>`;
 }
-async function renderLinkedCommunities(host,profileId,editing=false){
+async function renderLinkedCommunities(host,profileId,editing=false,preview=false){
  try{
   const {data:links,error}=await sb.from("profile_linked_communities").select("community_id").eq("profile_id",profileId);if(error)throw error;
   const selected=new Set((links||[]).map(x=>x.community_id));
@@ -1322,7 +1318,7 @@ async function renderLinkedCommunities(host,profileId,editing=false){
   const title=document.createElement("h3");title.textContent="Linked Communities";host.append(title);
   for(const c of items){
    const row=document.createElement("div");row.className="wired-profile-row";
-   const name=document.createElement("button");name.type="button";name.className="ghost";name.innerHTML=profilePageAvatar(c.cover_url)+profilePageRow(c.name);name.onclick=()=>openCommunity(c.id,"overview");row.append(name);
+   const name=document.createElement("button");name.type="button";name.className="ghost";name.innerHTML=profilePageAvatar(c.cover_url)+profilePageRow(c.name);if(preview)name.disabled=true;else name.onclick=()=>openCommunity(c.id,"overview");row.append(name);
    if(editing){
     const toggle=document.createElement("button");toggle.type="button";toggle.className="ghost";toggle.textContent=selected.has(c.id)?"Unlink":"Link";
     toggle.onclick=async()=>{if(state.user?.id!==profileId)return;toggle.disabled=true;try{const result=selected.has(c.id)?await sb.from("profile_linked_communities").delete().eq("profile_id",profileId).eq("community_id",c.id):await sb.from("profile_linked_communities").insert({profile_id:profileId,community_id:c.id});if(result.error)throw result.error;await renderLinkedCommunities(host,profileId,true);}catch(e){toast(errorText(e));toggle.disabled=false;}};row.append(toggle);
@@ -1330,9 +1326,9 @@ async function renderLinkedCommunities(host,profileId,editing=false){
   }
  }catch(e){if(host.isConnected)host.textContent="Unable to load linked communities.";}
 }
-function mountLinkedCommunities(root,profileId,editing=false){
+function mountLinkedCommunities(root,profileId,editing=false,preview=false){
  const host=document.createElement("section");host.className="card wired-profile-rows";host.textContent="Loading linked communities…";
- root.append(host);void renderLinkedCommunities(host,profileId,editing);
+ root.append(host);void renderLinkedCommunities(host,profileId,editing,preview);
 }
 function renderProfilePage(view){
  if(!state.user){nav("home");return;}
@@ -1600,7 +1596,7 @@ function renderProfileSocialPage(){
 
 async function openMemberProfile(userId){
  if(!userId)return;
- if(state.user?.id===userId){state.profileReturnPage=state.page;state.page='profile';render();return;}
+ if(state.user?.id===userId){state.profileReturnPage=state.page;openProfilePage('profile');return;}
  try{const block=await wiredBlockState(userId);if(block.blockedBy){toast('This profile is unavailable.');return;}if(block.blocked){state.profileReturnPage=state.page;state.viewingProfile={id:userId,username:'Blocked member',wiredBlocked:true};state.page='member-profile';saveWiredRoute();render();return;}}catch(e){toast(errorText(e));return;}
  try{
   state.profileReturnPage=state.page;
@@ -2083,12 +2079,24 @@ function aiBotBadge(profile){
  return profile?.is_test_bot===true?' <span class="pill" style="color:#dfa5ff;white-space:nowrap">AI Bot</span>':'';
 }
 
+function bindPreviewCommentControls(root){
+ root.querySelectorAll('form').forEach(form=>{
+  form.addEventListener('submit',event=>event.preventDefault());
+  form.querySelectorAll('button,textarea,input').forEach(control=>control.disabled=true);
+ });
+ root.querySelectorAll('[data-show-reply]').forEach(button=>button.addEventListener('click',()=>{
+  const reply=root.querySelector('[data-reply-form="'+CSS.escape(button.dataset.showReply)+'"]');
+  if(reply)reply.hidden=!reply.hidden;
+ }));
+}
 function openGlobalProfilePreview(){
  if(!state.user||!state.profile||document.querySelector('dialog[open]'))return;
  const dialog=document.createElement('dialog');
  dialog.className='wired-dialog';
+ dialog.style.width='min(100%, 920px)';
+ dialog.style.maxWidth='calc(100% - 24px)';
  dialog.setAttribute('aria-label','Global profile preview');
- dialog.innerHTML='<h2>Global profile preview</h2><form method="dialog"><button class="ghost" autofocus>Close preview</button></form><div></div>';
+ dialog.innerHTML='<div></div>';
  const profile={...state.profile,id:state.user.id,displayRelationship:state.activeRelationship,comments:state.profileComments||[]};
  $('view')?.querySelector('[data-profile-music] :is(audio,video)')?.pause();
  const backgroundMusic=$('view')?.querySelector('[data-profile-music]:has(iframe)');
@@ -2413,29 +2421,31 @@ function renderMemberProfile(p=state.viewingProfile,v=$('view'),preview=false){
  const coverMarkup=profileBannerMarkup(p.cover_url,p.equipped_banner_item_id,theme,'profile-cover member-profile-cover');
  const avatar=profilePortraitMarkup(p.avatar_url,p.equipped_frame_item_id,'Profile photo',p.id);
  const fr=p.friendRequest;const isMutualFriend=!!(p.isFollowing&&p.followsMe);const friendLabel=isMutualFriend?'Friends':'Follow each other to become friends';
- v.innerHTML='<div class="wired-global-profile-toolbar"><button type="button" class="link" id="backMemberProfile">← Back</button></div>'+coverMarkup+'<section class="card profile-custom-card '+(p.equipped_theme_item_id?'equipped-profile-theme ':'')+theme+' '+profileBackgroundClass(p.equipped_background_item_id)+'"><div class="wired-global-profile-card-actions">'+profileActionsMarkup(false,false,false,p)+'</div><div class="profile-person">'+avatar+'<div><h2 class="'+profileNameplateClass(p.equipped_nameplate_item_id,p.equipped_theme_item_id)+'">'+'<span style="color:'+(/^#[0-9a-f]{6}$/i.test(p.nickname_color||'')?p.nickname_color:'inherit')+'">'+escapeHTML(p.display_name||p.username||'WIRED member')+'</span>'+aiBotBadge(p)+(p.id_verified?' <span class="pill">✓ Verified</span>':'')+'</h2>'+relationshipSubtitleMarkup(p.displayRelationship,false)+'</div></div>'+relationshipMarkup(p)+profileYokaiMarkup(p.companion)+'<section class="profile-about"><h3>About Me</h3><p>'+escapeHTML(p.bio||'This member hasn’t added a biography yet.')+'</p></section>'+profileMusicMarkup(p.music_youtube_id,p.music_audio_path,p.music_video_path,p.hide_profile_audio_player)+'<div class="profile-social-actions"><button class="primary" id="profileFollowBtn">'+(p.isFollowing?'Following':'＋ Follow')+'</button><span class="profile-friend-status">'+friendLabel+'</span></div>'+profileCommentsMarkup(p.id,p.comments)+'</section>';
+ v.innerHTML='<div class="wired-global-profile-toolbar"><button type="button" class="link" id="backMemberProfile">← Back</button></div>'+coverMarkup+'<section class="card profile-custom-card '+(p.equipped_theme_item_id?'equipped-profile-theme ':'')+theme+' '+profileBackgroundClass(p.equipped_background_item_id)+'"><div class="wired-global-profile-card-actions">'+profileActionsMarkup(false,false,false,p)+'</div><div class="profile-person">'+avatar+'<div><h2 class="'+profileNameplateClass(p.equipped_nameplate_item_id,p.equipped_theme_item_id)+'">'+'<span style="color:'+(/^#[0-9a-f]{6}$/i.test(p.nickname_color||'')?p.nickname_color:'inherit')+'">'+escapeHTML(p.display_name||p.username||'WIRED member')+'</span>'+aiBotBadge(p)+(p.id_verified?' <span class="pill">✓ Verified</span>':'')+'</h2>'+relationshipSubtitleMarkup(p.displayRelationship,false)+'</div></div>'+relationshipMarkup(p)+profileYokaiMarkup(p.companion)+'<section class="profile-about"><h3>About Me</h3><p>'+escapeHTML(p.bio||'This member hasn’t added a biography yet.')+'</p></section>'+profileMusicMarkup(p.music_youtube_id,p.music_audio_path,p.music_video_path,p.hide_profile_audio_player)+'<div class="profile-social-actions"><button class="primary" id="profileFollowBtn">'+(p.isFollowing?'Following':'＋ Follow')+'</button><span class="profile-friend-status">'+friendLabel+'</span></div>'+profileCommentsMarkup(p.id,p.comments,'profile',{profile:p,preview})+'</section>';
  void paintProfileBackground(v.querySelector('.profile-custom-card'),profileBackgroundClass(p.equipped_background_item_id)?null:p.background_image_path);
- if(preview){
-  v.querySelectorAll('.wired-global-profile-toolbar,.wired-global-profile-card-actions,.profile-social-actions,form,[data-show-reply]').forEach(element=>element.remove());
-  v.querySelectorAll('button:not([data-load-youtube])').forEach(button=>button.disabled=true);
-  bindWiredYouTube(v,{playOnClick:true,autoplayProfileMusic:true});
-  void mountProfileMedia(v);
-  v.querySelectorAll('[tabindex]').forEach(element=>element.removeAttribute('tabindex'));
-  void loadProfileCommentImages(v);
-  return;
- }
  bindWiredYouTube(v,{playOnClick:true,autoplayProfileMusic:true});
  void mountProfileMedia(v);
- mountLinkedCommunities(v,p.id);
- attachProfileCommentHandlers(p.id);
+ mountLinkedCommunities(v,p.id,false,preview);
  const quick=document.createElement('div');quick.className='profile-social-actions';quick.style.cssText='display:flex;flex-wrap:wrap;gap:8px;margin:12px 0';
  quick.innerHTML=['Followers','Following','Friends'].map((label,i)=>'<button type="button" class="ghost small" data-member-social="'+['followers','following','friends'][i]+'">'+label+'</button>').join('');
  const companionSection=v.querySelector('.profile-yokai-card, .profile-companion, .profile-yokai, .bonded-companion, .profile-yokai-section, .profile-companion-section');
  if(companionSection)companionSection.before(quick);else (v.querySelector('.profile-about')||v.querySelector('.profile-person'))?.before(quick);
+ if(preview){
+  v.querySelector('#backMemberProfile').textContent='Close preview';
+  v.querySelector('#backMemberProfile').addEventListener('click',()=>v.closest('dialog')?.close());
+  v.querySelectorAll('button:not(#backMemberProfile):not([data-load-youtube]):not([data-show-reply])').forEach(button=>button.disabled=true);
+  bindPreviewCommentControls(v);
+  void loadProfileCommentImages(v);
+  return;
+ }
+ attachProfileCommentHandlers(p.id);
  quick.querySelectorAll('[data-member-social]').forEach(el=>el.addEventListener('click',()=>openViewedMemberSocial(p.id,el.dataset.memberSocial)));
  $('backMemberProfile')?.addEventListener('click',()=>{if(wiredRouteHistory.length)void wiredGoBack();else nav('people');});
  $('profileFollowBtn')?.addEventListener('click',()=>toggleFollow(p.id));
 
+ v.querySelectorAll('[data-relationship-partner]').forEach(button=>{
+  button.addEventListener('click',()=>void openMemberProfile(button.dataset.relationshipPartner));
+ });
  bindProfileActions(v,p);
  $('relationshipAcceptBtn')?.addEventListener('click',()=>relationshipAction(p.relationshipRequest.id,'accepted'));
  $('relationshipDeclineBtn')?.addEventListener('click',()=>relationshipAction(p.relationshipRequest.id,'declined'));
@@ -9195,33 +9205,25 @@ async function openProfileAesthetic(cid=null){
   dialog.addEventListener('cancel',event=>{if(button.disabled)event.preventDefault();});
   previewButton.onclick=()=>{
    if(!current())return;
-   const source=cid?document.querySelector('#view .community-local-profile-detail'):null;
-   if(cid&&!source)return;
    const selected=Object.fromEntries(slotNames.map(slot=>[slot,items.get(form.elements[slot].value)?.id||null]));
    const preview=openProfileReportDialog('Preview on Profile','<p class="hint">Unsaved preview · only you can see this.</p><div data-aesthetic-profile-preview></div>');
+   preview.style.width='min(100%, 920px)';
+   preview.style.maxWidth='calc(100% - 24px)';
    preview.querySelector('h2').id='wiredAestheticPreviewTitle';
    preview.setAttribute('aria-labelledby','wiredAestheticPreviewTitle');
    preview.querySelector('[data-profile-report-close]').textContent='Back to Aesthetic';
    const target=preview.querySelector('[data-aesthetic-profile-preview]');
    if(!cid){
     renderMemberProfile({...state.profile,id:userId,cover_url:profile.data.cover_url,
-     background_image_path:backgroundPath,music_youtube_id:null,music_audio_path:null,music_video_path:null,
+     background_image_path:backgroundPath,
      displayRelationship:state.activeRelationship,comments:state.profileComments||[],
      ...Object.fromEntries(slotNames.map(slot=>[field(slot),selected[slot]]))},target,true);
     return;
    }
-   const theme=profileThemeClass(selected.theme);
-   const copy=source.cloneNode(true);
-   copy.className='card profile-unified-card community-local-profile-detail '+(selected.theme?'equipped-profile-theme ':'')+theme;
-   const backgroundClass=profileBackgroundClass(selected.background);
-   if(backgroundClass)copy.classList.add(backgroundClass);
-   void paintProfileBackground(copy,backgroundClass?null:backgroundPath);
-   copy.querySelector(':scope > .profile-cover').outerHTML=profileBannerMarkup(profile.data?.cover_url,selected.banner,theme);
-   copy.querySelector('.profile-portrait').className='profile-portrait '+profileAvatarFrameClass(selected.frame);
-   copy.querySelector('.profile-person h2').className=profileNameplateClass(selected.nameplate,selected.theme);
-   copy.querySelectorAll('.wired-local-profile-toolbar,#communityProfileSettings,#communityProfileEditor').forEach(el=>el.remove());
-   copy.querySelectorAll('[id]').forEach(el=>el.removeAttribute('id'));copy.inert=true;
-   target.append(copy);
+   target.textContent='Loading profile…';
+   void openCommunityMemberProfile(userId,cid,()=>current()&&preview.open,true,{
+    host:target,cosmetics:selected,cover:profile.data?.cover_url,background:backgroundPath
+   }).then(opened=>{if(opened!==true&&preview.open&&!target.querySelector('section'))target.textContent='Could not load this profile preview.';});
   };
   form.onsubmit=async event=>{
    event.preventDefault();
@@ -9264,16 +9266,18 @@ async function openProfileAesthetic(cid=null){
   };
  }catch(error){toast(errorText(error));}
 }
-async function openCommunityMemberProfile(userId,cid=state.activeCommunity?.id,stillSelected=()=>true,preview=false){
+async function openCommunityMemberProfile(userId,cid=state.activeCommunity?.id,stillSelected=()=>true,preview=false,draft=null){
  const community=state.activeCommunity,uid=state.user?.id;
  preview=preview&&userId===uid;
  if(!uid||!cid||community?.id!==cid||state.page!=='community')return;
- const request=++communityProfileRequest;
+ const request=draft?communityProfileRequest:++communityProfileRequest;
  const isCurrent=()=>request===communityProfileRequest&&state.page==='community'&&state.activeCommunity?.id===cid&&state.user?.id===uid&&stillSelected();
  if(userId!==uid){try{const block=await wiredBlockState(userId);if(!isCurrent())return;if(block.blockedBy){toast('This profile is unavailable.');return;}if(block.blocked){const v=$('view');v.innerHTML='<section class="card"><h2>Blocked</h2><p>You blocked this member across WIRED.</p><button type="button" class="ghost" id="communityBlockedBtn">Blocked</button></section>';v.querySelector('#communityBlockedBtn')?.addEventListener('click',()=>toggleWiredBlock(userId));return;}}catch(e){toast(errorText(e));return;}}
- state.communityProfileId=userId;
- updateCommunitySidebar();
- saveWiredRoute();
+ if(!draft){
+  state.communityProfileId=userId;
+  updateCommunitySidebar();
+  saveWiredRoute();
+ }
  try{
   const staff=!community.is_banned&&['owner','mod'].includes(state.activeCommunityRole);
   const {data:profileHidden,error:visibilityError}=await sb.rpc('community_profile_is_hidden',{
@@ -9282,8 +9286,9 @@ async function openCommunityMemberProfile(userId,cid=state.activeCommunity?.id,s
   if(!isCurrent())return;
   if(visibilityError)throw visibilityError;
   if(profileHidden&&(preview||(!staff&&userId!==uid))){
-   $('view').innerHTML='<section class="card"><button type="button" class="ghost small" id="backHiddenCommunityProfile">← Back</button><h2>Community Profile Hidden</h2><p>This profile is hidden by community staff.</p></section>';
-   $('backHiddenCommunityProfile').onclick=()=>preview?openCommunityMemberProfile(userId,cid):openCommunity(cid);
+   const host=draft?.host||$('view');
+   host.innerHTML='<section class="card"><button type="button" class="ghost small" id="backHiddenCommunityProfile">← Back</button><h2>Community Profile Hidden</h2><p>This profile is hidden by community staff.</p></section>';
+   host.querySelector('#backHiddenCommunityProfile').onclick=()=>draft?host.closest('dialog')?.close():preview?openCommunityMemberProfile(userId,cid):openCommunity(cid);
    return;
   }
   const [{data:local,error},{data:global,error:ge},{data:follows,error:fe},{data:relationships,error:re},titleRows,membership]=await Promise.all([
@@ -9330,7 +9335,7 @@ async function openCommunityMemberProfile(userId,cid=state.activeCommunity?.id,s
   const cosmeticResult=await sb.from('community_profile_cosmetics').select('slot,item_id').eq('community_id',cid).eq('user_id',userId);
   if(!isCurrent())return;
   if(cosmeticResult.error)throw cosmeticResult.error;
-  const cosmetics=Object.fromEntries((cosmeticResult.data||[]).map(row=>[row.slot,row.item_id]));
+  const cosmetics=draft?.cosmetics||Object.fromEntries((cosmeticResult.data||[]).map(row=>[row.slot,row.item_id]));
   if(Object.values(cosmetics).some(id=>!(state.globalStoreItems||[]).some(item=>item.id===id))){
    const catalog=await sb.from('global_store_items').select('id,sku,name').in('id',Object.values(cosmetics));
    if(!isCurrent())return;
@@ -9343,15 +9348,15 @@ async function openCommunityMemberProfile(userId,cid=state.activeCommunity?.id,s
   const target=membership.data;
   const canManageTitles=staff&&!titleRows.error&&!!target&&!target.banned&&(!target.banned_until||Date.parse(target.banned_until)<=Date.now());
   const titles=(titleRows.data||[]).map(row=>row.title);
-  const relationLabel=relationship?.status==='accepted'?'In a community relationship':relationship?.status==='pending'?'Relationship request pending':myActive?'Already in a community relationship':friends?'Request relationship':'Become mutual community friends to request a relationship';
+  const relationLabel=preview?'Become mutual community friends to request a relationship':relationship?.status==='accepted'?'In a community relationship':relationship?.status==='pending'?'Relationship request pending':myActive?'Already in a community relationship':friends?'Request relationship':'Become mutual community friends to request a relationship';
   const avatar=local?.avatar_url||global?.avatar_url;
-  const cover=local?.cover_url;
+  const cover=draft?draft.cover:local?.cover_url;
   const memberStats=[['following','Following'],['followers','Followers'],['friends','Friends']];
   const editor=own?'<details class="card community-local-profile" id="communityProfileEditor" hidden><summary>Edit community profile</summary><div id="communityLocalProfile">Loading…</div></details>':'';
   panel.innerHTML=`${profileBannerMarkup(cover,cosmetics.banner,theme)}
   <div class="profile-unified-content">
    ${profileHidden?'<p class="hint">This profile is hidden from other community members.</p>':''}
-   <div class="wired-local-profile-toolbar"><button type="button" class="ghost small" id="closeLocalProfile">${preview?'Close preview':'← Back'}</button>${preview?'<span>Profile preview</span>':own?`<details class="wired-profile-actions"><summary class="ghost" aria-label="Community profile options"><span class="wired-profile-dots" aria-hidden="true">⋯</span></summary><div class="wired-profile-action-panel"><button type="button" id="communityProfileEdit">Edit Profile</button><button type="button" id="communityProfileAesthetic">Add Profile Aesthetic</button><button type="button" id="communityManageOwnTitles">Manage Titles</button><button type="button" id="communityProfilePreview">Preview Profile</button><button type="button" id="communityProfilePoints">Point Stash</button><button type="button" id="copyOwnCommunityMemberId">Copy Member ID</button><button type="button" id="communityOpenProfileSettings">Settings</button></div></details>`:profileActionsMarkup(true,canModerate,canManageTitles)}</div>
+   <div class="wired-local-profile-toolbar"><button type="button" class="ghost small" id="closeLocalProfile">${preview?'Close preview':'← Back'}</button>${own?`<details class="wired-profile-actions"><summary class="ghost" aria-label="Community profile options"><span class="wired-profile-dots" aria-hidden="true">⋯</span></summary><div class="wired-profile-action-panel"><button type="button" id="communityProfileEdit">Edit Profile</button><button type="button" id="communityProfileAesthetic">Add Profile Aesthetic</button><button type="button" id="communityManageOwnTitles">Manage Titles</button><button type="button" id="communityProfilePreview">Preview Profile</button><button type="button" id="communityProfilePoints">Point Stash</button><button type="button" id="copyOwnCommunityMemberId">Copy Member ID</button><button type="button" id="communityOpenProfileSettings">Settings</button></div></details>`:profileActionsMarkup(true,canModerate,canManageTitles)}</div>
    <div class="profile-person">
     <span class="community-local-avatar-wrap">${profilePortraitMarkup(avatar,cosmetics.frame,'',userId)}${communityAvatarLevelBadge({communityPoints:profileCommunityPoints})}</span>
     <div class="wired-local-profile-identity">
@@ -9369,9 +9374,9 @@ async function openCommunityMemberProfile(userId,cid=state.activeCommunity?.id,s
    <section data-community-achievements hidden></section>
    ${local?.show_global_companion?`<section class="community-companion-section">${companion?profileYokaiMarkup(companion,own):`<p class="hint">${escapeHTML(companionMessage)}</p>`}</section>`:""}
    <section class="profile-about community-profile-biography"><h3>About Me</h3><p id="communityProfileBio">${escapeHTML(local?.bio||"No community biography yet.")}</p></section>
-   ${userId===uid&&myPartner?`<p class="hint">In a community relationship · <button type="button" class="link" data-community-profile-partner="${escapeHTML(myPartner)}">View partner profile</button></p>`:""}
+   ${own&&myPartner?`<p class="hint">In a community relationship · <button type="button" class="link" data-community-profile-partner="${escapeHTML(myPartner)}">View partner profile</button></p>`:""}
    ${own?'<details class="card" id="communityProfileSettings" hidden><summary>Settings</summary></details>':""}
-   ${editor}${own||preview?"":'<div class="card-actions"><button class="ghost small" id="communityFollowBtn">'+(following?'Unfollow community profile':'Follow community profile')+'</button><button class="ghost small" id="communityRelationshipBtn" '+(!friends||relationship||myActive?'disabled':'')+'>'+escapeHTML(relationLabel)+'</button>'+(relationship?.status==='pending'&&relationship.recipient_id===uid?'<button class="primary small" id="acceptCommunityRelationship">Accept relationship</button><button class="ghost small" id="declineCommunityRelationship">Decline</button>':'')+(relationship?.status==='pending'&&relationship.requester_id===uid?'<button class="ghost small" id="cancelCommunityRelationship">Cancel request</button>':'')+(relationship?.status==='accepted'?'<button class="ghost small" id="endCommunityRelationship">End Relationship</button>':'')+'</div>'}
+   ${editor}${own?"":'<div class="card-actions"><button class="ghost small" id="communityFollowBtn">'+(following?'Unfollow community profile':'Follow community profile')+'</button><button class="ghost small" id="communityRelationshipBtn" '+(!friends||relationship||myActive?'disabled':'')+'>'+escapeHTML(relationLabel)+'</button>'+(relationship?.status==='pending'&&relationship.recipient_id===uid?'<button class="primary small" id="acceptCommunityRelationship">Accept relationship</button><button class="ghost small" id="declineCommunityRelationship">Decline</button>':'')+(relationship?.status==='pending'&&relationship.requester_id===uid?'<button class="ghost small" id="cancelCommunityRelationship">Cancel request</button>':'')+(relationship?.status==='accepted'?'<button class="ghost small" id="endCommunityRelationship">End Relationship</button>':'')+'</div>'}
    <nav class="wired-local-profile-tabs" aria-label="Profile content">
     <button type="button" data-community-profile-pane="posts">Posts</button>
     <button type="button" data-community-profile-pane="wall">Wall</button>
@@ -9381,8 +9386,8 @@ async function openCommunityMemberProfile(userId,cid=state.activeCommunity?.id,s
    <div id="communityProfileComments" hidden><p class="hint">Loading comments…</p></div>
   </div>
   </div>`;
-  void paintProfileBackground(panel,profileBackgroundClass(cosmetics.background)?null:local?.background_image_path);
-  if(!own&&!preview)panel.querySelector('.wired-local-profile-body .card-actions').insertAdjacentHTML('beforeend','<button type="button" class="ghost small" id="communitySendGiftBtn">Send Gift</button>');
+  void paintProfileBackground(panel,profileBackgroundClass(cosmetics.background)?null:draft?draft.background:local?.background_image_path);
+  if(!own)panel.querySelector('.wired-local-profile-body .card-actions').insertAdjacentHTML('beforeend','<button type="button" class="ghost small" id="communitySendGiftBtn">Send Gift</button>');
   const manageTitles=()=>manageCommunityProfileTitles(panel.querySelector('.community-profile-titles'),cid,userId,name,titles,canManageTitles);
   panel.querySelector('#communityManageOwnTitles')?.addEventListener('click',manageTitles);
   if(!own&&!preview)bindProfileActions(panel,{id:userId,username:name},community,canModerate?()=>openMemberModeration(panel,community,userId,name):null,canManageTitles?manageTitles:null);
@@ -9396,7 +9401,7 @@ async function openCommunityMemberProfile(userId,cid=state.activeCommunity?.id,s
     settings.hidden=false;settings.open=true;settings.scrollIntoView({block:'nearest'});settings.querySelector('summary')?.focus();
    });
   }
-  const host=document.getElementById('view');
+  const host=draft?.host||document.getElementById('view');
   if(!host)throw new Error('Community page is not available.');
   host.replaceChildren(panel);
   void showCommunityAchievements(panel.querySelector('[data-community-achievements]'),cid,userId,uid);
@@ -9440,6 +9445,7 @@ async function openCommunityMemberProfile(userId,cid=state.activeCommunity?.id,s
     postsPanel.innerHTML=(own&&pane==='posts'?'<button type="button" class="primary small" data-community-destination="compose">＋ Create a new post</button>':'')+
      (pane==='saved'?(visible.map(post=>isCommunityWiki(post)?wikiTileMarkup(post):row(post)).join('')||'<p class="hint">No saved posts in this community.</p>'):
       wikiShelf+'<h3>Posts</h3>'+(postsOnly.map(row).join('')||'<p class="hint">No posts yet.</p>'));
+    if(preview)postsPanel.querySelectorAll('button').forEach(button=>button.disabled=true);
    }catch(error){
     if(request===contentRequest&&panel.isConnected)postsPanel.textContent=errorText(error);
    }
@@ -9456,6 +9462,11 @@ async function openCommunityMemberProfile(userId,cid=state.activeCommunity?.id,s
   const previousPane=state.communityProfilePane;
   const initialPane=previousPane?.cid===cid&&previousPane.userId===userId&&tabs.some(tab=>tab.dataset.communityProfilePane===previousPane.pane)?previousPane.pane:'posts';
   void renderPane(initialPane);
+  if(preview){
+   panel.querySelectorAll('button:not(#closeLocalProfile):not([data-community-profile-pane])').forEach(button=>button.disabled=true);
+   panel.querySelector('#closeLocalProfile').onclick=()=>draft?host.closest('dialog')?.close():openCommunityMemberProfile(userId,cid,()=>panel.isConnected);
+   return true;
+  }
   if(own)void loadCommunityLocalProfile();
   const editProfile=event=>{
    const editor=panel.querySelector('#communityProfileEditor');
