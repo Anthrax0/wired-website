@@ -2863,6 +2863,7 @@ document.addEventListener('click',event=>{
   }else{
    pin.setAttribute('aria-pressed',String(!pinned));
    pin.textContent=pinned?'Pin':'Pinned';
+   if(state.page==='community')updateCommunitySidebar();
   }
  }else if(unread){
   void openCommunity(unread.dataset.communityUnreadChats,'chats');
@@ -6590,6 +6591,26 @@ function communityHeaderMarkup(community,joined,fallbackCount){
 function joinedCommunityOptions(community){
  return (state.communities||[]).filter(c=>c.id!==community.id&&!c.is_banned&&(c.joined||c.role||c.owner_id===state.user?.id)).sort((a,b)=>String(a.name||'').localeCompare(String(b.name||'')));
 }
+function communitySwitcherGroups(current){
+ const userId=state.user?.id;
+ if(!userId)return [];
+ const joined=joinedCommunityOptions(current);
+ const accessible=new Map(state.communities.filter(community=>
+  community.id!==current.id&&canViewRecentCommunity(community,userId)
+ ).map(community=>[community.id,community]));
+ const used=new Set();
+ const take=ids=>ids.flatMap(id=>{
+  const community=accessible.get(id);
+  if(!community||used.has(id))return [];
+  used.add(id);
+  return [community];
+ });
+ return [
+  ['Pinned',take(pinnedCommunityIds(userId))],
+  ['Recent',take(recentCommunityIds(userId))],
+  ['Joined communities',take(joined.map(community=>community.id))]
+ ];
+}
 function communitySidebarMarkup(community){
  const manager=['owner','mod'].includes(state.activeCommunityRole);
  const sectionButton=key=>'<button type="button" data-community-destination="'+key+'" '+
@@ -6621,9 +6642,10 @@ function updateCommunitySidebar(){
  if(community){
   $('communityNavigationName').textContent=community.name||'Community';
   const switcher=$('communitySwitcher');
-  const options='<option value="">Switch community</option>'+joinedCommunityOptions(community).map(c=>
-   '<option value="'+escapeHTML(c.id)+'">'+escapeHTML(c.name||'Community')+'</option>').join('')+
-   '<option value="browse">Browse communities</option>';
+  const options='<option value="">Switch community</option>'+communitySwitcherGroups(community).map(([label,items])=>
+   items.length?'<optgroup label="'+label+'">'+items.map(item=>
+    '<option value="'+escapeHTML(item.id)+'">'+escapeHTML(item.name||'Community')+'</option>').join('')+'</optgroup>':''
+  ).join('')+'<option value="browse">Browse communities</option>';
   if(switcher.dataset.options!==options){switcher.innerHTML=options;switcher.dataset.options=options;}
  }
  const currentTab=state.communityProfileId===state.user?.id&&state.communityTab==='profile'?'profile':
@@ -6729,7 +6751,7 @@ $('communitySwitcher').addEventListener('change',event=>{
  const id=event.target.value;
  event.target.value='';
  if(id==='browse'){nav('all-communities');return;}
- if(state.activeCommunity&&joinedCommunityOptions(state.activeCommunity).some(c=>c.id===id)){
+ if(state.activeCommunity&&communitySwitcherGroups(state.activeCommunity).some(([,items])=>items.some(c=>c.id===id))){
   void openCommunity(id,'overview').catch(error=>toast(errorText(error)));
  }
 });
