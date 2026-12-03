@@ -1381,7 +1381,8 @@ function renderProfilePage(view){
   };
   const cosmetics=document.createElement("section");
   cosmetics.className="wired-profile-rows";
-  cosmetics.innerHTML='<h3>Profile Cosmetics</h3><div id="profileOwnedCosmetics"></div><button type="button" class="ghost" id="profileCosmeticStore">Browse cosmetics</button>';
+  cosmetics.innerHTML='<h3>Profile Cosmetics</h3><button type="button" class="ghost" data-global-aesthetic>Add Profile Aesthetic</button><button type="button" class="ghost" id="profileCosmeticStore">Browse cosmetics</button>';
+  cosmetics.querySelector('[data-global-aesthetic]').onclick=()=>openProfileAesthetic();
   body.prepend(cosmetics);
   const banner=document.createElement("section");
   banner.innerHTML='<div id="globalBannerPreview">'+
@@ -1395,39 +1396,7 @@ function renderProfilePage(view){
   banner.querySelector("#globalBannerPicker").onclick=()=>banner.querySelector("#wiredCoverUpload").click();
   banner.querySelector("#globalBannerRemove").onclick=()=>removeGlobalProfileBanner(banner);
   cosmetics.querySelector("#profileCosmeticStore").onclick=()=>nav("store",{storeSection:"profile"});
-  const host=cosmetics.querySelector("#profileOwnedCosmetics");
-  const userId=state.user.id;
-  const cosmeticSections=new Map();
-  for(const [slot,label] of [["frame","Profile Frame"],["theme","Theme"],["nameplate","Name Badge"],["banner","Profile Banner Cosmetics"],["background","Profile Background"],["chat_bubble","Chat Bubble"]]){
-   const section=document.createElement("details");
-   const summary=document.createElement("summary");
-   summary.textContent=label;
-   section.append(summary);
-   if(slot==="banner")section.append(banner);
-   if(slot==="background")mountBackgroundEditor(section,userId,null,state.profile?.background_image_path);
-   const itemsHost=document.createElement("div");
-   itemsHost.textContent="Loading owned cosmetics…";
-   cosmeticSections.set(slot,itemsHost);
-   section.append(itemsHost);
-   host.append(section);
-  }
-  void loadGlobalStore().then(()=>{
-   if(!host.isConnected||state.user?.id!==userId||state.page!=="profile-edit")return;
-   const owned=new Set((state.globalStorePurchases||[]).map(p=>String(p.item_id)));
-   for(const [slot,itemsHost] of cosmeticSections){
-    itemsHost.replaceChildren();
-    const items=(state.globalStoreItems||[]).filter(item=>owned.has(String(item.id))&&profileCosmeticFitsSlot(item,slot));
-    if(!items.length){const p=document.createElement("p");p.textContent="No owned cosmetics in this category.";itemsHost.append(p);}
-    for(const item of items){
-     const row=document.createElement("div");row.className="wired-profile-row";
-     const name=document.createElement("span");name.textContent=item.name;
-     const button=document.createElement("button");button.type="button";button.className="ghost";
-     button.textContent=String(state.profile?.["equipped_"+slot+"_item_id"])===String(item.id)?"Unequip":"Equip";
-     button.onclick=()=>toggleGlobalStoreCosmetic(item.id,button);
-     row.append(name,button);itemsHost.append(row);
-    }
-   }
-  }).catch(e=>{if(host.isConnected)for(const itemsHost of cosmeticSections.values())itemsHost.textContent="Unable to load owned cosmetics.";});
+  cosmetics.append(banner);
   body.querySelector("#usernameForm").onsubmit=saveUsername;
   body.querySelector("#bioForm").onsubmit=saveBiography;
   mountProfileMusicEditor(body,state.user.id);
@@ -2642,7 +2611,13 @@ function mountBackgroundEditor(root,userId,communityId,path,onSaved){
      if(state.activeCommunity?.id===communityId&&state.communityProfileId===userId){
       void paintProfileBackground($("view")?.querySelector(".community-local-profile-detail"),path);
      }
-    }else if(state.profile)state.profile.background_image_path=path;
+    }else if(state.profile){
+     state.profile.background_image_path=path;
+     onSaved?.(path);
+     if(state.page==="profile"&&!profileBackgroundClass(state.profile.equipped_background_item_id)){
+      void paintProfileBackground($("view")?.querySelector(".profile-unified-card"),path);
+     }
+    }
    }
    input.value="";
    status.textContent=path?"Background saved.":"Background removed.";
@@ -6655,13 +6630,14 @@ function render(){
  if(state.page==="profile"){
   const cover=profileArtworkUrl(state.profile?.equipped_banner_item_id,"banner")||state.profile?.cover_url||""; const avatar=state.profile?.avatar_url||"";
   const theme=profileThemeClass(state.profile?.equipped_theme_item_id);
-  v.innerHTML=`<div class="section-head wired-profile-heading"><h2>My Profile</h2>${state.user?'<button type="button" class="ghost" id="globalProfilePreview">Preview profile</button> <button type="button" class="ghost" id="copyOwnGlobalMemberId">Copy Member ID</button>':''}</div><section class="card profile-summary-card profile-unified-card ${state.profile?.equipped_theme_item_id?"equipped-profile-theme":""} ${theme} ${profileBackgroundClass(state.profile?.equipped_background_item_id)}">${state.user?profileBannerMarkup(state.profile?.cover_url,state.profile?.equipped_banner_item_id,theme):""}<div class="profile-unified-content">${state.user?'<button type="button" class="ghost wired-profile-menu-button" id="profileMenuBtn" aria-label="Open profile menu"><span aria-hidden="true"></span></button>':""}<div class="profile-person">${profilePortraitMarkup(avatar,state.profile?.equipped_frame_item_id,'Your profile photo',state.user?.id)}<div><h3 class="${profileNameplateClass(state.profile?.equipped_nameplate_item_id,state.profile?.equipped_theme_item_id)}"><span style="color:${/^#[0-9a-f]{6}$/i.test(state.profile?.nickname_color||"")?state.profile.nickname_color:"inherit"}">${state.user?escapeHTML(state.profile?.display_name||state.profile?.username||state.user.email):"Welcome to WIRED"}</span>${aiBotBadge(state.profile)} ${state.profile?.id_verified?`<span class="pill">✓ Verified</span>`:""}</h3>${state.user?relationshipSubtitleMarkup(state.activeRelationship,true):""}${state.user?"":'<p class="muted">Log in or create an account to set up your profile.</p>'}</div></div>${state.user?'<button type="button" class="ghost" id="globalEditProfile">Edit Profile</button>':""}${state.user?profileSocialMarkup():""}${state.user?myRelationshipMarkup():""}${state.user?profileYokaiMarkup(state.profile?.companion,true):""}${state.user?'<section class="profile-about profile-about-own"><h2>About Me</h2><p class="profile-about-text">'+escapeHTML(state.profile?.bio||"Tell the WIRED community a little about yourself.")+'</p><form id="bioForm" class="profile-bio-form"><label class="field">Biography / About me<textarea id="profileBio" maxlength="1000" rows="4" placeholder="Share your interests, hobbies, and a little about yourself…">'+escapeHTML(state.profile?.bio||"")+'</textarea></label><div class="profile-bio-footer"><span class="hint">Up to 1,000 characters. Visible on your public profile.</span><button class="primary" type="submit">Save biography</button></div></form></section>':''}${profileMusicMarkup(state.user&&state.profile?.music_youtube_id,state.user&&state.profile?.music_audio_path,state.user&&state.profile?.music_video_path,state.profile?.hide_profile_audio_player)}${state.user?'<button class="primary" id="profileAuth" type="button">Log out</button>':'<div class="profile-auth-actions"><button class="primary" id="profileLogin" type="button">Log in</button><button class="ghost" id="profileSignup" type="button">Sign up</button></div>'}<div class="profile-status-pills"><span class="pill">18+ COMMUNITY</span><span class="pill">OPTIONAL ID VERIFICATION</span></div><p class="hint">A verified badge only appears after a trusted identity provider confirms verification. That provider is not connected yet.</p>${state.user?`<div class="profile-upload-row"><label class="profile-upload">Change profile photo<input id="wiredAvatarUpload" type="file" accept="image/jpeg,image/png,image/webp,image/gif"></label><label class="profile-upload">${cover?"Change profile banner":"Add profile banner"}<input id="wiredCoverUpload" type="file" accept="image/jpeg,image/png,image/webp,image/gif"></label></div>${profileCommentsMarkup(state.user.id,state.profileComments)}<div class="profile-account-settings"><button class="primary" id="editAccountBtn" type="button" aria-expanded="${state.editAccountOpen?"true":"false"}">${state.editAccountOpen?"Close account settings":"Edit account"}</button><div id="accountSettingsPanel" ${state.editAccountOpen?"":"hidden"}><div class="section-head"><h2>Account Settings</h2></div>${profileAccountForms()}</div></div>`:""}</div></section>`;
+  v.innerHTML=`<div class="section-head wired-profile-heading"><h2>My Profile</h2>${state.user?'<button type="button" class="ghost" data-global-aesthetic>Add Profile Aesthetic</button> <button type="button" class="ghost" id="globalProfilePreview">Preview profile</button> <button type="button" class="ghost" id="copyOwnGlobalMemberId">Copy Member ID</button>':''}</div><section class="card profile-summary-card profile-unified-card ${state.profile?.equipped_theme_item_id?"equipped-profile-theme":""} ${theme} ${profileBackgroundClass(state.profile?.equipped_background_item_id)}">${state.user?profileBannerMarkup(state.profile?.cover_url,state.profile?.equipped_banner_item_id,theme):""}<div class="profile-unified-content">${state.user?'<button type="button" class="ghost wired-profile-menu-button" id="profileMenuBtn" aria-label="Open profile menu"><span aria-hidden="true"></span></button>':""}<div class="profile-person">${profilePortraitMarkup(avatar,state.profile?.equipped_frame_item_id,'Your profile photo',state.user?.id)}<div><h3 class="${profileNameplateClass(state.profile?.equipped_nameplate_item_id,state.profile?.equipped_theme_item_id)}"><span style="color:${/^#[0-9a-f]{6}$/i.test(state.profile?.nickname_color||"")?state.profile.nickname_color:"inherit"}">${state.user?escapeHTML(state.profile?.display_name||state.profile?.username||state.user.email):"Welcome to WIRED"}</span>${aiBotBadge(state.profile)} ${state.profile?.id_verified?`<span class="pill">✓ Verified</span>`:""}</h3>${state.user?relationshipSubtitleMarkup(state.activeRelationship,true):""}${state.user?"":'<p class="muted">Log in or create an account to set up your profile.</p>'}</div></div>${state.user?'<button type="button" class="ghost" id="globalEditProfile">Edit Profile</button>':""}${state.user?profileSocialMarkup():""}${state.user?myRelationshipMarkup():""}${state.user?profileYokaiMarkup(state.profile?.companion,true):""}${state.user?'<section class="profile-about profile-about-own"><h2>About Me</h2><p class="profile-about-text">'+escapeHTML(state.profile?.bio||"Tell the WIRED community a little about yourself.")+'</p><form id="bioForm" class="profile-bio-form"><label class="field">Biography / About me<textarea id="profileBio" maxlength="1000" rows="4" placeholder="Share your interests, hobbies, and a little about yourself…">'+escapeHTML(state.profile?.bio||"")+'</textarea></label><div class="profile-bio-footer"><span class="hint">Up to 1,000 characters. Visible on your public profile.</span><button class="primary" type="submit">Save biography</button></div></form></section>':''}${profileMusicMarkup(state.user&&state.profile?.music_youtube_id,state.user&&state.profile?.music_audio_path,state.user&&state.profile?.music_video_path,state.profile?.hide_profile_audio_player)}${state.user?'<button class="primary" id="profileAuth" type="button">Log out</button>':'<div class="profile-auth-actions"><button class="primary" id="profileLogin" type="button">Log in</button><button class="ghost" id="profileSignup" type="button">Sign up</button></div>'}<div class="profile-status-pills"><span class="pill">18+ COMMUNITY</span><span class="pill">OPTIONAL ID VERIFICATION</span></div><p class="hint">A verified badge only appears after a trusted identity provider confirms verification. That provider is not connected yet.</p>${state.user?`<div class="profile-upload-row"><label class="profile-upload">Change profile photo<input id="wiredAvatarUpload" type="file" accept="image/jpeg,image/png,image/webp,image/gif"></label><label class="profile-upload">${cover?"Change profile banner":"Add profile banner"}<input id="wiredCoverUpload" type="file" accept="image/jpeg,image/png,image/webp,image/gif"></label></div>${profileCommentsMarkup(state.user.id,state.profileComments)}<div class="profile-account-settings"><button class="primary" id="editAccountBtn" type="button" aria-expanded="${state.editAccountOpen?"true":"false"}">${state.editAccountOpen?"Close account settings":"Edit account"}</button><div id="accountSettingsPanel" ${state.editAccountOpen?"":"hidden"}><div class="section-head"><h2>Account Settings</h2></div>${profileAccountForms()}</div></div>`:""}</div></section>`;
   void paintProfileBackground(v.querySelector(".profile-unified-card"),profileBackgroundClass(state.profile?.equipped_background_item_id)?null:state.profile?.background_image_path);
   $("globalEditProfile")?.addEventListener("click",()=>openProfilePage("profile-edit"));
   $("profileMenuBtn")?.addEventListener("click",()=>openProfilePage("profile-menu"));
   $("bioForm")?.addEventListener("submit",saveBiography);
   bindWiredYouTube(v,{playOnClick:true,autoplayProfileMusic:true});
   void mountProfileMedia(v);
+  v.querySelector('[data-global-aesthetic]')?.addEventListener('click',()=>openProfileAesthetic());
   $("globalProfilePreview")?.addEventListener("click",openGlobalProfilePreview);
   $("copyOwnGlobalMemberId")?.addEventListener("click",()=>void copyMemberId(state.user?.id));
   $("relationshipEndOwnBtn")?.addEventListener("click",()=>{if(state.activeRelationship)relationshipAction(state.activeRelationship.id,"ended")});
@@ -8798,35 +8774,107 @@ async function showCommunityAchievements(slot,communityId,memberId,viewerId){
  }catch(error){console.warn('Community achievements unavailable',error);}
 }
 
-async function openCommunityAesthetic(cid,userId){
+async function openProfileAesthetic(cid=null){
+ const userId=state.user?.id;
+ const page=state.page;
+ if(!userId||document.querySelector('dialog[data-profile-aesthetic]'))return;
+ const current=()=>state.user?.id===userId&&state.page===page&&
+  (!cid||(state.activeCommunity?.id===cid&&state.communityProfileId===userId));
+ const slots=cid?profileCosmeticSlots:{...profileCosmeticSlots,chat_bubble:'Chat Bubble'};
+ const slotNames=Object.keys(slots);
+ const field=slot=>'equipped_'+slot+'_item_id';
  try{
- const [inventory,equipment,profile]=await Promise.all([sb.rpc('my_store_inventory'),sb.from('community_profile_cosmetics').select('slot,purchase_id').eq('community_id',cid).eq('user_id',userId),sb.from('community_profiles').select('cover_url,background_image_path').eq('community_id',cid).eq('user_id',userId).maybeSingle()]);
- if(inventory.error||equipment.error||profile.error)throw inventory.error||equipment.error||profile.error;
- let backgroundPath=profile.data?.background_image_path;
- if(state.user?.id!==userId||state.activeCommunity?.id!==cid)return;
- const purchases=inventory.data||[];
- const dialog=openProfileReportDialog('Add Profile Aesthetic',`<p>Only this community profile will change.</p><form>${Object.keys(profileCosmeticSlots).map(slot=>`<label>${profileCosmeticSlots[slot]}<select name="${slot}"><option value="">None</option>${purchases.filter(p=>profileCosmeticFitsSlot(p.global_store_items,slot)).map(p=>`<option value="${escapeHTML(p.id)}" ${equipment.data.some(e=>e.slot===slot&&e.purchase_id===p.id)?'selected':''}>${escapeHTML(p.global_store_items.name)}</option>`).join('')}</select></label>`).join('')}<button type="button" class="ghost" data-aesthetic-preview>Preview on Profile</button> <button type="submit" class="primary">Save Aesthetic</button><p role="status"></p></form>`);
- const form=dialog.querySelector('form');
- mountBackgroundEditor(dialog,userId,cid,backgroundPath,path=>{backgroundPath=path;});
- const previewButton=form.querySelector('[data-aesthetic-preview]');
- previewButton.onclick=()=>{
-  if(state.user?.id!==userId||state.activeCommunity?.id!==cid)return;
-  const source=document.querySelector('#view .community-local-profile-detail');if(!source)return;
-  const selected={};for(const slot of Object.keys(profileCosmeticSlots)){const p=purchases.find(p=>String(p.id)===form.elements[slot].value);const item=p?.global_store_items;if(item?.id){selected[slot]=item.id;if(!(state.globalStoreItems||[]).some(i=>String(i.id)===String(item.id)))state.globalStoreItems=[...(state.globalStoreItems||[]),item];}}
-  const theme=profileThemeClass(selected.theme);
-  const copy=source.cloneNode(true);copy.className='card profile-unified-card community-local-profile-detail '+(selected.theme?'equipped-profile-theme ':'')+theme;
-  const backgroundClass=profileBackgroundClass(selected.background);
-  if(backgroundClass)copy.classList.add(backgroundClass);
-  void paintProfileBackground(copy,backgroundClass?null:backgroundPath);
-  copy.querySelector(':scope > .profile-cover').outerHTML=profileBannerMarkup(profile.data?.cover_url,selected.banner,theme);
-  const portrait=copy.querySelector('.community-local-avatar-wrap .profile-portrait');if(portrait)portrait.className='profile-portrait '+profileAvatarFrameClass(selected.frame);
-  const name=copy.querySelector('.profile-person h2');if(name)name.className=profileNameplateClass(selected.nameplate,selected.theme);
-  copy.querySelectorAll('.wired-local-profile-toolbar,#communityProfileSettings,#communityProfileEditor').forEach(el=>el.remove());
-  copy.querySelectorAll('[id]').forEach(el=>el.removeAttribute('id'));copy.inert=true;
-  const preview=openProfileReportDialog('Preview on Profile','<p class="hint">Unsaved preview · only you can see this.</p><div data-aesthetic-profile-preview></div>');
-  preview.querySelector('h2').id='wiredAestheticPreviewTitle';preview.setAttribute('aria-labelledby','wiredAestheticPreviewTitle');preview.querySelector('[data-aesthetic-profile-preview]').append(copy);preview.querySelector('[data-profile-report-close]').textContent='Back to Aesthetic';
- };
- form.onsubmit=async e=>{e.preventDefault();const button=form.querySelector('button[type="submit"]');button.disabled=true;previewButton.disabled=true;try{for(const slot of Object.keys(profileCosmeticSlots)){const id=form.elements[slot].value;const query=id?sb.from('community_profile_cosmetics').upsert({community_id:cid,user_id:userId,slot,purchase_id:id},{onConflict:'community_id,user_id,slot'}):sb.from('community_profile_cosmetics').delete().eq('community_id',cid).eq('user_id',userId).eq('slot',slot);const {error}=await query;if(error)throw error;}dialog.close();await openCommunityMemberProfile(userId,cid);toast('Community aesthetic saved.');}catch(error){form.querySelector('[role="status"]').textContent=errorText(error);}finally{button.disabled=false;previewButton.disabled=false;}};
+  const [inventory,equipment,profile]=await Promise.all([
+   sb.rpc('my_store_inventory'),
+   cid?sb.from('community_profile_cosmetics').select('slot,purchase_id').eq('community_id',cid).eq('user_id',userId):null,
+   cid?sb.from('community_profiles').select('cover_url,background_image_path').eq('community_id',cid).eq('user_id',userId).maybeSingle():
+    sb.from('profiles').select(['cover_url','background_image_path',...slotNames.map(field)].join(',')).eq('id',userId).single()
+  ]);
+  if(!current()||document.querySelector('dialog[data-profile-aesthetic]'))return;
+  if(inventory.error||equipment?.error||profile.error)throw inventory.error||equipment?.error||profile.error;
+  let backgroundPath=profile.data?.background_image_path;
+  const purchases=inventory.data||[];
+  const items=new Map(purchases.map(p=>[String(p.id),p.global_store_items]));
+  state.globalStoreItems=[...new Map([...(state.globalStoreItems||[]),...items.values()].filter(Boolean).map(item=>[item.id,item])).values()];
+  const equipped=cid?Object.fromEntries((equipment.data||[]).map(row=>[row.slot,String(row.purchase_id)])):
+   Object.fromEntries(slotNames.map(slot=>[slot,profile.data[field(slot)]]));
+  const dialog=openProfileReportDialog('Add Profile Aesthetic',`<p>Only this ${cid?'community':'global'} profile will change.</p><form>${slotNames.map(slot=>`<label>${slots[slot]}<select name="${slot}"><option value="">None</option>${purchases.filter(p=>profileCosmeticFitsSlot(p.global_store_items,slot)).map(p=>`<option value="${escapeHTML(p.id)}" ${equipped[slot]===(cid?String(p.id):p.global_store_items.id)?'selected':''}>${escapeHTML(p.global_store_items.name)}</option>`).join('')}</select></label>`).join('')}<button type="button" class="ghost" data-aesthetic-preview>Preview on Profile</button> <button type="submit" class="primary">Save Aesthetic</button><p role="status"></p></form>`);
+  dialog.dataset.profileAesthetic='';
+  const form=dialog.querySelector('form');
+  mountBackgroundEditor(dialog,userId,cid,backgroundPath,path=>{backgroundPath=path;});
+  const previewButton=form.querySelector('[data-aesthetic-preview]');
+  const button=form.querySelector('[type="submit"]');
+  const close=dialog.querySelector('[data-profile-report-close]');
+  dialog.addEventListener('cancel',event=>{if(button.disabled)event.preventDefault();});
+  previewButton.onclick=()=>{
+   if(!current())return;
+   const source=cid?document.querySelector('#view .community-local-profile-detail'):null;
+   if(cid&&!source)return;
+   const selected=Object.fromEntries(slotNames.map(slot=>[slot,items.get(form.elements[slot].value)?.id||null]));
+   const preview=openProfileReportDialog('Preview on Profile','<p class="hint">Unsaved preview · only you can see this.</p><div data-aesthetic-profile-preview></div>');
+   preview.querySelector('h2').id='wiredAestheticPreviewTitle';
+   preview.setAttribute('aria-labelledby','wiredAestheticPreviewTitle');
+   preview.querySelector('[data-profile-report-close]').textContent='Back to Aesthetic';
+   const target=preview.querySelector('[data-aesthetic-profile-preview]');
+   if(!cid){
+    renderMemberProfile({...state.profile,id:userId,cover_url:profile.data.cover_url,
+     background_image_path:backgroundPath,music_youtube_id:null,music_audio_path:null,music_video_path:null,
+     displayRelationship:state.activeRelationship,comments:state.profileComments||[],
+     ...Object.fromEntries(slotNames.map(slot=>[field(slot),selected[slot]]))},target,true);
+    return;
+   }
+   const theme=profileThemeClass(selected.theme);
+   const copy=source.cloneNode(true);
+   copy.className='card profile-unified-card community-local-profile-detail '+(selected.theme?'equipped-profile-theme ':'')+theme;
+   const backgroundClass=profileBackgroundClass(selected.background);
+   if(backgroundClass)copy.classList.add(backgroundClass);
+   void paintProfileBackground(copy,backgroundClass?null:backgroundPath);
+   copy.querySelector(':scope > .profile-cover').outerHTML=profileBannerMarkup(profile.data?.cover_url,selected.banner,theme);
+   copy.querySelector('.profile-portrait').className='profile-portrait '+profileAvatarFrameClass(selected.frame);
+   copy.querySelector('.profile-person h2').className=profileNameplateClass(selected.nameplate,selected.theme);
+   copy.querySelectorAll('.wired-local-profile-toolbar,#communityProfileSettings,#communityProfileEditor').forEach(el=>el.remove());
+   copy.querySelectorAll('[id]').forEach(el=>el.removeAttribute('id'));copy.inert=true;
+   target.append(copy);
+  };
+  form.onsubmit=async event=>{
+   event.preventDefault();
+   if(!current()||button.disabled)return;
+   button.disabled=previewButton.disabled=close.disabled=true;
+   const choices=new FormData(form);
+   const status=form.querySelector('[role="status"]');
+   status.textContent='';
+   try{
+    for(const slot of slotNames){
+     if(!current())return;
+     const purchaseId=choices.get(slot);
+     const itemId=items.get(purchaseId)?.id||null;
+     const next=cid?purchaseId||null:itemId;
+     const previous=equipped[slot]||null;
+     if(next===previous)continue;
+     if(cid){
+      const query=next?sb.from('community_profile_cosmetics').upsert({community_id:cid,user_id:userId,slot,purchase_id:next},{onConflict:'community_id,user_id,slot'}):
+       sb.from('community_profile_cosmetics').delete().eq('community_id',cid).eq('user_id',userId).eq('slot',slot);
+      const {error}=await query;
+      if(error)throw error;
+      equipped[slot]=next;
+     }else{
+      const {data,error}=await sb.rpc('set_my_profile_cosmetic',{p_item_id:next||previous,p_equip:Boolean(next)});
+      if(error)throw error;
+      if(state.user?.id!==userId)return;
+      for(const key of slotNames){
+       equipped[key]=data[key]||null;
+       if(state.profile)state.profile[field(key)]=equipped[key];
+      }
+     }
+    }
+    if(!current())return;
+    dialog.close();
+    if(cid)await openCommunityMemberProfile(userId,cid);
+    else render();
+    toast(cid?'Community aesthetic saved.':'Global aesthetic saved.');
+   }catch(error){status.textContent=errorText(error);}
+   finally{button.disabled=previewButton.disabled=close.disabled=false;}
+  };
  }catch(error){toast(errorText(error));}
 }
 async function openCommunityMemberProfile(userId,cid=state.activeCommunity?.id,stillSelected=()=>true,preview=false){
@@ -8955,7 +9003,7 @@ async function openCommunityMemberProfile(userId,cid=state.activeCommunity?.id,s
    const menu=panel.querySelector('.wired-profile-actions');
    menu.addEventListener('click',event=>{if(event.target.closest('button'))menu.open=false;});
    menu.addEventListener('keydown',event=>{if(event.key==='Escape'){menu.open=false;menu.querySelector('summary').focus();}});
-   panel.querySelector('#communityProfileAesthetic').addEventListener('click',()=>openCommunityAesthetic(cid,userId));
+   panel.querySelector('#communityProfileAesthetic').addEventListener('click',()=>openProfileAesthetic(cid));
    panel.querySelector('#communityOpenProfileSettings').addEventListener('click',()=>{
     const settings=panel.querySelector('#communityProfileSettings');
     settings.hidden=false;settings.open=true;settings.scrollIntoView({block:'nearest'});settings.querySelector('summary')?.focus();
