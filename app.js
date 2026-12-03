@@ -3019,9 +3019,12 @@ function renderDiscoverPeople(){
  }
  host.querySelectorAll("[data-discover-person]").forEach(b=>b.addEventListener("click",()=>openMemberProfile(b.dataset.discoverPerson)));
 }
+function communityMatchesSearch(community,query){
+ const term=query.trim().toLowerCase();
+ return !term||[community.name,community.description,community.category].some(value=>String(value||'').toLowerCase().includes(term));
+}
 function renderDiscoveryResults(){
- const q=state.discoveryQuery.trim().toLowerCase();
- const matches=c=>(state.discoveryCategory==="all"||c.category===state.discoveryCategory)&&(!q||[c.name,c.description,c.category].some(v=>String(v||"").toLowerCase().includes(q)));
+ const matches=c=>(state.discoveryCategory==="all"||c.category===state.discoveryCategory)&&communityMatchesSearch(c,state.discoveryQuery);
  const publicItems=state.communities.filter(c=>c.visibility!=="private"&&matches(c));
  const newest=[...publicItems].sort((a,b)=>new Date(b.created_at||0)-new Date(a.created_at||0));
  const mine=state.communities.filter(c=>(c.joined||c.owner_id===state.user?.id||c.role)&&matches(c));
@@ -6287,6 +6290,7 @@ function bindGlobalChatPagination(view,lists,renderCards){
  }));
 }
 
+let allCommunitySearch={userId:null,query:''};
 function render(){
  updateCommunityNavigation();
  const hero=document.querySelector("#app > .hero");
@@ -6306,11 +6310,33 @@ function render(){
 
  
  if(state.page==="all-communities"){
-  const communities=[...state.communities].filter(c=>c.visibility!=="private"||c.joined||c.owner_id===state.user?.id||c.role).sort((a,b)=>String(a.name||"").localeCompare(String(b.name||""),undefined,{sensitivity:"base",numeric:true}));
-  v.innerHTML='<section class="wired-all-communities"><div class="section-head"><h2>All Communities</h2><button class="ghost" id="backGlobalHome" type="button">← Global Home</button></div><p class="hint">Browse WIRED communities alphabetically (A–Z).</p><p class="hint">'+communities.length+' '+(communities.length===1?'community':'communities')+'</p>'+ (state.user?communityCards(communities):'<div class="empty">Log in to view WIRED communities.</div>')+'</section>';
-  v.querySelector('#backGlobalHome')?.addEventListener('click',()=>nav('home'));
-  v.querySelectorAll('[data-open-community]').forEach(b=>b.addEventListener('click',()=>openCommunity(b.dataset.openCommunity,"overview")));
-  
+  const userId=state.user?.id;
+  const previousSearch=$('allCommunitySearch');
+  const active=document.activeElement===previousSearch;
+  const query=allCommunitySearch.userId===userId?allCommunitySearch.query:'';
+  v.innerHTML='<section class="wired-all-communities"><div class="section-head"><h2>All Communities</h2><button class="ghost" id="backGlobalHome" type="button">← Global Home</button></div>'+
+   (userId?'<label class="field">Search communities<input id="allCommunitySearch" type="search" placeholder="Search names, descriptions, or categories" value="'+escapeHTML(query)+'"></label>'+
+    '<p class="hint" id="allCommunityCount" role="status"></p><div id="allCommunityResults"></div>':
+    '<div class="empty">Log in to view WIRED communities.</div>')+'</section>';
+  $('backGlobalHome').addEventListener('click',()=>nav('home'));
+  const input=$('allCommunitySearch');
+  if(!input)return;
+  const communities=state.communities.filter(c=>c.visibility!=="private"||c.joined||c.owner_id===userId||c.role)
+   .sort((a,b)=>String(a.name||"").localeCompare(String(b.name||""),undefined,{sensitivity:"base",numeric:true}));
+  const host=$('allCommunityResults');
+  const draw=()=>{
+   const value=input.value;
+   const matches=communities.filter(community=>communityMatchesSearch(community,value));
+   $('allCommunityCount').textContent=matches.length+' '+(matches.length===1?'community':'communities');
+   host.innerHTML=matches.length?communityCards(matches):'<p class="empty">'+(value.trim()?'No communities match your search.':'No communities to show yet.')+'</p>';
+  };
+  input.addEventListener('input',()=>{allCommunitySearch={userId,query:input.value};draw();});
+  host.addEventListener('click',event=>{
+   const button=event.target.closest('[data-open-community]');
+   if(button)void openCommunity(button.dataset.openCommunity,'overview');
+  });
+  draw();
+  if(active)input.focus({preventScroll:true});
   return;
  }
  if(state.page==="communities"){
