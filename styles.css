@@ -2995,31 +2995,22 @@ img.profile-portrait-photo {
 .notification-item.unread .notification-open.notification-swipe{background:#29163f}
 
 
-/* Fit the nameplate beside the portrait. */
-.wired-member-identity{min-width:0;max-width:100%}
-.wired-member-identity h2.equipped-nameplate{
+/* Keep the complete name inside its badge without squeezing the artwork. */
+.wired-member-identity{flex:1;min-width:0;max-width:100%}
+.profile-unified-content > .profile-person > .profile-portrait + div:not(.wired-local-profile-identity){flex:1}
+.wired-local-profile-identity{width:100%}
+.profile-person :is(h2,h3).equipped-nameplate{
   box-sizing:border-box;
+  width:max-content;
   max-width:100%;
   white-space:nowrap;
 }
-.wired-member-identity h2.equipped-nameplate > span:first-child{
-  display:inline-block;
-  max-width:100%;
-  overflow:hidden;
-  text-overflow:ellipsis;
-  vertical-align:middle;
-}
+.profile-person > .wired-member-identity > .wired-global-profile-name{margin:0 0 6px}
 .profile-social-actions.wired-member-social-tabs{
   justify-content:center;
   gap:8px;
   margin:12px 0;
 }
-@media(max-width:520px){
-  .wired-member-identity h2.equipped-nameplate{
-    padding-inline:clamp(.75em, 3.5vw, 1.4em) !important;
-  }
-}
-
 
 .wired-linked-communities{
   min-width:0;
