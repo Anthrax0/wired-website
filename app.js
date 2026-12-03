@@ -6290,7 +6290,10 @@ function bindGlobalChatPagination(view,lists,renderCards){
  }));
 }
 
-let allCommunitySearch={userId:null,query:''};
+let allCommunitySearch={userId:null,query:'',joinedOnly:false};
+function directoryCommunityIsJoined(community,userId){
+ return Boolean(userId&&!community.is_banned&&(community.joined||community.role||community.owner_id===userId));
+}
 function render(){
  updateCommunityNavigation();
  const hero=document.querySelector("#app > .hero");
@@ -6311,11 +6314,11 @@ function render(){
  
  if(state.page==="all-communities"){
   const userId=state.user?.id;
-  const previousSearch=$('allCommunitySearch');
-  const active=document.activeElement===previousSearch;
-  const query=allCommunitySearch.userId===userId?allCommunitySearch.query:'';
+  const activeId=document.activeElement?.id;
+  const filters=allCommunitySearch.userId===userId?allCommunitySearch:{query:'',joinedOnly:false};
   v.innerHTML='<section class="wired-all-communities"><div class="section-head"><h2>All Communities</h2><button class="ghost" id="backGlobalHome" type="button">← Global Home</button></div>'+
-   (userId?'<label class="field">Search communities<input id="allCommunitySearch" type="search" placeholder="Search names, descriptions, or categories" value="'+escapeHTML(query)+'"></label>'+
+   (userId?'<label class="field">Search communities<input id="allCommunitySearch" type="search" placeholder="Search names, descriptions, or categories" value="'+escapeHTML(filters.query)+'"></label>'+
+    '<label class="community-joined-toggle"><input id="allCommunitiesJoinedOnly" type="checkbox" '+(filters.joinedOnly?'checked':'')+'> Joined only</label>'+
     '<p class="hint" id="allCommunityCount" role="status"></p><div id="allCommunityResults"></div>':
     '<div class="empty">Log in to view WIRED communities.</div>')+'</section>';
   $('backGlobalHome').addEventListener('click',()=>nav('home'));
@@ -6323,20 +6326,25 @@ function render(){
   if(!input)return;
   const communities=state.communities.filter(c=>c.visibility!=="private"||c.joined||c.owner_id===userId||c.role)
    .sort((a,b)=>String(a.name||"").localeCompare(String(b.name||""),undefined,{sensitivity:"base",numeric:true}));
-  const host=$('allCommunityResults');
+  const host=$('allCommunityResults'),joinedOnly=$('allCommunitiesJoinedOnly');
   const draw=()=>{
    const value=input.value;
-   const matches=communities.filter(community=>communityMatchesSearch(community,value));
+   const matches=communities.filter(community=>
+    (!joinedOnly.checked||directoryCommunityIsJoined(community,userId))&&communityMatchesSearch(community,value)
+   );
    $('allCommunityCount').textContent=matches.length+' '+(matches.length===1?'community':'communities');
-   host.innerHTML=matches.length?communityCards(matches):'<p class="empty">'+(value.trim()?'No communities match your search.':'No communities to show yet.')+'</p>';
+   const empty=value.trim()?'No communities match your search.':joinedOnly.checked?'You have no joined communities to show.':'No communities to show yet.';
+   host.innerHTML=matches.length?communityCards(matches):'<p class="empty">'+empty+'</p>';
   };
-  input.addEventListener('input',()=>{allCommunitySearch={userId,query:input.value};draw();});
+  const update=()=>{allCommunitySearch={userId,query:input.value,joinedOnly:joinedOnly.checked};draw();};
+  input.addEventListener('input',update);
+  joinedOnly.addEventListener('change',update);
   host.addEventListener('click',event=>{
    const button=event.target.closest('[data-open-community]');
    if(button)void openCommunity(button.dataset.openCommunity,'overview');
   });
   draw();
-  if(active)input.focus({preventScroll:true});
+  if(activeId===input.id||activeId===joinedOnly.id)$(activeId).focus({preventScroll:true});
   return;
  }
  if(state.page==="communities"){
