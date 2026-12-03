@@ -3939,11 +3939,29 @@ function yokaiCareButtonsMarkup(petId) {
   }).join('');
 }
 
+function yokaiCareReadyCount(petId){
+  return Object.keys(yokaiCareActions).filter(action=>!yokaiCareButtonStatus(petId,action).disabled).length;
+}
 function yokaiCareReadyLabel(petId){
-  const ready=Object.keys(yokaiCareActions).filter(action=>!yokaiCareButtonStatus(petId,action).disabled).length;
-  return ready+' / 3 care actions ready';
+  return yokaiCareReadyCount(petId)+' / 3 care actions ready';
+}
+let careReadyFilterUserId=null;
+function updateYokaiCareFilter(){
+  const filter=$('yokaiCareReadyOnly');
+  if(!filter)return;
+  const section=filter.closest('.pet-section');
+  let shown=0;
+  section.querySelectorAll('[data-owned-yokai]').forEach(card=>{
+    card.hidden=filter.checked&&yokaiCareReadyCount(card.dataset.ownedYokai)===0;
+    if(!card.hidden)shown++;
+  });
+  section.querySelectorAll('.yokai-rarity-group').forEach(group=>{
+    group.hidden=!group.querySelector('[data-owned-yokai]:not([hidden])');
+  });
+  $('yokaiCareFilterEmpty').hidden=!filter.checked||shown>0;
 }
 function updateYokaiCareButtons() {
+  updateYokaiCareFilter();
   document.querySelectorAll('[data-yokai-care-summary]').forEach(summary=>{
     const label=yokaiCareReadyLabel(summary.dataset.yokaiCareSummary);
     if(summary.textContent!==label)summary.textContent=label;
@@ -5680,7 +5698,8 @@ function renderPetParadise(ownedSortOverride){
   },rarityLabel,collapsedRarities):'';
   const hero='<section class="pet-hero"><div><span class="pet-kicker">WHERE MORTALS DARE NOT TREAD</span><h2>Yokai Hollow <span>☾</span></h2><p>Beyond the veil, unnatural creatures gather. Enter their domain and bind your fate to theirs.</p></div><button type="button" class="pet-hero-count" data-yokai-view="owned" aria-label="My Yokai, '+companionCountLabel+'"><b>'+companionCount+'</b><span>'+ (wiredStaffAccess?'unlimited capacity':'companions') +'</span></button></section>';
   const footer='<p class="pet-kindness">☾ Your yokai companions keep their powers while you’re away. In the hush of the sanctuary, they await your return.</p>';
-  const owned='<section class="pet-section"><div class="section-head"><div><h2>My Yokai</h2><p class="hint">Feed their hunger. Sharpen their power. Awaken what lurks within.</p></div>'+sortControl+'</div>'+(pets.length?petCards:'<div class="pet-empty"><div>☾</div><h3>No Yokai Bound to You</h3><p>Enter the summoning chamber to adopt your first yokai.</p></div>')+'</section>';
+  const careFilter=pets.length?'<label class="community-joined-toggle"><input type="checkbox" id="yokaiCareReadyOnly" '+(careReadyFilterUserId===state.user.id?'checked':'')+'> Care ready only</label><p id="yokaiCareFilterEmpty" class="hint" role="status" hidden>All care actions are cooling down or in progress.</p>':'';
+  const owned='<section class="pet-section"><div class="section-head"><div><h2>My Yokai</h2><p class="hint">Feed their hunger. Sharpen their power. Awaken what lurks within.</p></div>'+sortControl+'</div>'+careFilter+(pets.length?petCards:'<div class="pet-empty"><div>☾</div><h3>No Yokai Bound to You</h3><p>Enter the summoning chamber to adopt your first yokai.</p></div>')+'</section>';
   const summon='<section class="pet-section"><div class="section-head"><div><h2>Summon a Yokai</h2><p class="hint">'+(atLimit?'You can own up to '+YOKAI_OWNERSHIP_LIMIT+' yokai companions. Free a spot before adopting another.':first?'Your first Common yokai is on us.':'Collect new companions with your WIRED points.')+'</p></div></div><div class="pet-adoption-grid">'+shop+'</div></section>';
   const compendiumChoice='<button type="button" class="yokai-sanctuary-choice" data-yokai-view="compendium"><span class="yokai-choice-symbol" aria-hidden="true">☷</span><strong>Yokai Compendium</strong><span>Browse species and growth stages</span></button>';
   const choices='<div class="yokai-sanctuary-choices"><button type="button" class="yokai-sanctuary-choice" data-yokai-view="owned"><span class="yokai-choice-symbol">☾</span><strong>My Yokai</strong><span>Visit your bonded companions</span><small>'+pets.length+' '+(pets.length===1?'companion':'companions')+'</small></button><button type="button" class="yokai-sanctuary-choice" data-yokai-view="summon"><span class="yokai-choice-symbol">✧</span><strong>Summon a Yokai</strong><span>Explore the yokai awaiting adoption</span><small>Enter the summoning chamber</small></button><button type="button" class="yokai-sanctuary-choice" data-yokai-view="pound"><span class="yokai-choice-symbol" aria-hidden="true">⚿</span><strong>Yokai Pound</strong><span>Adopt or bid on companions listed by members</span></button><button type="button" class="yokai-sanctuary-choice" data-yokai-view="duels"><span class="yokai-choice-symbol" aria-hidden="true">⚔</span><strong>Duel Arena</strong><span>Challenge members or battle Yokai bots</span></button>'+compendiumChoice+'<button type="button" class="yokai-sanctuary-choice" data-yokai-view="expeditions"><span class="yokai-choice-symbol" aria-hidden="true">✦</span><strong>Expeditions</strong><span>Send a companion out to earn XP and points</span></button></div>';
@@ -5792,6 +5811,11 @@ function renderPetParadise(ownedSortOverride){
 
   v.querySelectorAll("[data-duel-invites]").forEach(input=>input.addEventListener("change",async()=>{const pet=pets.find(p=>String(p.id)===input.dataset.duelInvites);if(!pet||!state.user)return;const previous=Boolean(pet.allow_duel_invites),next=input.checked;input.disabled=true;try{const {data,error}=await sb.from("user_pets").update({allow_duel_invites:next}).eq("id",pet.id).eq("owner_id",state.user.id).select("id,allow_duel_invites").single();if(error)throw error;pet.allow_duel_invites=data.allow_duel_invites;input.checked=data.allow_duel_invites;toast("Duel invitation preference saved.");}catch(error){input.checked=previous;toast(errorText(error));}finally{input.disabled=false;}}));
   v.querySelectorAll("[data-pet-adopt]").forEach(b=>b.addEventListener("click",()=>adoptPet(b.dataset.petAdopt)));
+  $('yokaiCareReadyOnly')?.addEventListener('change',event=>{
+    careReadyFilterUserId=event.target.checked?state.user.id:null;
+    updateYokaiCareFilter();
+  });
+  updateYokaiCareFilter();
   v.querySelectorAll('[data-yokai-care-summary]').forEach(button=>button.addEventListener('click',()=>{
     const controls=button.closest('[data-owned-yokai]')?.querySelector('[data-yokai-basic-care]');
     controls?.scrollIntoView({block:'center'});
