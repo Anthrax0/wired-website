@@ -31,7 +31,7 @@ returns table (
   id uuid, target_user_id uuid, target_username text, action text, created_at timestamptz
 )
 language sql stable security definer set search_path = ''
-as $
+as $$
   select r.id, r.member_id, p.username, 'app-wide ' || r.kind, r.issued_at
   from wired_private.account_restriction_communities c
   join wired_private.account_restrictions r on r.id = c.restriction_id
@@ -42,7 +42,7 @@ as $
     and (p_member is null or r.member_id = p_member)
   order by r.issued_at desc, r.id desc
   limit 100
-$;
+$$;
 revoke all on function public.community_wired_restriction_history(uuid, uuid) from public, anon;
 grant execute on function public.community_wired_restriction_history(uuid, uuid) to authenticated;
 
