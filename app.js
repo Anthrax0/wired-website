@@ -683,7 +683,7 @@ function renderNotifications(communityId=null,host=$("view")){
   const duelSummary=n.details==="Duel invitation"?who+" invited you to a duel":who+" · "+escapeHTML(n.details||"Duel update");
   const communityIcon=n.communityIcon?'<img loading="lazy" decoding="async" src="'+escapeHTML(n.communityIcon)+'" alt="">':'W';
   const detail=n.community_id?'<span class="notification-excerpt notification-community"><span class="notification-community-icon" aria-hidden="true">'+communityIcon+'</span><span>'+escapeHTML(n.communityName)+(n.details?' · '+escapeHTML(n.details):'')+'</span></span>':isComment&&n.comment?.body?'<span class="notification-excerpt">'+escapeHTML(n.comment.body)+'</span>':'';
-  return '<div class="notification-item '+(n.read_at?'':'unread')+'"><button type="button" class="notification-open" data-notification-key="'+escapeHTML(notificationRowKey(n))+'" data-notification-id="'+escapeHTML(n.id)+'" data-notification-actor="'+escapeHTML(n.actor_id)+'" data-notification-type="'+escapeHTML(n.notification_type)+'" data-notification-comment="'+escapeHTML(n.profile_comment_id||'')+'" data-notification-community="'+escapeHTML(n.community_id||'')+'"><span class="notification-avatar wired-presence-avatar">'+(n.actor?.avatar_url?'<img loading="lazy" decoding="async" src="'+escapeHTML(n.actor.avatar_url)+'" alt="">':'W')+accountPresenceMarkup(n.actor_id)+'</span><span class="notification-copy">'+(isAdoption?'<strong>'+escapeHTML(n.details||'Yokai adoption completed.')+'</strong>':isDuel?duelSummary:'<strong>'+who+'</strong> '+(isLeave?'has left the chat':isCommunity?({'community_chat':'sent a community chat message in ','community_reply':'replied to you in ','community_mention':'mentioned you in ','community_relationship':'sent a relationship update from ','community_moderation':'sent a moderation notice from ','event_created':'posted a new event in ','event_reminder':'has an upcoming event in ','community_post':'posted in '}[n.notification_type]||'updated ')+escapeHTML(n.communityName):isChat?(n.community_id?'invited you to a chat in '+escapeHTML(n.communityName):'invited you to a global chat'):n.notification_type==="global_chat_message"?'sent you a global chat message':isComment?'commented on your profile':isFollow?'started following you':'sent you a notification'))+detail+'<time>'+escapeHTML(new Date(n.created_at).toLocaleString())+'</time></span><span class="notification-kind">'+(isAdoption?'YOKAI ADOPTION':isLeave?'CHAT DEPARTURE':isCommunity?({'community_chat':'CHAT','community_reply':'REPLY','community_mention':'MENTION','community_relationship':'RELATIONSHIP','community_moderation':'MODERATION','event_created':'NEW EVENT','event_reminder':'EVENT REMINDER','community_post':'COMMUNITY'}[n.notification_type]||'COMMUNITY'):isChat?'CHAT REQUEST':n.notification_type==="global_chat_message"?'CHAT MESSAGE':isComment?'COMMENT':isDuel?'DUEL':isFollow?'FOLLOW':'UPDATE')+'</span>'+(n.read_at?'':'<i class="notification-unread-dot"></i>')+'</button>'+(isChat&&n.request_status==='pending'?'<div class="chat-request-actions"><button type="button" class="primary" data-chat-request="'+escapeHTML(n.id)+'" data-thread="'+escapeHTML(n.thread_id)+'" data-status="accepted">Accept</button><button type="button" class="ghost" data-chat-request="'+escapeHTML(n.id)+'" data-thread="'+escapeHTML(n.thread_id)+'" data-status="declined">Decline</button></div>':isChat?'<span class="chat-request-status">'+escapeHTML(n.request_status||'closed')+'</span>':'')+'</div>';
+  return '<div class="notification-item '+(n.read_at?'':'unread')+'"><button type="button" class="notification-open" data-notification-key="'+escapeHTML(notificationRowKey(n))+'" data-notification-id="'+escapeHTML(n.id)+'" data-notification-actor="'+escapeHTML(n.actor_id)+'" data-notification-type="'+escapeHTML(n.notification_type)+'" data-notification-comment="'+escapeHTML(n.profile_comment_id||'')+'" data-notification-community="'+escapeHTML(n.community_id||'')+'"><span class="notification-avatar wired-presence-avatar">'+(n.actor?.avatar_url?'<img loading="lazy" decoding="async" src="'+escapeHTML(n.actor.avatar_url)+'" alt="">':'W')+accountPresenceMarkup(n.actor_id)+'</span><span class="notification-copy">'+(isAdoption?'<strong>'+escapeHTML(n.details||'Yokai adoption completed.')+'</strong>':isDuel?duelSummary:'<strong>'+who+'</strong> '+(isLeave?'has left the chat':isCommunity?({'community_chat':'sent a community chat message in ','community_reply':'replied to you in ','community_mention':'mentioned you in ','community_relationship':'sent a relationship update from ','community_moderation':'sent a moderation notice from ','event_created':'posted a new event in ','event_reminder':'has an upcoming event in ','community_broadcast':'broadcast an announcement in ','community_post':'posted in '}[n.notification_type]||'updated ')+escapeHTML(n.communityName):isChat?(n.community_id?'invited you to a chat in '+escapeHTML(n.communityName):'invited you to a global chat'):n.notification_type==="global_chat_message"?'sent you a global chat message':isComment?'commented on your profile':isFollow?'started following you':'sent you a notification'))+detail+'<time>'+escapeHTML(new Date(n.created_at).toLocaleString())+'</time></span><span class="notification-kind">'+(isAdoption?'YOKAI ADOPTION':isLeave?'CHAT DEPARTURE':isCommunity?({'community_chat':'CHAT','community_reply':'REPLY','community_mention':'MENTION','community_relationship':'RELATIONSHIP','community_moderation':'MODERATION','event_created':'NEW EVENT','event_reminder':'EVENT REMINDER','community_broadcast':'ANNOUNCEMENT','community_post':'COMMUNITY'}[n.notification_type]||'COMMUNITY'):isChat?'CHAT REQUEST':n.notification_type==="global_chat_message"?'CHAT MESSAGE':isComment?'COMMENT':isDuel?'DUEL':isFollow?'FOLLOW':'UPDATE')+'</span>'+(n.read_at?'':'<i class="notification-unread-dot"></i>')+'</button>'+(isChat&&n.request_status==='pending'?'<div class="chat-request-actions"><button type="button" class="primary" data-chat-request="'+escapeHTML(n.id)+'" data-thread="'+escapeHTML(n.thread_id)+'" data-status="accepted">Accept</button><button type="button" class="ghost" data-chat-request="'+escapeHTML(n.id)+'" data-thread="'+escapeHTML(n.thread_id)+'" data-status="declined">Decline</button></div>':isChat?'<span class="chat-request-status">'+escapeHTML(n.request_status||'closed')+'</span>':'')+'</div>';
  }).join(''):'<div class="empty">'+empty+'</div>')+'</div>';
  const isCommunityNotification=n=>Boolean(n.isCommunity||n.community_id);
  v.innerHTML=heading+(communityId ? renderList(rows,'No unread notifications in this community.')+olderButton('local',local) :
@@ -969,6 +969,10 @@ async function openNotification(row){
  if(row?.request_status==='pending')return;
  if(row&&!row.read_at){const {error}=await sb.from(row.isCommunity?"community_notifications":"global_notifications").update({read_at:new Date().toISOString()}).eq("id",id);if(error){toast(errorText(error));return;}await loadGlobalNotifications();}
  if(communityId){
+  if(type==='community_broadcast'&&row.post_id){
+   await revealCommunityPost(communityId,row.post_id,'latest',state.user?.id);
+   return;
+  }
   await openCommunity(communityId,row?.thread_id?'chats':'latest');
   if(state.activeCommunity?.id!==communityId||!state.activeCommunityRole)return;
   if(type==="event_created"||type==="event_reminder"){
@@ -2968,7 +2972,7 @@ function communityCards(items){
    const joined=!!(c.joined||c.role||(c.owner_id&&c.owner_id===state.user?.id))&&!c.is_banned;
    const action=joined?'Enter Community':c.is_banned||c.join_request_status==='pending'?'View Community':c.visibility==='private'?'Request to Join':'Join Community';
    const status=c.is_banned?'Banned':joined?(c.owner_id===state.user?.id?'Owner':'Joined'):c.join_request_status==='pending'?'Request pending':c.join_request_status==='declined'?'Request declined':'';
-   return '<article class="amino-community-card" style="'+(cover?'--community-cover:url(&quot;'+escapeHTML(cover)+'&quot;)':'')+'"><div class="amino-card-shade"></div><div class="amino-community-icon">'+(icon?'<img loading="lazy" decoding="async" src="'+escapeHTML(icon)+'" alt="">':'<span>W</span>')+'</div><span class="amino-category">'+escapeHTML(c.category||'Community')+'</span><div class="amino-card-content"><h3>'+escapeHTML(c.name)+'</h3><p>'+escapeHTML(c.description||'')+'</p><div class="amino-card-actions"><button class="'+(joined?'amino-enter':'amino-join')+'" data-open-community="'+escapeHTML(c.id)+'">'+action+'</button>'+(status?'<span class="amino-status">'+escapeHTML(status)+'</span>':'')+'</div></div></article>';
+   return '<article class="amino-community-card" style="'+(cover?'--community-cover:url(&quot;'+escapeHTML(cover)+'&quot;)':'')+'"><div class="amino-card-shade"></div><div class="amino-community-icon">'+(icon?'<img loading="lazy" decoding="async" src="'+escapeHTML(icon)+'" alt="">':'<span>W</span>')+'</div><span class="amino-category">'+escapeHTML(c.category||'Community')+'</span><div class="amino-card-content"><h3>'+escapeHTML(c.name)+'</h3><p>'+escapeHTML(c.tagline||c.description||'')+'</p><div class="amino-card-actions"><button class="'+(joined?'amino-enter':'amino-join')+'" data-open-community="'+escapeHTML(c.id)+'">'+action+'</button>'+(status?'<span class="amino-status">'+escapeHTML(status)+'</span>':'')+'</div></div></article>';
   }).join('')+'</div>';
 }
 const globalMemberPageSize=50;
@@ -6868,6 +6872,7 @@ function communityHeaderMarkup(community,joined,fallbackCount){
   '<div class="wired-community-header-glow" aria-hidden="true"></div><div class="wired-community-header-main">'+
   '<button type="button" class="wired-community-back" id="backDiscover" aria-label="Go back">←</button>'+
   '<div class="wired-community-header-identity">'+icon+'<div class="wired-community-header-copy"><h1>'+name+'</h1>'+
+  (community.tagline?'<p>'+escapeHTML(community.tagline)+'</p>':'')+
   (details?'<span class="wired-community-header-subtitle">'+details+'</span>':'')+'</div></div>'+
   (joined?'<span class="wired-community-header-status">Joined</span>':'')+'</div></header>';
 }
@@ -6894,6 +6899,101 @@ function communitySwitcherGroups(current){
   ['Joined communities',take(joined.map(community=>community.id))]
  ];
 }
+const COMMUNITY_MODULES=['featured','activities','wiki','events','members','online','guidelines'];
+function communityModules(community){
+ return Array.isArray(community.modules)?community.modules:COMMUNITY_MODULES;
+}
+function openCommunityIdentity(community){
+ const dialog=openProfileReportDialog('Community identity',`
+  <form>
+   <label class="field">Name<input name="name" value="${escapeHTML(community.name||'')}" required maxlength="80"></label>
+   <label class="field">Tagline<input name="tagline" value="${escapeHTML(community.tagline||'')}" maxlength="120"></label>
+   <p role="status"></p>
+   <button type="submit" class="primary">Save identity</button>
+  </form>`);
+ const form=dialog.querySelector('form');
+ form.onsubmit=async event=>{
+  event.preventDefault();
+  const button=form.querySelector('[type="submit"]');
+  if(button.disabled)return;
+  button.disabled=true;
+  const fields=new FormData(form);
+  try{
+   const {data,error}=await sb.rpc('edit_community_identity',{
+    p_community_id:community.id,p_name:fields.get('name'),p_tagline:fields.get('tagline')
+   });
+   if(error)throw error;
+   Object.assign(community,data);
+   const cached=state.communities.find(item=>item.id===community.id);
+   if(cached)Object.assign(cached,data);
+   dialog.close();
+   if(state.page==='community'&&state.activeCommunity===community)renderCommunity();
+   toast('Community identity saved.');
+  }catch(error){
+   form.querySelector('[role="status"]').textContent=errorText(error);
+  }finally{button.disabled=false;}
+ };
+}
+
+function openCommunityModules(community){
+ const enabled=communityModules(community);
+ const order=[...enabled,...COMMUNITY_MODULES.filter(key=>!enabled.includes(key))];
+ const dialog=openProfileReportDialog('Community navigation',`
+  <p>Choose which sections appear in the community menu and set their order.</p>
+  <form>
+   <div data-module-list>${order.map(key=>`
+    <div class="moderation-row" data-module="${key}">
+     <label><input type="checkbox" ${enabled.includes(key)?'checked':''}> ${COMMUNITY_SECTIONS[key][0]}</label>
+     <div class="card-actions">
+      <button type="button" class="ghost small" data-move="up" aria-label="Move ${COMMUNITY_SECTIONS[key][0]} up">↑</button>
+      <button type="button" class="ghost small" data-move="down" aria-label="Move ${COMMUNITY_SECTIONS[key][0]} down">↓</button>
+     </div>
+    </div>`).join('')}</div>
+   <p role="status"></p>
+   <button type="submit" class="primary">Save navigation</button>
+  </form>`);
+ const form=dialog.querySelector('form');
+ const list=form.querySelector('[data-module-list]');
+ function updateMoveButtons(){
+  for(const row of list.children){
+   row.querySelector('[data-move="up"]').disabled=!row.previousElementSibling;
+   row.querySelector('[data-move="down"]').disabled=!row.nextElementSibling;
+  }
+ }
+ updateMoveButtons();
+ list.addEventListener('click',event=>{
+  const button=event.target.closest('[data-move]');
+  if(!button)return;
+  const row=button.closest('[data-module]');
+  if(button.dataset.move==='up'&&row.previousElementSibling)list.insertBefore(row,row.previousElementSibling);
+  if(button.dataset.move==='down'&&row.nextElementSibling)list.insertBefore(row.nextElementSibling,row);
+  updateMoveButtons();
+  (button.disabled?row.querySelector('[data-move]:enabled'):button)?.focus();
+ });
+ form.addEventListener('submit',async event=>{
+  event.preventDefault();
+  const save=form.querySelector('[type="submit"]'),status=form.querySelector('[role="status"]');
+  if(save.disabled)return;
+  const modules=Array.from(list.children).filter(row=>row.querySelector('input').checked).map(row=>row.dataset.module);
+  const userId=state.user?.id;
+  save.disabled=true;
+  status.textContent='Saving navigation…';
+  try{
+   const {data,error}=await sb.rpc('community_navigation',{p_community_id:community.id,p_modules:modules});
+   if(error)throw error;
+   if(state.user?.id!==userId)return;
+   community.modules=data;
+   if(dialog.open)dialog.close();
+   if(state.page==='community'&&state.activeCommunity===community)renderCommunity();
+   toast('Community navigation saved.');
+  }catch(error){
+   status.textContent=errorText(error);
+  }finally{
+   save.disabled=false;
+  }
+ });
+}
+
 function communitySidebarMarkup(community){
  const manager=['owner','mod'].includes(state.activeCommunityRole);
  const sectionButton=key=>'<button type="button" data-community-destination="'+key+'" '+
@@ -6905,10 +7005,10 @@ function communitySidebarMarkup(community){
   '<strong>'+escapeHTML(community.name||'Community')+'</strong></div>'+
   '<nav class="community-side-links" aria-label="Community menu">'+
   (state.activeCommunityRole?
-   group(['members','events','wiki','settings'])+
+   group((Array.isArray(community.modules)?community.modules:['members','events','wiki']).concat('settings'))+
    group(['compose','notifications'])+
    '<details class="community-side-more" '+(['overview','featured','activities','saved','online','guidelines'].includes(state.communityTab)?'open':'')+
-   '><summary>More</summary>'+group(['overview','featured','activities','saved','online','guidelines'])+'</details>'+
+   '><summary>More</summary>'+group(Array.isArray(community.modules)?['overview','saved']:['overview','featured','activities','saved','online','guidelines'])+'</details>'+
    (manager?'<div class="community-side-group"><button type="button" data-community-destination="manager" '+(state.managerOpen?'aria-current="page"':'')+
    '>Community Manager</button><button type="button" data-community-destination="moderation">Moderation Tools</button></div>':''):
    '<div class="community-side-group"><button type="button" data-community-destination="discover">Browse communities</button></div>')+'</nav>';
@@ -7161,11 +7261,13 @@ async function openCommunity(id,section='latest'){
   document.querySelectorAll('.tab').forEach(b=>b.classList.remove('active'));
   const collections=state.communityPostCollections;
   const isCurrent=()=>state.page==='community'&&state.activeCommunity===c&&state.communityPostCollections===collections;
-  const [role,featureAccess]=await Promise.all([
+  const [role,featureAccess,navigation]=await Promise.all([
    api('/communities/'+encodeURIComponent(id)+'/role'),
-   sb.rpc('can_feature_community_posts',{p_community_id:id})
+   sb.rpc('can_feature_community_posts',{p_community_id:id}),
+   sb.rpc('community_navigation',{p_community_id:id})
   ]);
   if(!isCurrent())return;
+  if(!navigation.error)c.modules=navigation.data;
   if(featureAccess.error)console.warn('Community post featuring permission unavailable',featureAccess.error);
   state.canFeatureCommunityPosts=featureAccess.data===true;
   state.activeCommunityAppOwner=role.app_owner===true;c.is_banned=!!role.is_banned;state.activeCommunityRole=role.role||((c.owner_id&&state.user?.id===c.owner_id)?'owner':null);state.communityCheckinState={checked_in_today:false,points:0,streak:0};state.communityLeaderboard=[];state.leaderboardOpen=false;
@@ -7241,6 +7343,68 @@ function wikiCoverMarkup(post){
 function wikiTileMarkup(post){
  return '<button type="button" class="wiki-tile" data-open-wiki="'+escapeHTML(post.id)+'">'+wikiCoverMarkup(post)+
   '<strong>'+escapeHTML(post.title||'Untitled wiki')+'</strong></button>';
+}
+function openCommunityWikiCatalog(community){
+ const dialog=openProfileReportDialog('Wiki catalog','<div role="status">Loading the catalog…</div><div data-catalog-entries></div>');
+ const status=dialog.querySelector('[role="status"]'),host=dialog.querySelector('[data-catalog-entries]');
+ const communityId=community.id,userId=state.user.id;
+ const current=()=>dialog.open&&state.activeCommunity?.id===communityId&&state.user?.id===userId;
+ const staff=['owner','mod'].includes(state.activeCommunityRole);
+ const request=(action,postId=null,category=null)=>sb.rpc('community_wiki_catalog',{
+  p_community_id:communityId,p_action:action,p_post_id:postId,p_category:category
+ });
+ async function load(){
+  const {data,error}=await request('list');
+  if(!current())return;
+  if(error){status.textContent=errorText(error);return;}
+  const posts=new Map(state.posts.filter(isCommunityWiki).map(post=>[post.id,post]));
+  const rows=data.filter(row=>posts.has(row.post_id));
+  const approved=rows.filter(row=>row.status==='approved');
+  const pending=rows.filter(row=>row.status==='pending');
+  const own=Array.from(posts.values()).filter(post=>post.author_id===userId&&!rows.some(row=>row.post_id===post.id));
+  const categories=Array.from(new Set(approved.map(row=>row.category))).sort((a,b)=>a.localeCompare(b));
+  status.textContent='';
+  host.innerHTML=(categories.length?categories.map(category=>'<section><h3>'+escapeHTML(category)+'</h3>'+
+   approved.filter(row=>row.category===category).map(row=>'<div class="moderation-row">'+wikiTileMarkup(posts.get(row.post_id))+
+   (staff?'<button type="button" class="ghost small" data-catalog-action="remove" data-post="'+escapeHTML(row.post_id)+'">Remove from catalog</button>':'')+'</div>').join('')+'</section>').join(''):'<p>No approved wiki entries yet.</p>')+
+   (staff?'<section><h3>Pending review</h3>'+(pending.map(row=>'<div class="moderation-row">'+wikiTileMarkup(posts.get(row.post_id))+
+   '<span>'+escapeHTML(row.category)+'</span><div class="card-actions">'+
+   ['approve','decline'].map(action=>'<button type="button" class="ghost small" data-catalog-action="'+action+'" data-post="'+escapeHTML(row.post_id)+'">'+(action==='approve'?'Approve':'Decline')+'</button>').join('')+'</div></div>').join('')||'<p>No submissions to review.</p>')+'</section>':
+   pending.length?'<p>Awaiting review: '+pending.map(row=>escapeHTML(posts.get(row.post_id).title)).join(', ')+'</p>':'')+
+   (own.length?'<form><h3>Submit a wiki</h3><label class="field">Wiki entry<select name="post" required>'+
+   own.map(post=>'<option value="'+escapeHTML(post.id)+'">'+escapeHTML(post.title)+'</option>').join('')+
+   '</select></label><label class="field">Category<input name="category" required maxlength="48"></label>'+
+   '<button class="primary" type="submit">Submit for review</button></form>':'');
+ }
+ let busy=false;
+ async function change(action,postId,category){
+  if(busy||!current())return;
+  busy=true;
+  status.textContent='Saving…';
+  try{
+   const {error}=await request(action,postId,category);
+   if(error)throw error;
+   await load();
+  }catch(error){if(current())status.textContent=errorText(error);}
+  finally{busy=false;}
+ }
+ host.addEventListener('click',event=>{
+  const button=event.target.closest('button');
+  if(!button||busy)return;
+  if(button.dataset.catalogAction){
+   void change(button.dataset.catalogAction,button.dataset.post,null);
+  }else if(button.dataset.openWiki){
+   const postId=button.dataset.openWiki;
+   dialog.close();
+   openCommunityWiki(state.posts.filter(isCommunityWiki),postId,refreshCommunityPosts);
+  }
+ });
+ host.addEventListener('submit',event=>{
+  event.preventDefault();
+  const fields=new FormData(event.target);
+  void change('submit',fields.get('post'),fields.get('category'));
+ });
+ void load().catch(error=>{if(current())status.textContent=errorText(error);});
 }
 function openCommunityWiki(entries,id,onPostChange){
  const index=entries.findIndex(post=>post.id===id);
@@ -7708,7 +7872,8 @@ function communityActivityMarkup(){
 }
 
 function communityFeedNavigation(active){
- const tabs=[['latest','Latest Feed'],['featured','Featured'],['activities','Polls & Quizzes'],['saved','Saved']];
+ const modules=communityModules(state.activeCommunity).filter(key=>['featured','activities'].includes(key));
+ const tabs=['latest',...modules,'saved'].map(key=>[key,COMMUNITY_SECTIONS[key][0]]);
  return '<nav class="wired-community-feed-tabs" aria-label="Community feed">'+tabs.map(([section,label])=>
   '<button type="button" data-community-destination="'+section+'" '+(section===active?'aria-current="page"':'')+'>'+label+'</button>'
  ).join('')+'</nav>';
@@ -7996,6 +8161,7 @@ function renderCommunity(){
    html+='<section class="manager-panel"><div class="manager-heading"><div><span class="eyebrow">WIRED COMMUNITY TOOLS</span><h2>Community Manager</h2><p class="muted">Manage the look, identity, and settings of your community.</p></div><button class="ghost" id="closeCommunityManager">Back to community</button></div><div class="manager-grid"><article class="manager-tile"><span class="manager-icon">✦</span><b>Appearance</b><small>Theme color and community identity</small></article><article class="manager-tile"><span class="manager-icon">☷</span><b>Community details</b><small>Description, category, rules and welcome</small></article><article class="manager-tile"><span class="manager-icon">⌖</span><b>Discovery</b><small>Visibility in WIRED Discovery</small></article><article class="manager-tile"><span class="manager-icon">♙</span><b>Moderation</b><small>Review member requests below</small></article></div><button type="button" class="ghost" id="communityStaffStatistics">Community Statistics</button><button type="button" class="ghost" id="communityMemberActivity">Member Activity</button>'+(c.owner_id===state.user?.id?'<button type="button" class="ghost" id="communityOwnershipHandoff">Transfer Ownership</button><button type="button" class="ghost" id="manageCommunityStaffInvites">Staff Invitations</button><button type="button" class="ghost" id="manageCommunityInviteCodes">Community Invite Codes</button>':'')+'<form id="managerSettingsForm" class="manager-settings"><div class="section-head"><h3>Community Settings</h3><span class="pill">'+escapeHTML(state.activeCommunityRole)+'</span></div><label class="field">Community name<input value="'+escapeHTML(c.name||'')+'" disabled aria-describedby="managerNameHint"></label><p class="hint" id="managerNameHint">Community renaming will be added in a later manager update.</p><label class="field">Community icon<input id="managerIconFile" type="file" accept="image/jpeg,image/png,image/webp,image/gif"></label><label class="field">Community cover image<input id="managerCoverFile" type="file" accept="image/jpeg,image/png,image/webp,image/gif"></label><p class="hint">Upload a JPG, PNG, WEBP, or GIF (up to 10 MB). Leave blank to keep the current image.</p><label class="field">Description<textarea id="managerDescription" maxlength="500">'+escapeHTML(c.description||'')+'</textarea></label><label class="field">Category<input id="managerCategory" maxlength="40" value="'+escapeHTML(c.category||'')+'"></label><label class="field">Community rules<textarea id="managerRules" maxlength="3000">'+escapeHTML(c.rules||'')+'</textarea></label><label class="field">Welcome message<textarea id="managerWelcome" maxlength="1000">'+escapeHTML(c.welcome_message||'')+'</textarea></label><label class="field manager-color-field">Community accent color<input id="managerThemeColor" type="color" value="'+(/^#[0-9a-fA-F]{6}$/.test(c.theme_color||'')?c.theme_color:'#8b5cf6')+'"></label><label class="field">Community visibility<select id="managerVisibility"><option value="public" '+(c.visibility==='public'?'selected':'')+'>Public</option><option value="private" '+(c.visibility==='private'?'selected':'')+'>Private</option></select></label><label class="manager-check"><input id="managerDiscoverable" type="checkbox" '+(c.discoverable!==false?'checked':'')+'> Show this community in Discovery</label><label class="manager-check"><input id="managerAllowTestBots" type="checkbox" '+(c.allow_test_bots===true?'checked':'')+'> Allow Test Bots</label><p class="hint">Permit clearly labeled WIRED test bots to participate under existing community rules.</p><button class="primary">Save community settings</button><p class="hint" id="managerSettingsStatus" aria-live="polite"></p></form></section>';
   }
   if(state.managerOpen){
+   if(c.owner_id===state.user?.id)html+='<section class="card"><h3>Community navigation</h3><div class="card-actions"><button type="button" class="ghost" id="manageCommunityIdentity">Edit name and tagline</button><button type="button" class="ghost" id="manageCommunityModules">Customize navigation</button></div></section>';
    html+='<section class="card"><div class="section-head"><h3>Community Rank Titles</h3></div><p class="hint">Rename each level range to fit your community theme. Levels and XP requirements stay the same.</p><form id="communityRankForm" class="manager-settings">'+COMMUNITY_RANKS.map(rank=>'<label class="field">Levels '+rank.min+'–'+(COMMUNITY_RANKS.find(next=>next.min>rank.min)?.min-1||99)+'<input id="communityRankTitle'+rank.min+'" maxlength="32" required value="'+escapeHTML(state.communityRankTitles?.[rank.min]||rank.name)+'"></label>').join('')+'<div class="card-actions"><button type="submit" class="primary">Save rank titles</button><button type="button" class="ghost" id="resetCommunityRanks">Restore defaults</button></div></form></section>';
   }
   if(state.managerOpen){html+='<div class="section-head"><h2>Join Requests ('+state.joinRequests.length+')</h2></div>';if(state.joinRequests.length){html+=state.joinRequests.map(r=>'<article class="card"><b>'+escapeHTML(r.username||'WIRED member')+'</b><p class="muted">Requested '+new Date(r.created_at).toLocaleDateString()+'</p><div class="card-actions"><button class="primary small" data-approve-request="'+escapeHTML(r.id)+'">Approve</button><button class="ghost" data-decline-request="'+escapeHTML(r.id)+'">Decline</button></div></article>').join('');}else html+='<div class="empty">No pending join requests.</div>';}
@@ -8012,7 +8178,7 @@ function renderCommunity(){
   html+='<div class="section-head"><h3>Open Reports ('+state.moderationReports.length+')</h3></div>';
   html+=state.moderationReports.map(r=>'<article class="moderation-row"><div><b>'+escapeHTML(r.reason||'Reported content')+'</b><p class="hint">Post · '+escapeHTML(r.target_id)+'</p></div><div class="card-actions">'+(r.has_screenshot?'<button type="button" class="ghost small" data-report-screenshot="'+escapeHTML(r.id)+'">View Screenshot</button>':'')+'<button class="ghost small" data-report-resolve="'+escapeHTML(r.id)+'">Resolve</button><button class="primary small" data-report-remove="'+escapeHTML(r.id)+'" data-report-post="'+escapeHTML(r.target_id)+'">Remove post</button></div></article>').join('')||'<div class="empty">No open reports for this community.</div>';
   html+='<div class="section-head"><h3>Community Posts · Moderation</h3><button type="button" class="ghost small" id="communityHiddenPosts">Hidden Posts</button></div>';
-  html+=state.posts.map(p=>'<article class="moderation-row"><div><b>'+escapeHTML(p.title||'Post')+'</b><p class="hint">By '+escapeHTML(p.username||'WIRED member')+'</p></div><div class="card-actions"><button type="button" class="ghost small" data-hide-community-post="'+escapeHTML(p.id)+'">Hide Post</button><button class="ghost small" data-moderate-remove-post="'+escapeHTML(p.id)+'">Remove post</button></div></article>').join('')||'<div class="empty">No posts to moderate.</div>';
+  html+=state.posts.map(p=>'<article class="moderation-row"><div><b>'+escapeHTML(p.title||'Post')+'</b><p class="hint">By '+escapeHTML(p.username||'WIRED member')+'</p></div><div class="card-actions">'+(c.owner_id===state.user?.id?'<button type="button" class="ghost small" data-broadcast-community-post="'+escapeHTML(p.id)+'">Broadcast</button>':'')+'<button type="button" class="ghost small" data-hide-community-post="'+escapeHTML(p.id)+'">Hide Post</button><button class="ghost small" data-moderate-remove-post="'+escapeHTML(p.id)+'">Remove post</button></div></article>').join('')||'<div class="empty">No posts to moderate.</div>';
   html+='<div class="section-head"><h3>Moderator Activity Log</h3></div>';html+=state.moderationActions.map(a=>'<article class="moderation-row"><div><b>'+escapeHTML(a.action.replaceAll('_',' '))+'</b><p class="hint">'+new Date(a.created_at).toLocaleString()+'</p><p class="hint">'+escapeHTML(a.details||'')+'</p></div></article>').join('')||'<div class="empty">No moderation activity yet.</div>';html+='<div class="section-head"><h3>Member Warnings</h3></div>';html+=state.moderationWarnings.map(w=>'<article class="moderation-row"><div><b>Warning</b><p class="hint">'+escapeHTML(w.reason)+' · '+new Date(w.created_at).toLocaleString()+'</p></div></article>').join('')||'<div class="empty">No warnings issued.</div>';html+='</section>';
  }
  if(joined&&activeTab==='latest'&&state.moderationWarnings.length&&!manager){html+='<div class="section-head"><h2>Your Community Warnings</h2></div>';html+=state.moderationWarnings.map(w=>'<article class="moderation-row"><div><b>Moderator warning</b><p class="hint">'+escapeHTML(w.reason)+' · '+new Date(w.created_at).toLocaleString()+'</p></div></article>').join('');}
@@ -8028,6 +8194,7 @@ function renderCommunity(){
  
   html+='<div class="wired-feed-heading wired-community-section-heading"><h2>'+title+'</h2></div>';
   if(pinned.length)html+='<section class="community-pinned-posts" aria-label="Pinned announcements"><div class="wired-community-section-heading"><h3>Pinned Announcements</h3></div>'+pinned.map(postCard).join('')+'</section>';
+  if(joined&&activeTab==='wiki')html+='<button type="button" class="ghost" id="openCommunityWikiCatalog">Browse wiki catalog</button>';
   const collectionFeed=['saved','featured'].includes(activeTab);
   if(state.communityFeedError||collectionFeed&&collections.error){
    html+='<div class="empty"><p>Could not load this feed.</p><button type="button" class="ghost" id="retryCommunityFeed">Retry</button></div>';
@@ -8120,6 +8287,9 @@ function renderCommunity(){
  v.querySelectorAll('[data-member-ban]').forEach(b=>b.addEventListener('click',()=>setMemberBanned(b.dataset.memberBan,b.dataset.banned!=='true')));v.querySelectorAll('[data-member-warning]').forEach(b=>b.addEventListener('click',async()=>{const reason=await wiredDialog('Enter the reason for this member warning:',{input:true,danger:false});if(reason?.trim())try{await issueMemberWarning(b.dataset.memberWarning,reason.trim())}catch(e){toast(errorText(e))}}));
  $('communityMemberReports')?.addEventListener('click',()=>openMemberProfileReports(c));
  $('communitySlowMode')?.addEventListener('click',()=>openCommunitySlowMode(c));
+ $('openCommunityWikiCatalog')?.addEventListener('click',()=>openCommunityWikiCatalog(c));
+ $('manageCommunityIdentity')?.addEventListener('click',()=>openCommunityIdentity(c));
+ $('manageCommunityModules')?.addEventListener('click',()=>openCommunityModules(c));
  $('communityStaffStatistics')?.addEventListener('click',()=>openCommunityStaffStatistics(c));
  $('communityMemberActivity')?.addEventListener('click',()=>openCommunityMemberActivity(c));
  $('communityOwnershipHandoff')?.addEventListener('click',()=>openCommunityOwnershipHandoff(c));
@@ -8129,6 +8299,28 @@ function renderCommunity(){
  v.querySelectorAll('[data-report-resolve]').forEach(b=>b.addEventListener('click',()=>resolveCommunityReport(b.dataset.reportResolve)));
  v.querySelectorAll('[data-report-remove]').forEach(b=>b.addEventListener('click',()=>removeReportedPost(b.dataset.reportRemove,b.dataset.reportPost)));
  $('communityHiddenPosts')?.addEventListener('click',()=>openHiddenCommunityPosts(c));
+ v.querySelectorAll('[data-broadcast-community-post]').forEach(button=>button.addEventListener('click',()=>{
+  if($('communityBroadcastDialog'))return;
+  const post=state.posts.find(item=>item.id===button.dataset.broadcastCommunityPost);
+  if(!post)return;
+  const dialog=openProfileReportDialog('Broadcast announcement',
+   '<p>Send an in-app notification linking to <strong>'+escapeHTML(post.title||'this post')+'</strong> for eligible community members?</p>'+
+   '<form><p role="status"></p><button type="submit" class="primary">Send broadcast</button></form>');
+  dialog.id='communityBroadcastDialog';
+  const form=dialog.querySelector('form'),send=form.querySelector('[type="submit"]'),status=form.querySelector('[role="status"]');
+  form.onsubmit=async event=>{
+   event.preventDefault();
+   if(send.disabled)return;
+   send.disabled=true;
+   try{
+    const {data,error}=await sb.rpc('broadcast_community_post',{p_community_id:c.id,p_post_id:post.id});
+    if(error)throw error;
+    dialog.close();
+    toast('Broadcast sent to '+Number(data)+' '+(Number(data)===1?'member.':'members.'));
+   }catch(error){status.textContent=errorText(error);}
+   finally{send.disabled=false;}
+  };
+ }));
  v.querySelectorAll('[data-hide-community-post]').forEach(button=>button.addEventListener('click',async()=>{
   if(button.disabled) return;
   button.disabled = true;
