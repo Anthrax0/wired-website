@@ -3057,19 +3057,8 @@ $('homeExploreCommunities')?.addEventListener('click',()=>{
  else openAuth('login');
 });
 $("notificationsBtn")?.addEventListener("click",openNotifications);
-const recentCommunityLimit=6;
-function recentCommunityIds(userId){
- try{
-  const ids=JSON.parse(localStorage.getItem('wired:recentCommunities:'+userId)||'[]');
-  return Array.isArray(ids)?ids.filter(id=>typeof id==='string').slice(0,recentCommunityLimit):[];
- }catch{return [];}
-}
-function canViewRecentCommunity(community,userId,role){
+function canViewCommunityShortcut(community,userId,role){
  return Boolean(community&&!community.is_banned&&(community.visibility==='public'||role||community.role||community.joined||community.owner_id===userId));
-}
-function rememberRecentCommunity(userId,id){
- const ids=[id,...recentCommunityIds(userId).filter(previous=>previous!==id)].slice(0,recentCommunityLimit);
- try{localStorage.setItem('wired:recentCommunities:'+userId,JSON.stringify(ids));}catch{}
 }
 function pinnedCommunityIds(userId){
  try{
@@ -3078,7 +3067,7 @@ function pinnedCommunityIds(userId){
  }catch{return [];}
 }
 function communityPinMarkup(community,userId){
- if(!userId||!canViewRecentCommunity(community,userId,state.activeCommunity?.id===community.id?state.activeCommunityRole:null))return '';
+ if(!userId||!canViewCommunityShortcut(community,userId,state.activeCommunity?.id===community.id?state.activeCommunityRole:null))return '';
  const pinned=pinnedCommunityIds(userId).includes(community.id);
  return '<button type="button" class="ghost small" data-pin-community="'+escapeHTML(community.id)+'" aria-pressed="'+pinned+'" aria-label="Pin '+escapeHTML(community.name)+' to Home">'+(pinned?'Pinned':'Pin')+'</button>';
 }
@@ -3112,10 +3101,10 @@ async function refreshCommunityChatUnread(){
  updateCommunityHomeUnread();
  updateWiredChatBadges();
 }
-function recentCommunitiesMarkup(){
+function pinnedCommunitiesMarkup(){
  const userId=state.user?.id;
  if(!userId)return '';
- const accessible=new Map(state.communities.filter(community=>canViewRecentCommunity(community,userId)).map(community=>[community.id,community]));
+ const accessible=new Map(state.communities.filter(community=>canViewCommunityShortcut(community,userId)).map(community=>[community.id,community]));
  const pins=pinnedCommunityIds(userId);
  const row=community=>{
   const id=escapeHTML(community.id),name=escapeHTML(community.name);
@@ -3124,11 +3113,8 @@ function recentCommunitiesMarkup(){
    '<button type="button" class="ghost small" data-community-unread-chats="'+id+'" '+(count?'':'hidden')+' aria-label="Open unread chats in '+name+'">'+(count>99?'99+':count)+' unread</button>'+
    communityPinMarkup(community,userId)+'</div>';
  };
- const group=(label,ids)=>{
-  const communities=ids.map(id=>accessible.get(id)).filter(Boolean);
-  return communities.length?'<section class="home-community-group" aria-label="'+label+'"><h2>'+label+'</h2>'+communities.map(row).join('')+'</section>':'';
- };
- return group('Pinned Communities',pins)+group('Recent Communities',recentCommunityIds(userId).filter(id=>!pins.includes(id)));
+ const communities=pins.map(id=>accessible.get(id)).filter(Boolean);
+ return communities.length?'<section class="home-community-group" aria-label="Pinned Communities"><h2>Pinned Communities</h2>'+communities.map(row).join('')+'</section>':'';
 }
 document.addEventListener('click',event=>{
  const pin=event.target.closest('[data-pin-community]');
@@ -3136,7 +3122,7 @@ document.addEventListener('click',event=>{
  if(pin){
   const userId=state.user?.id,id=pin.dataset.pinCommunity;
   const community=state.communities.find(c=>c.id===id)||state.activeCommunity;
-  if(!userId||community?.id!==id||!canViewRecentCommunity(community,userId))return;
+  if(!userId||community?.id!==id||!canViewCommunityShortcut(community,userId))return;
   const pins=pinnedCommunityIds(userId);
   const pinned=pins.includes(id);
   try{localStorage.setItem('wired:pinnedCommunities:'+userId,JSON.stringify(pinned?pins.filter(value=>value!==id):[id,...pins]));}
@@ -3387,7 +3373,7 @@ function renderWiredHome(view){
  const existingSearch=$('wiredHomeSearch');
  const focused=Boolean(existingSearch&&document.activeElement===existingSearch);
  const selection=focused?[existingSearch.selectionStart,existingSearch.selectionEnd]:null;
- const shortcuts=recentCommunitiesMarkup();
+ const shortcuts=pinnedCommunitiesMarkup();
  const joinedCommunities=homeCommunityOrder(state.communities.filter(community=>directoryCommunityIsJoined(community,userId)),userId);
  view.innerHTML='<section class="wired-home-search" aria-label="Search WIRED"><label class="field">Search WIRED'+
   '<input type="search" id="wiredHomeSearch" placeholder="Search communities and members" value="'+escapeHTML(wiredHomeSearch.query)+'"></label>'+
@@ -7103,7 +7089,7 @@ function communitySwitcherGroups(current){
  if(!userId)return [];
  const joined=joinedCommunityOptions(current);
  const accessible=new Map(state.communities.filter(community=>
-  community.id!==current.id&&canViewRecentCommunity(community,userId)
+  community.id!==current.id&&canViewCommunityShortcut(community,userId)
  ).map(community=>[community.id,community]));
  const used=new Set();
  const take=ids=>ids.flatMap(id=>{
@@ -7114,7 +7100,6 @@ function communitySwitcherGroups(current){
  });
  return [
   ['Pinned',take(pinnedCommunityIds(userId))],
-  ['Recent',take(recentCommunityIds(userId))],
   ['Joined communities',take(joined.map(community=>community.id))]
  ];
 }
@@ -7462,7 +7447,6 @@ async function toggleCommunityPostCollection(button){
  finally{button.disabled=false;}
 }
 async function openCommunity(id,section='latest'){
- const visitor=state.user?.id;
  try{
   ++communityProfileRequest;
   ++wiredThreadOpenSequence;
@@ -7497,7 +7481,6 @@ async function openCommunity(id,section='latest'){
   if(featureAccess.error)console.warn('Community post featuring permission unavailable',featureAccess.error);
   state.canFeatureCommunityPosts=featureAccess.data===true;
   state.activeCommunityAppOwner=role.app_owner===true;c.is_banned=!!role.is_banned;state.activeCommunityRole=role.role||((c.owner_id&&state.user?.id===c.owner_id)?'owner':null);state.communityCheckinState={checked_in_today:false,points:0,streak:0};state.communityLeaderboard=[];state.leaderboardOpen=false;
-  if(visitor&&state.user?.id===visitor&&canViewRecentCommunity(c,visitor,state.activeCommunityRole))rememberRecentCommunity(visitor,id);
   if(!state.activeCommunityRole&&!(state.canFeatureCommunityPosts&&['latest','featured'].includes(state.communityTab)))state.communityTab='overview';
   if(state.communityTab==='overview'){renderCommunity();window.scrollTo({top:0});}
   else if(['latest','featured','wiki','activities','saved'].includes(state.communityTab))renderCommunity();
