@@ -8785,11 +8785,11 @@ async function openCommunityMemberProfile(userId,cid=state.activeCommunity?.id,s
     else companionMessage='Could not load equipped companion: '+errorText(bondedError||mineError||new Error('No companion equipped'));
    }else companionMessage='Could not load community companion: '+errorText(bondedError||new Error('No companion equipped'));
   }
-  let profileCommunityPoints=state.moderationMembers.find(m=>m.user_id===userId)?.communityPoints;
-  if(profileCommunityPoints===undefined){
-   try{const leaderboard=await api('/communities/'+encodeURIComponent(cid)+'/leaderboard');profileCommunityPoints=Number((leaderboard.items||[]).find(m=>(m.user_id||m.id)===userId)?.points)||0;}
-   catch(e){console.warn('Community profile level unavailable',e);profileCommunityPoints=0;}
-  }
+  let profileCommunityPoints=state.moderationMembers.find(m=>m.user_id===userId)?.communityPoints??0;
+  try{
+   const totals=await api('/communities/'+encodeURIComponent(cid)+'/leaderboard?member='+encodeURIComponent(userId));
+   profileCommunityPoints=Number((totals.items||[]).find(member=>member.user_id===userId)?.points)||0;
+  }catch(error){console.warn('Community profile XP unavailable',error);}
   if(!isCurrent())return;
   const cosmeticResult=await sb.from('community_profile_cosmetics').select('slot,item_id').eq('community_id',cid).eq('user_id',userId);
   if(!isCurrent())return;
