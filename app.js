@@ -7477,7 +7477,7 @@ function renderCommunity(){
   html+=state.moderationReports.map(r=>'<article class="moderation-row"><div><b>'+escapeHTML(r.reason||'Reported content')+'</b><p class="hint">Post · '+escapeHTML(r.target_id)+'</p></div><div class="card-actions">'+(r.has_screenshot?'<button type="button" class="ghost small" data-report-screenshot="'+escapeHTML(r.id)+'">View Screenshot</button>':'')+'<button class="ghost small" data-report-resolve="'+escapeHTML(r.id)+'">Resolve</button><button class="primary small" data-report-remove="'+escapeHTML(r.id)+'" data-report-post="'+escapeHTML(r.target_id)+'">Remove post</button></div></article>').join('')||'<div class="empty">No open reports for this community.</div>';
   html+='<div class="section-head"><h3>Community Posts · Moderation</h3><button type="button" class="ghost small" id="communityHiddenPosts">Hidden Posts</button></div>';
   html+=state.posts.map(p=>'<article class="moderation-row"><div><b>'+escapeHTML(p.title||'Post')+'</b><p class="hint">By '+escapeHTML(p.username||'WIRED member')+'</p></div><div class="card-actions"><button type="button" class="ghost small" data-hide-community-post="'+escapeHTML(p.id)+'">Hide Post</button><button class="ghost small" data-moderate-remove-post="'+escapeHTML(p.id)+'">Remove post</button></div></article>').join('')||'<div class="empty">No posts to moderate.</div>';
-  html+='<div class="section-head"><h3>Moderator Activity Log</h3></div>';html+=state.moderationActions.map(a=>'<article class="moderation-row"><div><b>'+escapeHTML(a.action.replaceAll('_',' '))+'</b><p class="hint">'+new Date(a.created_at).toLocaleString()+'</p><p class="hint">'+escapeHTML(a.details||'')+'</p></div></article>').join('')||'<div class="empty">No moderation activity yet.</div>';html+='<div class="section-head"><h3>Member Warnings</h3></div>';html+=state.moderationWarnings.map(w=>'<article class="moderation-row"><div><b>Warning</b><p class="hint">'+escapeHTML(w.reason)+' · '+new Date(w.created_at).toLocaleString()+'</p></div></article>').join('')||'<div class="empty">No warnings issued.</div>';html+='</section>';
+  html+='<div class="section-head"><h3>Moderation History</h3></div>';html+=state.moderationActions.map(moderationHistoryRow).join('')||'<div class="empty">No moderation activity yet.</div>';html+='<div class="section-head"><h3>Member Warnings</h3></div>';html+=state.moderationWarnings.map(w=>'<article class="moderation-row"><div><b>Warning</b><p class="hint">'+escapeHTML(w.reason)+' · '+new Date(w.created_at).toLocaleString()+'</p></div></article>').join('')||'<div class="empty">No warnings issued.</div>';html+='</section>';
  }
  if(joined&&activeTab==='latest'&&state.moderationWarnings.length&&!manager){html+='<div class="section-head"><h2>Your Community Warnings</h2></div>';html+=state.moderationWarnings.map(w=>'<article class="moderation-row"><div><b>Moderator warning</b><p class="hint">'+escapeHTML(w.reason)+' · '+new Date(w.created_at).toLocaleString()+'</p></div></article>').join('');}
  if((joined||featuringOnly)&&!state.managerOpen&&['latest','featured','wiki','activities','saved'].includes(activeTab)){
@@ -7569,6 +7569,7 @@ function renderCommunity(){
  });
  v.querySelector('#openMyCommunityProfile')?.addEventListener('click',()=>openCommunityMemberProfile(state.user.id));
  v.querySelectorAll('[data-profile-id]').forEach(b=>b.addEventListener('click',()=>openCommunityMemberProfile(b.dataset.profileId)));
+ bindModerationHistoryProfiles(v);
  v.querySelectorAll('[data-member-role]').forEach(b=>b.addEventListener('click',()=>setMemberRole(b.dataset.memberRole,b.dataset.nextRole)));
  if(state.activeCommunityAppOwner&&state.managerOpen){
  const host=v.querySelector('.manager-panel');
@@ -7732,11 +7733,52 @@ function openCommunityStaffStatistics(community){
  void load();
 }
 
+async function loadCommunityModerationHistory(communityId,limit,memberId=null){
+ let local=sb.from('moderation_actions')
+  .select('id,target_user_id,action,details,created_at,target:profiles!moderation_actions_target_user_id_fkey(username)')
+  .eq('community_id',communityId);
+ if(memberId)local=local.eq('target_user_id',memberId);
+ const [community,app]=await Promise.all([
+  local.order('created_at',{ascending:false}).order('id',{ascending:false}).limit(limit),
+  sb.rpc('community_wired_restriction_history',{p_community:communityId,p_member:memberId}).limit(limit)
+ ]);
+ if(community.error)throw community.error;
+ // Community history remains available while the app-wide migration is pending.
+ if(app.error&&app.error.code!=='PGRST202')throw app.error;
+ return [...(community.data||[]),...(app.data||[])]
+  .sort((a,b)=>b.created_at.localeCompare(a.created_at)||b.id.localeCompare(a.id)).slice(0,limit);
+}
+
+function moderationHistoryRow(row){
+ const member=row.target_user_id;
+ const name=row.target_username||row.target?.username||'WIRED member';
+ const profile=member?'<p class="hint">Member <button type="button" class="profile-member-link" data-moderation-profile="'+
+  escapeHTML(member)+'">'+escapeHTML(name)+'</button></p>':'';
+ return '<article class="moderation-row"><div><b>'+escapeHTML(row.action.replaceAll('_',' '))+
+  '</b>'+profile+'<p class="hint">'+escapeHTML(new Date(row.created_at).toLocaleString())+
+  '</p><p class="hint">'+escapeHTML(row.details||'')+'</p></div></article>';
+}
+
+function bindModerationHistoryProfiles(root,dialog=null){
+ root.querySelectorAll('[data-moderation-profile]').forEach(button=>button.addEventListener('click',()=>{
+  dialog?.close();
+  void openMemberProfile(button.dataset.moderationProfile);
+ }));
+}
+
 async function loadModerationData(communityId,isCurrent=()=>state.activeCommunity?.id===communityId){
  const {data:members,error:memberError}=await sb.from('community_members').select('user_id,role,banned,banned_until,profiles(username,avatar_url)').eq('community_id',communityId).order('joined_at',{ascending:true});
  if(memberError)throw memberError;
  if(!isCurrent())return;
- state.moderationMembers=(members||[]).map(m=>({user_id:m.user_id,role:m.role,banned:!!m.banned&&(!m.banned_until||new Date(m.banned_until)>new Date()),banned_until:m.banned_until,username:m.profiles?.username||'WIRED member',avatar_url:m.profiles?.avatar_url||null}));const [warnings,actions]=await Promise.all([sb.from('moderation_warnings').select('id,user_id,reason,created_at').eq('community_id',communityId).order('created_at',{ascending:false}).limit(30),sb.from('moderation_actions').select('id,actor_id,target_user_id,action,details,created_at').eq('community_id',communityId).order('created_at',{ascending:false}).limit(40)]);if(warnings.error)throw warnings.error;if(actions.error)throw actions.error;if(!isCurrent())return;state.moderationWarnings=warnings.data||[];state.moderationActions=actions.data||[];
+ state.moderationMembers=(members||[]).map(m=>({user_id:m.user_id,role:m.role,banned:!!m.banned&&(!m.banned_until||new Date(m.banned_until)>new Date()),banned_until:m.banned_until,username:m.profiles?.username||'WIRED member',avatar_url:m.profiles?.avatar_url||null}));
+ const [warnings,actions]=await Promise.all([
+  sb.from('moderation_warnings').select('id,user_id,reason,created_at').eq('community_id',communityId).order('created_at',{ascending:false}).limit(30),
+  loadCommunityModerationHistory(communityId,40)
+ ]);
+ if(warnings.error)throw warnings.error;
+ if(!isCurrent())return;
+ state.moderationWarnings=warnings.data||[];
+ state.moderationActions=actions;
  const {data:bans,error:banError}=await sb.from('community_bans').select('user_id,former_role,expires_at,profiles!community_bans_user_id_fkey(username)')
   .eq('community_id',communityId).or('expires_at.is.null,expires_at.gt.'+new Date().toISOString());
  if(banError)throw banError;
@@ -8194,12 +8236,10 @@ function openMemberModeration(panel,community,userId,name){
   if(history.hidden)return;
   history.textContent='Loading moderation history…';
   try{
-   const {data,error}=await sb.from('moderation_actions').select('action,details,created_at')
-    .eq('community_id',community.id).eq('target_user_id',userId).order('created_at',{ascending:false}).limit(100);
-   if(error)throw error;
-   history.innerHTML=(data||[]).map(row=>'<div class="moderation-row"><div><b>'+escapeHTML(row.action.replaceAll('_',' '))+
-    '</b><p class="hint">'+escapeHTML(new Date(row.created_at).toLocaleString())+'</p><p>'+escapeHTML(row.details)+'</p></div></div>'
-   ).join('')||'<p class="empty">No moderation history for this member.</p>';
+   const rows=await loadCommunityModerationHistory(community.id,100,userId);
+   if(!dialog.open||!current())return;
+   history.innerHTML=rows.map(moderationHistoryRow).join('')||'<p class="empty">No moderation history for this member.</p>';
+   bindModerationHistoryProfiles(history,dialog);
   }catch(error){history.textContent=errorText(error);}
  });
  if(userId===state.user?.id)return;
