@@ -1303,7 +1303,7 @@ async function renderLinkedCommunities(host,profileId,editing=false,preview=fals
  try{
   const {data:links,error}=await sb.from("profile_linked_communities").select("community_id").eq("profile_id",profileId);if(error)throw error;
   const selected=new Set((links||[]).map(x=>x.community_id));
-  let query=sb.from("communities").select("id,name,cover_url").eq("visibility","public").eq("discoverable",true).order("name");
+  let query=sb.from("communities").select(editing?"id,name,cover_url":"id,name,cover_url,icon_url").eq("visibility","public").eq("discoverable",true).order("name");
   if(editing){
    const [memberships,owned]=await Promise.all([sb.from("community_members").select("community_id,banned,banned_until").eq("user_id",profileId),sb.from("communities").select("id").eq("owner_id",profileId).eq("visibility","public").eq("discoverable",true)]);
    if(memberships.error)throw memberships.error;if(owned.error)throw owned.error;
@@ -1316,6 +1316,32 @@ async function renderLinkedCommunities(host,profileId,editing=false,preview=fals
   host.replaceChildren();
   if(!items?.length){if(!editing){host.remove();return;}host.textContent="No eligible public communities to link.";return;}
   const title=document.createElement("h3");title.textContent="Linked Communities";host.append(title);
+  if(!editing){
+   const track=document.createElement("div");
+   track.className="wired-linked-community-track";
+   for(const community of items){
+    const card=document.createElement("button");
+    card.type="button";
+    card.className="wired-linked-community-card";
+    card.title=community.name;
+    const artwork=community.cover_url||community.icon_url;
+    if(artwork){
+     const image=document.createElement("img");
+     image.src=artwork;
+     image.alt="";
+     image.loading="lazy";
+     card.append(image);
+    }
+    const name=document.createElement("span");
+    name.textContent=community.name;
+    card.append(name);
+    if(preview)card.disabled=true;
+    else card.onclick=()=>openCommunity(community.id,"overview");
+    track.append(card);
+   }
+   host.append(track);
+   return;
+  }
   for(const c of items){
    const row=document.createElement("div");row.className="wired-profile-row";
    const name=document.createElement("button");name.type="button";name.className="ghost";name.innerHTML=profilePageAvatar(c.cover_url)+profilePageRow(c.name);if(preview)name.disabled=true;else name.onclick=()=>openCommunity(c.id,"overview");row.append(name);
@@ -1327,7 +1353,10 @@ async function renderLinkedCommunities(host,profileId,editing=false,preview=fals
  }catch(e){if(host.isConnected)host.textContent="Unable to load linked communities.";}
 }
 function mountLinkedCommunities(root,profileId,editing=false,preview=false){
- const host=document.createElement("section");host.className="card wired-profile-rows";host.textContent="Loading linked communities…";
+ const host=document.createElement("section");
+ host.className=editing?"card wired-profile-rows":"wired-linked-communities";
+ host.setAttribute("aria-label","Linked communities");
+ host.textContent="Loading linked communities…";
  const before=editing?null:root.querySelector('.profile-yokai-card')||root.querySelector('.profile-about');
  if(before)before.before(host);else root.append(host);
  void renderLinkedCommunities(host,profileId,editing,preview);
