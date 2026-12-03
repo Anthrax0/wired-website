@@ -4290,10 +4290,10 @@ async function wiredTransaction_adoptPet(slug){
 const YOKAI_WHISPERS={"Kodama":["The roots remember every footstep.","The forest has been listening.","Do not wake what sleeps beneath the bark."],"Zashiki-warashi":["I heard someone breathing in the empty room.","Will you stay? The others never do.","The house remembers those who leave."],"Kappa":["The river is deeper than it looks.","Come closer. The water is lovely.","I know what waits beneath the surface."],"Kitsune":["You believe everything I tell you? How delightful.","One of my faces is telling the truth.","A secret for a secret, little mortal."],"Bakeneko":["The shadows obey me better than you do.","Did you hear the voice behind you?","I have worn many faces before this one."],"Oni":["Do not mistake patience for mercy.","I hunger for a worthy challenge.","Even mountains tremble when I wake."],"Yatagarasu":["Three paths lie ahead. Two end in darkness.","I have seen the omen already.","The sky remembers what you have forgotten."],"Tengu":["Pride is a blade. Yours is dull.","The mountain has judged you.","Earn my respect, or face the wind."],"Yuki-onna":["The snow will keep your secrets forever.","Your breath is so wonderfully fragile.","Silence is prettiest beneath the ice."],"Nurikabe":["There is no way around me.","The road behind you has vanished.","I can wait longer than you can."],"Rokurokubi":["I saw what you hid after midnight.","Your window was open last night.","There is nowhere my gaze cannot reach."],"Jorogumo":["Every thread leads back to me.","Struggle if you wish. It amuses me.","My web has room for one more secret."],"Nekomata":["The dead have excellent stories.","My second tail knows your secrets.","The candles flicker when I am pleased."],"Kasa-obake":["Did that shadow just blink?","Rain hides the loveliest screams.","Peekaboo. I was behind you all along."],"Shinigami":["Your time is borrowed.","I can hear the silence between your heartbeats.","Every name finds its way into my ledger."],"Amabie":["The tide brings a warning tonight.","Some futures should remain beneath the waves.","I have seen what the sea will claim."],"Gashadokuro":["The bones beneath the earth are restless.","I hear the living from miles away.","My hunger outlives empires."],"Ushi-oni":["The shore is no place for the careless.","The black tide rises for me.","I do not forgive trespassers."],"Onryō":["Betrayal echoes beyond the grave.","I have not forgotten a single face.","Revenge is patient. So am I."],"Komainu":["The shrine is watching through my eyes.","One step closer, and be judged.","My oath was carved in stone."],"Futakuchi-onna":["One mouth smiles. The other hungers.","Did you hear my hair whisper?","There is never enough to satisfy me."],"Kamaitachi":["Too slow. The wind already cut you.","I dance where blades cannot be seen.","Hear that? The storm is laughing."],"Nurarihyon":["You seem surprised to find me here.","This house has always been mine.","Do sit. I insist."],"Sasquatch":["I have watched you from the tree line.","The wilderness keeps its own laws.","You are not alone among these trees."],"Yeti":["The mountain has no mercy.","I can smell fear through the snow.","Even the blizzard knows my name."]};
 const yokaiSpeech=new Map();
 const yokaiBondMilestones=[
- {care:0,label:'Getting acquainted',dialogue:''},
- {care:3,label:'Familiar',dialogue:'I know your footsteps now.'},
- {care:14,label:'Trusted',dialogue:'When the veil grows thin, I will stay beside you.'},
- {care:30,label:'Kindred',dialogue:'Even beyond the veil, I would find you again.'}
+ {care:0,bonus:0,label:'Getting acquainted',dialogue:''},
+ {care:3,bonus:2,label:'Familiar',dialogue:'I know your footsteps now.'},
+ {care:14,bonus:4,label:'Trusted',dialogue:'When the veil grows thin, I will stay beside you.'},
+ {care:30,bonus:6,label:'Kindred',dialogue:'Even beyond the veil, I would find you again.'}
 ];
 function yokaiBondMilestone(pet){
  return yokaiBondMilestones.findLast(tier=>tier.care<=(pet.bondCareDays??0));
@@ -4304,7 +4304,8 @@ function yokaiBondMarkup(pet){
  const next=yokaiBondMilestones.find(tier=>tier.care>milestone.care);
  return '<div class="pet-stat"><strong>Care bond · '+milestone.label+'</strong>'+
   '<div><progress aria-label="Care bond progress" value="'+pet.bondCareDays+'" max="'+yokaiBondMilestones.at(-1).care+'"></progress></div>'+
-  '<small>'+(next?pet.bondCareDays+' / '+next.care+' care days to '+next.label:'Highest bond reached')+'</small><small>One bond day per UTC day with care.</small></div>';
+  '<small>'+(next?pet.bondCareDays+' / '+next.care+' care days to '+next.label:'Highest bond reached')+'</small><small>One bond day per UTC day with care.</small>'+
+  (milestone.bonus?'<small>+'+milestone.bonus+'% XP and points from care and skills. Fractional bonuses carry over.</small>':'')+'</div>';
 }
 
 function yokaiReaction(pet,action){
@@ -4381,7 +4382,7 @@ async function careForPet(id,action){
   pendingYokaiCare.add(key);
   updateYokaiCareButtons();
   try{
-    const {error}=await sb.rpc("care_for_pet",{p_pet_id:id,p_action:action});
+    const {error}=await sb.rpc("care_for_yokai_sheet",{p_pet_id:id,p_action:action});
     if(error){
       if(state.user?.id===owner)await loadPetParadise().catch(()=>{});
       throw error;
