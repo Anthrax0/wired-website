@@ -12038,7 +12038,7 @@ function renderThread(){updateCommunitySidebar();const v=$("view");const thread=
  <span class="hint" role="status" data-voice-status></span>
  <div class="voice-preview" data-voice-preview hidden><audio controls preload="metadata" aria-label="Voice clip preview"></audio>
  <button type="button" class="primary small" data-send-voice>Send voice clip</button>
- <button type="button" class="ghost small" data-discard-voice>Discard</button></div></div>`}</section>`;if(thread&&!thread.direct_archived)mountWiredWatchParty();mountWiredCallButtons(thread);if(thread&&!thread.direct_archived)wiredChatMediaMenu();bindChatProfiles(v);$("backChats").addEventListener("click",()=>{
+ <button type="button" class="ghost small" data-discard-voice>Discard</button></div></div>`}</section>`;if(thread&&!thread.direct_archived)mountWiredWatchParty();mountWiredCallButtons(thread);mountWiredGroupMediaButton(thread);if(thread&&!thread.direct_archived)wiredChatMediaMenu();bindChatProfiles(v);$("backChats").addEventListener("click",()=>{
  if(isWiredInboxRoute(wiredRouteHistory.at(-1))){void wiredGoBack();return;}
  if(state.page==='community')void openCommunitySection('chats');
  else nav("chats",{chatSection:state.globalChatSection});
@@ -12775,4 +12775,209 @@ function wiredConnectMedia(call,uid,dialog,status,buttons,end){
  }catch(e){fail(e);}});
  status.textContent='Accepted — tap Connect media to start.';
  return {stop};
+}
+
+
+function mountWiredGroupMediaButton(thread){
+ if(!thread||thread.direct_archived||!['group','community'].includes(thread.kind))return;
+ const menu=wiredChatMediaMenu();
+ if(!menu||menu.querySelector('[data-group-media]'))return;
+ const button=document.createElement('button');
+ button.type='button';
+ button.className='ghost small';
+ button.dataset.groupMedia='';
+ button.textContent='Group voice & live';
+ button.onclick=()=>openWiredGroupMedia(thread.id);
+ menu.prepend(button);
+}
+
+function openWiredGroupMedia(threadId){
+ const uid=state.user?.id;
+ if(!uid||state.activeThread!==threadId||document.querySelector('dialog[data-group-media-room]'))return;
+ const dialog=document.createElement('dialog');
+ dialog.className='wired-dialog';
+ dialog.dataset.groupMediaRoom='';
+ dialog.setAttribute('aria-label','Group voice and livestream');
+ dialog.innerHTML='<h2>Group voice &amp; live</h2><p role="status">Checking for a room…</p>'+
+  '<div data-room-media></div><div class="card-actions" data-room-controls></div>'+
+  '<button type="button" class="ghost" data-exit-room>Close</button>';
+ const status=dialog.querySelector('[role="status"]'),media=dialog.querySelector('[data-room-media]');
+ const controls=dialog.querySelector('[data-room-controls]'),exit=dialog.querySelector('[data-exit-room]');
+ const peers=new Map();
+ let session=null,stream=null,timer=null,cursor=0,polling=false,disposed=false,hostPreview=null;
+ const alive=()=>!disposed&&dialog.open&&state.user?.id===uid&&state.activeThread===threadId;
+ const request=async(action,args={})=>{
+  const {data,error}=await sb.rpc('chat_media_room',{p_thread:threadId,p_action:action,...args});
+  if(error)throw error;
+  return data;
+ };
+ const button=(label,action)=>{
+  const control=document.createElement('button');
+  control.type='button';control.className='ghost small';control.textContent=label;control.onclick=action;
+  controls.append(control);return control;
+ };
+ const roomRequest=(action,args={})=>request(action,{p_connection:session.connection,...args});
+ function dropPeer(id){
+  const peer=peers.get(id);
+  if(!peer)return;
+  peers.delete(id);
+  peer.pc.close();
+  peer.player?.remove();
+ }
+ function cleanup(){
+  if(disposed)return;
+  disposed=true;
+  clearInterval(timer);
+  for(const id of peers.keys())dropPeer(id);
+  stream?.getTracks().forEach(track=>track.stop());
+  if(hostPreview)hostPreview.srcObject=null;
+  if(session&&state.user?.id===uid)void roomRequest('leave').catch(()=>{});
+  dialog.remove();
+ }
+ function addPlayer(video,label){
+  const player=document.createElement(video?'video':'audio');
+  player.autoplay=true;player.playsInline=true;player.controls=true;
+  player.setAttribute('aria-label',label);
+  player.style.cssText='display:block;width:100%;max-height:45dvh;margin:8px 0';
+  media.append(player);return player;
+ }
+ async function signal(peer,kind,payload){
+  if(alive()&&peers.get(peer.id)===peer)await roomRequest('signal',{p_peer:peer.id,p_kind:kind,p_payload:payload});
+ }
+ async function connect(person){
+  const pc=new RTCPeerConnection({iceServers:[{urls:'stun:stun.cloudflare.com:3478'}]});
+  const peer={id:person.id,pc,ice:[],player:null};
+  peers.set(person.id,peer);
+  pc.onicecandidate=event=>{
+   if(event.candidate)void signal(peer,'ice',event.candidate.toJSON()).catch(error=>{if(alive())status.textContent=errorText(error);});
+  };
+  pc.ontrack=event=>{
+   if(!alive()||peers.get(peer.id)!==peer)return;
+   peer.player??=addPlayer(session.mode==='live',person.name||'WIRED member');
+   if(event.streams[0])peer.player.srcObject=event.streams[0];
+   else{
+    peer.player.srcObject??=new MediaStream();
+    peer.player.srcObject.addTrack(event.track);
+   }
+   void peer.player.play().catch(()=>{});
+  };
+  pc.onconnectionstatechange=()=>{
+   if(alive()&&peers.get(peer.id)===peer&&pc.connectionState==='failed'){
+    status.textContent='A direct connection failed. Try another network or rejoin the room.';
+   }
+  };
+  stream?.getTracks().forEach(track=>pc.addTrack(track,stream));
+  const offers=session.mode==='live'?session.host===uid:session.connection<person.id;
+  if(offers){
+   await pc.setLocalDescription(await pc.createOffer());
+   await signal(peer,'offer',pc.localDescription.toJSON());
+  }
+ }
+ async function poll(){
+  if(!alive()){cleanup();return;}
+  if(polling)return;
+  polling=true;
+  try{
+   const update=await roomRequest('poll',{p_cursor:cursor});
+   if(!alive())return;
+   if(!update){status.textContent='This room has ended.';dialog.close();return;}
+   const visible=update.peers;
+   const participants=session.mode==='voice'||session.host===uid?visible:visible.filter(person=>person.user===session.host);
+   const ids=new Set(participants.map(person=>person.id));
+   for(const id of peers.keys())if(!ids.has(id))dropPeer(id);
+   for(const person of participants){
+    if(!alive())return;
+    if(!peers.has(person.id))await connect(person);
+   }
+   for(const message of update.signals){
+    if(!alive())return;
+    cursor=message.id;
+    const peer=peers.get(message.sender);
+    if(!peer)continue;
+    const pc=peer.pc;
+    try{
+     if(message.kind==='ice'){
+      if(pc.remoteDescription)await pc.addIceCandidate(message.payload);
+      else peer.ice.push(message.payload);
+     }else{
+      await pc.setRemoteDescription(message.payload);
+      for(const ice of peer.ice)await pc.addIceCandidate(ice).catch(()=>{});
+      peer.ice=[];
+      if(message.kind==='offer'){
+       await pc.setLocalDescription(await pc.createAnswer());
+       await signal(peer,'answer',pc.localDescription.toJSON());
+      }
+     }
+    }catch(error){if(alive())status.textContent=errorText(error);}
+   }
+   if(!status.textContent.includes('failed'))status.textContent=session.mode==='live'?
+    (session.host===uid?'Live · '+visible.length+' watching':'Watching livestream'):
+    (visible.length+1)+' in voice chat';
+  }catch(error){
+   if(!alive())return;
+   if(error?.code==='42501'){dialog.close();return;}
+   status.textContent=errorText(error);
+  }finally{polling=false;}
+ }
+ async function enter(action,mode,host){
+  if(!alive()||session)return;
+  const publishing=mode==='voice'||action==='start'||host===uid;
+  controls.querySelectorAll('button').forEach(control=>control.disabled=true);
+  try{
+   if(!window.RTCPeerConnection)throw new Error('Live rooms are unavailable in this browser.');
+   if(publishing){
+    if(!navigator.mediaDevices?.getUserMedia)throw new Error('This browser cannot access your microphone or camera.');
+    status.textContent='Requesting media permission…';
+    stream=await navigator.mediaDevices.getUserMedia({audio:true,video:mode==='live'});
+    if(!alive()){stream.getTracks().forEach(track=>track.stop());return;}
+   }
+   session=await request(action,{p_mode:mode});
+   if(!alive()){
+    if(session&&state.user?.id===uid)void roomRequest('leave').catch(()=>{});
+    return;
+   }
+   if(!session)throw new Error('This room has ended. Reopen the menu to start another.');
+   controls.replaceChildren();
+   exit.textContent=session.host===uid?'End room':'Leave room';
+   if(stream){
+    const audio=stream.getAudioTracks()[0];
+    if(audio)button('Mute mic',event=>{
+     audio.enabled=!audio.enabled;
+     event.currentTarget.textContent=audio.enabled?'Mute mic':'Unmute mic';
+    });
+    if(mode==='live'){
+     hostPreview=addPlayer(true,'Your livestream preview');
+     hostPreview.muted=true;hostPreview.srcObject=stream;
+     const video=stream.getVideoTracks()[0];
+     if(video)button('Camera off',event=>{
+      video.enabled=!video.enabled;
+      event.currentTarget.textContent=video.enabled?'Camera off':'Camera on';
+     });
+    }
+   }
+   timer=setInterval(()=>void poll(),1800);
+   void poll();
+  }catch(error){
+   stream?.getTracks().forEach(track=>track.stop());
+   stream=null;
+   if(alive()){
+    status.textContent=errorText(error);
+    controls.querySelectorAll('button').forEach(control=>control.disabled=false);
+   }
+  }
+ }
+ dialog.addEventListener('close',cleanup,{once:true});
+ exit.onclick=()=>dialog.close();
+ document.body.append(dialog);dialog.showModal();
+ void request('status').then(room=>{
+  if(!alive())return;
+  if(room){
+   status.textContent=room.mode==='live'?'A livestream is running.':'A group voice chat is open.';
+   button(room.mode==='voice'?'Join voice chat':room.host===uid?'Resume livestream':'Watch livestream',()=>void enter('join',room.mode,room.host));
+  }else{
+   status.textContent='Start voice chat or go live in this chat.';
+   button('Start voice chat',()=>void enter('start','voice'));
+   button('Start livestream',()=>void enter('start','live'));
+  }
+ }).catch(error=>{if(alive())status.textContent=errorText(error);});
 }
