@@ -2505,6 +2505,41 @@ function profileNameplateClass(nameplateId,themeId){
  return [nameplateId?'equipped-nameplate':'',art,themeId?'equipped-violet-theme':''].filter(Boolean).join(' ');
 }
 
+const profileNameplateSelector='.profile-person :is(h2,h3).equipped-nameplate';
+let profileNameplateFrame;
+function scheduleProfileNameplateFit(){
+ cancelAnimationFrame(profileNameplateFrame);
+ profileNameplateFrame=requestAnimationFrame(()=>{
+  for(const badge of document.querySelectorAll(profileNameplateSelector)){
+   const parent=badge.parentElement;
+   const parentStyle=getComputedStyle(parent);
+   const available=parent.clientWidth-parseFloat(parentStyle.paddingLeft)-parseFloat(parentStyle.paddingRight);
+   if(available<=0)continue;
+   badge.style.removeProperty('font-size');
+   const original=parseFloat(getComputedStyle(badge).fontSize);
+   badge.style.setProperty('max-width','none','important');
+   const fits=()=>badge.getBoundingClientRect().width<=available;
+   if(!fits()){
+    let low=0,high=original;
+    for(let i=0;i<9;i++){
+     const mid=(low+high)/2;
+     badge.style.setProperty('font-size',mid+'px','important');
+     if(fits())low=mid;else high=mid;
+    }
+    badge.style.setProperty('font-size',low+'px','important');
+   }
+   badge.style.removeProperty('max-width');
+  }
+ });
+}
+new MutationObserver(records=>{
+ if(records.some(record=>Array.from(record.addedNodes).some(node=>
+  node.nodeType===Node.ELEMENT_NODE&&(node.matches(profileNameplateSelector)||node.querySelector(profileNameplateSelector))
+ )))scheduleProfileNameplateFit();
+}).observe(document.body,{childList:true,subtree:true});
+window.addEventListener('resize',scheduleProfileNameplateFit);
+document.fonts?.ready.then(scheduleProfileNameplateFit);
+
 function renderMemberProfile(p=state.viewingProfile,v=$('view'),preview=false){
  if(!p)return;
  if(p.wiredBlocked){v.innerHTML='<button type="button" class="link" id="backBlockedProfile">← Back</button><section class="card"><h2>Blocked</h2><p>You blocked this member across WIRED.</p><button type="button" class="ghost" id="profileBlockBtn">Blocked</button></section>';v.querySelector('#backBlockedProfile').onclick=()=>openProfilePage(state.profileReturnPage==='profile-blocked'?'profile-blocked':'people');v.querySelector('#profileBlockBtn')?.addEventListener('click',()=>toggleWiredBlock(p.id));return;}
