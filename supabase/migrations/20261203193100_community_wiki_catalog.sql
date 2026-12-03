@@ -40,12 +40,14 @@ begin
       from wired_profile_moderation.community_wiki_catalog w
       join public.posts p on p.id = w.post_id
       where p.community_id = p_community_id and p.kind = 'wiki' and not p.removed
+        and public.wired_can_interact_with(p.author_id)
         and (w.status = 'approved' or staff or p.author_id = actor)
     );
   end if;
 
   select p.author_id into author from public.posts p
   where p.id = p_post_id and p.community_id = p_community_id and p.kind = 'wiki' and not p.removed
+    and public.wired_can_interact_with(p.author_id)
   for update;
   if not found then raise exception 'Wiki entry unavailable.' using errcode = '22023'; end if;
 
