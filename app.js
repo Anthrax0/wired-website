@@ -4821,7 +4821,7 @@ function showYokaiDuelResult(duel, actor) {
   dialog.showModal();
   if (player) void (async () => {
     try {
-      const url = defeated ? 'assets/duel-loss.mp3' : await preloadDuelVictory(player);
+      const url = defeated ? 'assets/duel-loss.mp3?v=2' : await preloadDuelVictory(player);
       if (!url || !dialog.open || !dialog.isConnected) return;
       if (lossAudio) lossAudio.volume = 0.4;
       player.src = url;
