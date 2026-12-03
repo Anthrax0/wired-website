@@ -49,6 +49,13 @@ create table wired_profile_moderation.community_post_broadcasts (
 alter table wired_profile_moderation.community_post_broadcasts enable row level security;
 revoke all on wired_profile_moderation.community_post_broadcasts from public, anon, authenticated;
 
+create table wired_profile_moderation.community_broadcast_cooldowns (
+  community_id uuid primary key references public.communities(id) on delete cascade,
+  last_sent_at timestamptz not null
+);
+alter table wired_profile_moderation.community_broadcast_cooldowns enable row level security;
+revoke all on wired_profile_moderation.community_broadcast_cooldowns from public, anon, authenticated;
+
 create function wired_profile_moderation.broadcast_community_post(p_community_id uuid, p_post_id uuid)
 returns integer
 language plpgsql
@@ -80,6 +87,15 @@ begin
   insert into wired_profile_moderation.community_post_broadcasts (post_id)
   values (p_post_id) on conflict do nothing;
   if not found then raise exception 'This post has already been broadcast.' using errcode = '23505'; end if;
+
+  insert into wired_profile_moderation.community_broadcast_cooldowns as cooldown (community_id, last_sent_at)
+  values (p_community_id, clock_timestamp())
+  on conflict (community_id) do update set last_sent_at = clock_timestamp()
+  where cooldown.last_sent_at <= clock_timestamp() - interval '6 hours';
+  if not found then
+    raise exception 'Each community can send one announcement every six hours.'
+      using errcode = 'P0001';
+  end if;
 
   insert into public.community_notifications (community_id, recipient_id, actor_id, post_id, notification_type, details)
   select p_community_id, m.user_id, actor, p_post_id, 'community_broadcast', post_title
