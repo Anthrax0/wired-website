@@ -11390,6 +11390,7 @@ function renderThreadMessages(mode){
   return '<article class="message-bubble'+(own?' message-own':'')+'" data-chat-message-id="'+escapeHTML(message.id)+'" '+(actions||' tabindex="-1"')+'><div class="meta">'+compactMemberAvatarMarkup(message.avatar_url,message.author_id||message.user_id||message.sender_id,message.username)+escapeHTML(message.username||'Member')+aiBotBadge(message)+' · '+escapeHTML(new Date(message.created_at).toLocaleString())+'</div>'+quote+
    (message.unsent_at?'<p class="hint message-unsent">Message unsent</p>' :message.image_path?'<div class="chat-image" data-chat-image="'+escapeHTML(message.id)+'"><button type="button" class="ghost small">Load '+chatImageLabel(message.image_path)+'</button></div>':message.voice_path?'<button type="button" class="ghost small" data-play-voice="'+escapeHTML(message.id)+'">▶ Play voice clip</button>':chatStickerMarkup(message))+
    (!message.unsent_at?'<button type="button" class="ghost small" data-open-chat-reply>Reply</button> ':'')+
+   (!own&&!message.unsent_at?'<button type="button" class="ghost small" data-open-message-options aria-haspopup="dialog" aria-label="Message options">⋯</button> ':'')+
    (canReact?'<button type="button" class="ghost small" data-open-message-reactions>React</button> <span data-message-reaction-counts="'+escapeHTML(message.id)+'">'+reactionCountMarkup(message.id)+'</span>':'')+'</article>';
  }).join('')||'<div class="empty chat-empty">No messages yet. Say hello to start the conversation.</div>';
  for(const [id,audio] of playing){
@@ -11435,8 +11436,32 @@ async function unsendThreadMessage(id){
   if(state.activeThread===thread)markThreadMessageUnsent(id,new Date().toISOString());
  }catch(error){toast(errorText(error));}
 }
-function openChatMessageFlag(id){
- const dialog = openProfileReportDialog('Flag Message', `
+async function chatImageReportPreview(path){
+ const {data,error}=await sb.storage.from(CHAT_IMAGE_BUCKET).download(path);
+ if(error||!data)throw error||new Error('Image unavailable.');
+ const url=URL.createObjectURL(data);
+ try{
+  const image=new Image();
+  image.src=url;
+  await image.decode();
+  const scale=Math.min(1,1024/Math.max(image.naturalWidth,image.naturalHeight));
+  const canvas=document.createElement('canvas');
+  canvas.width=Math.max(1,Math.round(image.naturalWidth*scale));
+  canvas.height=Math.max(1,Math.round(image.naturalHeight*scale));
+  const context=canvas.getContext('2d');
+  context.fillStyle='#fff';
+  context.fillRect(0,0,canvas.width,canvas.height);
+  context.drawImage(image,0,0,canvas.width,canvas.height);
+  const preview=canvas.toDataURL('image/jpeg',0.8);
+  return reportScreenshotPattern.test(preview)?preview:null;
+ }finally{
+  URL.revokeObjectURL(url);
+ }
+}
+function openChatMessageFlag(message){
+ const id=message.id;
+ const subject=message.image_path?'Image':'Message';
+ const dialog = openProfileReportDialog('Flag '+subject, `
    <form>
      <label class="field">Reason<select name="category" required>
        <option value="" selected disabled>Choose a reason</option>
@@ -11448,6 +11473,7 @@ function openChatMessageFlag(id){
        <option>Spam</option>
      </select></label>
      <label class="field">Additional details (optional)<textarea name="details" maxlength="1400" rows="4"></textarea></label>
+     ${message.image_path?'<p class="hint">An image preview will be included when available. You can also provide a screenshot.</p>':''}
      ${reportScreenshotField}<p role="status"></p>
      <button type="submit" class="primary">Send Report</button>
    </form>`);
@@ -11462,15 +11488,19 @@ function openChatMessageFlag(id){
   button.disabled = true;
   status.textContent = 'Sending report…';
   try {
-   const screenshot_data=await readReportScreenshot(form);
+   let screenshot_data=await readReportScreenshot(form);
+   if(!dialog.open||state.user?.id!==reporter)return;
+   if(!screenshot_data&&message.image_path){
+    screenshot_data=await chatImageReportPreview(message.image_path).catch(()=>null);
+   }
    if(!dialog.open||state.user?.id!==reporter)return;
    const {error} = await sb.from('member_profile_reports').insert({message_id:id, reason, screenshot_data});
    if (error) throw error;
    if (dialog.open) dialog.close();
-   if (state.user?.id === reporter) toast('Message flagged for review.');
+   if (state.user?.id === reporter) toast(subject+' flagged for review.');
   } catch (error) {
    if (!dialog.open || state.user?.id !== reporter) return;
-   status.textContent = error.code === '23505' ? 'You already flagged this message for review.' : errorText(error);
+   status.textContent = error.code === '23505' ? 'You already flagged this '+subject.toLowerCase()+' for review.' : errorText(error);
    button.disabled = false;
   }
  };
@@ -11491,7 +11521,7 @@ function openMessageActions(bubble){
   (canReact?'<p>React to message</p>'+Object.entries(MESSAGE_REACTIONS).map(([reaction,emoji])=>
    '<button type="submit" class="ghost" value="react:'+reaction+'" aria-label="'+reaction+'" aria-pressed="'+selected.has(reaction)+'">'+emoji+'</button>').join(' '):'')+
   (own&&!message.voice_path&&!message.image_path?'<button class="ghost" value="edit">Edit message</button>':'')+
-  (own?'<button class="ghost" value="unsend">Unsend</button>':'<button class="ghost" value="flag">Flag Message</button>')+
+  (own?'<button class="ghost" value="unsend">Unsend</button>':'<button class="ghost" value="flag">Flag '+(message.image_path?'Image':'Message')+'</button>')+
   '<button class="ghost" value="cancel">Cancel</button></form>';
  document.body.append(dialog);
  dialog.addEventListener('click',event=>{if(event.target===dialog)dialog.close();});
@@ -11512,7 +11542,7 @@ function openMessageActions(bubble){
   }
   if(action==='edit'&&current&&!current.unsent_at&&!current.voice_path&&!current.image_path)void editAuthoredText('message',id,current.body);
   if(action==='unsend')void unsendThreadMessage(id);
-  if(action==='flag'&&current&&!current.unsent_at&&!messageIsMine(current))openChatMessageFlag(id);
+  if(action==='flag'&&current&&!current.unsent_at&&!messageIsMine(current))openChatMessageFlag(current);
  },{once:true});
  dialog.showModal();
 }
@@ -11532,7 +11562,7 @@ function attachMessageActions(log){
    }
    return;
   }
-  const picker=event.target.closest('[data-open-message-reactions]');
+  const picker=event.target.closest('[data-open-message-reactions], [data-open-message-options]');
   if(picker){openMessageActions(picker.closest('[data-message-actions]'));return;}
   const button=event.target.closest('[data-message-reaction]');
   if(button)void setMessageReaction(button.closest('[data-message-reaction-counts]').dataset.messageReactionCounts,
