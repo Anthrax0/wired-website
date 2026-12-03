@@ -2995,7 +2995,7 @@ img.profile-portrait-photo {
 .notification-item.unread .notification-open.notification-swipe{background:#29163f}
 
 
-/* Give the member nameplate the full profile width on phones. */
+/* Fit the nameplate beside the portrait. */
 .wired-member-identity{min-width:0;max-width:100%}
 .wired-member-identity h2.equipped-nameplate{
   box-sizing:border-box;
@@ -3015,15 +3015,8 @@ img.profile-portrait-photo {
   margin:12px 0;
 }
 @media(max-width:520px){
-  .profile-custom-card > .profile-person{
-    flex-direction:column;
-    text-align:center;
-  }
-  .profile-custom-card > .profile-person > .wired-member-identity{
-    width:100%;
-  }
-  .wired-member-identity .profile-relationship-subtitle-row{
-    justify-content:center;
+  .wired-member-identity h2.equipped-nameplate{
+    padding-inline:clamp(.75em, 3.5vw, 1.4em) !important;
   }
 }
 
