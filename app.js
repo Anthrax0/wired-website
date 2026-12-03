@@ -6424,6 +6424,8 @@ const COMMUNITY_SECTIONS={
  latest:['Latest Feed','Latest posts','Be the first to share something.'],
  featured:['Featured','Featured posts','Community staff can feature posts here.'],
  wiki:['Wiki','Community wikis','No wiki entries yet.'],
+ events:['Events','Community Events',''],
+ settings:['Settings','Community Settings',''],
  activities:['Polls & Quizzes','Polls & quizzes','No polls or quizzes yet.'],
  saved:['Saved','Saved posts','Save a post to find it here later.'],
  guidelines:['Guidelines','Community guidelines',''],
@@ -6460,21 +6462,22 @@ function joinedCommunityOptions(community){
 }
 function communitySidebarMarkup(community){
  const manager=['owner','mod'].includes(state.activeCommunityRole);
- const joined=joinedCommunityOptions(community);
- const switcher=joined.length?'<div class="community-side-group"><strong>My Communities</strong>'+joined.map(c=>'<button type="button" data-community-switch="'+escapeHTML(c.id)+'" style="display:flex;align-items:center;gap:10px">'+(c.icon_url?'<img loading="lazy" decoding="async" alt="" style="width:32px;height:32px;object-fit:cover;border-radius:8px;flex:none" src="'+escapeHTML(c.icon_url)+'">':'<span aria-hidden="true" style="width:32px;height:32px;display:grid;place-items:center;flex:none">W</span>')+'<span>'+escapeHTML(c.name||'Community')+'</span></button>').join('')+'</div>':'';
  const sectionButton=key=>'<button type="button" data-community-destination="'+key+'" '+
   (state.communityTab===key&&!state.managerOpen?'aria-current="page"':'')+'>'+COMMUNITY_SECTIONS[key][0]+
   (key==='notifications'?'<span class="notification-count" data-community-unread hidden></span>':'')+'</button>';
+ const group=keys=>'<div class="community-side-group">'+keys.map(sectionButton).join('')+'</div>';
  return '<div class="community-side-identity">'+(community.icon_url?
   '<img src="'+escapeHTML(community.icon_url)+'" alt="">':'<span aria-hidden="true">W</span>')+
   '<strong>'+escapeHTML(community.name||'Community')+'</strong></div>'+
-  '<nav class="community-side-links" aria-label="Community navigation">'+
+  '<nav class="community-side-links" aria-label="Community menu">'+
   (state.activeCommunityRole?
-   '<div class="community-side-group">'+['overview','latest','featured','wiki','activities','saved'].map(sectionButton).join('')+'</div>'+
-   '<div class="community-side-group">'+['chats','notifications','members','online','guidelines','profile'].map(sectionButton).join('')+'</div>'+
-   '<div class="community-side-group">'+sectionButton('compose')+
-    (manager?'<button type="button" data-community-destination="manager" '+(state.managerOpen?'aria-current="page"':'')+'>Community Manager</button>':'')+'</div>':'')+
-  switcher+'<div class="community-side-group"><button type="button" data-community-destination="discover">Browse communities</button><button type="button" data-community-destination="global">Back to WIRED</button></div></nav>';
+   group(['members','events','wiki','settings'])+
+   group(['compose','notifications'])+
+   '<details class="community-side-more" '+(['overview','featured','activities','saved','online','guidelines'].includes(state.communityTab)?'open':'')+
+   '><summary>More</summary>'+group(['overview','featured','activities','saved','online','guidelines'])+'</details>'+
+   (manager?'<div class="community-side-group"><button type="button" data-community-destination="manager" '+(state.managerOpen?'aria-current="page"':'')+
+   '>Community Manager</button><button type="button" data-community-destination="moderation">Moderation Tools</button></div>':''):
+   '<div class="community-side-group"><button type="button" data-community-destination="discover">Browse communities</button></div>')+'</nav>';
 }
 function updateCommunitySidebar(){
  const workspace=$('communityWorkspace'),sidebar=$('communitySidebar'),trigger=$('communityMenuButton'),drawer=$('communityDrawer');
@@ -6600,14 +6603,6 @@ communityMenuTriggers.forEach(trigger=>trigger.addEventListener('click',()=>{
 $('communityMenu').addEventListener('close',()=>communityMenuTriggers.forEach(trigger=>trigger.setAttribute('aria-expanded','false')));
 $('communityMenu').addEventListener('click',event=>{if(event.target===$('communityMenu'))$('communityMenu').close();});
 document.addEventListener('click',event=>{
- const switchButton=event.target.closest('[data-community-switch]');
- if(switchButton){
-  const id=switchButton.dataset.communitySwitch;
-  if(!state.user||!(state.communities||[]).some(c=>c.id===id&&!c.is_banned&&(c.joined||c.role||c.owner_id===state.user.id)))return;
-  if($('communityMenu')?.open)$('communityMenu').close();
-  void openCommunity(id,'overview').catch(error=>toast(errorText(error)));
-  return;
- }
  const button=event.target.closest('[data-community-destination]');
  if(!button)return;
  if($('communityMenu')?.open)$('communityMenu').close();
@@ -6616,6 +6611,14 @@ document.addEventListener('click',event=>{
  if(destination==='discover'){nav('all-communities');return;}
  if(destination==='store'){nav('store');return;}
  if(destination==='points'){void openPointsHistory();return;}
+ if(destination==='moderation'){
+  void openCommunitySection('manager').then(()=>{
+   const heading=$('communityModerationHeading');
+   heading?.focus({preventScroll:true});
+   heading?.scrollIntoView({block:'start'});
+  }).catch(error=>toast(errorText(error)));
+  return;
+ }
  if(destination==='public-chat'){
   const id=state.activeCommunity?.id;
   if(id&&state.activeCommunityRole){
@@ -7263,7 +7266,7 @@ function communityActivityMarkup(){
 }
 
 function communityFeedNavigation(active){
- const tabs=[['featured','Featured'],['guidelines','Guidelines'],['latest','Latest Feed'],['wiki','Wiki'],['public-chat','Public Chat']];
+ const tabs=[['latest','Latest Feed'],['featured','Featured'],['activities','Polls & Quizzes'],['saved','Saved']];
  return '<nav class="wired-community-feed-tabs" aria-label="Community feed">'+tabs.map(([section,label])=>
   '<button type="button" data-community-destination="'+section+'" '+(section===active?'aria-current="page"':'')+'>'+label+'</button>'
  ).join('')+'</nav>';
@@ -7556,7 +7559,7 @@ function renderCommunity(){
   if(state.managerOpen){html+='<div class="section-head"><h2>Join Requests ('+state.joinRequests.length+')</h2></div>';if(state.joinRequests.length){html+=state.joinRequests.map(r=>'<article class="card"><b>'+escapeHTML(r.username||'WIRED member')+'</b><p class="muted">Requested '+new Date(r.created_at).toLocaleDateString()+'</p><div class="card-actions"><button class="primary small" data-approve-request="'+escapeHTML(r.id)+'">Approve</button><button class="ghost" data-decline-request="'+escapeHTML(r.id)+'">Decline</button></div></article>').join('');}else html+='<div class="empty">No pending join requests.</div>';}
  }
  if(manager&&state.managerOpen){
-  html+='<section class="manager-panel moderation-panel"><div class="manager-heading"><div><span class="eyebrow">COMMUNITY SAFETY</span><h2>Moderation Tools</h2><p class="muted">Manage members, review reports, and remove posts that break your rules.</p></div></div>';
+  html+='<section class="manager-panel moderation-panel"><div class="manager-heading"><div><span class="eyebrow">COMMUNITY SAFETY</span><h2 id="communityModerationHeading" tabindex="-1">Moderation Tools</h2><p class="muted">Manage members, review reports, and remove posts that break your rules.</p></div></div>';
   html+='<div class="section-head"><h3>Members ('+state.moderationMembers.length+')</h3></div>';
   html+=state.moderationMembers.map(m=>'<article class="moderation-row"><div class="member-identity">'+communityAvatarWithBadge(m.avatar_url,m)+'<button class="profile-member-link" type="button" data-profile-id="'+escapeHTML(m.user_id)+'">'+escapeHTML(m.username||'WIRED member')+'</button>'+communityLevelBadge(m)+'<p class="hint">'+escapeHTML(m.role||'member')+(m.banned?' · Banned':'')+'</p></div><div class="card-actions">'+(m.role!=='owner'?'<button class="ghost small" data-member-role="'+escapeHTML(m.user_id)+'" data-next-role="'+(m.role==='mod'?'member':'mod')+'">'+(m.role==='mod'?'Remove moderator':'Make moderator')+'</button>'+(m.user_id!==state.user?.id&&(m.role!=='mod'||c.owner_id===state.user?.id)?'<button class="ghost small" data-member-ban="'+escapeHTML(m.user_id)+'" data-banned="'+(m.banned?'true':'false')+'">'+(m.banned?'Unban':'Temporary / permanent ban')+'</button>':'')+'<button class="ghost small" data-member-warning="'+escapeHTML(m.user_id)+'">Issue warning</button>':'<span class="pill">Owner</span>')+'</div></article>').join('')||'<div class="empty">No members found.</div>';
   const bans=state.moderationBans||[];
@@ -7600,21 +7603,25 @@ function renderCommunity(){
   html+='<section class="wired-guidelines"><h2>Community Guidelines</h2><p>'+escapeHTML(c.rules||'Be respectful, stay on topic, and help keep this community welcoming for everyone.')+'</p></section>';
  }
  const memberDirectory=joined&&activeTab==='members'&&!state.managerOpen?'<section id="communityMemberDirectory" class="community-directory" aria-label="Community members">'+communityDirectoryMarkup()+'</section>':'';
- if(joined&&!state.managerOpen&&activeTab==='latest')html='<details class="card" id="communityEventsPanel" open><summary style="cursor:pointer;font-weight:700">Community Events</summary><div data-event-list role="status">Loading events…</div>'+(manager?'<form data-event-form><label class="field">Event title<input name="title" required maxlength="120"></label><label class="field">Description<textarea name="description" maxlength="3000"></textarea></label><label class="field">Date and time (local)<input name="starts" type="datetime-local" required></label><button class="primary" type="submit">Create event</button></form>':'')+'</details>'+html;
+ if(joined&&!state.managerOpen&&activeTab==='events')html+='<section id="communityEventsPanel"><h2>Community Events</h2><div data-event-list role="status">Loading events…</div>'+(manager?'<form data-event-form><label class="field">Event title<input name="title" required maxlength="120"></label><label class="field">Description<textarea name="description" maxlength="3000"></textarea></label><label class="field">Date and time (local)<input name="starts" type="datetime-local" required></label><button class="primary" type="submit">Create event</button></form>':'')+'</section>';
+ if(joined&&!state.managerOpen&&activeTab==='settings'){
+  html+='<section id="communityMemberSettings"><h2>Community Settings</h2></section>';
+ }
  const communityHeader=communityHeaderMarkup(c,joined,state.moderationMembers.length);
- const feedVisible=joined&&!state.managerOpen;
+ const feedVisible=joined&&!state.managerOpen&&['latest','featured','activities','saved','wiki'].includes(activeTab);
  const toolbar=joined?'<nav class="wired-community-tools" aria-label="Community shortcuts"><button type="button" data-community-destination="overview">← Overview</button><div><button type="button" data-community-destination="points">Points</button><button type="button" data-community-destination="store">Store</button><button type="button" data-community-destination="notifications">Notifications <span class="notification-count" data-community-unread hidden></span></button></div></nav>':'';
  const checkin=state.communityCheckinState?.checked_in_today;
- const feedActions=feedVisible?'<div class="wired-community-feed-actions"><button type="button" class="ghost small" data-community-destination="members">Members</button><button type="button" class="ghost small" id="communityLeaderboardBtn">Leaderboard</button><button type="button" class="primary small" id="communityCheckinBtn" '+(checkin?'disabled':'')+'>'+(checkin?'Checked in today':'Check In')+'</button></div>':'';
+ const feedActions=feedVisible&&activeTab==='latest'?'<div class="wired-community-feed-actions"><button type="button" class="ghost small" id="communityLeaderboardBtn">Leaderboard</button><button type="button" class="primary small" id="communityCheckinBtn" '+(checkin?'disabled':'')+'>'+(checkin?'Checked in today':'Check In')+'</button></div>':'';
  if(feedVisible&&activeTab==='online')html+='<section><h2>Members Online</h2>'+communityActivityMarkup()+'<button class="ghost" type="button" data-community-destination="members">View member directory</button></section>';
  if(joined&&!state.managerOpen&&activeTab==='chats')html+='<section id="communityChatList"></section>';
  if(joined&&!state.managerOpen&&activeTab==='notifications')html+='<section id="communityNotificationList"></section>';
- v.innerHTML=toolbar+communityHeader+feedActions+(feedVisible?communityFeedNavigation(activeTab):featuringOnly?
+ v.innerHTML=(featuringOnly?toolbar+communityHeader:'')+feedActions+(feedVisible?communityFeedNavigation(activeTab):featuringOnly?
   '<nav class="wired-community-feed-tabs" aria-label="Community posts">'+['overview','latest','featured'].map(tab=>
    '<button type="button" data-community-destination="'+tab+'" '+(tab===activeTab?'aria-current="page"':'')+'>'+COMMUNITY_SECTIONS[tab][0]+'</button>').join('')+'</nav>':'')+'<div class="community-main">'+html+memberDirectory+'</div>';
  v.dataset.feedScrollKey=communityFeedScrollKey();
  restoreCommunityFeedScroll();
- if($('communityEventsPanel')){const panel=$('communityEventsPanel');const key='wired.events.collapsed.'+c.id;try{panel.open=localStorage.getItem(key)!=='1';}catch{}panel.addEventListener('toggle',()=>{try{localStorage.setItem(key,panel.open?'0':'1');}catch{}});void bindCommunityEvents(c.id);}
+ if($('communityEventsPanel'))void bindCommunityEvents(c.id);
+ if($('communityMemberSettings'))void mountInboundChatSettings($('communityMemberSettings'),c.id);
  $('communityMemberDirectory')?.addEventListener('click',event=>void handleCommunityDirectoryClick(event,c));
  updateNotificationBell();
  if(activeTab==='online')updateCommunityActivityDisplay(c);

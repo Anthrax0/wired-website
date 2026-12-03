@@ -219,6 +219,12 @@
     .inbox-unread { border-radius:999px; padding:2px 8px; background:#642879; color:#fff; }
     .inbox-folder { grid-column:1/-1; max-width:13rem; }
   </style>
+  <style>
+    .community-side-more summary { cursor:pointer; padding:10px 12px; }
+    .community-side-more .community-side-group { padding-inline-start:8px; }
+    .community-side-links button { min-height:44px; text-align:left; }
+    #communityModerationHeading { scroll-margin-top:88px; }
+  </style>
 </head>
 <body>
   <header class="topbar">
@@ -310,7 +316,7 @@
         script.src = sources[index];
         script.onload = function () {
           const app = document.createElement("script");
-          app.src = "app.js?v=watch-viewer-count-1-avatar-presence-profile-audio-16mb-music-heading-profile-video-25mb-video-banner-upload-banner-section-video-autoplay-duel-music-shared-duel-music-1-duel-audio-ios-2-duel-autoplay-3-battle-only-audio-4-hidden-duel-audio-5-duel-draw-popup-1-center-duel-results-1-victory-audio-2-duel-notification-labels-1-duel-loss-audio-2-duel-draw-audio-1-community-nav-1-home-community-pins-1-unified-inbox-1";
+          app.src = "app.js?v=watch-viewer-count-1-avatar-presence-profile-audio-16mb-music-heading-profile-video-25mb-video-banner-upload-banner-section-video-autoplay-duel-music-shared-duel-music-1-duel-audio-ios-2-duel-autoplay-3-battle-only-audio-4-hidden-duel-audio-5-duel-draw-popup-1-center-duel-results-1-victory-audio-2-duel-notification-labels-1-duel-loss-audio-2-duel-draw-audio-1-community-nav-1-home-community-pins-1-unified-inbox-1-focused-community-menu-1";
           app.onerror = function () {
             document.getElementById("view").innerHTML =
               '<div class="card"><h2>WIRED could not start</h2><p>The app script did not load. Please reload the page.</p><button class="primary" onclick="location.reload()">Reload WIRED</button></div>';
