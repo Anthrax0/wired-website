@@ -3088,3 +3088,21 @@ img.profile-portrait-photo {
   font-weight:750;
 }
 .wired-linked-community-track > button.wired-linked-community-card:disabled{opacity:1}
+
+
+.profile-yokai-card > [data-bonded-challenge]{
+  align-self:center;
+  flex:none;
+  margin-inline-start:auto;
+}
+.profile-yokai-card:has(> [data-bonded-challenge]) > .profile-yokai-info{
+  overflow-wrap:anywhere;
+}
+@media(max-width:420px){
+  .profile-yokai-card:has(> [data-bonded-challenge]){gap:8px}
+  .profile-yokai-card:has(> [data-bonded-challenge]) > .profile-yokai-art{
+    width:72px;
+    height:72px;
+    flex-basis:72px;
+  }
+}
