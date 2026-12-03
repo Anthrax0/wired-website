@@ -1596,7 +1596,7 @@ function renderProfileSocialPage(){
 
 async function openMemberProfile(userId){
  if(!userId)return;
- if(state.user?.id===userId){state.profileReturnPage=state.page;state.page='profile';render();return;}
+ if(state.user?.id===userId){state.profileReturnPage=state.page;openProfilePage('profile');return;}
  try{const block=await wiredBlockState(userId);if(block.blockedBy){toast('This profile is unavailable.');return;}if(block.blocked){state.profileReturnPage=state.page;state.viewingProfile={id:userId,username:'Blocked member',wiredBlocked:true};state.page='member-profile';saveWiredRoute();render();return;}}catch(e){toast(errorText(e));return;}
  try{
   state.profileReturnPage=state.page;
@@ -2443,6 +2443,9 @@ function renderMemberProfile(p=state.viewingProfile,v=$('view'),preview=false){
  $('backMemberProfile')?.addEventListener('click',()=>{if(wiredRouteHistory.length)void wiredGoBack();else nav('people');});
  $('profileFollowBtn')?.addEventListener('click',()=>toggleFollow(p.id));
 
+ v.querySelectorAll('[data-relationship-partner]').forEach(button=>{
+  button.addEventListener('click',()=>void openMemberProfile(button.dataset.relationshipPartner));
+ });
  bindProfileActions(v,p);
  $('relationshipAcceptBtn')?.addEventListener('click',()=>relationshipAction(p.relationshipRequest.id,'accepted'));
  $('relationshipDeclineBtn')?.addEventListener('click',()=>relationshipAction(p.relationshipRequest.id,'declined'));
