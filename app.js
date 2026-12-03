@@ -7307,6 +7307,68 @@ function wikiTileMarkup(post){
  return '<button type="button" class="wiki-tile" data-open-wiki="'+escapeHTML(post.id)+'">'+wikiCoverMarkup(post)+
   '<strong>'+escapeHTML(post.title||'Untitled wiki')+'</strong></button>';
 }
+function openCommunityWikiCatalog(community){
+ const dialog=openProfileReportDialog('Wiki catalog','<div role="status">Loading the catalog…</div><div data-catalog-entries></div>');
+ const status=dialog.querySelector('[role="status"]'),host=dialog.querySelector('[data-catalog-entries]');
+ const communityId=community.id,userId=state.user.id;
+ const current=()=>dialog.open&&state.activeCommunity?.id===communityId&&state.user?.id===userId;
+ const staff=['owner','mod'].includes(state.activeCommunityRole);
+ const request=(action,postId=null,category=null)=>sb.rpc('community_wiki_catalog',{
+  p_community_id:communityId,p_action:action,p_post_id:postId,p_category:category
+ });
+ async function load(){
+  const {data,error}=await request('list');
+  if(!current())return;
+  if(error){status.textContent=errorText(error);return;}
+  const posts=new Map(state.posts.filter(isCommunityWiki).map(post=>[post.id,post]));
+  const rows=data.filter(row=>posts.has(row.post_id));
+  const approved=rows.filter(row=>row.status==='approved');
+  const pending=rows.filter(row=>row.status==='pending');
+  const own=Array.from(posts.values()).filter(post=>post.author_id===userId&&!rows.some(row=>row.post_id===post.id));
+  const categories=Array.from(new Set(approved.map(row=>row.category))).sort((a,b)=>a.localeCompare(b));
+  status.textContent='';
+  host.innerHTML=(categories.length?categories.map(category=>'<section><h3>'+escapeHTML(category)+'</h3>'+
+   approved.filter(row=>row.category===category).map(row=>'<div class="moderation-row">'+wikiTileMarkup(posts.get(row.post_id))+
+   (staff?'<button type="button" class="ghost small" data-catalog-action="remove" data-post="'+escapeHTML(row.post_id)+'">Remove from catalog</button>':'')+'</div>').join('')+'</section>').join(''):'<p>No approved wiki entries yet.</p>')+
+   (staff?'<section><h3>Pending review</h3>'+(pending.map(row=>'<div class="moderation-row">'+wikiTileMarkup(posts.get(row.post_id))+
+   '<span>'+escapeHTML(row.category)+'</span><div class="card-actions">'+
+   ['approve','decline'].map(action=>'<button type="button" class="ghost small" data-catalog-action="'+action+'" data-post="'+escapeHTML(row.post_id)+'">'+(action==='approve'?'Approve':'Decline')+'</button>').join('')+'</div></div>').join('')||'<p>No submissions to review.</p>')+'</section>':
+   pending.length?'<p>Awaiting review: '+pending.map(row=>escapeHTML(posts.get(row.post_id).title)).join(', ')+'</p>':'')+
+   (own.length?'<form><h3>Submit a wiki</h3><label class="field">Wiki entry<select name="post" required>'+
+   own.map(post=>'<option value="'+escapeHTML(post.id)+'">'+escapeHTML(post.title)+'</option>').join('')+
+   '</select></label><label class="field">Category<input name="category" required maxlength="48"></label>'+
+   '<button class="primary" type="submit">Submit for review</button></form>':'');
+ }
+ let busy=false;
+ async function change(action,postId,category){
+  if(busy||!current())return;
+  busy=true;
+  status.textContent='Saving…';
+  try{
+   const {error}=await request(action,postId,category);
+   if(error)throw error;
+   await load();
+  }catch(error){if(current())status.textContent=errorText(error);}
+  finally{busy=false;}
+ }
+ host.addEventListener('click',event=>{
+  const button=event.target.closest('button');
+  if(!button||busy)return;
+  if(button.dataset.catalogAction){
+   void change(button.dataset.catalogAction,button.dataset.post,null);
+  }else if(button.dataset.openWiki){
+   const postId=button.dataset.openWiki;
+   dialog.close();
+   openCommunityWiki(state.posts.filter(isCommunityWiki),postId,refreshCommunityPosts);
+  }
+ });
+ host.addEventListener('submit',event=>{
+  event.preventDefault();
+  const fields=new FormData(event.target);
+  void change('submit',fields.get('post'),fields.get('category'));
+ });
+ void load().catch(error=>{if(current())status.textContent=errorText(error);});
+}
 function openCommunityWiki(entries,id,onPostChange){
  const index=entries.findIndex(post=>post.id===id);
  if(index===-1||!state.activeCommunityRole||$('communityWikiReader'))return;
@@ -8095,6 +8157,7 @@ function renderCommunity(){
  
   html+='<div class="wired-feed-heading wired-community-section-heading"><h2>'+title+'</h2></div>';
   if(pinned.length)html+='<section class="community-pinned-posts" aria-label="Pinned announcements"><div class="wired-community-section-heading"><h3>Pinned Announcements</h3></div>'+pinned.map(postCard).join('')+'</section>';
+  if(joined&&activeTab==='wiki')html+='<button type="button" class="ghost" id="openCommunityWikiCatalog">Browse wiki catalog</button>';
   const collectionFeed=['saved','featured'].includes(activeTab);
   if(state.communityFeedError||collectionFeed&&collections.error){
    html+='<div class="empty"><p>Could not load this feed.</p><button type="button" class="ghost" id="retryCommunityFeed">Retry</button></div>';
@@ -8187,6 +8250,7 @@ function renderCommunity(){
  v.querySelectorAll('[data-member-ban]').forEach(b=>b.addEventListener('click',()=>setMemberBanned(b.dataset.memberBan,b.dataset.banned!=='true')));v.querySelectorAll('[data-member-warning]').forEach(b=>b.addEventListener('click',async()=>{const reason=await wiredDialog('Enter the reason for this member warning:',{input:true,danger:false});if(reason?.trim())try{await issueMemberWarning(b.dataset.memberWarning,reason.trim())}catch(e){toast(errorText(e))}}));
  $('communityMemberReports')?.addEventListener('click',()=>openMemberProfileReports(c));
  $('communitySlowMode')?.addEventListener('click',()=>openCommunitySlowMode(c));
+ $('openCommunityWikiCatalog')?.addEventListener('click',()=>openCommunityWikiCatalog(c));
  $('manageCommunityModules')?.addEventListener('click',()=>openCommunityModules(c));
  $('communityStaffStatistics')?.addEventListener('click',()=>openCommunityStaffStatistics(c));
  $('communityMemberActivity')?.addEventListener('click',()=>openCommunityMemberActivity(c));
