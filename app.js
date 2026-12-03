@@ -6565,10 +6565,17 @@ function renderCommunityChatList(communityId){
  const scopedThreads=(state.threads||[]).filter(thread=>String(thread.community_id||thread.communityId||'')===String(communityId));
  const threads=scopedThreads.filter(thread=>thread.kind!=='community').sort((a,b)=>Number(communityUnreadCount(b.id,true)>0)-Number(communityUnreadCount(a.id,true)>0));
  const publicUnread=scopedThreads.filter(thread=>thread.kind==='community').reduce((total,thread)=>total+communityUnreadCount(thread.id,true),0);
- const unreadLabel=count=>count?'<span class="hint">'+(count>99?'99+':count)+' unread</span>':'';
- const renderCards=items=>items.map(thread=>'<button type="button" class="ghost" style="width:100%;display:flex;align-items:center;gap:12px;text-align:left;padding:12px" data-open-thread="'+escapeHTML(thread.id)+'"><span style="width:42px;height:42px;display:grid;place-items:center;border-radius:50%;background:#38234e">☕</span><span style="min-width:0;flex:1"><strong>'+escapeHTML(thread.directPeer?.username||thread.title||'Community conversation')+'</strong><br><small style="display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">'+escapeHTML(thread.last_body||'No messages yet')+'</small></span>'+unreadLabel(communityUnreadCount(thread.id,true))+'<span>›</span></button>').join('');
- host.innerHTML='<div class="section-head"><h2>Community Chats</h2></div><button type="button" class="ghost" style="width:100%;display:flex;align-items:center;gap:12px;text-align:left;padding:16px" id="openPublicCommunityChat"><span style="font-size:26px">☏</span><span><strong>Public chat</strong><br><small>Join the community conversation</small></span>'+unreadLabel(publicUnread)+'</button><h3 style="margin:20px 0 8px">My Chats</h3><button type="button" class="ghost small" id="communityChatMembers">Find a member to chat with</button>'+
- globalChatSearchMarkup(threads.length?'<div class="community-chat-rows">'+renderCards(threads)+'</div>':'<p class="hint">No community conversations yet.</p>');
+ const chatRow=(attributes,title,preview,count)=>'<button type="button" class="ghost community-chat-row" '+attributes+'>'+
+  '<span class="community-chat-row-copy"><strong>'+escapeHTML(title)+'</strong><small>'+escapeHTML(preview)+'</small></span>'+
+  (count?'<span class="inbox-unread" aria-label="'+count+' unread messages">'+(count>99?'99+':count)+'</span>':'')+
+  '<span aria-hidden="true">›</span></button>';
+ const renderCards=items=>items.map(thread=>chatRow('data-open-thread="'+escapeHTML(thread.id)+'"',
+  thread.directPeer?.username||thread.title||'Community conversation',thread.last_body||'No messages yet',communityUnreadCount(thread.id,true))).join('');
+ host.innerHTML='<div class="wired-community-section-heading"><h2>Community Chats</h2></div>'+
+  chatRow('id="openPublicCommunityChat"','Public chat','Join the community conversation',publicUnread)+
+  '<div class="wired-community-section-heading community-private-chats"><h3>My Chats</h3>'+
+  '<button type="button" class="ghost small" id="communityChatMembers">Find a member</button></div>'+
+  globalChatSearchMarkup(threads.length?'<div class="community-chat-rows">'+renderCards(threads)+'</div>':'<p class="hint">No community conversations yet.</p>');
  host.querySelector('#communityChatMembers').addEventListener('click',()=>openCommunitySection('members'));
  host.querySelector('#openPublicCommunityChat').addEventListener('click',()=>openCommunityChat(communityId));
  if(['owner','mod'].includes(state.activeCommunityRole)){
@@ -7584,8 +7591,8 @@ function renderCommunity(){
   if(wiredFeedPage.scope!==scope)wiredFeedPage={scope,page:0};
   const size=COMMUNITY_FEED_PAGE_SIZE,last=Math.max(0,Math.ceil(posts.length/size)-1);
  
-  html+='<div class="wired-feed-heading"><h2>'+title+'</h2></div>';
-  if(pinned.length)html+='<section aria-label="Pinned announcements"><div class="section-head"><h3>📌 Pinned Announcements</h3></div>'+pinned.map(postCard).join('')+'</section>';
+  html+='<div class="wired-feed-heading wired-community-section-heading"><h2>'+title+'</h2></div>';
+  if(pinned.length)html+='<section class="community-pinned-posts" aria-label="Pinned announcements"><div class="wired-community-section-heading"><h3>Pinned Announcements</h3></div>'+pinned.map(postCard).join('')+'</section>';
   const collectionFeed=['saved','featured'].includes(activeTab);
   if(state.communityFeedError||collectionFeed&&collections.error){
    html+='<div class="empty"><p>Could not load this feed.</p><button type="button" class="ghost" id="retryCommunityFeed">Retry</button></div>';
@@ -7595,7 +7602,7 @@ function renderCommunity(){
    wiredFeedPage.page=Math.min(last,wiredFeedPage.page);
    const page=wiredFeedPage.page,visible=posts.slice(page*size,(page+1)*size);
    html+=(visible.length&&activeTab==='wiki'?'<div class="wiki-library">'+visible.map(wikiTileMarkup).join('')+'</div>':
-    visible.map(postCard).join(''))||(pinned.length?'':'<div class="empty">'+empty+'</div>');
+    visible.length?'<div class="community-feed-posts">'+visible.map(postCard).join('')+'</div>':'')||(pinned.length?'':'<div class="empty">'+empty+'</div>');
    if(last)html+='<div class="section-head"><button type="button" class="ghost" data-feed-page="prev" '+(page===0?'disabled':'')+'>← Previous</button><span>Page '+(page+1)+' of '+(last+1)+'</span><button type="button" class="ghost" data-feed-page="next" '+(page===last?'disabled':'')+'>Next →</button></div>';
   }
  }
