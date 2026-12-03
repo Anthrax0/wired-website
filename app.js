@@ -3178,7 +3178,7 @@ function renderWiredHome(view){
   (joinedCommunities.length||shortcuts?'<section class="wired-home-shortcuts" id="wiredHomeShortcuts" aria-labelledby="wiredHomeJoinedHeading"><h2 id="wiredHomeJoinedHeading"><button type="button" id="openYourCommunities" style="font:inherit;color:inherit;background:none;border:0;padding:0;box-shadow:none;text-align:left;cursor:pointer">Your Communities ›</button></h2>'+
    (joinedCommunities.length?communityCards(joinedCommunities):'')+shortcuts+'</section>':'')+
   '<div class="wired-home-discovery" id="wiredHomeDiscovery">'+
-   '<section id="wiredHomeCommunities"><div class="wired-community-section-heading"><h2>Discover Communities</h2>'+
+   '<section id="wiredHomeCommunities"><div class="wired-community-section-heading"><h2><button type="button" id="openDiscoverCommunities" style="font:inherit;color:inherit;background:none;border:0;padding:0;box-shadow:none;text-align:left;cursor:pointer">Discover Communities ›</button></h2>'+
     '<button type="button" class="ghost small" id="homeCreateCommunity">Create Community</button></div>'+
     '<div id="wiredHomeCommunityResults" aria-live="polite"></div>'+
     '<button type="button" class="ghost small wired-home-directory" id="viewAllCommunities">View All Communities →</button></section>'+
@@ -3222,6 +3222,7 @@ function renderWiredHome(view){
   if(wiredHomeSearch.query.trim())allCommunitySearch={userId,query:wiredHomeSearch.query,joinedOnly:false};
   nav('all-communities');
  };
+ $('openDiscoverCommunities').onclick=()=>$('viewAllCommunities').click();
  $('viewAllGlobalMembers').onclick=()=>{
   state.page='global-members';
   try{sessionStorage.setItem('wired:lastPage','global-members');}catch{}
