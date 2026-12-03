@@ -6050,7 +6050,7 @@ function restoreGlobalChatListView(userId){
   try{
    const saved=JSON.parse(sessionStorage.getItem(GLOBAL_CHAT_LIST_STORAGE)||'null');
    if(saved?.userId===userId){
-    for(const list of ['direct','groups','archived']){
+    for(const list of ['all','global','communities','all-unread','global-unread','communities-unread']){
      const limit=saved.limits?.[list];
      if(Number.isSafeInteger(limit)&&limit>GLOBAL_CHAT_PAGE_SIZE&&limit%GLOBAL_CHAT_PAGE_SIZE===0)limits[list]=limit;
     }
@@ -6147,7 +6147,7 @@ function redrawInboxPreservingSearch(){
  const top=window.scrollY;
  render();
  const next=view.querySelector('[data-global-chat-search]');
- if(search&&next){next.value=search;next.dispatchEvent(new Event('input'));}
+ if(search&&next&&next.value!==search){next.value=search;next.dispatchEvent(new Event('input'));}
  window.scrollTo({top,behavior:'instant'});
  if(focused&&next){
   next.focus({preventScroll:true});
@@ -6181,7 +6181,7 @@ function toggleInboxPin(button){
  const search=$('view').querySelector('[data-global-chat-search]')?.value;
  render();
  const input=$('view').querySelector('[data-global-chat-search]');
- if(search&&input){input.value=search;input.dispatchEvent(new Event('input'));}
+ if(search&&input&&input.value!==search){input.value=search;input.dispatchEvent(new Event('input'));}
  const controls=$('view').querySelectorAll('[data-pin-inbox-thread="'+CSS.escape(id)+'"]');
  const visibleControl=[...controls].find(control=>!control.closest('[hidden]'));
  const options=visibleControl?.closest('details');
@@ -6222,13 +6222,25 @@ function globalChatSearchMarkup(lists){
   '<div data-global-chat-search-results hidden></div><div data-global-chat-unfiltered>'+lists+'</div>';
 }
 
-function bindGlobalChatSearch(view,items,renderCards){
+function bindGlobalChatSearch(view,items,renderCards,rememberInbox=false){
  const input=view.querySelector('[data-global-chat-search]');
  if(!input)return;
  const results=view.querySelector('[data-global-chat-search-results]');
  const unfiltered=view.querySelector('[data-global-chat-unfiltered]');
  const userId=state.user?.id;
+ const storageKey=rememberInbox&&userId?'wired:inboxSearch:'+userId:null;
  let limit=GLOBAL_CHAT_PAGE_SIZE;
+ if(storageKey){
+  try{
+   const saved=JSON.parse(sessionStorage.getItem(storageKey)||'null');
+   if(typeof saved?.query==='string')input.value=saved.query;
+   if(Number.isSafeInteger(saved?.limit)&&saved.limit>=GLOBAL_CHAT_PAGE_SIZE)limit=saved.limit;
+  }catch{}
+ }
+ function rememberSearch(){
+  if(!storageKey)return;
+  try{sessionStorage.setItem(storageKey,JSON.stringify({query:input.value,limit}));}catch{}
+ }
  function draw(){
   if(!input.isConnected||state.user?.id!==userId)return;
   const query=input.value.trim().toLowerCase();
@@ -6244,11 +6256,13 @@ function bindGlobalChatSearch(view,items,renderCards){
   results.querySelector('[data-more-chat-matches]')?.addEventListener('click',()=>{
    const previousLimit=limit;
    limit+=GLOBAL_CHAT_PAGE_SIZE;
+   rememberSearch();
    draw();
    results.querySelectorAll('[data-open-thread]')[previousLimit]?.focus({preventScroll:true});
   });
  }
- input.addEventListener('input',()=>{limit=GLOBAL_CHAT_PAGE_SIZE;draw();});
+ input.addEventListener('input',()=>{limit=GLOBAL_CHAT_PAGE_SIZE;rememberSearch();draw();});
+ if(input.value)draw();
 }
 
 function bindGlobalChatPagination(view,lists,renderCards){
@@ -6362,7 +6376,7 @@ function render(){
    (state.user?(composing?(mode==='direct'?direct:groups):inbox):'<div class="empty">Log in to use WIRED messages.</div>');
   if(!composing){
    bindGlobalChatPagination(v,{[mode+(unreadOnly?'-unread':'')]:threads},chatCards);
-   bindGlobalChatSearch(v,threads,chatCards);
+   bindGlobalChatSearch(v,threads,chatCards,true);
   }
   $('inboxUnreadOnly')?.addEventListener('change',event=>{
    const userId=state.user?.id;
