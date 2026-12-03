@@ -214,6 +214,19 @@
     .global-chat-section :is([data-global-chat-list],[data-global-chat-search-results]>.grid) { display:block; }
     .inbox-conversation { display:grid; grid-template-columns:minmax(0,1fr) auto; align-items:center; gap:8px; border-bottom:1px solid var(--wired-divider,#59357e); padding:4px 0; }
     .inbox-conversation .inbox-conversation-open { display:flex; align-items:center; gap:10px; min-width:0; min-height:52px; text-align:left; }
+    .inbox-community-icon {
+      display: grid;
+      place-items: center;
+      flex: 0 0 38px;
+      width: 38px;
+      height: 38px;
+      border-radius: 8px;
+      overflow: hidden;
+      background: #38234e;
+      color: #f0ddff;
+      font-weight: 700;
+    }
+    .inbox-community-icon img { width: 100%; height: 100%; object-fit: cover; }
     .inbox-conversation-copy { display:grid; gap:2px; min-width:0; flex:1; }
     .inbox-conversation-copy > * { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
     .inbox-conversation-copy :is(small,span) { font-size:.83rem; opacity:.85; }
@@ -381,7 +394,7 @@
         script.src = sources[index];
         script.onload = function () {
           const app = document.createElement("script");
-          app.src = "app.js?v=watch-viewer-count-1-avatar-presence-profile-audio-16mb-music-heading-profile-video-25mb-video-banner-upload-banner-section-video-autoplay-duel-music-shared-duel-music-1-duel-audio-ios-2-duel-autoplay-3-battle-only-audio-4-hidden-duel-audio-5-duel-draw-popup-1-center-duel-results-1-victory-audio-2-duel-notification-labels-1-duel-loss-audio-2-duel-draw-audio-1-community-nav-1-home-community-pins-1-unified-inbox-1-focused-community-menu-1-community-content-1-inbox-pins-1-inbox-mute-1-yokai-care-ready-1-inbox-unread-refresh-1-unread-filter-1-inbox-position-1-community-switcher-pins-1-all-community-search-1-joined-community-filter-1-inbox-community-back-1-yokai-care-filter-1-integrated-home-discovery-1";
+          app.src = "app.js?v=watch-viewer-count-1-avatar-presence-profile-audio-16mb-music-heading-profile-video-25mb-video-banner-upload-banner-section-video-autoplay-duel-music-shared-duel-music-1-duel-audio-ios-2-duel-autoplay-3-battle-only-audio-4-hidden-duel-audio-5-duel-draw-popup-1-center-duel-results-1-victory-audio-2-duel-notification-labels-1-duel-loss-audio-2-duel-draw-audio-1-community-nav-1-home-community-pins-1-unified-inbox-1-focused-community-menu-1-community-content-1-inbox-pins-1-inbox-mute-1-yokai-care-ready-1-inbox-unread-refresh-1-unread-filter-1-inbox-position-1-community-switcher-pins-1-all-community-search-1-joined-community-filter-1-inbox-community-back-1-yokai-care-filter-1-integrated-home-discovery-1-inbox-community-icons-1";
           app.onerror = function () {
             document.getElementById("view").innerHTML =
               '<div class="card"><h2>WIRED could not start</h2><p>The app script did not load. Please reload the page.</p><button class="primary" onclick="location.reload()">Reload WIRED</button></div>';
