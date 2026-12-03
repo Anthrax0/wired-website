@@ -6894,6 +6894,69 @@ function communitySwitcherGroups(current){
   ['Joined communities',take(joined.map(community=>community.id))]
  ];
 }
+const COMMUNITY_MODULES=['featured','activities','wiki','events','members','online','guidelines'];
+function communityModules(community){
+ return Array.isArray(community.modules)?community.modules:COMMUNITY_MODULES;
+}
+function openCommunityModules(community){
+ const enabled=communityModules(community);
+ const order=[...enabled,...COMMUNITY_MODULES.filter(key=>!enabled.includes(key))];
+ const dialog=openProfileReportDialog('Community navigation',`
+  <p>Choose which sections appear in the community menu and set their order.</p>
+  <form>
+   <div data-module-list>${order.map(key=>`
+    <div class="moderation-row" data-module="${key}">
+     <label><input type="checkbox" ${enabled.includes(key)?'checked':''}> ${COMMUNITY_SECTIONS[key][0]}</label>
+     <div class="card-actions">
+      <button type="button" class="ghost small" data-move="up" aria-label="Move ${COMMUNITY_SECTIONS[key][0]} up">↑</button>
+      <button type="button" class="ghost small" data-move="down" aria-label="Move ${COMMUNITY_SECTIONS[key][0]} down">↓</button>
+     </div>
+    </div>`).join('')}</div>
+   <p role="status"></p>
+   <button type="submit" class="primary">Save navigation</button>
+  </form>`);
+ const form=dialog.querySelector('form');
+ const list=form.querySelector('[data-module-list]');
+ function updateMoveButtons(){
+  for(const row of list.children){
+   row.querySelector('[data-move="up"]').disabled=!row.previousElementSibling;
+   row.querySelector('[data-move="down"]').disabled=!row.nextElementSibling;
+  }
+ }
+ updateMoveButtons();
+ list.addEventListener('click',event=>{
+  const button=event.target.closest('[data-move]');
+  if(!button)return;
+  const row=button.closest('[data-module]');
+  if(button.dataset.move==='up'&&row.previousElementSibling)list.insertBefore(row,row.previousElementSibling);
+  if(button.dataset.move==='down'&&row.nextElementSibling)list.insertBefore(row.nextElementSibling,row);
+  updateMoveButtons();
+  (button.disabled?row.querySelector('[data-move]:enabled'):button)?.focus();
+ });
+ form.addEventListener('submit',async event=>{
+  event.preventDefault();
+  const save=form.querySelector('[type="submit"]'),status=form.querySelector('[role="status"]');
+  if(save.disabled)return;
+  const modules=Array.from(list.children).filter(row=>row.querySelector('input').checked).map(row=>row.dataset.module);
+  const userId=state.user?.id;
+  save.disabled=true;
+  status.textContent='Saving navigation…';
+  try{
+   const {data,error}=await sb.rpc('community_navigation',{p_community_id:community.id,p_modules:modules});
+   if(error)throw error;
+   if(state.user?.id!==userId)return;
+   community.modules=data;
+   if(dialog.open)dialog.close();
+   if(state.page==='community'&&state.activeCommunity===community)renderCommunity();
+   toast('Community navigation saved.');
+  }catch(error){
+   status.textContent=errorText(error);
+  }finally{
+   save.disabled=false;
+  }
+ });
+}
+
 function communitySidebarMarkup(community){
  const manager=['owner','mod'].includes(state.activeCommunityRole);
  const sectionButton=key=>'<button type="button" data-community-destination="'+key+'" '+
@@ -6905,10 +6968,10 @@ function communitySidebarMarkup(community){
   '<strong>'+escapeHTML(community.name||'Community')+'</strong></div>'+
   '<nav class="community-side-links" aria-label="Community menu">'+
   (state.activeCommunityRole?
-   group(['members','events','wiki','settings'])+
+   group((Array.isArray(community.modules)?community.modules:['members','events','wiki']).concat('settings'))+
    group(['compose','notifications'])+
    '<details class="community-side-more" '+(['overview','featured','activities','saved','online','guidelines'].includes(state.communityTab)?'open':'')+
-   '><summary>More</summary>'+group(['overview','featured','activities','saved','online','guidelines'])+'</details>'+
+   '><summary>More</summary>'+group(Array.isArray(community.modules)?['overview','saved']:['overview','featured','activities','saved','online','guidelines'])+'</details>'+
    (manager?'<div class="community-side-group"><button type="button" data-community-destination="manager" '+(state.managerOpen?'aria-current="page"':'')+
    '>Community Manager</button><button type="button" data-community-destination="moderation">Moderation Tools</button></div>':''):
    '<div class="community-side-group"><button type="button" data-community-destination="discover">Browse communities</button></div>')+'</nav>';
@@ -7161,11 +7224,13 @@ async function openCommunity(id,section='latest'){
   document.querySelectorAll('.tab').forEach(b=>b.classList.remove('active'));
   const collections=state.communityPostCollections;
   const isCurrent=()=>state.page==='community'&&state.activeCommunity===c&&state.communityPostCollections===collections;
-  const [role,featureAccess]=await Promise.all([
+  const [role,featureAccess,navigation]=await Promise.all([
    api('/communities/'+encodeURIComponent(id)+'/role'),
-   sb.rpc('can_feature_community_posts',{p_community_id:id})
+   sb.rpc('can_feature_community_posts',{p_community_id:id}),
+   sb.rpc('community_navigation',{p_community_id:id})
   ]);
   if(!isCurrent())return;
+  if(!navigation.error)c.modules=navigation.data;
   if(featureAccess.error)console.warn('Community post featuring permission unavailable',featureAccess.error);
   state.canFeatureCommunityPosts=featureAccess.data===true;
   state.activeCommunityAppOwner=role.app_owner===true;c.is_banned=!!role.is_banned;state.activeCommunityRole=role.role||((c.owner_id&&state.user?.id===c.owner_id)?'owner':null);state.communityCheckinState={checked_in_today:false,points:0,streak:0};state.communityLeaderboard=[];state.leaderboardOpen=false;
@@ -7708,7 +7773,8 @@ function communityActivityMarkup(){
 }
 
 function communityFeedNavigation(active){
- const tabs=[['latest','Latest Feed'],['featured','Featured'],['activities','Polls & Quizzes'],['saved','Saved']];
+ const modules=communityModules(state.activeCommunity).filter(key=>['featured','activities'].includes(key));
+ const tabs=['latest',...modules,'saved'].map(key=>[key,COMMUNITY_SECTIONS[key][0]]);
  return '<nav class="wired-community-feed-tabs" aria-label="Community feed">'+tabs.map(([section,label])=>
   '<button type="button" data-community-destination="'+section+'" '+(section===active?'aria-current="page"':'')+'>'+label+'</button>'
  ).join('')+'</nav>';
@@ -7996,6 +8062,7 @@ function renderCommunity(){
    html+='<section class="manager-panel"><div class="manager-heading"><div><span class="eyebrow">WIRED COMMUNITY TOOLS</span><h2>Community Manager</h2><p class="muted">Manage the look, identity, and settings of your community.</p></div><button class="ghost" id="closeCommunityManager">Back to community</button></div><div class="manager-grid"><article class="manager-tile"><span class="manager-icon">✦</span><b>Appearance</b><small>Theme color and community identity</small></article><article class="manager-tile"><span class="manager-icon">☷</span><b>Community details</b><small>Description, category, rules and welcome</small></article><article class="manager-tile"><span class="manager-icon">⌖</span><b>Discovery</b><small>Visibility in WIRED Discovery</small></article><article class="manager-tile"><span class="manager-icon">♙</span><b>Moderation</b><small>Review member requests below</small></article></div><button type="button" class="ghost" id="communityStaffStatistics">Community Statistics</button><button type="button" class="ghost" id="communityMemberActivity">Member Activity</button>'+(c.owner_id===state.user?.id?'<button type="button" class="ghost" id="communityOwnershipHandoff">Transfer Ownership</button><button type="button" class="ghost" id="manageCommunityStaffInvites">Staff Invitations</button><button type="button" class="ghost" id="manageCommunityInviteCodes">Community Invite Codes</button>':'')+'<form id="managerSettingsForm" class="manager-settings"><div class="section-head"><h3>Community Settings</h3><span class="pill">'+escapeHTML(state.activeCommunityRole)+'</span></div><label class="field">Community name<input value="'+escapeHTML(c.name||'')+'" disabled aria-describedby="managerNameHint"></label><p class="hint" id="managerNameHint">Community renaming will be added in a later manager update.</p><label class="field">Community icon<input id="managerIconFile" type="file" accept="image/jpeg,image/png,image/webp,image/gif"></label><label class="field">Community cover image<input id="managerCoverFile" type="file" accept="image/jpeg,image/png,image/webp,image/gif"></label><p class="hint">Upload a JPG, PNG, WEBP, or GIF (up to 10 MB). Leave blank to keep the current image.</p><label class="field">Description<textarea id="managerDescription" maxlength="500">'+escapeHTML(c.description||'')+'</textarea></label><label class="field">Category<input id="managerCategory" maxlength="40" value="'+escapeHTML(c.category||'')+'"></label><label class="field">Community rules<textarea id="managerRules" maxlength="3000">'+escapeHTML(c.rules||'')+'</textarea></label><label class="field">Welcome message<textarea id="managerWelcome" maxlength="1000">'+escapeHTML(c.welcome_message||'')+'</textarea></label><label class="field manager-color-field">Community accent color<input id="managerThemeColor" type="color" value="'+(/^#[0-9a-fA-F]{6}$/.test(c.theme_color||'')?c.theme_color:'#8b5cf6')+'"></label><label class="field">Community visibility<select id="managerVisibility"><option value="public" '+(c.visibility==='public'?'selected':'')+'>Public</option><option value="private" '+(c.visibility==='private'?'selected':'')+'>Private</option></select></label><label class="manager-check"><input id="managerDiscoverable" type="checkbox" '+(c.discoverable!==false?'checked':'')+'> Show this community in Discovery</label><label class="manager-check"><input id="managerAllowTestBots" type="checkbox" '+(c.allow_test_bots===true?'checked':'')+'> Allow Test Bots</label><p class="hint">Permit clearly labeled WIRED test bots to participate under existing community rules.</p><button class="primary">Save community settings</button><p class="hint" id="managerSettingsStatus" aria-live="polite"></p></form></section>';
   }
   if(state.managerOpen){
+   if(c.owner_id===state.user?.id)html+='<section class="card"><h3>Community navigation</h3><button type="button" class="ghost" id="manageCommunityModules">Customize navigation</button></section>';
    html+='<section class="card"><div class="section-head"><h3>Community Rank Titles</h3></div><p class="hint">Rename each level range to fit your community theme. Levels and XP requirements stay the same.</p><form id="communityRankForm" class="manager-settings">'+COMMUNITY_RANKS.map(rank=>'<label class="field">Levels '+rank.min+'–'+(COMMUNITY_RANKS.find(next=>next.min>rank.min)?.min-1||99)+'<input id="communityRankTitle'+rank.min+'" maxlength="32" required value="'+escapeHTML(state.communityRankTitles?.[rank.min]||rank.name)+'"></label>').join('')+'<div class="card-actions"><button type="submit" class="primary">Save rank titles</button><button type="button" class="ghost" id="resetCommunityRanks">Restore defaults</button></div></form></section>';
   }
   if(state.managerOpen){html+='<div class="section-head"><h2>Join Requests ('+state.joinRequests.length+')</h2></div>';if(state.joinRequests.length){html+=state.joinRequests.map(r=>'<article class="card"><b>'+escapeHTML(r.username||'WIRED member')+'</b><p class="muted">Requested '+new Date(r.created_at).toLocaleDateString()+'</p><div class="card-actions"><button class="primary small" data-approve-request="'+escapeHTML(r.id)+'">Approve</button><button class="ghost" data-decline-request="'+escapeHTML(r.id)+'">Decline</button></div></article>').join('');}else html+='<div class="empty">No pending join requests.</div>';}
@@ -8120,6 +8187,7 @@ function renderCommunity(){
  v.querySelectorAll('[data-member-ban]').forEach(b=>b.addEventListener('click',()=>setMemberBanned(b.dataset.memberBan,b.dataset.banned!=='true')));v.querySelectorAll('[data-member-warning]').forEach(b=>b.addEventListener('click',async()=>{const reason=await wiredDialog('Enter the reason for this member warning:',{input:true,danger:false});if(reason?.trim())try{await issueMemberWarning(b.dataset.memberWarning,reason.trim())}catch(e){toast(errorText(e))}}));
  $('communityMemberReports')?.addEventListener('click',()=>openMemberProfileReports(c));
  $('communitySlowMode')?.addEventListener('click',()=>openCommunitySlowMode(c));
+ $('manageCommunityModules')?.addEventListener('click',()=>openCommunityModules(c));
  $('communityStaffStatistics')?.addEventListener('click',()=>openCommunityStaffStatistics(c));
  $('communityMemberActivity')?.addEventListener('click',()=>openCommunityMemberActivity(c));
  $('communityOwnershipHandoff')?.addEventListener('click',()=>openCommunityOwnershipHandoff(c));
