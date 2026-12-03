@@ -7010,7 +7010,8 @@ function communitySidebarMarkup(community){
    '<details class="community-side-more" '+(['overview','featured','activities','saved','online','guidelines'].includes(state.communityTab)?'open':'')+
    '><summary>More</summary>'+group(Array.isArray(community.modules)?['overview','saved']:['overview','featured','activities','saved','online','guidelines'])+'</details>'+
    (manager?'<div class="community-side-group"><button type="button" data-community-destination="manager" '+(state.managerOpen?'aria-current="page"':'')+
-   '>Community Manager</button><button type="button" data-community-destination="moderation">Moderation Tools</button></div>':''):
+   '>Community Manager</button><button type="button" data-community-destination="moderation">Moderation Tools</button></div>':'')+
+   (state.activeCommunityCurator?'<div class="community-side-group"><button type="button" data-community-destination="curator-tools">Curator Tools</button></div>':''):
    '<div class="community-side-group"><button type="button" data-community-destination="discover">Browse communities</button></div>')+'</nav>';
 }
 function updateCommunitySidebar(){
@@ -7153,6 +7154,10 @@ document.addEventListener('click',event=>{
  if(destination==='discover'){nav('all-communities');return;}
  if(destination==='store'){nav('store');return;}
  if(destination==='points'){void openPointsHistory();return;}
+ if(destination==='curator-tools'){
+  if(state.activeCommunityCurator)openCuratorTools(state.activeCommunity);
+  return;
+ }
  if(destination==='moderation'){
   void openCommunitySection('manager').then(()=>{
    const heading=$('communityModerationHeading');
@@ -7245,7 +7250,7 @@ async function openCommunity(id,section='latest'){
   if(state.realtimeChannel){void sb.removeChannel(state.realtimeChannel);state.realtimeChannel=null;}
   state.activeThread=null;
   state.communityProfileId=null;
-  const c=state.communities.find(x=>x.id===id)||{id,name:'Community'};state.activeCommunity=c;state.page='community';try{sessionStorage.setItem('wired:lastPage','community');sessionStorage.setItem('wired:lastCommunity',id);}catch(e){}state.activeCommunityRole=null;state.canFeatureCommunityPosts=false;state.joinRequests=[];state.managerOpen=false;
+  const c=state.communities.find(x=>x.id===id)||{id,name:'Community'};state.activeCommunity=c;state.page='community';try{sessionStorage.setItem('wired:lastPage','community');sessionStorage.setItem('wired:lastCommunity',id);}catch(e){}state.activeCommunityRole=null;state.canFeatureCommunityPosts=false;state.activeCommunityCurator=false;state.joinRequests=[];state.managerOpen=false;
   state.communityTab=section!=='profile'&&Object.hasOwn(COMMUNITY_SECTIONS,section)?section:'latest';
   updateCommunityNavigation();
   saveWiredRoute();
@@ -7261,12 +7266,14 @@ async function openCommunity(id,section='latest'){
   document.querySelectorAll('.tab').forEach(b=>b.classList.remove('active'));
   const collections=state.communityPostCollections;
   const isCurrent=()=>state.page==='community'&&state.activeCommunity===c&&state.communityPostCollections===collections;
-  const [role,featureAccess,navigation]=await Promise.all([
+  const [role,featureAccess,navigation,curator]=await Promise.all([
    api('/communities/'+encodeURIComponent(id)+'/role'),
    sb.rpc('can_feature_community_posts',{p_community_id:id}),
-   sb.rpc('community_navigation',{p_community_id:id})
+   sb.rpc('community_navigation',{p_community_id:id}),
+   sb.rpc('is_community_curator',{p_community_id:id})
   ]);
   if(!isCurrent())return;
+  state.activeCommunityCurator=curator.data===true;
   if(!navigation.error)c.modules=navigation.data;
   if(featureAccess.error)console.warn('Community post featuring permission unavailable',featureAccess.error);
   state.canFeatureCommunityPosts=featureAccess.data===true;
@@ -7344,18 +7351,135 @@ function wikiTileMarkup(post){
  return '<button type="button" class="wiki-tile" data-open-wiki="'+escapeHTML(post.id)+'">'+wikiCoverMarkup(post)+
   '<strong>'+escapeHTML(post.title||'Untitled wiki')+'</strong></button>';
 }
+function openCommunityCurators(community){
+ const dialog=openProfileReportDialog('Manage Curators','<p role="status">Loading Curators…</p><div data-curator-list></div>');
+ const status=dialog.querySelector('[role="status"]'),list=dialog.querySelector('[data-curator-list]');
+ const members=state.moderationMembers.filter(member=>member.role==='member'&&!member.banned);
+ async function update(button){
+  status.textContent='Loading Curators…';
+  try{
+   const {data,error}=await sb.rpc('manage_community_curators',button?{
+    p_community_id:community.id,p_user_id:button.dataset.curatorUser,p_enabled:button.dataset.grant==='true'
+   }:{p_community_id:community.id});
+   if(error)throw error;
+   if(!dialog.open)return;
+   const assigned=new Set(data||[]);
+   list.innerHTML=members.map(member=>'<div class="moderation-row"><b>'+escapeHTML(member.username||'WIRED member')+
+    '</b><button class="ghost small" type="button" data-curator-user="'+escapeHTML(member.user_id)+'" data-grant="'+
+    !assigned.has(member.user_id)+'">'+(assigned.has(member.user_id)?'Remove Curator':'Make Curator')+'</button></div>').join('')||
+    '<p>No active members available.</p>';
+   status.textContent=button?'Curator role updated.':'';
+  }catch(error){status.textContent=errorText(error);}
+ }
+ let busy=false;
+ list.addEventListener('click',async event=>{
+  const button=event.target.closest('[data-curator-user]');
+  if(!button||busy)return;
+  busy=true;
+  button.disabled=true;
+  try{await update(button);}
+  finally{busy=false;button.disabled=false;}
+ });
+ void update();
+}
+function openCuratorTools(community){
+ const dialog=openProfileReportDialog('Curator Tools',
+  '<button class="ghost" type="button" data-curator-wiki>Review wiki submissions</button>'+
+  '<h3>Flagged posts</h3><p role="status">Loading flags…</p><div data-curator-flags></div>');
+ const status=dialog.querySelector('[role="status"]'),list=dialog.querySelector('[data-curator-flags]');
+ dialog.querySelector('[data-curator-wiki]').onclick=()=>{dialog.close();openCommunityWikiCatalog(community);};
+ async function load(){
+  const {data,error}=await sb.rpc('review_community_post_flags',{p_community_id:community.id});
+  if(error)throw error;
+  list.innerHTML=(data||[]).map(report=>'<div class="moderation-row"><div><b>'+escapeHTML(report.title||'Post')+
+   '</b><p>'+escapeHTML(report.reason||'Flagged post')+'</p></div><button class="ghost small" type="button" data-curator-resolve="'+
+   escapeHTML(report.id)+'">Resolve</button></div>').join('')||'<p>No open post flags.</p>';
+  status.textContent='';
+ }
+ list.addEventListener('click',async event=>{
+  const button=event.target.closest('[data-curator-resolve]');
+  if(!button||button.disabled)return;
+  button.disabled=true;
+  try{
+   const {error}=await sb.rpc('review_community_post_flags',{p_community_id:community.id,p_report_id:button.dataset.curatorResolve});
+   if(error)throw error;
+   await load();
+  }catch(error){status.textContent=errorText(error);}
+  finally{button.disabled=false;}
+ });
+ void load().catch(error=>{status.textContent=errorText(error);});
+}
+function openCommunityCategories(community,kind){
+ const staff=['owner','mod'].includes(state.activeCommunityRole)||state.activeCommunityCurator;
+ const dialog=openProfileReportDialog(kind==='wiki'?'Wiki categories':'Community topics',
+  '<p role="status">Loading categories…</p><div data-category-content></div>');
+ const status=dialog.querySelector('[role="status"]'),host=dialog.querySelector('[data-category-content]');
+ const user=state.user?.id;
+ const current=()=>dialog.open&&state.activeCommunity?.id===community.id&&state.user?.id===user;
+ const rpc=(action,args={})=>sb.rpc('community_content_categories',{p_community_id:community.id,p_action:action,...args});
+ const postOptions=(items)=>items.map(post=>'<option value="'+escapeHTML(post.id)+'">'+escapeHTML(post.title||'Post')+'</option>').join('');
+ let busy=false;
+ async function load(){
+  const {data,error}=await rpc('list');
+  if(error)throw error;
+  if(!current())return;
+  const categories=data.categories.filter(item=>item.kind===kind);
+  const posts=state.posts;
+  status.textContent='';
+  host.innerHTML=(categories.length?categories.map(category=>'<section class="card"><h3>'+escapeHTML(category.name)+'</h3>'+
+   (kind==='topic'?(posts.filter(post=>data.topics[post.id]===category.id).map(post=>
+    '<button type="button" class="ghost small" data-topic-post="'+escapeHTML(post.id)+'">'+escapeHTML(post.title||'Post')+'</button>').join('')||'<p>No posts in this topic.</p>'):'')+
+   (staff?'<form data-category-action="rename" data-category-id="'+escapeHTML(category.id)+'"><label class="field">Category name<input name="name" required maxlength="48" value="'+escapeHTML(category.name)+'"></label><div class="card-actions"><button class="ghost small" type="submit">Rename</button><button class="ghost small" type="button" data-delete-category="'+escapeHTML(category.id)+'">Delete empty category</button></div></form>':'')+'</section>').join(''):'<p>No categories yet.</p>')+
+   (staff?'<form data-category-action="create"><label class="field">New category<input name="name" maxlength="48" required></label><button class="primary" type="submit">Add category</button></form>':'')+
+   (staff&&kind==='topic'&&posts.length&&(categories.length||Object.keys(data.topics).length)?
+    '<form data-category-action="assign"><h3>Organize a post</h3><label class="field">Post<select name="post" required>'+postOptions(posts)+'</select></label>'+
+    '<label class="field">Topic<select name="category"><option value="">No topic</option>'+categories.map(category=>'<option value="'+escapeHTML(category.id)+'">'+escapeHTML(category.name)+'</option>').join('')+
+    '</select></label><button type="submit" class="primary">Save topic</button></form>':'');
+ }
+ async function change(action,args){
+  if(busy||!current())return;
+  busy=true;
+  status.textContent='Saving…';
+  try{
+   const {error}=await rpc(action,args);
+   if(error)throw error;
+   await load();
+  }catch(error){if(current())status.textContent=errorText(error);}
+  finally{busy=false;}
+ }
+ host.addEventListener('submit',event=>{
+  event.preventDefault();
+  const form=event.target,fields=new FormData(form);
+  void change(form.dataset.categoryAction,{p_kind:kind,p_name:fields.get('name'),
+   p_category_id:form.dataset.categoryId||fields.get('category')||null,p_post_id:fields.get('post')});
+ });
+ host.addEventListener('click',event=>{
+  const button=event.target.closest('button');
+  if(!button||busy)return;
+  if(button.dataset.deleteCategory)void change('delete',{p_category_id:button.dataset.deleteCategory});
+  if(button.dataset.topicPost){
+   dialog.close();
+   void revealCommunityPost(community.id,button.dataset.topicPost,'latest',user).catch(error=>toast(errorText(error)));
+  }
+ });
+ void load().catch(error=>{if(current())status.textContent=errorText(error);});
+}
 function openCommunityWikiCatalog(community){
  const dialog=openProfileReportDialog('Wiki catalog','<div role="status">Loading the catalog…</div><div data-catalog-entries></div>');
  const status=dialog.querySelector('[role="status"]'),host=dialog.querySelector('[data-catalog-entries]');
  const communityId=community.id,userId=state.user.id;
  const current=()=>dialog.open&&state.activeCommunity?.id===communityId&&state.user?.id===userId;
- const staff=['owner','mod'].includes(state.activeCommunityRole);
+ const staff=['owner','mod'].includes(state.activeCommunityRole)||state.activeCommunityCurator;
  const request=(action,postId=null,category=null)=>sb.rpc('community_wiki_catalog',{
   p_community_id:communityId,p_action:action,p_post_id:postId,p_category:category
  });
  async function load(){
-  const {data,error}=await request('list');
+  const [{data,error},categoryResult]=await Promise.all([
+   request('list'),sb.rpc('community_content_categories',{p_community_id:communityId})
+  ]);
   if(!current())return;
+  if(categoryResult.error){status.textContent=errorText(categoryResult.error);return;}
+  const wikiCategories=categoryResult.data.categories.filter(category=>category.kind==='wiki');
   if(error){status.textContent=errorText(error);return;}
   const posts=new Map(state.posts.filter(isCommunityWiki).map(post=>[post.id,post]));
   const rows=data.filter(row=>posts.has(row.post_id));
@@ -7364,17 +7488,20 @@ function openCommunityWikiCatalog(community){
   const own=Array.from(posts.values()).filter(post=>post.author_id===userId&&!rows.some(row=>row.post_id===post.id));
   const categories=Array.from(new Set(approved.map(row=>row.category))).sort((a,b)=>a.localeCompare(b));
   status.textContent='';
-  host.innerHTML=(categories.length?categories.map(category=>'<section><h3>'+escapeHTML(category)+'</h3>'+
+  host.innerHTML=(staff?'<button type="button" class="ghost" data-manage-wiki-categories>Manage wiki categories</button>':'')+
+   (categories.length?categories.map(category=>'<section><h3>'+escapeHTML(category)+'</h3>'+
    approved.filter(row=>row.category===category).map(row=>'<div class="moderation-row">'+wikiTileMarkup(posts.get(row.post_id))+
    (staff?'<button type="button" class="ghost small" data-catalog-action="remove" data-post="'+escapeHTML(row.post_id)+'">Remove from catalog</button>':'')+'</div>').join('')+'</section>').join(''):'<p>No approved wiki entries yet.</p>')+
    (staff?'<section><h3>Pending review</h3>'+(pending.map(row=>'<div class="moderation-row">'+wikiTileMarkup(posts.get(row.post_id))+
    '<span>'+escapeHTML(row.category)+'</span><div class="card-actions">'+
    ['approve','decline'].map(action=>'<button type="button" class="ghost small" data-catalog-action="'+action+'" data-post="'+escapeHTML(row.post_id)+'">'+(action==='approve'?'Approve':'Decline')+'</button>').join('')+'</div></div>').join('')||'<p>No submissions to review.</p>')+'</section>':
    pending.length?'<p>Awaiting review: '+pending.map(row=>escapeHTML(posts.get(row.post_id).title)).join(', ')+'</p>':'')+
-   (own.length?'<form><h3>Submit a wiki</h3><label class="field">Wiki entry<select name="post" required>'+
+   (own.length&&wikiCategories.length?'<form><h3>Submit a wiki</h3><label class="field">Wiki entry<select name="post" required>'+
    own.map(post=>'<option value="'+escapeHTML(post.id)+'">'+escapeHTML(post.title)+'</option>').join('')+
-   '</select></label><label class="field">Category<input name="category" required maxlength="48"></label>'+
-   '<button class="primary" type="submit">Submit for review</button></form>':'');
+   '</select></label><label class="field">Category<select name="category" required>'+
+   wikiCategories.map(category=>'<option>'+escapeHTML(category.name)+'</option>').join('')+'</select></label>'+
+   '<button class="primary" type="submit">Submit for review</button></form>':
+    own.length?'<p>Staff must add a wiki category before members can submit entries.</p>':'');
  }
  let busy=false;
  async function change(action,postId,category){
@@ -7391,7 +7518,10 @@ function openCommunityWikiCatalog(community){
  host.addEventListener('click',event=>{
   const button=event.target.closest('button');
   if(!button||busy)return;
-  if(button.dataset.catalogAction){
+  if(button.hasAttribute('data-manage-wiki-categories')){
+   dialog.close();
+   openCommunityCategories(community,'wiki');
+  }else if(button.dataset.catalogAction){
    void change(button.dataset.catalogAction,button.dataset.post,null);
   }else if(button.dataset.openWiki){
    const postId=button.dataset.openWiki;
@@ -8161,7 +8291,7 @@ function renderCommunity(){
    html+='<section class="manager-panel"><div class="manager-heading"><div><span class="eyebrow">WIRED COMMUNITY TOOLS</span><h2>Community Manager</h2><p class="muted">Manage the look, identity, and settings of your community.</p></div><button class="ghost" id="closeCommunityManager">Back to community</button></div><div class="manager-grid"><article class="manager-tile"><span class="manager-icon">✦</span><b>Appearance</b><small>Theme color and community identity</small></article><article class="manager-tile"><span class="manager-icon">☷</span><b>Community details</b><small>Description, category, rules and welcome</small></article><article class="manager-tile"><span class="manager-icon">⌖</span><b>Discovery</b><small>Visibility in WIRED Discovery</small></article><article class="manager-tile"><span class="manager-icon">♙</span><b>Moderation</b><small>Review member requests below</small></article></div><button type="button" class="ghost" id="communityStaffStatistics">Community Statistics</button><button type="button" class="ghost" id="communityMemberActivity">Member Activity</button>'+(c.owner_id===state.user?.id?'<button type="button" class="ghost" id="communityOwnershipHandoff">Transfer Ownership</button><button type="button" class="ghost" id="manageCommunityStaffInvites">Staff Invitations</button><button type="button" class="ghost" id="manageCommunityInviteCodes">Community Invite Codes</button>':'')+'<form id="managerSettingsForm" class="manager-settings"><div class="section-head"><h3>Community Settings</h3><span class="pill">'+escapeHTML(state.activeCommunityRole)+'</span></div><label class="field">Community name<input value="'+escapeHTML(c.name||'')+'" disabled aria-describedby="managerNameHint"></label><p class="hint" id="managerNameHint">Community renaming will be added in a later manager update.</p><label class="field">Community icon<input id="managerIconFile" type="file" accept="image/jpeg,image/png,image/webp,image/gif"></label><label class="field">Community cover image<input id="managerCoverFile" type="file" accept="image/jpeg,image/png,image/webp,image/gif"></label><p class="hint">Upload a JPG, PNG, WEBP, or GIF (up to 10 MB). Leave blank to keep the current image.</p><label class="field">Description<textarea id="managerDescription" maxlength="500">'+escapeHTML(c.description||'')+'</textarea></label><label class="field">Category<input id="managerCategory" maxlength="40" value="'+escapeHTML(c.category||'')+'"></label><label class="field">Community rules<textarea id="managerRules" maxlength="3000">'+escapeHTML(c.rules||'')+'</textarea></label><label class="field">Welcome message<textarea id="managerWelcome" maxlength="1000">'+escapeHTML(c.welcome_message||'')+'</textarea></label><label class="field manager-color-field">Community accent color<input id="managerThemeColor" type="color" value="'+(/^#[0-9a-fA-F]{6}$/.test(c.theme_color||'')?c.theme_color:'#8b5cf6')+'"></label><label class="field">Community visibility<select id="managerVisibility"><option value="public" '+(c.visibility==='public'?'selected':'')+'>Public</option><option value="private" '+(c.visibility==='private'?'selected':'')+'>Private</option></select></label><label class="manager-check"><input id="managerDiscoverable" type="checkbox" '+(c.discoverable!==false?'checked':'')+'> Show this community in Discovery</label><label class="manager-check"><input id="managerAllowTestBots" type="checkbox" '+(c.allow_test_bots===true?'checked':'')+'> Allow Test Bots</label><p class="hint">Permit clearly labeled WIRED test bots to participate under existing community rules.</p><button class="primary">Save community settings</button><p class="hint" id="managerSettingsStatus" aria-live="polite"></p></form></section>';
   }
   if(state.managerOpen){
-   if(c.owner_id===state.user?.id)html+='<section class="card"><h3>Community navigation</h3><div class="card-actions"><button type="button" class="ghost" id="manageCommunityIdentity">Edit name and tagline</button><button type="button" class="ghost" id="manageCommunityModules">Customize navigation</button></div></section>';
+   if(c.owner_id===state.user?.id)html+='<section class="card"><h3>Community navigation</h3><div class="card-actions"><button type="button" class="ghost" id="manageCommunityIdentity">Edit name and tagline</button><button type="button" class="ghost" id="manageCommunityCurators">Manage Curators</button><button type="button" class="ghost" id="manageCommunityModules">Customize navigation</button></div></section>';
    html+='<section class="card"><div class="section-head"><h3>Community Rank Titles</h3></div><p class="hint">Rename each level range to fit your community theme. Levels and XP requirements stay the same.</p><form id="communityRankForm" class="manager-settings">'+COMMUNITY_RANKS.map(rank=>'<label class="field">Levels '+rank.min+'–'+(COMMUNITY_RANKS.find(next=>next.min>rank.min)?.min-1||99)+'<input id="communityRankTitle'+rank.min+'" maxlength="32" required value="'+escapeHTML(state.communityRankTitles?.[rank.min]||rank.name)+'"></label>').join('')+'<div class="card-actions"><button type="submit" class="primary">Save rank titles</button><button type="button" class="ghost" id="resetCommunityRanks">Restore defaults</button></div></form></section>';
   }
   if(state.managerOpen){html+='<div class="section-head"><h2>Join Requests ('+state.joinRequests.length+')</h2></div>';if(state.joinRequests.length){html+=state.joinRequests.map(r=>'<article class="card"><b>'+escapeHTML(r.username||'WIRED member')+'</b><p class="muted">Requested '+new Date(r.created_at).toLocaleDateString()+'</p><div class="card-actions"><button class="primary small" data-approve-request="'+escapeHTML(r.id)+'">Approve</button><button class="ghost" data-decline-request="'+escapeHTML(r.id)+'">Decline</button></div></article>').join('');}else html+='<div class="empty">No pending join requests.</div>';}
@@ -8169,7 +8299,7 @@ function renderCommunity(){
  if(manager&&state.managerOpen){
   html+='<section class="manager-panel moderation-panel"><div class="manager-heading"><div><span class="eyebrow">COMMUNITY SAFETY</span><h2 id="communityModerationHeading" tabindex="-1">Moderation Tools</h2><p class="muted">Manage members, review reports, and remove posts that break your rules.</p></div></div>';
   html+='<div class="section-head"><h3>Members ('+state.moderationMembers.length+')</h3></div>';
-  html+=state.moderationMembers.map(m=>'<article class="moderation-row"><div class="member-identity">'+communityAvatarWithBadge(m.avatar_url,m)+'<button class="profile-member-link" type="button" data-profile-id="'+escapeHTML(m.user_id)+'">'+escapeHTML(m.username||'WIRED member')+'</button>'+communityLevelBadge(m)+'<p class="hint">'+escapeHTML(m.role||'member')+(m.banned?' · Banned':'')+'</p></div><div class="card-actions">'+(m.role!=='owner'?'<button class="ghost small" data-member-role="'+escapeHTML(m.user_id)+'" data-next-role="'+(m.role==='mod'?'member':'mod')+'">'+(m.role==='mod'?'Remove moderator':'Make moderator')+'</button>'+(m.user_id!==state.user?.id&&(m.role!=='mod'||c.owner_id===state.user?.id)?'<button class="ghost small" data-member-ban="'+escapeHTML(m.user_id)+'" data-banned="'+(m.banned?'true':'false')+'">'+(m.banned?'Unban':'Temporary / permanent ban')+'</button>':'')+'<button class="ghost small" data-member-warning="'+escapeHTML(m.user_id)+'">Issue warning</button>':'<span class="pill">Owner</span>')+'</div></article>').join('')||'<div class="empty">No members found.</div>';
+  html+=state.moderationMembers.map(m=>'<article class="moderation-row"><div class="member-identity">'+communityAvatarWithBadge(m.avatar_url,m)+'<button class="profile-member-link" type="button" data-profile-id="'+escapeHTML(m.user_id)+'">'+escapeHTML(m.username||'WIRED member')+'</button>'+communityLevelBadge(m)+'<p class="hint">'+escapeHTML(m.role==='mod'?'Leader':m.role||'member')+(m.banned?' · Banned':'')+'</p></div><div class="card-actions">'+(m.role!=='owner'?'<button class="ghost small" data-member-role="'+escapeHTML(m.user_id)+'" data-next-role="'+(m.role==='mod'?'member':'mod')+'">'+(m.role==='mod'?'Remove Leader':'Make Leader')+'</button>'+(m.user_id!==state.user?.id&&(m.role!=='mod'||c.owner_id===state.user?.id)?'<button class="ghost small" data-member-ban="'+escapeHTML(m.user_id)+'" data-banned="'+(m.banned?'true':'false')+'">'+(m.banned?'Unban':'Temporary / permanent ban')+'</button>':'')+'<button class="ghost small" data-member-warning="'+escapeHTML(m.user_id)+'">Issue warning</button>':'<span class="pill">Owner</span>')+'</div></article>').join('')||'<div class="empty">No members found.</div>';
   const bans=state.moderationBans||[];
   html+='<div class="section-head"><h3>Banned Members ('+bans.length+')</h3></div>';
   html+=bans.map(ban=>'<article class="moderation-row"><div><button type="button" class="profile-member-link" data-profile-id="'+escapeHTML(ban.user_id)+'">'+escapeHTML(ban.profiles?.username||'WIRED member')+'</button><p class="hint">'+(ban.expires_at?'Until '+escapeHTML(new Date(ban.expires_at).toLocaleString()):'Permanent ban')+'</p></div>'+
@@ -8194,6 +8324,7 @@ function renderCommunity(){
  
   html+='<div class="wired-feed-heading wired-community-section-heading"><h2>'+title+'</h2></div>';
   if(pinned.length)html+='<section class="community-pinned-posts" aria-label="Pinned announcements"><div class="wired-community-section-heading"><h3>Pinned Announcements</h3></div>'+pinned.map(postCard).join('')+'</section>';
+  if(joined&&activeTab==='latest')html+='<button type="button" class="ghost" id="openCommunityTopics">Browse topics</button>';
   if(joined&&activeTab==='wiki')html+='<button type="button" class="ghost" id="openCommunityWikiCatalog">Browse wiki catalog</button>';
   const collectionFeed=['saved','featured'].includes(activeTab);
   if(state.communityFeedError||collectionFeed&&collections.error){
@@ -8287,7 +8418,9 @@ function renderCommunity(){
  v.querySelectorAll('[data-member-ban]').forEach(b=>b.addEventListener('click',()=>setMemberBanned(b.dataset.memberBan,b.dataset.banned!=='true')));v.querySelectorAll('[data-member-warning]').forEach(b=>b.addEventListener('click',async()=>{const reason=await wiredDialog('Enter the reason for this member warning:',{input:true,danger:false});if(reason?.trim())try{await issueMemberWarning(b.dataset.memberWarning,reason.trim())}catch(e){toast(errorText(e))}}));
  $('communityMemberReports')?.addEventListener('click',()=>openMemberProfileReports(c));
  $('communitySlowMode')?.addEventListener('click',()=>openCommunitySlowMode(c));
+ $('openCommunityTopics')?.addEventListener('click',()=>openCommunityCategories(c,'topic'));
  $('openCommunityWikiCatalog')?.addEventListener('click',()=>openCommunityWikiCatalog(c));
+ $('manageCommunityCurators')?.addEventListener('click',()=>openCommunityCurators(c));
  $('manageCommunityIdentity')?.addEventListener('click',()=>openCommunityIdentity(c));
  $('manageCommunityModules')?.addEventListener('click',()=>openCommunityModules(c));
  $('communityStaffStatistics')?.addEventListener('click',()=>openCommunityStaffStatistics(c));
@@ -8493,7 +8626,7 @@ async function logModerationAction(action,targetUserId=null,details=''){const {e
   document.querySelectorAll('[data-member-role]').forEach(b=>{
    if(b.dataset.memberRole!==userId)return;
    b.dataset.nextRole=role==='mod'?'member':'mod';
-   b.textContent=role==='mod'?'Remove moderator':'Make moderator';
+   b.textContent=role==='mod'?'Remove Leader':'Make Leader';
   });
   try{await logModerationAction(role==='mod'?'promote_moderator':'remove_moderator',userId,'Role changed to '+role);}catch(logError){console.warn('Moderator change saved; audit log failed',logError);}
   toast(role==='mod'?'Moderator added.':'Moderator role removed.');
