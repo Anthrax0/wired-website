@@ -3005,6 +3005,10 @@ img.profile-portrait-photo {
   max-width:100%;
   white-space:nowrap;
 }
+.profile-person :is(h2,h3).equipped-nameplate > span:first-child{
+  font-size:.76em;
+  line-height:1.1;
+}
 .profile-person :is(h2,h3).equipped-nameplate.glitched-nameplate{
   padding-inline:1.85em !important;
 }
