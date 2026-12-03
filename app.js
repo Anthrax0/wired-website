@@ -2744,7 +2744,7 @@ function handleCommunityNavigation(page){
 }
 function goGlobalHome(){if(state.page==='community'){state.page='home';try{sessionStorage.removeItem('wired:lastCommunityProfile');}catch{}}nav('home');window.scrollTo({top:0,behavior:'smooth'});}
 document.querySelector('.brand')?.addEventListener('click',event=>{event.preventDefault();goGlobalHome();});
-function nav(page,{chatSection="home",loadChatInbox=true,storeSection="home",giftTarget=null,sanctuaryView="home",sanctuaryCompanionId=null,discoveryMode=""}={}){try{sessionStorage.removeItem("wired:openedMember");sessionStorage.removeItem("wired:sanctuaryView");}catch(e){}if(page==="discover")page="home";if(page==="home")state.discoveryMode=discoveryMode;if(page==="chats"){state.globalChatSection=chatSection;try{sessionStorage.setItem("wired:globalChatSection",chatSection);}catch(e){}}if(page==="pets"){state.yokaiSanctuaryView=sanctuaryView;state.yokaiListingCompanionId=sanctuaryCompanionId;}if(page==="store"){wiredGiftTarget=storeSection==="gifts"?giftTarget:null;wiredStoreSection=storeSection;try{sessionStorage.setItem("wired:storeSection",storeSection);}catch(e){}}if(!wiredBackBusy&&!wiredRestoringRoute&&handleCommunityNavigation(page))return;if((page==="bugs"||page==="features")&&!wiredStaffAccess)return;if(page==="notifications"){openNotifications();return;}state.page=page;state.activeCommunity=null;state.communityProfileId=null;state.activeThread=null;updateCommunityNavigation();try{sessionStorage.setItem("wired:lastPage",page);sessionStorage.removeItem("wired:lastCommunity");sessionStorage.removeItem('wired:lastCommunityProfile');}catch(e){}document.querySelectorAll(".tab").forEach(b=>b.classList.toggle("active",b.dataset.page===page));saveWiredRoute();render();if(page==="home"||page==="communities"||page==="all-communities")loadCommunities().then(render).catch(e=>toast(errorText(e)));if(page==="chats"&&loadChatInbox)loadThreads();if(page==="pets")loadPetParadise().then(render).catch(e=>toast(errorText(e)));if(page==="store"&&state.user){
+function nav(page,{chatSection="home",loadChatInbox=true,storeSection="home",giftTarget=null,sanctuaryView="home",sanctuaryCompanionId=null,discoveryMode=""}={}){try{sessionStorage.removeItem("wired:openedMember");sessionStorage.removeItem("wired:sanctuaryView");}catch(e){}if(page==="discover")page="home";if(page==="home")state.discoveryMode=discoveryMode;if(page==="chats"){state.globalChatSection=chatSection;try{sessionStorage.setItem("wired:globalChatSection",chatSection);}catch(e){}}if(page==="pets"){state.yokaiSanctuaryView=sanctuaryView;state.yokaiListingCompanionId=sanctuaryCompanionId;}if(page==="store"){wiredGiftTarget=storeSection==="gifts"?giftTarget:null;wiredStoreSection=storeSection;try{sessionStorage.setItem("wired:storeSection",storeSection);}catch(e){}}if(!wiredBackBusy&&!wiredRestoringRoute&&handleCommunityNavigation(page))return;if((page==="bugs"||page==="features")&&!wiredStaffAccess)return;if(page==="notifications"){openNotifications();return;}state.page=page;state.activeCommunity=null;state.communityProfileId=null;state.activeThread=null;updateCommunityNavigation();try{sessionStorage.setItem("wired:lastPage",page);sessionStorage.removeItem("wired:lastCommunity");sessionStorage.removeItem('wired:lastCommunityProfile');}catch(e){}document.querySelectorAll(".tab").forEach(b=>b.classList.toggle("active",b.dataset.page===page));saveWiredRoute();render();if(page==="home"&&!discoveryMode)void refreshCommunityChatUnread();if(page==="home"||page==="communities"||page==="all-communities")loadCommunities().then(render).catch(e=>toast(errorText(e)));if(page==="chats"&&loadChatInbox)loadThreads();if(page==="pets")loadPetParadise().then(render).catch(e=>toast(errorText(e)));if(page==="store"&&state.user){
  const userId=state.user.id;
  const isCurrent=()=>state.user?.id===userId&&state.page==="store"&&wiredStoreSection===storeSection&&wiredGiftTarget===giftTarget;
  Promise.all([loadProfile(),loadGlobalStore(),loadPetParadise(),...(storeSection==="gifts"?[loadGiftFriends(),loadReturnedGiftInventory()]:[])])
@@ -2767,15 +2767,93 @@ function rememberRecentCommunity(userId,id){
  const ids=[id,...recentCommunityIds(userId).filter(previous=>previous!==id)].slice(0,recentCommunityLimit);
  try{localStorage.setItem('wired:recentCommunities:'+userId,JSON.stringify(ids));}catch{}
 }
+function pinnedCommunityIds(userId){
+ try{
+  const ids=JSON.parse(localStorage.getItem('wired:pinnedCommunities:'+userId)||'[]');
+  return Array.isArray(ids)?[...new Set(ids.filter(id=>typeof id==='string'))]:[];
+ }catch{return [];}
+}
+function communityPinMarkup(community,userId){
+ if(!userId||!canViewRecentCommunity(community,userId,state.activeCommunity?.id===community.id?state.activeCommunityRole:null))return '';
+ const pinned=pinnedCommunityIds(userId).includes(community.id);
+ return '<button type="button" class="ghost small" data-pin-community="'+escapeHTML(community.id)+'" aria-pressed="'+pinned+'" aria-label="Pin '+escapeHTML(community.name)+' to Home">'+(pinned?'Pinned':'Pin')+'</button>';
+}
+let communityChatUnread={userId:null,byThread:new Map(),byCommunity:new Map()};
+let communityChatUnreadRequest=0;
+function communityUnreadCount(id,byThread=false){
+ if(communityChatUnread.userId!==state.user?.id)return 0;
+ return (byThread?communityChatUnread.byThread:communityChatUnread.byCommunity).get(id)||0;
+}
+function updateCommunityHomeUnread(){
+ document.querySelectorAll('[data-community-unread-chats]').forEach(button=>{
+  const count=communityUnreadCount(button.dataset.communityUnreadChats);
+  button.hidden=!count;
+  button.textContent=(count>99?'99+':count)+' unread';
+ });
+}
+async function refreshCommunityChatUnread(){
+ const userId=state.user?.id;
+ if(!userId)return;
+ const request=++communityChatUnreadRequest;
+ const {data,error}=await sb.rpc('wired_community_chat_unread_counts');
+ if(error){console.warn('Community unread counts unavailable',error);return;}
+ if(request!==communityChatUnreadRequest||state.user?.id!==userId)return;
+ const byThread=new Map(),byCommunity=new Map();
+ for(const row of data||[]){
+  const count=Number(row.unread_count)||0;
+  byThread.set(row.thread_id,count);
+  byCommunity.set(row.community_id,(byCommunity.get(row.community_id)||0)+count);
+ }
+ communityChatUnread={userId,byThread,byCommunity};
+ updateCommunityHomeUnread();
+}
 function recentCommunitiesMarkup(){
  const userId=state.user?.id;
  if(!userId)return '';
  const accessible=new Map(state.communities.filter(community=>canViewRecentCommunity(community,userId)).map(community=>[community.id,community]));
- const communities=recentCommunityIds(userId).map(id=>accessible.get(id)).filter(Boolean);
- if(!communities.length)return '';
- return '<section class="card" aria-labelledby="recentCommunitiesHeading"><h2 id="recentCommunitiesHeading">Recently Visited Communities</h2><div style="display:flex;flex-wrap:wrap;gap:8px">'+
-  communities.map(community=>'<button type="button" class="ghost" data-open-community="'+escapeHTML(community.id)+'">'+escapeHTML(community.name)+'</button>').join('')+'</div></section>';
+ const pins=pinnedCommunityIds(userId);
+ const row=community=>{
+  const id=escapeHTML(community.id),name=escapeHTML(community.name);
+  const count=communityUnreadCount(community.id);
+  return '<div class="home-community-row"><button type="button" class="ghost home-community-name" data-open-community="'+id+'">'+name+'</button>'+
+   '<button type="button" class="ghost small" data-community-unread-chats="'+id+'" '+(count?'':'hidden')+' aria-label="Open unread chats in '+name+'">'+(count>99?'99+':count)+' unread</button>'+
+   communityPinMarkup(community,userId)+'</div>';
+ };
+ const group=(label,ids)=>{
+  const communities=ids.map(id=>accessible.get(id)).filter(Boolean);
+  return communities.length?'<section class="home-community-group" aria-label="'+label+'"><h2>'+label+'</h2>'+communities.map(row).join('')+'</section>':'';
+ };
+ return group('Pinned Communities',pins)+group('Recent Communities',recentCommunityIds(userId).filter(id=>!pins.includes(id)));
 }
+document.addEventListener('click',event=>{
+ const pin=event.target.closest('[data-pin-community]');
+ const unread=event.target.closest('[data-community-unread-chats]');
+ if(pin){
+  const userId=state.user?.id,id=pin.dataset.pinCommunity;
+  const community=state.communities.find(c=>c.id===id)||state.activeCommunity;
+  if(!userId||community?.id!==id||!canViewRecentCommunity(community,userId))return;
+  const pins=pinnedCommunityIds(userId);
+  const pinned=pins.includes(id);
+  try{localStorage.setItem('wired:pinnedCommunities:'+userId,JSON.stringify(pinned?pins.filter(value=>value!==id):[id,...pins]));}
+  catch{toast('Could not save this community pin.');return;}
+  if(state.page==='home'){
+   render();
+   const escapedId=CSS.escape(id);
+   (document.querySelector('[data-pin-community="'+escapedId+'"]')||$('viewAllCommunities'))?.focus();
+  }else{
+   pin.setAttribute('aria-pressed',String(!pinned));
+   pin.textContent=pinned?'Pin':'Pinned';
+  }
+ }else if(unread){
+  void openCommunity(unread.dataset.communityUnreadChats,'chats');
+ }
+});
+window.setInterval(()=>{
+ if(!document.hidden&&state.page==='home'&&!state.discoveryMode)void refreshCommunityChatUnread();
+},30000);
+document.addEventListener('visibilitychange',()=>{
+ if(!document.hidden&&state.page==='home'&&!state.discoveryMode)void refreshCommunityChatUnread();
+});
 
 function communityCards(items){
   if(!items.length)return `<div class="empty">No communities to show yet. Create the first one!</div>`;
@@ -6091,7 +6169,7 @@ function render(){
  if(state.page==="features"){renderFeatureRequests();return;}
  if(state.page==="feature-voting"){renderFeatureVoting(v);return;}
  if(state.page==="home"&&!state.discoveryMode){
-  v.innerHTML=`<div class="section-head"><h2>Your WIRED Community</h2><span class="pill">18+ only</span></div><div class="grid"><article class="card"><span class="pill">WELCOME</span><h3>${state.user?`Welcome, ${escapeHTML(state.profile?.username||state.user.email||"member")}`:"Stay connected."}</h3><p>Make new friends, discover interests, and find your members.</p></article><article class="card"><span class="pill">DISCOVER</span><h3>Explore Something New</h3><p>Browse communities built around what you love.</p><button class="ghost" data-discovery-mode="communities">Explore →</button></article><article class="card"><span class="pill">CREATE</span><h3>Start a Community</h3><p>Bring members together around a shared interest.</p><button class="ghost" data-go="create">Create community →</button></article></div>${recentCommunitiesMarkup()}<div class="section-head"><h2>Communities</h2><button type="button" class="ghost" id="viewAllCommunities">View All Communities →</button></div>${state.user?`<div class="grid">${communityCards(state.communities.slice(0,3))}</div>`:`<div class="empty">Log in to discover and join WIRED communities.</div>`}`;
+  v.innerHTML=`<div class="section-head"><h2>Your WIRED Community</h2><span class="pill">18+ only</span></div>${recentCommunitiesMarkup()}<div class="grid"><article class="card"><span class="pill">WELCOME</span><h3>${state.user?`Welcome, ${escapeHTML(state.profile?.username||state.user.email||"member")}`:"Stay connected."}</h3><p>Make new friends, discover interests, and find your members.</p></article><article class="card"><span class="pill">DISCOVER</span><h3>Explore Something New</h3><p>Browse communities built around what you love.</p><button class="ghost" data-discovery-mode="communities">Explore →</button></article><article class="card"><span class="pill">CREATE</span><h3>Start a Community</h3><p>Bring members together around a shared interest.</p><button class="ghost" data-go="create">Create community →</button></article></div><div class="section-head"><h2>Communities</h2><button type="button" class="ghost" id="viewAllCommunities">View All Communities →</button></div>${state.user?`<div class="grid">${communityCards(state.communities.slice(0,3))}</div>`:`<div class="empty">Log in to discover and join WIRED communities.</div>`}`;
  }
 
  
@@ -6436,6 +6514,7 @@ async function openCommunitySection(section){
  if(['online','overview','members'].includes(section))void refreshCommunityActivity(false);
  if(section==='chats'){
   await loadThreads();
+  await refreshCommunityChatUnread();
   if(isCommunitySection(cid,'chats'))renderCommunityChatList(cid);
  }else if(section==='notifications'){
   try{
@@ -6447,9 +6526,12 @@ async function openCommunitySection(section){
 function renderCommunityChatList(communityId){
  const host=$('communityChatList');
  if(!host)return;
- const threads=(state.threads||[]).filter(thread=>thread.kind!=='community'&&String(thread.community_id||thread.communityId||'')===String(communityId));
- const renderCards=items=>items.map(thread=>'<button type="button" class="ghost" style="width:100%;display:flex;align-items:center;gap:12px;text-align:left;padding:12px" data-open-thread="'+escapeHTML(thread.id)+'"><span style="width:42px;height:42px;display:grid;place-items:center;border-radius:50%;background:#38234e">☕</span><span style="min-width:0;flex:1"><strong>'+escapeHTML(thread.directPeer?.username||thread.title||'Community conversation')+'</strong><br><small style="display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">'+escapeHTML(thread.last_body||'No messages yet')+'</small></span><span>›</span></button>').join('');
- host.innerHTML='<div class="section-head"><h2>Community Chats</h2></div><button type="button" class="ghost" style="width:100%;display:flex;align-items:center;gap:12px;text-align:left;padding:16px" id="openPublicCommunityChat"><span style="font-size:26px">☏</span><span><strong>Public chat</strong><br><small>Join the community conversation</small></span></button><h3 style="margin:20px 0 8px">My Chats</h3><button type="button" class="ghost small" id="communityChatMembers">Find a member to chat with</button>'+
+ const scopedThreads=(state.threads||[]).filter(thread=>String(thread.community_id||thread.communityId||'')===String(communityId));
+ const threads=scopedThreads.filter(thread=>thread.kind!=='community').sort((a,b)=>Number(communityUnreadCount(b.id,true)>0)-Number(communityUnreadCount(a.id,true)>0));
+ const publicUnread=scopedThreads.filter(thread=>thread.kind==='community').reduce((total,thread)=>total+communityUnreadCount(thread.id,true),0);
+ const unreadLabel=count=>count?'<span class="hint">'+(count>99?'99+':count)+' unread</span>':'';
+ const renderCards=items=>items.map(thread=>'<button type="button" class="ghost" style="width:100%;display:flex;align-items:center;gap:12px;text-align:left;padding:12px" data-open-thread="'+escapeHTML(thread.id)+'"><span style="width:42px;height:42px;display:grid;place-items:center;border-radius:50%;background:#38234e">☕</span><span style="min-width:0;flex:1"><strong>'+escapeHTML(thread.directPeer?.username||thread.title||'Community conversation')+'</strong><br><small style="display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">'+escapeHTML(thread.last_body||'No messages yet')+'</small></span>'+unreadLabel(communityUnreadCount(thread.id,true))+'<span>›</span></button>').join('');
+ host.innerHTML='<div class="section-head"><h2>Community Chats</h2></div><button type="button" class="ghost" style="width:100%;display:flex;align-items:center;gap:12px;text-align:left;padding:16px" id="openPublicCommunityChat"><span style="font-size:26px">☏</span><span><strong>Public chat</strong><br><small>Join the community conversation</small></span>'+unreadLabel(publicUnread)+'</button><h3 style="margin:20px 0 8px">My Chats</h3><button type="button" class="ghost small" id="communityChatMembers">Find a member to chat with</button>'+
  globalChatSearchMarkup(threads.length?'<div class="community-chat-rows">'+renderCards(threads)+'</div>':'<p class="hint">No community conversations yet.</p>');
  host.querySelector('#communityChatMembers').addEventListener('click',()=>openCommunitySection('members'));
  host.querySelector('#openPublicCommunityChat').addEventListener('click',()=>openCommunityChat(communityId));
@@ -6635,6 +6717,10 @@ async function openCommunity(id,section='latest'){
   }
   state.communityFeedLoading=false;
   renderCommunity();
+  if(state.activeCommunityRole&&state.communityTab==='chats'&&!wiredBackBusy&&!wiredRestoringRoute){
+   await Promise.all([loadThreads(),refreshCommunityChatUnread()]);
+   if(isCurrent()&&isCommunitySection(id,'chats'))renderCommunityChatList(id);
+  }
   if(!state.activeCommunityRole&&!state.canFeatureCommunityPosts)return;
   void loadCommunityPostCollections(id).catch(error=>({...collections,error})).then(result=>{
    if(!isCurrent())return;
@@ -7170,7 +7256,7 @@ function renderCommunityOverview(community,view,joined){
  view.innerHTML='<section class="wired-community-overview">'+communityHeaderMarkup(community,joined,null)+
   communityActivityMarkup()+
   (joined&&!community.is_banned?communityOverviewAnnouncements():'')+
-  '<div class="wired-community-overview-action">'+action+
+  '<div class="wired-community-overview-action">'+action+communityPinMarkup(community,state.user?.id)+
   (!joined&&state.canFeatureCommunityPosts?'<button type="button" class="ghost" id="communityOverviewFeature">Manage featured posts</button>':'')+'</div>'+
   '<article class="card"><h2>Description</h2><p class="wired-community-description">'+escapeHTML(community.description?.trim()||'This community hasn’t added a description yet.')+'</p></article></section>';
  $('backDiscover')?.addEventListener('click',()=>wiredRouteHistory.length?wiredGoBack():nav('all-communities'));
@@ -8818,8 +8904,16 @@ async function loadThreadMessages(thread,after,before){
  return messages;
 }
 async function markGlobalThreadRead(id){
- if(!state.user||state.page!=="chats"||state.activeThread!==id||document.hidden)return;
+ if(!state.user||state.activeThread!==id||document.hidden||!$('chatLog'))return;
  const last=state.messages.at(-1)?.id;if(!last)return;
+ if(state.page==='community'){
+  if(state.communityProfileId||state.communityTab!=='chats')return;
+  const {error}=await sb.rpc('wired_mark_community_chat_read',{p_thread_id:id,p_message_id:last});
+  if(error)console.warn('Community chat read update failed',error);
+  else void refreshCommunityChatUnread();
+  return;
+ }
+ if(state.page!=='chats')return;
  const {error}=await sb.from("global_notifications").update({chat_read_at:new Date().toISOString(),read_at:new Date().toISOString()}).eq("recipient_id",state.user.id).eq("thread_id",id).eq("notification_type","global_chat_message").lte("message_id",last).is("chat_read_at",null);
  if(error){console.warn("Chat read update failed",error);return;}
  const t=state.threads.find(t=>String(t.id)===String(id));if(t)t.unreadCount=0;updateWiredChatBadges();
