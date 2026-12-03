@@ -1759,6 +1759,7 @@ function profileActionsMarkup(community, moderation, manageTitles = false, membe
      ${manageTitles ? '<button type="button" data-profile-action="titles">Manage Titles</button>' : ''}
      ${moderation ? '<button type="button" data-profile-action="moderate">Moderation Tools</button>' : ''}
      ${member ? '<button type="button" data-profile-action="gift">Send Gift</button><button type="button" data-profile-action="duel">Challenge to Duel</button>' : ''}
+     ${!community&&member ? '<button type="button" data-profile-action="follow">'+(member.isFollowing?'Unfollow':'Follow')+'</button>' : ''}
      ${canRequestRelationship ? '<button type="button" data-profile-action="relationship">Request Relationship</button>' : ''}
      ${canEndRelationship ? '<button type="button" data-profile-action="end-relationship">End Relationship</button>' : ''}
      <button type="button" data-profile-action="block">Block User</button>
@@ -1798,6 +1799,7 @@ function bindProfileActions(root, member, community = null, moderate = null, man
   void copyMemberId(member.id);
  };
  const memberActions = {
+  follow: () => toggleFollow(member.id),
   gift: () => openGiftShopForProfile(member.id, member.username),
   duel: () => openYokaiDuelChallenge(member),
   relationship: () => requestRelationship(member.id),
@@ -2497,8 +2499,7 @@ function renderMemberProfile(p=state.viewingProfile,v=$('view'),preview=false){
  const theme=profileThemeClass(p.equipped_theme_item_id);
  const coverMarkup=profileBannerMarkup(p.cover_url,p.equipped_banner_item_id,theme,'profile-cover member-profile-cover');
  const avatar=profilePortraitMarkup(p.avatar_url,p.equipped_frame_item_id,'Profile photo',p.id);
- const fr=p.friendRequest;const isMutualFriend=!!(p.isFollowing&&p.followsMe);const friendLabel=isMutualFriend?'Friends':'Follow each other to become friends';
- v.innerHTML='<div class="wired-global-profile-toolbar"><button type="button" class="link" id="backMemberProfile">← Back</button></div>'+coverMarkup+'<section class="card profile-custom-card '+(p.equipped_theme_item_id?'equipped-profile-theme ':'')+theme+' '+profileBackgroundClass(p.equipped_background_item_id)+'"><div class="wired-global-profile-card-actions">'+profileActionsMarkup(false,false,false,p)+'</div><div class="profile-person">'+avatar+'<div class="wired-member-identity"><h2 class="'+profileNameplateClass(p.equipped_nameplate_item_id,p.equipped_theme_item_id)+'">'+'<span style="color:'+(/^#[0-9a-f]{6}$/i.test(p.nickname_color||'')?p.nickname_color:'inherit')+'">'+escapeHTML(p.display_name||p.username||'WIRED member')+'</span>'+aiBotBadge(p)+(p.id_verified?' <span class="pill">✓ Verified</span>':'')+'</h2>'+relationshipSubtitleMarkup(p.displayRelationship,false)+'</div></div>'+relationshipMarkup(p)+profileYokaiMarkup(p.companion,false,true)+'<section class="profile-about"><h3>About Me</h3><p>'+escapeHTML(p.bio||'This member hasn’t added a biography yet.')+'</p></section>'+profileMusicMarkup(p.music_youtube_id,p.music_audio_path,p.music_video_path,p.hide_profile_audio_player)+'<div class="profile-social-actions"><button class="primary" id="profileFollowBtn">'+(p.isFollowing?'Following':'＋ Follow')+'</button><span class="profile-friend-status">'+friendLabel+'</span></div>'+profileCommentsMarkup(p.id,p.comments,'profile',{profile:p,preview})+'</section>';
+ v.innerHTML='<div class="wired-global-profile-toolbar"><button type="button" class="link" id="backMemberProfile">← Back</button></div>'+coverMarkup+'<section class="card profile-custom-card '+(p.equipped_theme_item_id?'equipped-profile-theme ':'')+theme+' '+profileBackgroundClass(p.equipped_background_item_id)+'"><div class="wired-global-profile-card-actions">'+profileActionsMarkup(false,false,false,p)+'</div><div class="profile-person">'+avatar+'<div class="wired-member-identity"><h2 class="'+profileNameplateClass(p.equipped_nameplate_item_id,p.equipped_theme_item_id)+'">'+'<span style="color:'+(/^#[0-9a-f]{6}$/i.test(p.nickname_color||'')?p.nickname_color:'inherit')+'">'+escapeHTML(p.display_name||p.username||'WIRED member')+'</span>'+aiBotBadge(p)+(p.id_verified?' <span class="pill">✓ Verified</span>':'')+'</h2>'+relationshipSubtitleMarkup(p.displayRelationship,false)+'</div></div>'+relationshipMarkup(p)+profileYokaiMarkup(p.companion,false,true)+'<section class="profile-about"><h3>About Me</h3><p>'+escapeHTML(p.bio||'This member hasn’t added a biography yet.')+'</p></section>'+profileMusicMarkup(p.music_youtube_id,p.music_audio_path,p.music_video_path,p.hide_profile_audio_player)+profileCommentsMarkup(p.id,p.comments,'profile',{profile:p,preview})+'</section>';
  void paintProfileBackground(v.querySelector('.profile-custom-card'),profileBackgroundClass(p.equipped_background_item_id)?null:p.background_image_path);
  bindWiredYouTube(v,{playOnClick:true,autoplayProfileMusic:true});
  void mountProfileMedia(v);
@@ -2519,7 +2520,6 @@ function renderMemberProfile(p=state.viewingProfile,v=$('view'),preview=false){
  bindBondedChallenge(v,p,p.companion);
  quick.querySelectorAll('[data-member-social]').forEach(el=>el.addEventListener('click',()=>openViewedMemberSocial(p.id,el.dataset.memberSocial)));
  $('backMemberProfile')?.addEventListener('click',()=>{if(wiredRouteHistory.length)void wiredGoBack();else nav('people');});
- $('profileFollowBtn')?.addEventListener('click',()=>toggleFollow(p.id));
 
  v.querySelectorAll('[data-relationship-partner]').forEach(button=>{
   button.addEventListener('click',()=>void openMemberProfile(button.dataset.relationshipPartner));
