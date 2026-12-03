@@ -3062,16 +3062,33 @@ async function toggleDirectoryFollow(userId){
   if(latest)latest.disabled=false;
  }
 }
+let globalDirectoryFilter={userId:null,query:""};
+let globalDirectorySearchTimer;
 function renderGlobalMemberDirectory(){
  const v=$("view");if(!v)return;
  const directoryIsCurrent=!!state.user&&state.globalMemberDirectoryUser===state.user.id;
- const members=directoryIsCurrent?state.globalMemberDirectory:[];
- v.innerHTML='<div class="section-head"><div><h2>All Global Members</h2><p>Explore WIRED-wide profiles.</p></div></div><button class="ghost" id="globalMembersBack">← Back to Discover</button><div class="people-grid">'+members.map(p=>{
+ if(globalDirectoryFilter.userId!==state.user?.id)globalDirectoryFilter={userId:state.user?.id,query:""};
+ const oldInput=$("globalDirectorySearch"),focused=document.activeElement===oldInput,selection=focused?[oldInput.selectionStart,oldInput.selectionEnd]:null;
+ const q=globalDirectoryFilter.query.trim().toLowerCase();
+ const members=(directoryIsCurrent?state.globalMemberDirectory:[]).filter(p=>!q||[p.username,p.display_name].some(n=>String(n||"").toLowerCase().includes(q)));
+ v.innerHTML='<div class="section-head"><div><h2>All Global Members</h2><p>Explore WIRED-wide profiles.</p></div></div><label class="field">Search members<input type="search" id="globalDirectorySearch" placeholder="Search by username" value="'+escapeHTML(globalDirectoryFilter.query)+'"></label><button class="ghost" id="globalMembersBack">← Back to Discover</button><div class="people-grid">'+members.map(p=>{
  const self=p.id===state.user?.id;
  const staffLabel={owner:"WIRED Owner",admin:"WIRED Administrator",moderator:"WIRED Moderator"}[p.staff_role];
  const following=state.globalMemberFollowing?.has(String(p.id));
  return '<article class="card global-member-card"><button class="discover-person-result global-member-profile" type="button" data-global-member="'+escapeHTML(p.id)+'"><span class="profile-avatar wired-presence-avatar">'+(p.avatar_url?'<img loading="lazy" decoding="async" src="'+escapeHTML(p.avatar_url)+'" alt="">':'W')+accountPresenceMarkup(p.id)+'</span><span><b>'+escapeHTML(p.username||"WIRED member")+'</b>'+aiBotBadge(p)+(staffLabel?'<small>'+staffLabel+'</small>':'')+'<small>'+escapeHTML(p.bio||"WIRED member")+'</small></span><span class="discover-person-open">View profile →</span></button><div class="global-member-actions">'+(self?'<span class="hint">Your profile</span>':'<button class="ghost" type="button" data-directory-follow="'+escapeHTML(p.id)+'">'+(following?'Unfollow':'Follow')+'</button><button class="ghost" type="button" data-directory-chat="'+escapeHTML(p.id)+'">Chat</button>')+'</div></article>';
- }).join("")+'</div>'+(state.user&&globalMemberDirectoryRequest?.userId===state.user.id?'<div class="empty">Loading members…</div>':directoryIsCurrent&&state.globalMemberHasMore?'<button class="ghost" id="globalMembersMore">Load more members</button>':members.length?'':'<div class="empty">No global profiles found.</div>');
+ }).join("")+'</div>'+(state.user&&globalMemberDirectoryRequest?.userId===state.user.id?'<div class="empty">Loading members…</div>':directoryIsCurrent&&state.globalMemberHasMore?'<button class="ghost" id="globalMembersMore">Load more members</button>':members.length?'':'<div class="empty">No matching global profiles found.</div>');
+ const searchInput=$("globalDirectorySearch");
+ searchInput.addEventListener("input",()=>{globalDirectoryFilter.query=searchInput.value;renderGlobalMemberDirectory();});
+ if(focused){searchInput.focus({preventScroll:true});if(selection[0]!=null)searchInput.setSelectionRange(...selection);}
+ clearTimeout(globalDirectorySearchTimer);
+ if(q&&directoryIsCurrent&&state.globalMemberHasMore&&!globalMemberDirectoryRequest){
+  const offset=state.globalMemberOffset,userId=state.user.id;
+  globalDirectorySearchTimer=setTimeout(async()=>{
+   if(state.page!=="global-members"||state.user?.id!==userId||!globalDirectoryFilter.query.trim())return;
+   await loadGlobalMemberDirectory();
+   if(state.globalMemberOffset===offset){clearTimeout(globalDirectorySearchTimer);}
+  },350);
+ }
  $("globalMembersBack")?.addEventListener("click",()=>wiredRouteHistory.at(-1)?.page==='home'?wiredGoBack():nav("home"));
  $("globalMembersMore")?.addEventListener("click",()=>loadGlobalMemberDirectory());
  v.querySelectorAll("[data-global-member]").forEach(b=>b.addEventListener("click",()=>openMemberProfile(b.dataset.globalMember)));
