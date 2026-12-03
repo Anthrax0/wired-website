@@ -6645,10 +6645,14 @@ function inboxCommunityName(thread){
  const community=inboxCommunity(thread);
  return community?(community.name||'Community'):'';
 }
-function inboxCommunityIcon(community){
- const initial=Array.from(community.name?.trim()||'C')[0].toUpperCase();
- return '<span class="inbox-community-icon" aria-hidden="true">'+
-  (community.icon_url?'<img src="'+escapeHTML(community.icon_url)+'" alt="" loading="lazy" decoding="async">':escapeHTML(initial))+
+function inboxConversationIcon(thread,community){
+ const peer=thread.directPeer;
+ if(!peer&&!community)return '';
+ const name=peer?peer.username:community.name;
+ const image=peer?peer.avatar_url:community.icon_url;
+ const initial=Array.from(name?.trim()||(peer?'W':'C'))[0].toUpperCase();
+ return '<span class="inbox-community-icon" aria-hidden="true"'+(peer?' style="border-radius:50%"':'')+'>'+
+  (image?'<img src="'+escapeHTML(image)+'" alt="" loading="lazy" decoding="async">':escapeHTML(initial))+
   '</span>';
 }
 async function openInboxThread(id){
@@ -6856,7 +6860,7 @@ function render(){
    const scope=community?escapeHTML(community.name||'Community'):'Global';
    const pinned=pins.has(String(thread.id));
    return '<article class="inbox-conversation"><button type="button" class="ghost inbox-conversation-open" data-open-thread="'+id+'">'+
-    (community?inboxCommunityIcon(community):'')+
+    inboxConversationIcon(thread,community)+
     '<span class="inbox-conversation-copy"><strong>'+escapeHTML(title)+'</strong><small>'+scope+(thread.direct_archived?' · Archived':'')+(pinned?' · Pinned':'')+'</small><span>'+escapeHTML(thread.last_body||'No messages yet')+'</span></span>'+
     '<span class="inbox-unread" data-inbox-unread-thread="'+id+'" '+(count?'':'hidden')+' aria-label="'+count+' unread messages">'+(count>99?'99+':count)+'</span></button>'+
     '<details class="inbox-chat-options" data-inbox-chat-options="'+id+'"><summary aria-label="Options for '+escapeHTML(title)+'">⋯</summary>'+
