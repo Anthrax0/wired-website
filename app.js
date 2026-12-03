@@ -3123,6 +3123,38 @@ function homeFeaturedCommunities(communities,query,userId){
  return visible.filter(community=>community.visibility!=='private')
   .sort((a,b)=>Number(isWired(b))-Number(isWired(a))).slice(0,4);
 }
+function homeCommunityOrder(items,userId){
+ let order=[];try{const saved=JSON.parse(localStorage.getItem('wired:community-order:'+userId)||'[]');if(Array.isArray(saved))order=saved;}catch{}
+ const rank=new Map(order.map((id,i)=>[String(id),i]));
+ return items.slice().sort((a,b)=>(rank.get(String(a.id))??Infinity)-(rank.get(String(b.id))??Infinity));
+}
+function bindHomeCommunityOrder(grid,userId){
+ if(!grid)return;
+ const cards=()=>Array.from(grid.querySelectorAll(':scope > .amino-community-card'));
+ const save=()=>{try{localStorage.setItem('wired:community-order:'+userId,JSON.stringify(cards().map(c=>c.querySelector('[data-open-community]').dataset.openCommunity)));}catch{toast('Community order could not be saved.');}};
+ let drag=null,timer=null,suppressUntil=0;
+ grid.querySelectorAll('.amino-community-card').forEach(card=>{
+  const handle=document.createElement('button');handle.type='button';handle.className='ghost';handle.textContent='⠿';handle.setAttribute('aria-label','Hold and drag to reorder community; use arrow keys to move');handle.style.cssText='position:absolute;bottom:5px;right:5px;z-index:5;touch-action:none;min-width:36px;min-height:36px;padding:3px;cursor:grab';card.append(handle);
+  handle.addEventListener('keydown',e=>{if(!['ArrowLeft','ArrowRight','ArrowUp','ArrowDown'].includes(e.key))return;e.preventDefault();const list=cards(),i=list.indexOf(card),j=i+(['ArrowLeft','ArrowUp'].includes(e.key)?-1:1);if(list[j]){grid.insertBefore(card,j<i?list[j]:list[j].nextSibling);save();handle.focus();}});
+  card.addEventListener('pointerdown',e=>{
+   if(!e.isPrimary||e.button!==0||e.target.closest('[data-open-community]'))return;
+   const startX=e.clientX,startY=e.clientY,id=e.pointerId;
+   drag={card,id,startX,startY,active:false,original:cards()};
+   timer=setTimeout(()=>{if(!drag||drag.id!==id)return;drag.active=true;card.style.opacity='.65';card.style.outline='2px solid #ca62ff';card.setPointerCapture(id);},350);
+  });
+  card.addEventListener('contextmenu',e=>{if(drag)e.preventDefault();});
+ });
+ grid.addEventListener('pointermove',e=>{
+  if(!drag||e.pointerId!==drag.id)return;
+  if(!drag.active){if(Math.hypot(e.clientX-drag.startX,e.clientY-drag.startY)>10){clearTimeout(timer);drag=null;}return;}
+  if(e.cancelable)e.preventDefault();
+  const target=cards().find(c=>{if(c===drag.card)return false;const r=c.getBoundingClientRect();return e.clientX>=r.left&&e.clientX<=r.right&&e.clientY>=r.top&&e.clientY<=r.bottom;});
+  if(target){const list=cards();grid.insertBefore(drag.card,list.indexOf(target)<list.indexOf(drag.card)?target:target.nextSibling);}
+ },{passive:false});
+ const finish=e=>{if(!drag||e.pointerId!==drag.id)return;clearTimeout(timer);const d=drag;drag=null;if(d.active){d.card.style.opacity='';d.card.style.outline='';if(e.type==='pointercancel')d.original.forEach(c=>grid.append(c));else save();suppressUntil=Date.now()+500;}};
+ grid.addEventListener('pointerup',finish);grid.addEventListener('pointercancel',finish);
+ grid.addEventListener('click',e=>{if(Date.now()<suppressUntil){e.preventDefault();e.stopPropagation();}},true);
+}
 function renderWiredHome(view){
  const userId=state.user?.id;
  if(!userId){
@@ -3138,7 +3170,7 @@ function renderWiredHome(view){
  const focused=Boolean(existingSearch&&document.activeElement===existingSearch);
  const selection=focused?[existingSearch.selectionStart,existingSearch.selectionEnd]:null;
  const shortcuts=recentCommunitiesMarkup();
- const joinedCommunities=state.communities.filter(community=>directoryCommunityIsJoined(community,userId));
+ const joinedCommunities=homeCommunityOrder(state.communities.filter(community=>directoryCommunityIsJoined(community,userId)),userId);
  view.innerHTML='<section class="wired-home-search" aria-label="Search WIRED"><label class="field">Search WIRED'+
   '<input type="search" id="wiredHomeSearch" placeholder="Search communities and members" value="'+escapeHTML(wiredHomeSearch.query)+'"></label>'+
   '<div class="wired-home-search-filters" role="group" aria-label="Search categories">'+[['all','All'],['communities','Communities'],['people','Members']].map(([key,label])=>
@@ -3182,6 +3214,7 @@ function renderWiredHome(view){
   updateDiscovery();
  }));
  $('wiredHomeDiscovery').addEventListener('click',openHomeCommunity);
+ bindHomeCommunityOrder($('wiredHomeShortcuts')?.querySelector('.amino-community-grid'),userId);
  $('wiredHomeShortcuts')?.addEventListener('click',openHomeCommunity);
  $('homeCreateCommunity').onclick=()=>nav('create');
  $('viewAllCommunities').onclick=()=>{
