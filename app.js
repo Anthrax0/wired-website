@@ -381,6 +381,8 @@ function unreadCommunityNotifications(communityId){
 }
 async function checkAdminPopupNotice(){
  const uid=state.user?.id;
+ const importantButton=document.getElementById('importantNotificationsBtn');
+ if(importantButton)importantButton.hidden=!uid;
  const launcher=document.getElementById('wiredAccountActions');
  if(launcher&&launcher.dataset.member!==uid)launcher.remove();
  if(!uid||state.adminNoticeLoading||document.getElementById('adminNoticeOverlay'))return;
@@ -2928,6 +2930,8 @@ async function refreshWiredStaffAccess(){
 async function refreshUser(){
   const {data:{session}}=await sb.auth.getSession();
   state.user=session?.user||null;
+  const importantButton=document.getElementById('importantNotificationsBtn');
+  if(importantButton)importantButton.hidden=!state.user;
   await refreshWiredMaintenance();
   if(wiredMaintenancePaused())return;
   if(state.user){await loadGlobalStore().catch(e=>console.warn('Wallet refresh unavailable',e));await loadProfile().catch(()=>{});await loadCommunities().catch(()=>{});await loadProfileSocial().catch(e=>console.warn("Profile social data unavailable",e));await loadGlobalNotifications().catch(e=>console.warn("Notifications unavailable",e));subscribeGlobalNotifications();subscribeFriendGifts();subscribeRelationshipEnds();subscribeCommunityRelationshipEnds();await loadRelationshipData().catch(e=>console.warn("Relationship data unavailable",e));}
@@ -2973,7 +2977,20 @@ function nav(page,{chatSection="home",loadChatInbox=true,storeSection="home",gif
  }if(page==="people"||page==="home")loadPeople().then(()=>{if(state.page==="home")renderDiscoverPeople();});if(page==="profile"&&state.user)Promise.all([loadProfile(),loadProfileSocial(),loadRelationshipData(),loadPetParadise()]).then(()=>{if(state.page==="profile")render();}).catch(e=>toast(errorText(e)));}
 document.querySelectorAll("[data-page]").forEach(b=>b.addEventListener("click",()=>nav(b.dataset.page)));
 document.querySelectorAll("[data-go]").forEach(b=>b.addEventListener("click",()=>nav(b.dataset.go)));
-$("notificationsBtn")?.addEventListener("click",openNotifications);
+const notificationBell=$("notificationsBtn");
+notificationBell?.addEventListener("click",openNotifications);
+if(notificationBell){
+ const importantButton=document.createElement("button");
+ importantButton.id="importantNotificationsBtn";
+ importantButton.type="button";
+ importantButton.className=notificationBell.className;
+ importantButton.title="Important Notifications";
+ importantButton.setAttribute("aria-label","Important Notifications");
+ importantButton.textContent="❗";
+ importantButton.hidden=true;
+ importantButton.addEventListener("click",openImportantNotifications);
+ notificationBell.after(importantButton);
+}
 const recentCommunityLimit=6;
 function recentCommunityIds(userId){
  try{
