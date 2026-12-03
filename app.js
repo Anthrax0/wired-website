@@ -405,7 +405,7 @@ async function checkAdminPopupNotice(){
   }
   if(!data||state.user?.id!==uid)return;
   const kicker=data.notice_kind==='yokai_adoption_win'?'YOKAI POUND':data.notice_kind==='global_moderation'?'IMPORTANT NOTIFICATION':'WIRED ADMINISTRATION';
-  document.body.insertAdjacentHTML('beforeend','<div class="relationship-end-overlay" id="adminNoticeOverlay"><section class="relationship-end-dialog" role="alertdialog" aria-modal="true" aria-labelledby="adminNoticeTitle"><p class="relationship-end-kicker">'+kicker+'</p><h2 id="adminNoticeTitle">'+escapeHTML(data.title)+'</h2><p>'+escapeHTML(data.body)+'</p><button type="button" class="primary" id="adminNoticeAck">OK</button></section></div>');
+  document.body.insertAdjacentHTML('beforeend','<div class="relationship-end-overlay" id="adminNoticeOverlay"><section class="relationship-end-dialog" role="alertdialog" aria-modal="true" aria-labelledby="adminNoticeTitle"><p class="relationship-end-kicker">'+kicker+'</p><h2 id="adminNoticeTitle">'+escapeHTML(data.title)+'</h2><p>'+escapeHTML(data.body)+'</p><button type="button" class="primary" id="adminNoticeAck">Mark as read</button></section></div>');
   const button=document.getElementById('adminNoticeAck');
   if(data.notice_kind==='global_moderation'){
    const appeal=document.createElement('button');
@@ -419,8 +419,7 @@ async function checkAdminPopupNotice(){
    if(state.user?.id!==uid){document.getElementById('adminNoticeOverlay')?.remove();return;}
    button.disabled=true;
    try{
-    const {data:ack,error}=await sb.from('admin_popup_notices').update({acknowledged_at:new Date().toISOString()}).eq('id',data.id).eq('recipient_id',uid).select('id').single();
-    if(error||!ack)throw error||new Error('Acknowledgment failed');
+    await markImportantNoticeRead(data.id,uid);
     document.getElementById('adminNoticeOverlay')?.remove();
     void checkAdminPopupNotice();
    }catch(e){button.disabled=false;toast(errorText(e));}
@@ -631,13 +630,69 @@ function subscribeGlobalNotifications(){
   .on("postgres_changes",{event:"INSERT",schema:"public",table:"community_notifications",filter:recipient},refresh)
   .subscribe();
 }
+async function markImportantNoticeRead(id,recipient){
+ const {data,error}=await sb.from('admin_popup_notices').update({acknowledged_at:new Date().toISOString()})
+  .eq('id',id).eq('recipient_id',recipient).select('id').single();
+ if(error||!data)throw error||new Error('Could not mark the notification as read.');
+}
+
+function openImportantNotifications(){
+ const recipient=state.user?.id;
+ if(!recipient)return;
+ const dialog=openProfileReportDialog('Important Notifications',
+  '<p role="status">Loading important notifications…</p><div data-important-notices></div><button type="button" class="ghost" data-important-more hidden>Load more</button>');
+ const status=dialog.querySelector('[role="status"]');
+ const list=dialog.querySelector('[data-important-notices]');
+ const more=dialog.querySelector('[data-important-more]');
+ const current=()=>dialog.open&&state.user?.id===recipient;
+ let limit=40;
+ async function load(){
+  const {data,error}=await sb.from('admin_popup_notices').select('id,title,body,created_at,acknowledged_at')
+   .eq('recipient_id',recipient).order('acknowledged_at',{ascending:false,nullsFirst:true})
+   .order('created_at',{ascending:false}).order('id',{ascending:false}).limit(limit+1);
+  if(!current())return;
+  if(error)throw error;
+  status.textContent=data.length?'':'No important notifications.';
+  more.hidden=data.length<=limit;
+  list.innerHTML=data.slice(0,limit).map(notice=>`<article class="moderation-row"><div>
+   <h3>${escapeHTML(notice.title)}</h3><p>${escapeHTML(notice.body)}</p>
+   <time>${escapeHTML(new Date(notice.created_at).toLocaleString())}</time>
+   <button type="button" class="${notice.acknowledged_at?'danger':'primary'}" data-important-id="${escapeHTML(notice.id)}"
+    data-important-action="${notice.acknowledged_at?'remove':'read'}">${notice.acknowledged_at?'Remove':'Mark as read'}</button>
+  </div></article>`).join('');
+  list.querySelectorAll('[data-important-id]').forEach(button=>{
+   button.onclick=async()=>{
+    if(!current()||button.disabled)return;
+    button.disabled=true;
+    const id=button.dataset.importantId;
+    try{
+     if(button.dataset.importantAction==='remove'){
+      const {error}=await sb.from('admin_popup_notices').delete().eq('id',id)
+       .eq('recipient_id',recipient).not('acknowledged_at','is',null).select('id').single();
+      if(error)throw error;
+     }else await markImportantNoticeRead(id,recipient);
+     await load();
+    }catch(error){if(current())status.textContent=errorText(error);}
+    finally{button.disabled=false;}
+   };
+  });
+ }
+ const report=error=>{if(current())status.textContent=errorText(error);};
+ more.onclick=()=>{
+  more.disabled=true;limit+=40;
+  void load().catch(report).finally(()=>{more.disabled=false;});
+ };
+ void load().catch(report);
+}
+
 async function openNotifications(){
  state.page="notifications";updateCommunityNavigation();
  try{sessionStorage.setItem("wired:lastPage","notifications");}catch(e){}
  document.querySelectorAll(".tab").forEach(b=>b.classList.remove("active"));
  const userId=state.user?.id;
  const view=$("view");
- view.innerHTML='<div class="section-head"><h2>Notifications</h2></div><p class="hint" role="status" data-notification-loading>Loading notifications…</p>';
+ view.innerHTML='<div class="section-head"><h2>Notifications</h2><button type="button" class="ghost" data-important-notifications>Important Notifications</button></div><p class="hint" role="status" data-notification-loading>Loading notifications…</p>';
+ view.querySelector("[data-important-notifications]").onclick=openImportantNotifications;
  const status=view.querySelector("[data-notification-loading]");
  const stillOpening=()=>state.page==="notifications"&&state.user?.id===userId&&view.contains(status);
  try{
@@ -693,10 +748,11 @@ function renderNotifications(communityId=null,host=$("view")){
  }).join(''):'<div class="empty">'+empty+'</div>')+'</div>';
  const isCommunityNotification=n=>Boolean(n.isCommunity||n.community_id);
  v.innerHTML=heading+(communityId ? renderList(rows,'No unread notifications in this community.')+olderButton('local',local) :
-  '<div class="wired-notification-switch" role="group" aria-label="Notification categories"><button type="button" class="ghost" data-notification-section="global" aria-pressed="'+(mobileNotificationSection==="global")+'">Global</button><button type="button" class="ghost" data-notification-section="community" aria-pressed="'+(mobileNotificationSection==="community")+'">Community</button></div><div class="notification-columns" data-mobile-notification-section="'+mobileNotificationSection+'"><section aria-labelledby="global-notifications-heading"><div class="section-head"><h3 id="global-notifications-heading">Global Notifications</h3>'+markReadButton('global',pages?.global)+'</div>'+
+  '<div class="wired-notification-switch" role="group" aria-label="Notification categories"><button type="button" class="ghost" data-notification-section="global" aria-pressed="'+(mobileNotificationSection==="global")+'">Global</button><button type="button" class="ghost" data-notification-section="community" aria-pressed="'+(mobileNotificationSection==="community")+'">Community</button></div><div class="notification-columns" data-mobile-notification-section="'+mobileNotificationSection+'"><section aria-labelledby="global-notifications-heading"><div class="section-head"><h3 id="global-notifications-heading">Global Notifications</h3>'+markReadButton('global',pages?.global)+(state.user?'<button type="button" class="ghost" data-important-notifications>Important Notifications</button>':'')+'</div>'+
   renderList(rows.filter(n=>!isCommunityNotification(n)),'No unread global notifications.')+olderButton('global',pages?.global)+'</section>'+
   '<section aria-labelledby="community-notifications-heading"><div class="section-head"><h3 id="community-notifications-heading">Community Notifications</h3>'+markReadButton('community',pages?.community)+'</div>'+
   renderList(rows.filter(isCommunityNotification),'No unread community notifications.')+olderButton('community',pages?.community)+'</section></div>');
+ v.querySelector('[data-important-notifications]')?.addEventListener('click',openImportantNotifications);
  v.querySelectorAll("[data-notification-section]").forEach(button=>button.addEventListener("click",()=>{
   mobileNotificationSection=button.dataset.notificationSection;
   v.querySelector(".notification-columns").dataset.mobileNotificationSection=mobileNotificationSection;
