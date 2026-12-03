@@ -1338,11 +1338,6 @@ footer{border-color:#4b2864}
 .community-local-profile-detail .community-local-avatar{border-radius:50%!important;aspect-ratio:1/1;object-fit:cover;object-position:center;}
 
 /* Center community profile identity without changing global profile layouts. */
-.community-local-profile-detail > .profile-person{justify-content:center;text-align:center;width:100%;margin:18px auto 20px;}
-.community-local-profile-detail > .profile-person > div{width:100%;text-align:center;}
-.community-local-profile-detail > .profile-person .hint{margin:0 0 8px;}
-.community-local-profile-detail > .profile-person h2{margin:0;}
-.community-local-profile-detail > .community-local-avatar{display:block;margin:0 auto 24px;}
 
 /* Distinguish companion release from feeding, training and resting. */
 .pet-release-action{background:linear-gradient(135deg,#070f29,#132c59 58%,#0b1c3e)!important;border:1px solid #385b9c!important;color:#c6d9ff!important;box-shadow:0 0 16px rgba(15,45,115,.35),inset 0 1px 0 rgba(125,160,255,.12)!important;font-weight:700;}
@@ -1923,25 +1918,19 @@ button.post-author:hover,button.post-author:focus-visible{color:var(--bright);te
 .wired-comment-image{display:block;width:auto;height:auto;max-width:min(100%,440px);max-height:440px;object-fit:contain;border-radius:10px;margin-block:8px}
 
 .community-local-profile-detail{position:relative;overflow:hidden;padding:0;background:#140d20}
-.wired-local-profile-hero{position:relative;isolation:isolate;padding:14px 16px 22px;background:linear-gradient(155deg,#402360,#1b102b 70%)}
-.wired-local-profile-cover{position:absolute;z-index:-2;inset:0;width:100%;height:100%;object-fit:cover}
-.wired-local-profile-hero:has(.wired-local-profile-cover)::before{content:"";position:absolute;z-index:-1;inset:0;background:linear-gradient(#10091866,#130a22ed)}
-.wired-local-profile-toolbar{display:flex;justify-content:space-between;gap:10px;min-height:44px}
+.wired-local-profile-toolbar{position:relative;z-index:2;display:flex;justify-content:space-between;gap:10px;min-height:44px;margin-bottom:12px}
 .has-member-moderation .wired-local-profile-toolbar{padding-right:52px}
 .community-local-profile-detail .member-moderation-trigger{z-index:1}
-.wired-local-profile-identity{display:grid;justify-items:center;gap:9px;text-align:center;padding-top:10px}
+.wired-local-profile-identity{min-width:0;overflow-wrap:anywhere}
 .wired-local-profile-identity h2{margin:0;font-size:clamp(1.5rem,5vw,2.1rem);line-height:1.12;overflow-wrap:anywhere}
 .wired-local-profile-identity small{color:#e1cdec}
-.wired-local-profile-identity .community-local-avatar-wrap{margin:0 0 5px}
-.wired-local-profile-identity .community-local-avatar{width:96px;height:96px;margin:0;border:2px solid #e8caff;background:#2e1945}
-.wired-local-profile-identity .community-local-avatar-fallback{display:grid;place-items:center;font-size:2rem}
 .wired-local-profile-stats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));border-block:1px solid #5a377c;background:#1e122c}
 .wired-local-profile-stats button,.wired-local-profile-tabs button,.wired-local-profile-post{font:inherit;cursor:pointer;background:transparent;color:var(--text);border:0}
 .wired-local-profile-stats button{display:grid;align-content:center;justify-items:center;gap:3px;padding:10px 2px;min-height:62px}
 .wired-local-profile-stats button+button{border-left:1px solid #503364}
 .wired-local-profile-stats strong{line-height:1.15;font-size:1.2rem}
 .wired-local-profile-stats span{color:var(--muted);font-size:clamp(.65rem,2.6vw,.83rem)}
-.wired-local-profile-body{padding:clamp(10px,3vw,20px)}
+.wired-local-profile-body{padding-top:12px}
 .community-local-profile-detail .profile-social-list{padding:12px}
 .wired-local-profile-body .community-profile-biography p{white-space:pre-wrap;overflow-wrap:anywhere}
 .wired-local-profile-body .community-local-profile summary{cursor:pointer;font-weight:700}
@@ -2490,7 +2479,6 @@ button.post-author:hover,button.post-author:focus-visible{color:var(--bright);te
 .wired-profile-action-panel button:hover,
 .wired-profile-action-panel button:focus-visible { background: #2d1645; }
 .wired-profile-action-panel [data-profile-action="block"] { color: #ff7588; }
-.wired-local-profile-hero:has(.wired-profile-actions) { z-index: 2; }
 .community-local-profile-detail:has(.wired-profile-actions[open]) { overflow: visible; }
 .wired-profile-report-dialog {
   width: min(540px, calc(100% - 24px));
@@ -2996,7 +2984,6 @@ img.profile-portrait-photo {
 }
 
 /* Community profile themes must remain visible through the local hero. */
-.community-local-profile-detail.equipped-profile-theme .wired-local-profile-hero:not(:has(.wired-local-profile-cover)){background:transparent;}
 
 .notification-item:has(.notification-swipe){position:relative}
 .notification-open.notification-swipe{position:relative;background:#191127}
