@@ -1643,14 +1643,52 @@ function yokaiTypeName(name){
 function yokaiCompanionName(nickname, species){
  return nickname && nickname !== species ? nickname : yokaiTypeName(species);
 }
-function profileYokaiMarkup(companion,owned=false){
+function profileYokaiMarkup(companion,owned=false,showChallenge=false){
  if(!companion)return "";
  const species=yokaiTypeName(companion.display_name)||"Yokai";
  const name=yokaiCompanionName(companion.nickname,companion.display_name)||species;
  const portrait=yokaiPortraitUrl(species,companion.pet_key,false);
  const speciesClass=String(companion.pet_key||species).toLowerCase().replace(/[^a-z0-9-]/g,"");
- return '<section class="profile-yokai-card yokai-motion yokai-'+escapeHTML(speciesClass)+'"'+(owned&&companion.id?' data-open-owned-yokai="'+escapeHTML(companion.id)+'" role="button" tabindex="0" style="cursor:pointer"':'')+'><div class="profile-yokai-art'+yokaiBackgroundClass(companion.background_sku)+'"'+yokaiBackgroundStyle(companion.background_sku)+'><img class="yokai-portrait-image" src="'+portrait+'" alt="'+escapeHTML(species)+' companion">'+yokaiAccessoryOverlay((state.petEquipment||[]).filter(x=>String(x.pet_id)===String(companion.id)),companion)+'</div><div class="profile-yokai-info"><span class="profile-yokai-kicker">✦ BONDED COMPANION</span><h3>'+escapeHTML(name)+'</h3><p>'+escapeHTML(species)+' · Level '+Number(companion.level||1)+'</p><span class="profile-yokai-rarity">'+escapeHTML(companion.rarity||"Common")+'</span></div></section>';
+ return '<section class="profile-yokai-card yokai-motion yokai-'+escapeHTML(speciesClass)+'"'+(owned&&companion.id?' data-open-owned-yokai="'+escapeHTML(companion.id)+'" role="button" tabindex="0" style="cursor:pointer"':'')+'><div class="profile-yokai-art'+yokaiBackgroundClass(companion.background_sku)+'"'+yokaiBackgroundStyle(companion.background_sku)+'><img class="yokai-portrait-image" src="'+portrait+'" alt="'+escapeHTML(species)+' companion">'+yokaiAccessoryOverlay((state.petEquipment||[]).filter(x=>String(x.pet_id)===String(companion.id)),companion)+'</div><div class="profile-yokai-info"><span class="profile-yokai-kicker">✦ BONDED COMPANION</span><h3>'+escapeHTML(name)+'</h3><p>'+escapeHTML(species)+' · Level '+Number(companion.level||1)+'</p><span class="profile-yokai-rarity">'+escapeHTML(companion.rarity||"Common")+'</span>'+
+  (showChallenge&&companion.id?'<div class="card-actions"><button type="button" class="ghost small" data-bonded-challenge disabled>Challenge</button></div>':'')+'</div></section>';
 }
+function bindBondedChallenge(root,member,companion){
+ const button=root.querySelector('[data-bonded-challenge]');
+ if(!button||!companion?.id||member.id===state.user?.id)return;
+ button.dataset.bondedChallengeOwner=member.id;
+ button.dataset.bondedChallengePet=companion.id;
+ button.title='Available when this member is online and their companion accepts challenges.';
+ button.addEventListener('click',async()=>{
+  if(button.disabled)return;
+  button.disabled=true;
+  button.dataset.openingChallenge='';
+  try{await openYokaiDuelChallenge(member,companion.id);}
+  finally{
+   delete button.dataset.openingChallenge;
+   if(button.isConnected)queueAccountPresenceRefresh();
+  }
+ });
+ queueAccountPresenceRefresh();
+}
+
+async function refreshBondedChallenges(viewer){
+ const buttons=[...document.querySelectorAll('[data-bonded-challenge-owner]')];
+ await Promise.all(buttons.map(async button=>{
+  const owner=button.dataset.bondedChallengeOwner;
+  if(accountPresenceStatuses.get(owner)!==true){
+   button.disabled=true;
+   return;
+  }
+  try{
+   const {data,error}=await sb.rpc('available_duel_pets',{p_target:owner});
+   if(!button.isConnected||state.user?.id!==viewer)return;
+   button.disabled=!!error||accountPresenceStatuses.get(owner)!==true||
+    Object.hasOwn(button.dataset,'openingChallenge')||
+    !(Array.isArray(data)&&data.some(pet=>String(pet.id)===button.dataset.bondedChallengePet));
+  }catch{if(button.isConnected)button.disabled=true;}
+ }));
+}
+
 async function openViewedMemberSocial(userId,type){
  try{
   const [a,b]=await Promise.all([sb.from('profile_follows').select('following_id').eq('follower_id',userId),sb.from('profile_follows').select('follower_id').eq('following_id',userId)]);
@@ -2029,7 +2067,10 @@ async function refreshAccountPresence(){
  if(!viewer||document.hidden||accountPresenceRequest)return;
  const request={};
  accountPresenceRequest=request;
- const ids=[...new Set([...document.querySelectorAll(accountPresenceSelector)].map(badge=>badge.dataset.accountPresence))];
+ const ids=[...new Set([
+  ...Array.from(document.querySelectorAll(accountPresenceSelector),badge=>badge.dataset.accountPresence),
+  ...Array.from(document.querySelectorAll('[data-bonded-challenge-owner]'),button=>button.dataset.bondedChallengeOwner)
+ ])];
  const batches=[];
  for(let i=0;i<ids.length;i+=100)batches.push(ids.slice(i,i+100));
  if(!batches.length)batches.push([]);
@@ -2047,6 +2088,7 @@ async function refreshAccountPresence(){
    }
   }
   paintAccountPresence();
+  await refreshBondedChallenges(viewer);
  }finally{
   accountPresenceRequest=null;
  }
@@ -2427,7 +2469,7 @@ function renderMemberProfile(p=state.viewingProfile,v=$('view'),preview=false){
  const coverMarkup=profileBannerMarkup(p.cover_url,p.equipped_banner_item_id,theme,'profile-cover member-profile-cover');
  const avatar=profilePortraitMarkup(p.avatar_url,p.equipped_frame_item_id,'Profile photo',p.id);
  const fr=p.friendRequest;const isMutualFriend=!!(p.isFollowing&&p.followsMe);const friendLabel=isMutualFriend?'Friends':'Follow each other to become friends';
- v.innerHTML='<div class="wired-global-profile-toolbar"><button type="button" class="link" id="backMemberProfile">← Back</button></div>'+coverMarkup+'<section class="card profile-custom-card '+(p.equipped_theme_item_id?'equipped-profile-theme ':'')+theme+' '+profileBackgroundClass(p.equipped_background_item_id)+'"><div class="wired-global-profile-card-actions">'+profileActionsMarkup(false,false,false,p)+'</div><div class="profile-person">'+avatar+'<div class="wired-member-identity"><h2 class="'+profileNameplateClass(p.equipped_nameplate_item_id,p.equipped_theme_item_id)+'">'+'<span style="color:'+(/^#[0-9a-f]{6}$/i.test(p.nickname_color||'')?p.nickname_color:'inherit')+'">'+escapeHTML(p.display_name||p.username||'WIRED member')+'</span>'+aiBotBadge(p)+(p.id_verified?' <span class="pill">✓ Verified</span>':'')+'</h2>'+relationshipSubtitleMarkup(p.displayRelationship,false)+'</div></div>'+relationshipMarkup(p)+profileYokaiMarkup(p.companion)+'<section class="profile-about"><h3>About Me</h3><p>'+escapeHTML(p.bio||'This member hasn’t added a biography yet.')+'</p></section>'+profileMusicMarkup(p.music_youtube_id,p.music_audio_path,p.music_video_path,p.hide_profile_audio_player)+'<div class="profile-social-actions"><button class="primary" id="profileFollowBtn">'+(p.isFollowing?'Following':'＋ Follow')+'</button><span class="profile-friend-status">'+friendLabel+'</span></div>'+profileCommentsMarkup(p.id,p.comments,'profile',{profile:p,preview})+'</section>';
+ v.innerHTML='<div class="wired-global-profile-toolbar"><button type="button" class="link" id="backMemberProfile">← Back</button></div>'+coverMarkup+'<section class="card profile-custom-card '+(p.equipped_theme_item_id?'equipped-profile-theme ':'')+theme+' '+profileBackgroundClass(p.equipped_background_item_id)+'"><div class="wired-global-profile-card-actions">'+profileActionsMarkup(false,false,false,p)+'</div><div class="profile-person">'+avatar+'<div class="wired-member-identity"><h2 class="'+profileNameplateClass(p.equipped_nameplate_item_id,p.equipped_theme_item_id)+'">'+'<span style="color:'+(/^#[0-9a-f]{6}$/i.test(p.nickname_color||'')?p.nickname_color:'inherit')+'">'+escapeHTML(p.display_name||p.username||'WIRED member')+'</span>'+aiBotBadge(p)+(p.id_verified?' <span class="pill">✓ Verified</span>':'')+'</h2>'+relationshipSubtitleMarkup(p.displayRelationship,false)+'</div></div>'+relationshipMarkup(p)+profileYokaiMarkup(p.companion,false,true)+'<section class="profile-about"><h3>About Me</h3><p>'+escapeHTML(p.bio||'This member hasn’t added a biography yet.')+'</p></section>'+profileMusicMarkup(p.music_youtube_id,p.music_audio_path,p.music_video_path,p.hide_profile_audio_player)+'<div class="profile-social-actions"><button class="primary" id="profileFollowBtn">'+(p.isFollowing?'Following':'＋ Follow')+'</button><span class="profile-friend-status">'+friendLabel+'</span></div>'+profileCommentsMarkup(p.id,p.comments,'profile',{profile:p,preview})+'</section>';
  void paintProfileBackground(v.querySelector('.profile-custom-card'),profileBackgroundClass(p.equipped_background_item_id)?null:p.background_image_path);
  bindWiredYouTube(v,{playOnClick:true,autoplayProfileMusic:true});
  void mountProfileMedia(v);
@@ -2445,6 +2487,7 @@ function renderMemberProfile(p=state.viewingProfile,v=$('view'),preview=false){
   return;
  }
  attachProfileCommentHandlers(p.id);
+ bindBondedChallenge(v,p,p.companion);
  quick.querySelectorAll('[data-member-social]').forEach(el=>el.addEventListener('click',()=>openViewedMemberSocial(p.id,el.dataset.memberSocial)));
  $('backMemberProfile')?.addEventListener('click',()=>{if(wiredRouteHistory.length)void wiredGoBack();else nav('people');});
  $('profileFollowBtn')?.addEventListener('click',()=>toggleFollow(p.id));
@@ -5119,16 +5162,24 @@ async function yokaiDuelRequest(action, params = {}) {
   return data;
 }
 
-async function openYokaiDuelChallenge(member) {
+async function requireOnlineDuelOwner(memberId){
+  const {data,error}=await sb.rpc('wired_account_presence',{p_members:[memberId],p_heartbeat:false});
+  if(error)throw error;
+  if(data?.[memberId]!==true)throw new Error('This member is offline.');
+}
+
+async function openYokaiDuelChallenge(member,targetPetId=null) {
   const pets = state.userPets || [];
   if (!pets.length) { toast('Adopt a Yokai before challenging a member.'); return; }
   let opponents;
   try {
+    if(targetPetId)await requireOnlineDuelOwner(member.id);
     const {data,error}=await sb.rpc('available_duel_pets',{p_target:member.id});
     if(error)throw error;
     opponents=Array.isArray(data)?data:[];
+    if(targetPetId)opponents=opponents.filter(pet=>String(pet.id)===String(targetPetId));
   } catch(error){toast(errorText(error));return;}
-  if(!opponents.length){toast('This member has no Yokai accepting duel invitations.');return;}
+  if(!opponents.length){toast(targetPetId?'This companion is not accepting challenges.':'This member has no Yokai accepting duel invitations.');return;}
   const dialog = document.createElement('dialog');
   dialog.className = 'card yokai-duel-dialog';
   dialog.setAttribute('aria-labelledby', 'duelChallengeTitle');
@@ -5145,7 +5196,16 @@ async function openYokaiDuelChallenge(member) {
     const submit = form.querySelector('[type="submit"]');
     submit.disabled = true;
     try {
-      await yokaiDuelRequest('invite_pet', {p_target:member.id, p_pet:new FormData(form).get('pet'),p_id:new FormData(form).get('targetPet')});
+      if(targetPetId){
+        await requireOnlineDuelOwner(member.id);
+        const {data,error}=await sb.rpc('available_duel_pets',{p_target:member.id});
+        if(error)throw error;
+        if(!Array.isArray(data)||!data.some(pet=>String(pet.id)===String(targetPetId))){
+          throw new Error('This companion is not accepting challenges.');
+        }
+      }
+      const choices=new FormData(form);
+      await yokaiDuelRequest('invite_pet', {p_target:member.id,p_pet:choices.get('pet'),p_id:targetPetId||choices.get('targetPet')});
       if (!dialog.open) return;
       dialog.close();
       nav('pets', {sanctuaryView:'duels'});
@@ -9434,7 +9494,7 @@ async function openCommunityMemberProfile(userId,cid=state.activeCommunity?.id,s
   </div>
   <div class="wired-local-profile-body">
    <section data-community-achievements hidden></section>
-   ${local?.show_global_companion?`<section class="community-companion-section">${companion?profileYokaiMarkup(companion,own):`<p class="hint">${escapeHTML(companionMessage)}</p>`}</section>`:""}
+   ${local?.show_global_companion?`<section class="community-companion-section">${companion?profileYokaiMarkup(companion,own,!own):`<p class="hint">${escapeHTML(companionMessage)}</p>`}</section>`:""}
    <section class="profile-about community-profile-biography"><h3>About Me</h3><p id="communityProfileBio">${escapeHTML(local?.bio||"No community biography yet.")}</p></section>
    ${own&&myPartner?`<p class="hint">In a community relationship · <button type="button" class="link" data-community-profile-partner="${escapeHTML(myPartner)}">View partner profile</button></p>`:""}
    ${own?'<details class="card" id="communityProfileSettings" hidden><summary>Settings</summary></details>':""}
@@ -9529,6 +9589,7 @@ async function openCommunityMemberProfile(userId,cid=state.activeCommunity?.id,s
    panel.querySelector('#closeLocalProfile').onclick=()=>draft?host.closest('dialog')?.close():openCommunityMemberProfile(userId,cid,()=>panel.isConnected);
    return true;
   }
+  if(!own)bindBondedChallenge(panel,{id:userId,username:name},companion);
   if(own)void loadCommunityLocalProfile();
   const editProfile=event=>{
    const editor=panel.querySelector('#communityProfileEditor');
