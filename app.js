@@ -2342,7 +2342,7 @@ function renderMemberProfile(p=state.viewingProfile,v=$('view'),preview=false){
  const companionSection=v.querySelector('.profile-yokai-card, .profile-companion, .profile-yokai, .bonded-companion, .profile-yokai-section, .profile-companion-section');
  if(companionSection)companionSection.before(quick);else (v.querySelector('.profile-about')||v.querySelector('.profile-person'))?.before(quick);
  quick.querySelectorAll('[data-member-social]').forEach(el=>el.addEventListener('click',()=>openViewedMemberSocial(p.id,el.dataset.memberSocial)));
- $('backMemberProfile')?.addEventListener('click',()=>{if(state.profileReturnPage==='community'&&state.activeCommunity){state.page='community';renderCommunity()}else nav('people')});
+ $('backMemberProfile')?.addEventListener('click',()=>{if(wiredRouteHistory.length)void wiredGoBack();else nav('people');});
  $('profileFollowBtn')?.addEventListener('click',()=>toggleFollow(p.id));
 
  bindProfileActions(v,p);
@@ -2744,7 +2744,7 @@ function handleCommunityNavigation(page){
 }
 function goGlobalHome(){if(state.page==='community'){state.page='home';try{sessionStorage.removeItem('wired:lastCommunityProfile');}catch{}}nav('home');window.scrollTo({top:0,behavior:'smooth'});}
 document.querySelector('.brand')?.addEventListener('click',event=>{event.preventDefault();goGlobalHome();});
-function nav(page,{chatSection="home",loadChatInbox=true,storeSection="home",giftTarget=null,sanctuaryView="home",sanctuaryCompanionId=null,discoveryMode=""}={}){try{sessionStorage.removeItem("wired:openedMember");sessionStorage.removeItem("wired:sanctuaryView");}catch(e){}if(page==="discover")page="home";if(page==="home")state.discoveryMode=discoveryMode;if(page==="chats"){state.globalChatSection=chatSection;try{sessionStorage.setItem("wired:globalChatSection",chatSection);}catch(e){}}if(page==="pets"){state.yokaiSanctuaryView=sanctuaryView;state.yokaiListingCompanionId=sanctuaryCompanionId;}if(page==="store"){wiredGiftTarget=storeSection==="gifts"?giftTarget:null;wiredStoreSection=storeSection;try{sessionStorage.setItem("wired:storeSection",storeSection);}catch(e){}}if(handleCommunityNavigation(page))return;if((page==="bugs"||page==="features")&&!wiredStaffAccess)return;if(page==="notifications"){openNotifications();return;}state.page=page;state.activeCommunity=null;state.communityProfileId=null;state.activeThread=null;updateCommunityNavigation();try{sessionStorage.setItem("wired:lastPage",page);sessionStorage.removeItem("wired:lastCommunity");sessionStorage.removeItem('wired:lastCommunityProfile');}catch(e){}document.querySelectorAll(".tab").forEach(b=>b.classList.toggle("active",b.dataset.page===page));saveWiredRoute();render();if(page==="home"||page==="communities"||page==="all-communities")loadCommunities().then(render).catch(e=>toast(errorText(e)));if(page==="chats"&&loadChatInbox)loadThreads();if(page==="pets")loadPetParadise().then(render).catch(e=>toast(errorText(e)));if(page==="store"&&state.user){
+function nav(page,{chatSection="home",loadChatInbox=true,storeSection="home",giftTarget=null,sanctuaryView="home",sanctuaryCompanionId=null,discoveryMode=""}={}){try{sessionStorage.removeItem("wired:openedMember");sessionStorage.removeItem("wired:sanctuaryView");}catch(e){}if(page==="discover")page="home";if(page==="home")state.discoveryMode=discoveryMode;if(page==="chats"){state.globalChatSection=chatSection;try{sessionStorage.setItem("wired:globalChatSection",chatSection);}catch(e){}}if(page==="pets"){state.yokaiSanctuaryView=sanctuaryView;state.yokaiListingCompanionId=sanctuaryCompanionId;}if(page==="store"){wiredGiftTarget=storeSection==="gifts"?giftTarget:null;wiredStoreSection=storeSection;try{sessionStorage.setItem("wired:storeSection",storeSection);}catch(e){}}if(!wiredBackBusy&&!wiredRestoringRoute&&handleCommunityNavigation(page))return;if((page==="bugs"||page==="features")&&!wiredStaffAccess)return;if(page==="notifications"){openNotifications();return;}state.page=page;state.activeCommunity=null;state.communityProfileId=null;state.activeThread=null;updateCommunityNavigation();try{sessionStorage.setItem("wired:lastPage",page);sessionStorage.removeItem("wired:lastCommunity");sessionStorage.removeItem('wired:lastCommunityProfile');}catch(e){}document.querySelectorAll(".tab").forEach(b=>b.classList.toggle("active",b.dataset.page===page));saveWiredRoute();render();if(page==="home"||page==="communities"||page==="all-communities")loadCommunities().then(render).catch(e=>toast(errorText(e)));if(page==="chats"&&loadChatInbox)loadThreads();if(page==="pets")loadPetParadise().then(render).catch(e=>toast(errorText(e)));if(page==="store"&&state.user){
  const userId=state.user.id;
  const isCurrent=()=>state.user?.id===userId&&state.page==="store"&&wiredStoreSection===storeSection&&wiredGiftTarget===giftTarget;
  Promise.all([loadProfile(),loadGlobalStore(),loadPetParadise(),...(storeSection==="gifts"?[loadGiftFriends(),loadReturnedGiftInventory()]:[])])
@@ -6339,14 +6339,17 @@ function communityHeaderMarkup(community,joined,fallbackCount){
  const details=[community.category,memberLabel,community.visibility==='private'?'Private community':''].filter(Boolean).map(value=>escapeHTML(value)).join(' · ');
  return '<header class="wired-community-header'+(cover?' has-community-cover':'')+'">'+cover+
   '<div class="wired-community-header-glow" aria-hidden="true"></div><div class="wired-community-header-main">'+
-  '<button type="button" class="wired-community-back" id="backDiscover" aria-label="Back to Discover">←</button>'+
+  '<button type="button" class="wired-community-back" id="backDiscover" aria-label="Go back">←</button>'+
   '<div class="wired-community-header-identity">'+icon+'<div class="wired-community-header-copy"><h1>'+name+'</h1>'+
   (details?'<span class="wired-community-header-subtitle">'+details+'</span>':'')+'</div></div>'+
   (joined?'<span class="wired-community-header-status">Joined</span>':'')+'</div></header>';
 }
+function joinedCommunityOptions(community){
+ return (state.communities||[]).filter(c=>c.id!==community.id&&!c.is_banned&&(c.joined||c.role||c.owner_id===state.user?.id)).sort((a,b)=>String(a.name||'').localeCompare(String(b.name||'')));
+}
 function communitySidebarMarkup(community){
  const manager=['owner','mod'].includes(state.activeCommunityRole);
- const joined=(state.communities||[]).filter(c=>c.id!==community.id&&!c.is_banned&&(c.joined||c.role||c.owner_id===state.user?.id)).sort((a,b)=>String(a.name||'').localeCompare(String(b.name||'')));
+ const joined=joinedCommunityOptions(community);
  const switcher=joined.length?'<div class="community-side-group"><strong>My Communities</strong>'+joined.map(c=>'<button type="button" data-community-switch="'+escapeHTML(c.id)+'" style="display:flex;align-items:center;gap:10px">'+(c.icon_url?'<img loading="lazy" decoding="async" alt="" style="width:32px;height:32px;object-fit:cover;border-radius:8px;flex:none" src="'+escapeHTML(c.icon_url)+'">':'<span aria-hidden="true" style="width:32px;height:32px;display:grid;place-items:center;flex:none">W</span>')+'<span>'+escapeHTML(c.name||'Community')+'</span></button>').join('')+'</div>':'';
  const sectionButton=key=>'<button type="button" data-community-destination="'+key+'" '+
   (state.communityTab===key&&!state.managerOpen?'aria-current="page"':'')+'>'+COMMUNITY_SECTIONS[key][0]+
@@ -6366,15 +6369,24 @@ function updateCommunitySidebar(){
  const workspace=$('communityWorkspace'),sidebar=$('communitySidebar'),trigger=$('communityMenuButton'),drawer=$('communityDrawer');
  if(!workspace||!sidebar||!trigger||!drawer)return;
  const community=state.page==='community'?state.activeCommunity:null;
- const dock=$('communityDock');
- const inside=!!(community&&state.activeCommunityRole&&state.communityTab!=='overview');
+ const inside=!!(community&&state.activeCommunityRole);
  document.body.classList.toggle('wired-inside-community',inside);
- if(dock){
-  dock.hidden=!inside;
-  for(const button of dock.querySelectorAll('[data-community-destination]')){
-   if(button.dataset.communityDestination===state.communityTab&&!state.managerOpen)button.setAttribute('aria-current','page');
-   else button.removeAttribute('aria-current');
-  }
+ $('communityNavigation').hidden=!community;
+ const tabs=$('communitySectionTabs');
+ tabs.hidden=!inside;
+ if(community){
+  $('communityNavigationName').textContent=community.name||'Community';
+  const switcher=$('communitySwitcher');
+  const options='<option value="">Switch community</option>'+joinedCommunityOptions(community).map(c=>
+   '<option value="'+escapeHTML(c.id)+'">'+escapeHTML(c.name||'Community')+'</option>').join('')+
+   '<option value="browse">Browse communities</option>';
+  if(switcher.dataset.options!==options){switcher.innerHTML=options;switcher.dataset.options=options;}
+ }
+ const currentTab=state.communityProfileId===state.user?.id&&state.communityTab==='profile'?'profile':
+  !state.communityProfileId&&!state.managerOpen?(['overview','latest','featured','wiki','activities','saved'].includes(state.communityTab)?'latest':state.communityTab):null;
+ for(const button of tabs.querySelectorAll('[data-community-destination]')){
+  if(button.dataset.communityDestination===currentTab)button.setAttribute('aria-current','page');
+  else button.removeAttribute('aria-current');
  }
  workspace.classList.toggle('community-workspace-active',!!community);
  sidebar.hidden=trigger.hidden=!community;
@@ -6457,7 +6469,15 @@ function renderCommunityNotifications(){
  const host=$('communityNotificationList');
  if(host)renderNotifications(state.activeCommunity.id,host);
 }
-const communityMenuTriggers=[$('communityMenuButton'),$('communityDockMenu')].filter(Boolean);
+const communityMenuTriggers=[$('communityMenuButton')];
+$('communitySwitcher').addEventListener('change',event=>{
+ const id=event.target.value;
+ event.target.value='';
+ if(id==='browse'){nav('all-communities');return;}
+ if(state.activeCommunity&&joinedCommunityOptions(state.activeCommunity).some(c=>c.id===id)){
+  void openCommunity(id,'overview').catch(error=>toast(errorText(error)));
+ }
+});
 communityMenuTriggers.forEach(trigger=>trigger.addEventListener('click',()=>{
  $('communityMenu').showModal();
  trigger.setAttribute('aria-expanded','true');
@@ -6478,7 +6498,7 @@ document.addEventListener('click',event=>{
  if($('communityMenu')?.open)$('communityMenu').close();
  const destination=button.dataset.communityDestination;
  if(destination==='global'){goGlobalHome();return;}
- if(destination==='discover'){nav('discover');return;}
+ if(destination==='discover'){nav('all-communities');return;}
  if(destination==='store'){nav('store');return;}
  if(destination==='points'){void openPointsHistory();return;}
  if(destination==='public-chat'){
@@ -6561,10 +6581,13 @@ async function openCommunity(id,section='latest'){
  const visitor=state.user?.id;
  try{
   ++communityProfileRequest;
+  ++wiredThreadOpenSequence;
+  if(state.realtimeChannel){void sb.removeChannel(state.realtimeChannel);state.realtimeChannel=null;}
   state.activeThread=null;
   state.communityProfileId=null;
-  const c=state.communities.find(x=>x.id===id)||{id,name:'Community'};state.activeCommunity=c;state.page='community';updateCommunityNavigation();try{sessionStorage.setItem('wired:lastPage','community');sessionStorage.setItem('wired:lastCommunity',id);}catch(e){}state.activeCommunityRole=null;state.canFeatureCommunityPosts=false;state.joinRequests=[];state.managerOpen=false;
+  const c=state.communities.find(x=>x.id===id)||{id,name:'Community'};state.activeCommunity=c;state.page='community';try{sessionStorage.setItem('wired:lastPage','community');sessionStorage.setItem('wired:lastCommunity',id);}catch(e){}state.activeCommunityRole=null;state.canFeatureCommunityPosts=false;state.joinRequests=[];state.managerOpen=false;
   state.communityTab=section!=='profile'&&Object.hasOwn(COMMUNITY_SECTIONS,section)?section:'latest';
+  updateCommunityNavigation();
   saveWiredRoute();
   state.communityPostCollections={featured:new Map(),saved:new Map(),loading:true,error:null};
   state.communityFeedError=null;
@@ -7150,7 +7173,7 @@ function renderCommunityOverview(community,view,joined){
   '<div class="wired-community-overview-action">'+action+
   (!joined&&state.canFeatureCommunityPosts?'<button type="button" class="ghost" id="communityOverviewFeature">Manage featured posts</button>':'')+'</div>'+
   '<article class="card"><h2>Description</h2><p class="wired-community-description">'+escapeHTML(community.description?.trim()||'This community hasn’t added a description yet.')+'</p></article></section>';
- $('backDiscover')?.addEventListener('click',()=>nav('discover'));
+ $('backDiscover')?.addEventListener('click',()=>wiredRouteHistory.length?wiredGoBack():nav('all-communities'));
  $('communityOverviewFeature')?.addEventListener('click',()=>openCommunitySection('latest'));
  $('communityOverviewEnter')?.addEventListener('click',()=>openCommunitySection('featured'));
  $('communityOverviewJoin')?.addEventListener('click',event=>joinCommunity(community.id,event.currentTarget));
@@ -7495,7 +7518,7 @@ function renderCommunity(){
  $('communityCheckinBtn')?.addEventListener('click',doCommunityCheckin);
  $('communityLeaderboardBtn')?.addEventListener('click',openCommunityLeaderboard);
  $('closeCommunityLeaderboard')?.addEventListener('click',()=>{state.leaderboardOpen=false;saveWiredRoute();renderCommunity()});
- $('backDiscover')?.addEventListener('click',()=>nav('discover'));$('closeCommunityManager')?.addEventListener('click',()=>{state.managerOpen=false;renderCommunity()});$('managerSettingsForm')?.addEventListener('submit',saveCommunitySettings);$('communityRankForm')?.addEventListener('submit',saveCommunityRankTitles);$('resetCommunityRanks')?.addEventListener('click',resetCommunityRankTitles);$('joinFromCommunity')?.addEventListener('click',event=>joinCommunity(c.id,event.currentTarget));$('communityChatBtn')?.addEventListener('click',()=>openCommunityChat(c.id));$('postForm')?.addEventListener('submit',createPost);
+ $('backDiscover')?.addEventListener('click',()=>wiredRouteHistory.length?wiredGoBack():nav('all-communities'));$('closeCommunityManager')?.addEventListener('click',()=>{state.managerOpen=false;renderCommunity()});$('managerSettingsForm')?.addEventListener('submit',saveCommunitySettings);$('communityRankForm')?.addEventListener('submit',saveCommunityRankTitles);$('resetCommunityRanks')?.addEventListener('click',resetCommunityRankTitles);$('joinFromCommunity')?.addEventListener('click',event=>joinCommunity(c.id,event.currentTarget));$('communityChatBtn')?.addEventListener('click',()=>openCommunityChat(c.id));$('postForm')?.addEventListener('submit',createPost);
  bindCommunityPostPicker(c);$('addQuizQuestion')?.addEventListener('click',addQuizQuestion);$('quizQuestionBuilder')?.addEventListener('input',e=>{if(e.target.matches('[data-quiz-options]'))updateQuizQuestionOptions(e.target.closest('[data-quiz-question]'));});$('quizQuestionBuilder')?.addEventListener('click',e=>{const b=e.target.closest('[data-remove-quiz-question]');if(!b)return;const host=$('quizQuestionBuilder');b.closest('[data-quiz-question]')?.remove();Array.from(host.querySelectorAll('[data-quiz-question]')).forEach((card,i)=>{const heading=card.querySelector('.quiz-question-editor-head b');if(heading)heading.textContent='Question '+(i+1);});});$('postImage')?.addEventListener('change',e=>{const host=$('postImagePreview');if(!host)return;const files=Array.from(e.target.files||[]);host.innerHTML=files.slice(0,5).map(f=>'<span>'+escapeHTML(f.name)+'</span>').join(' · ');});updatePostComposer();
  v.querySelectorAll('[data-vote-post]').forEach(b=>b.addEventListener('click',()=>voteOnPost(b.dataset.votePost,Number(b.dataset.voteOption),b)));v.querySelectorAll('[data-quiz-submit]').forEach(form=>form.addEventListener('submit',e=>submitQuiz(e,form.dataset.quizSubmit)));v.querySelectorAll('[data-quiz-retake]').forEach(b=>b.addEventListener('click',()=>{delete state.quizResults[b.dataset.quizRetake];renderCommunity();}));
  loadCommunityLocalProfile();
@@ -8285,6 +8308,7 @@ async function openCommunityMemberProfile(userId,cid=state.activeCommunity?.id,s
  const isCurrent=()=>request===communityProfileRequest&&state.page==='community'&&state.activeCommunity?.id===cid&&state.user?.id===uid&&stillSelected();
  if(userId!==uid){try{const block=await wiredBlockState(userId);if(!isCurrent())return;if(block.blockedBy){toast('This profile is unavailable.');return;}if(block.blocked){const v=$('view');v.innerHTML='<section class="card"><h2>Blocked</h2><p>You blocked this member across WIRED.</p><button type="button" class="ghost" id="communityBlockedBtn">Blocked</button></section>';v.querySelector('#communityBlockedBtn')?.addEventListener('click',()=>toggleWiredBlock(userId));return;}}catch(e){toast(errorText(e));return;}}
  state.communityProfileId=userId;
+ updateCommunitySidebar();
  saveWiredRoute();
  try{
   const staff=!community.is_banned&&['owner','mod'].includes(state.activeCommunityRole);
@@ -8484,7 +8508,7 @@ async function openCommunityMemberProfile(userId,cid=state.activeCommunity?.id,s
   panel.querySelector('#communityProfilePreview')?.addEventListener('click',()=>openCommunityMemberProfile(userId,cid,()=>panel.isConnected,true));
   panel.querySelector('#closeLocalProfile')?.addEventListener('click',()=>preview
    ?openCommunityMemberProfile(userId,cid,()=>panel.isConnected)
-   :openCommunitySection(state.communityTab==='members'?'members':'latest'));
+   :wiredRouteHistory.length?wiredGoBack():openCommunitySection(state.communityTab==='profile'?'latest':state.communityTab));
   panel.querySelectorAll('[data-community-social]').forEach(button=>button.addEventListener('click',async()=>{
    const group=button.dataset.communitySocial,ids=socialGroups[group]||[];
    let section=panel.querySelector('#communitySocialList');
@@ -10946,6 +10970,49 @@ function writeWiredBrowserRoute(route,push){
 function wiredRouteIdentity(route){
  return JSON.stringify([route.userId,route.page,route.communityId,route.communitySection,route.communityManagerOpen,route.communityLeaderboardOpen,route.communityProfileId,route.communityWikiId,route.communityProfilePane,route.communityThreadId,route.memberId,route.threadId,route.globalChatSection,route.discoveryMode,route.socialTab,route.editAccountOpen,route.storeSection,route.giftTarget,route.sanctuaryCompanionId,route.sanctuaryView]);
 }
+const wiredScrollPositions=new Map();
+function wiredScrollKey(route){
+ return JSON.stringify([wiredRouteIdentity(route),route.communityFeedPage,route.communityDirectoryPage]);
+}
+function rememberWiredScroll(){
+ if(wiredRestoringRoute||wiredBackBusy||!wiredLastRoute)return;
+ const threadId=wiredLastRoute.communityThreadId||wiredLastRoute.threadId;
+ const log=threadId&&threadId===state.activeThread?$('chatLog'):null;
+ const bounds=log?.getBoundingClientRect();
+ const message=bounds?[...log.querySelectorAll('[data-chat-message-id]')].find(node=>node.getBoundingClientRect().bottom>bounds.top):null;
+ const key=wiredScrollKey(wiredLastRoute);
+ wiredScrollPositions.delete(key);
+ wiredScrollPositions.set(key,{
+  top:window.scrollY,
+  chatTop:log?.scrollTop??null,
+  messageId:message?.dataset.chatMessageId,
+  messageOffset:message?message.getBoundingClientRect().top-bounds.top:0
+ });
+ if(wiredScrollPositions.size>100)wiredScrollPositions.delete(wiredScrollPositions.keys().next().value);
+}
+async function restoreWiredScroll(route){
+ const position=wiredScrollPositions.get(wiredScrollKey(route));
+ if(!position)return;
+ const log=$('chatLog');
+ const threadId=route.communityThreadId||route.threadId;
+ if(log&&threadId&&state.activeThread===threadId&&position.chatTop!==null){
+  const selector=position.messageId?'[data-chat-message-id="'+CSS.escape(position.messageId)+'"]':null;
+  let anchor=selector?log.querySelector(selector):null;
+  for(let page=0;selector&&!anchor&&wiredOlderMessages.more&&page<10;page++){
+   const first=state.messages[0]?.id;
+   await loadWiredOlderMessages();
+   if(!log.isConnected||state.activeThread!==threadId)return;
+   anchor=log.querySelector(selector);
+   if(state.messages[0]?.id===first)break;
+  }
+  log.scrollTop=anchor?log.scrollTop+anchor.getBoundingClientRect().top-log.getBoundingClientRect().top-position.messageOffset:position.chatTop;
+ }
+ window.scrollTo({top:position.top,behavior:'instant'});
+}
+window.addEventListener('scroll',event=>{
+ if(event.target===document||event.target===$('chatLog'))rememberWiredScroll();
+},{capture:true,passive:true});
+document.addEventListener('click',rememberWiredScroll,true);
 function updateWiredBackButton(){
  const button=document.getElementById('wiredBackButton');
  if(button)button.hidden=!wiredRouteHistory.length||wiredBackBusy;
@@ -10959,7 +11026,7 @@ async function wiredGoBack(){
  const route=wiredRouteHistory.pop();
  if(route.userId!==(state.user?.id||null)){wiredRouteHistory=[];saveWiredRoute();return;}
  wiredBackBusy=true;updateWiredBackButton();
- try{if(!await restoreWiredRoute(route))nav('home');}
+ try{if(await restoreWiredRoute(route))await restoreWiredScroll(route);else nav('home');}
  catch(error){toast(errorText(error));}
  finally{wiredLastRoute=null;wiredBackBusy=false;saveWiredRoute();updateWiredBackButton();}
 }
@@ -11042,7 +11109,9 @@ window.addEventListener('popstate',event=>{
   wiredBrowserDepth=target?.depth||0;
   wiredRouteHistory=validWiredBackStack(target?.backStack,userId);
   try{
-   if(!target||!await restoreWiredRoute(target.route))nav('home');
+   if(target&&await restoreWiredRoute(target.route)){
+    if(sequence===wiredBrowserRestoreSequence)await restoreWiredScroll(target.route);
+   }else nav('home');
   }catch(error){
    toast(errorText(error));
    nav('home');
@@ -11074,7 +11143,7 @@ async function restoreWiredRoute(route){
   }
   await openCommunity(route.communityId,section);
   if(!state.activeCommunityRole)return true;
-  if(route.communityProfileId&&route.communityProfileId!==state.user.id){
+  if(route.communityProfileId&&(section!=='profile'||route.communityProfileId!==state.user.id)){
    await openCommunityMemberProfile(route.communityProfileId,route.communityId);
   }else if(route.communityProfileId===state.user.id||section==='profile'){
    await openCommunitySection('profile');
@@ -11092,6 +11161,9 @@ async function restoreWiredRoute(route){
    if(current)openCommunityWiki(state.communityProfileId&&state.communityProfilePane?.pane!=='saved'?
     entries.filter(post=>post.author_id===current.author_id):entries,current.id);
   }else if(route.communityLeaderboardOpen&&!state.communityProfileId&&!state.activeThread)await openCommunityLeaderboard();
+  if(section==='members'&&!route.communityProfileId&&communityDirectoryRows()===undefined){
+   await refreshCommunityDirectory(state.activeCommunity,false,restoredCommunityPage(route.communityDirectoryPage));
+  }
   return true;
  }
  if(route.page==='global-members'){
