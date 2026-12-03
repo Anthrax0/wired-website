@@ -381,15 +381,40 @@ function unreadCommunityNotifications(communityId){
 }
 async function checkAdminPopupNotice(){
  const uid=state.user?.id;
+ const launcher=document.getElementById('wiredAccountActions');
+ if(launcher&&launcher.dataset.member!==uid)launcher.remove();
  if(!uid||state.adminNoticeLoading||document.getElementById('adminNoticeOverlay'))return;
  state.adminNoticeLoading=true;
  try{
   const {data,error}=await sb.from('admin_popup_notices').select('id,title,body,notice_kind').eq('recipient_id',uid).is('acknowledged_at',null).order('created_at').limit(1).maybeSingle();
   if(error)throw error;
+  if(state.user?.id!==uid)return;
+  if(!document.getElementById('wiredAccountActions')){
+   const {data:actions}=await sb.rpc('my_wired_account_actions').limit(1);
+   const bell=document.getElementById('notificationsBtn');
+   if(actions?.length&&bell&&state.user?.id===uid){
+    const button=document.createElement('button');
+    button.type='button';
+    button.id='wiredAccountActions';
+    button.className='ghost small';
+    button.dataset.member=uid;
+    button.textContent='WIRED Actions';
+    button.onclick=()=>openWiredAccountActions();
+    bell.after(button);
+   }
+  }
   if(!data||state.user?.id!==uid)return;
   const kicker=data.notice_kind==='yokai_adoption_win'?'YOKAI POUND':data.notice_kind==='global_moderation'?'IMPORTANT NOTIFICATION':'WIRED ADMINISTRATION';
   document.body.insertAdjacentHTML('beforeend','<div class="relationship-end-overlay" id="adminNoticeOverlay"><section class="relationship-end-dialog" role="alertdialog" aria-modal="true" aria-labelledby="adminNoticeTitle"><p class="relationship-end-kicker">'+kicker+'</p><h2 id="adminNoticeTitle">'+escapeHTML(data.title)+'</h2><p>'+escapeHTML(data.body)+'</p><button type="button" class="primary" id="adminNoticeAck">OK</button></section></div>');
   const button=document.getElementById('adminNoticeAck');
+  if(data.notice_kind==='global_moderation'){
+   const appeal=document.createElement('button');
+   appeal.type='button';
+   appeal.className='ghost';
+   appeal.textContent='View action or appeal';
+   appeal.onclick=()=>openWiredAccountActions(data.id);
+   button.before(appeal);
+  }
   button.addEventListener('click',async()=>{
    if(state.user?.id!==uid){document.getElementById('adminNoticeOverlay')?.remove();return;}
    button.disabled=true;
@@ -1834,6 +1859,90 @@ function openCommunityPostFlag(post){
  };
 }
 
+function openWiredAccountActions(noticeId=null){
+ const member=state.user?.id;
+ if(!member)return;
+ const dialog=openProfileReportDialog('WIRED Actions','<p role="status">Loading your WIRED actions…</p><div data-account-actions></div>');
+ const status=dialog.querySelector('[role="status"]');
+ const list=dialog.querySelector('[data-account-actions]');
+ const current=()=>dialog.open&&state.user?.id===member;
+ async function load(){
+  const {data,error}=await sb.rpc('my_wired_account_actions');
+  if(!current())return;
+  if(error){status.textContent=errorText(error);return;}
+  status.textContent=data?.length?'':'No WIRED account actions.';
+  const actions=[...(data||[])].sort((a,b)=>Number(b.notice_id===noticeId)-Number(a.notice_id===noticeId));
+  list.innerHTML=actions.map(row=>`<section class="moderation-row"><div>
+   <h3>${row.kind==='ban'?'WIRED ban':'WIRED strike'}</h3>
+   <time>${escapeHTML(new Date(row.issued_at).toLocaleString())}</time>
+   <p>${escapeHTML(row.reason)}</p>
+   ${row.appeal_status?'<p>Appeal '+escapeHTML(row.appeal_status)+'</p>':'<form data-wired-appeal="'+escapeHTML(row.id)+'"><label class="field">Why should WIRED reconsider this action?<textarea name="explanation" required maxlength="2000" rows="4"></textarea></label><button type="submit" class="primary">Submit appeal</button></form>'}
+   ${row.decision_reason?'<p>'+escapeHTML(row.decision_reason)+'</p>':''}
+  </div></section>`).join('');
+  list.querySelectorAll('[data-wired-appeal]').forEach(form=>{
+   form.onsubmit=async event=>{
+    event.preventDefault();
+    const submit=form.querySelector('[type="submit"]');
+    if(!current()||submit.disabled)return;
+    submit.disabled=true;
+    try{
+     const {error}=await sb.rpc('appeal_wired_account_action',{
+      p_action:form.dataset.wiredAppeal,p_explanation:form.elements.explanation.value.trim()
+     });
+     if(error)throw error;
+     if(current()){await load();if(current())status.textContent='Appeal submitted.';}
+    }catch(error){if(current())status.textContent=errorText(error);}
+    finally{submit.disabled=false;}
+   };
+  });
+ }
+ void load().catch(error=>{if(current())status.textContent=errorText(error);});
+}
+
+function openWiredAppealQueue(){
+ const staff=state.user?.id;
+ if(!staff||!wiredStaffAccess)return;
+ const dialog=openProfileReportDialog('WIRED Appeals','<p role="status">Loading pending appeals…</p><div data-appeal-queue></div>');
+ const status=dialog.querySelector('[role="status"]');
+ const list=dialog.querySelector('[data-appeal-queue]');
+ const current=()=>dialog.open&&state.user?.id===staff&&wiredStaffAccess;
+ async function load(){
+  const {data,error}=await sb.rpc('wired_pending_account_appeals').limit(50);
+  if(!current())return;
+  if(error){status.textContent=errorText(error);return;}
+  status.textContent=data?.length?'':'No pending appeals.';
+  list.innerHTML=(data||[]).map(row=>`<section class="moderation-row"><div>
+   <h3>${escapeHTML(row.username||'WIRED member')} · ${escapeHTML(row.kind)}</h3>
+   <time>${escapeHTML(new Date(row.submitted_at).toLocaleString())}</time>
+   <p>Original reason · ${escapeHTML(row.reason)}</p>
+   <p>Appeal · ${escapeHTML(row.explanation)}</p>
+   <form data-appeal-review="${escapeHTML(row.id)}">
+    <label class="field">Decision reason shown to the member<textarea name="reason" required maxlength="1000" rows="3"></textarea></label>
+    <div class="card-actions"><button type="submit" value="approve" class="primary">Approve and lift action</button>
+    <button type="submit" value="deny" class="danger">Deny appeal</button></div>
+   </form>
+  </div></section>`).join('');
+  list.querySelectorAll('[data-appeal-review]').forEach(form=>{
+   form.onsubmit=async event=>{
+    event.preventDefault();
+    if(!current()||!event.submitter||form.dataset.saving)return;
+    form.dataset.saving='true';
+    const buttons=form.querySelectorAll('[type="submit"]');
+    buttons.forEach(button=>button.disabled=true);
+    try{
+     const {error}=await sb.rpc('decide_wired_account_appeal',{
+      p_action:form.dataset.appealReview,p_approve:event.submitter.value==='approve',p_reason:form.elements.reason.value.trim()
+     });
+     if(error)throw error;
+     if(current()){await load();if(current())toast('Appeal decision sent.');}
+    }catch(error){if(current())status.textContent=errorText(error);}
+    finally{delete form.dataset.saving;buttons.forEach(button=>button.disabled=false);}
+   };
+  });
+ }
+ void load().catch(error=>{if(current())status.textContent=errorText(error);});
+}
+
 function openWiredAccountModeration(member) {
  const actor = state.user?.id;
  if (!actor || !wiredStaffAccess || member.id === actor) return;
@@ -1933,12 +2042,14 @@ function openMemberProfileReports(community = null) {
    <label class="field">Reports<select data-report-status>
      <option value="open">Open</option><option value="resolved">Resolved</option>
    </select></label>
+   ${community?'':'<button type="button" class="ghost" data-wired-appeal-queue>Review WIRED Appeals</button>'}
    <p role="status"></p><div data-profile-report-list></div>
    <div class="card-actions">
      <button type="button" class="ghost" data-report-prev hidden>Previous</button>
      <button type="button" class="ghost" data-report-next hidden>Next</button>
      <button type="button" class="ghost" data-report-retry hidden>Retry</button>
    </div>`);
+ dialog.querySelector('[data-wired-appeal-queue]')?.addEventListener('click',()=>{dialog.close();openWiredAppealQueue();});
  const status = dialog.querySelector('[role="status"]');
  const list = dialog.querySelector('[data-profile-report-list]');
  const filter = dialog.querySelector('[data-report-status]');
