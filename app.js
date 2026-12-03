@@ -8013,8 +8013,9 @@ function renderPostCard(p){
    const rows=questions.map((q,i)=>{const r=result.results?.[i]||{},correctText=q.options?.[r.correct_index]||'Unavailable';return '<article class="quiz-result-question"><b>'+(i+1)+'. '+escapeHTML(q.prompt)+'</b><p class="'+(r.correct?'quiz-answer-correct':'quiz-answer-wrong')+'">'+(r.correct?'✓ Correct':'✕ Incorrect')+' · Correct answer: '+escapeHTML(correctText)+'</p></article>';}).join('');
    interactive='<section class="quiz-results"><div class="quiz-score"><span>YOUR SCORE</span><strong>'+Number(result.score)+' / '+Number(result.total)+'</strong><small>'+Math.round(Number(result.score)/Math.max(1,Number(result.total))*100)+'% correct</small></div>'+rows+'<button type="button" class="ghost small" data-quiz-retake="'+escapeHTML(p.id)+'">Retake quiz</button></section>';
   }else{
-   interactive='<form class="quiz-run-form" data-quiz-submit="'+escapeHTML(p.id)+'"><ol class="quiz-run-questions">'+questions.map((q,i)=>'<li class="quiz-run-question"><b>'+escapeHTML(q.prompt)+'</b><div class="quiz-run-options">'+(q.options||[]).map((option,j)=>'<label class="quiz-run-option"><input type="radio" name="quiz-answer-'+i+'" value="'+j+'" required><span>'+escapeHTML(option)+'</span></label>').join('')+'</div></li>').join('')+'</ol><button class="primary" type="submit">Submit quiz</button></form>';
+   interactive='<form class="quiz-run-form" data-quiz-submit="'+escapeHTML(p.id)+'"><button type="button" class="primary" data-quiz-start>Start quiz</button><div data-quiz-play hidden><p data-quiz-progress role="status"></p><ol class="quiz-run-questions">'+questions.map((q,i)=>'<li class="quiz-run-question"><b>'+escapeHTML(q.prompt)+'</b><div class="quiz-run-options">'+(q.options||[]).map((option,j)=>'<label class="quiz-run-option"><input type="radio" name="quiz-answer-'+i+'" value="'+j+'" required><span>'+escapeHTML(option)+'</span></label>').join('')+'</div></li>').join('')+'</ol><button type="button" class="ghost" data-quiz-back>Back</button> <button type="button" class="primary" data-quiz-next>Next</button> <button class="primary" type="submit">Submit quiz</button></div></form>';
   }
+  interactive+='<button type="button" class="ghost small" data-quiz-rankings="'+escapeHTML(p.id)+'">Quiz rankings</button>';
  }else if(p.kind==='quiz'){
   interactive='<div class="poll-options">'+options.map((o,i)=>'<button class="poll-option '+(p.my_vote===i?'selected':'')+'" data-vote-post="'+escapeHTML(p.id)+'" data-vote-option="'+i+'"><span>'+escapeHTML(o)+'</span></button>').join('')+'</div><p class="hint">Legacy quiz · choose an answer</p>';
  }
@@ -8605,7 +8606,7 @@ function renderCommunity(){
  $('closeCommunityLeaderboard')?.addEventListener('click',()=>{state.leaderboardOpen=false;saveWiredRoute();renderCommunity()});
  $('backDiscover')?.addEventListener('click',()=>wiredRouteHistory.length?wiredGoBack():nav('all-communities'));$('closeCommunityManager')?.addEventListener('click',()=>{state.managerOpen=false;renderCommunity()});$('managerSettingsForm')?.addEventListener('submit',saveCommunitySettings);$('communityRankForm')?.addEventListener('submit',saveCommunityRankTitles);$('resetCommunityRanks')?.addEventListener('click',resetCommunityRankTitles);$('joinFromCommunity')?.addEventListener('click',event=>joinCommunity(c.id,event.currentTarget));$('communityChatBtn')?.addEventListener('click',()=>openCommunityChat(c.id));$('postForm')?.addEventListener('submit',createPost);
  bindCommunityPostPicker(c);$('addQuizQuestion')?.addEventListener('click',addQuizQuestion);$('quizQuestionBuilder')?.addEventListener('input',e=>{if(e.target.matches('[data-quiz-options]'))updateQuizQuestionOptions(e.target.closest('[data-quiz-question]'));});$('quizQuestionBuilder')?.addEventListener('click',e=>{const b=e.target.closest('[data-remove-quiz-question]');if(!b)return;const host=$('quizQuestionBuilder');b.closest('[data-quiz-question]')?.remove();Array.from(host.querySelectorAll('[data-quiz-question]')).forEach((card,i)=>{const heading=card.querySelector('.quiz-question-editor-head b');if(heading)heading.textContent='Question '+(i+1);});});$('postImage')?.addEventListener('change',e=>{const host=$('postImagePreview');if(!host)return;const files=Array.from(e.target.files||[]);host.innerHTML=files.slice(0,5).map(f=>'<span>'+escapeHTML(f.name)+'</span>').join(' · ');});updatePostComposer();
- v.querySelectorAll('[data-vote-post]').forEach(b=>b.addEventListener('click',()=>voteOnPost(b.dataset.votePost,Number(b.dataset.voteOption),b)));v.querySelectorAll('[data-quiz-submit]').forEach(form=>form.addEventListener('submit',e=>submitQuiz(e,form.dataset.quizSubmit)));v.querySelectorAll('[data-quiz-retake]').forEach(b=>b.addEventListener('click',()=>{delete state.quizResults[b.dataset.quizRetake];renderCommunity();}));
+ v.querySelectorAll('[data-vote-post]').forEach(b=>b.addEventListener('click',()=>voteOnPost(b.dataset.votePost,Number(b.dataset.voteOption),b)));v.querySelectorAll('[data-quiz-submit]').forEach(bindQuizPlay);v.querySelectorAll('[data-quiz-rankings]').forEach(button=>button.addEventListener('click',()=>openQuizRankings(button.dataset.quizRankings)));v.querySelectorAll('[data-quiz-retake]').forEach(b=>b.addEventListener('click',()=>{delete state.quizResults[b.dataset.quizRetake];renderCommunity();}));
  loadCommunityLocalProfile();
  v.querySelectorAll('[data-react-post]').forEach(b=>b.addEventListener('click',()=>togglePostReaction(b.dataset.reactPost,b.dataset.reaction,b)));
  v.querySelectorAll('[data-community-post] [data-flag-post]').forEach(button=>button.addEventListener('click',()=>{
@@ -9214,6 +9215,62 @@ async function voteOnPost(id,optionIndex,button){
  }
 }
 const pendingQuizAttempts=new Set();
+function bindQuizPlay(form){
+ const steps=Array.from(form.querySelectorAll('.quiz-run-question'));
+ const start=form.querySelector('[data-quiz-start]');
+ const play=form.querySelector('[data-quiz-play]');
+ const back=form.querySelector('[data-quiz-back]');
+ const next=form.querySelector('[data-quiz-next]');
+ const submit=form.querySelector('[type="submit"]');
+ let index=0;
+
+ function showQuestion(){
+  steps.forEach((step,i)=>{step.hidden=i!==index;});
+  form.querySelector('[data-quiz-progress]').textContent='Question '+(index+1)+' of '+steps.length;
+  back.hidden=index===0;
+  next.hidden=index===steps.length-1;
+  submit.hidden=!next.hidden;
+  const current=steps[index];
+  (current.querySelector('input:checked')||current.querySelector('input'))?.focus();
+ }
+
+ start.onclick=()=>{start.hidden=true;play.hidden=false;showQuestion();};
+ back.onclick=()=>{index--;showQuestion();};
+ next.onclick=()=>{
+  if(!steps[index].querySelector('input:checked')){
+   steps[index].querySelector('input')?.reportValidity();
+   return;
+  }
+  index++;
+  showQuestion();
+ };
+ form.addEventListener('submit',event=>{
+  if(play.hidden||index!==steps.length-1){event.preventDefault();return;}
+  void submitQuiz(event,form.dataset.quizSubmit);
+ });
+}
+
+async function openQuizRankings(id){
+ const userId=state.user?.id;
+ const dialog=openProfileReportDialog('Quiz rankings',
+  '<p class="hint">Only your first attempt counts. Retakes are for practice.</p><p role="status">Loading rankings…</p><ol data-quiz-ranking-list></ol>');
+ const status=dialog.querySelector('[role="status"]');
+ try{
+  const {data,error}=await sb.rpc('get_post_quiz_rankings',{p_post_id:id});
+  if(error)throw error;
+  if(!dialog.open||state.user?.id!==userId)return;
+  status.textContent=data.length?'':'No ranked attempts yet.';
+  const list=dialog.querySelector('[data-quiz-ranking-list]');
+  for(const row of data){
+   const item=document.createElement('li');
+   item.textContent='#'+row.place+' · '+row.username+' · '+row.score+'/'+row.total;
+   list.append(item);
+  }
+ }catch(error){
+  if(dialog.open&&state.user?.id===userId)status.textContent=errorText(error);
+ }
+}
+
 async function submitQuiz(event,id){
  event.preventDefault();
  const form=event.currentTarget;
