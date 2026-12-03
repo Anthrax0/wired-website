@@ -118,7 +118,9 @@ begin
     end if;
     end_time := now() + make_interval(hours => p_hours);
     notice_title := 'WIRED Moderators have issued a strike';
-    notice_body := 'Your WIRED account is read-only across the app for ' || p_hours || ' hour(s).';
+    notice_body := 'Read-only until ' ||
+      to_char(end_time at time zone 'UTC', 'FMMonth FMDD, YYYY "at" HH24:MI "UTC"') || '.';
+
   else
     if wired_private.active_account_restriction(p_member) = 'ban' then
       raise exception 'This member is already banned from WIRED.';
@@ -136,7 +138,9 @@ begin
   select restriction_id, m.community_id from public.community_members m where m.user_id = p_member;
 
   insert into public.admin_popup_notices(recipient_id, title, body, notice_kind)
-  values (p_member, notice_title, notice_body || E'\n\nReason: ' || reason_text, 'global_moderation') returning id into new_notice_id;
+  values (p_member, notice_title, notice_body || E'\n\nReason: ' || reason_text,
+    case when p_action = 'strike' then 'global_moderation_strike' else 'global_moderation_ban' end)
+  returning id into new_notice_id;
   update wired_private.account_restrictions set notice_id = new_notice_id where id = restriction_id;
   return restriction_id;
 end;
