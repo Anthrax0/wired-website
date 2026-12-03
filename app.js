@@ -379,10 +379,25 @@ async function renderCommunityProfileComments(panel,cid,profileId,preview=false)
 function unreadCommunityNotifications(communityId){
  return (state.notifications||[]).filter(row=>row.community_id===communityId&&!row.read_at);
 }
+async function mountWiredAccountActionsLauncher(uid){
+ if(document.getElementById('wiredAccountActions'))return;
+ const {data:actions}=await sb.rpc('my_wired_account_actions').limit(1);
+ const bell=document.getElementById('notificationsBtn');
+ if(!actions?.length||!bell||state.user?.id!==uid||document.getElementById('wiredAccountActions'))return;
+ const button=document.createElement('button');
+ button.type='button';
+ button.id='wiredAccountActions';
+ button.className='ghost small';
+ button.dataset.member=uid;
+ button.textContent='WIRED Actions';
+ button.onclick=()=>openWiredAccountActions();
+ bell.after(button);
+}
+
 async function checkAdminPopupNotice(){
  const uid=state.user?.id;
- const importantButton=document.getElementById('importantNotificationsBtn');
- if(importantButton)importantButton.hidden=!uid;
+ const existing=document.getElementById('adminNoticeOverlay');
+ if(existing&&existing.dataset.recipient!==uid)existing.remove();
  const launcher=document.getElementById('wiredAccountActions');
  if(launcher&&launcher.dataset.member!==uid)launcher.remove();
  if(!uid||state.adminNoticeLoading||document.getElementById('adminNoticeOverlay'))return;
@@ -391,23 +406,27 @@ async function checkAdminPopupNotice(){
   const {data,error}=await sb.from('admin_popup_notices').select('id,title,body,notice_kind').eq('recipient_id',uid).is('acknowledged_at',null).order('created_at').limit(1).maybeSingle();
   if(error)throw error;
   if(state.user?.id!==uid)return;
-  if(!document.getElementById('wiredAccountActions')){
-   const {data:actions}=await sb.rpc('my_wired_account_actions').limit(1);
-   const bell=document.getElementById('notificationsBtn');
-   if(actions?.length&&bell&&state.user?.id===uid){
-    const button=document.createElement('button');
-    button.type='button';
-    button.id='wiredAccountActions';
-    button.className='ghost small';
-    button.dataset.member=uid;
-    button.textContent='WIRED Actions';
-    button.onclick=()=>openWiredAccountActions();
-    bell.after(button);
-   }
-  }
+  void mountWiredAccountActionsLauncher(uid).catch(error=>console.warn('WIRED Actions unavailable',error));
   if(!data||state.user?.id!==uid)return;
   const kicker=data.notice_kind==='yokai_adoption_win'?'YOKAI POUND':data.notice_kind==='global_moderation'?'IMPORTANT NOTIFICATION':'WIRED ADMINISTRATION';
-  document.body.insertAdjacentHTML('beforeend','<div class="relationship-end-overlay" id="adminNoticeOverlay"><section class="relationship-end-dialog" role="alertdialog" aria-modal="true" aria-labelledby="adminNoticeTitle"><p class="relationship-end-kicker">'+kicker+'</p><h2 id="adminNoticeTitle">'+escapeHTML(data.title)+'</h2><p>'+escapeHTML(data.body)+'</p><button type="button" class="primary" id="adminNoticeAck">Mark as read</button></section></div>');
+  const notice=document.createElement('dialog');
+  notice.id='adminNoticeOverlay';
+  notice.className='relationship-end-dialog';
+  notice.dataset.recipient=uid;
+  notice.setAttribute('role','alertdialog');
+  notice.setAttribute('aria-labelledby','adminNoticeTitle');
+  notice.setAttribute('aria-describedby','adminNoticeBody');
+  notice.innerHTML='<p class="relationship-end-kicker">'+kicker+'</p><h2 id="adminNoticeTitle">'+escapeHTML(data.title)+'</h2><p id="adminNoticeBody" tabindex="-1">'+escapeHTML(data.body)+'</p><button type="button" class="primary" id="adminNoticeAck">Mark as read</button><p role="status" id="adminNoticeStatus" hidden></p>';
+  if(data.notice_kind!=='yokai_adoption_win'){
+   notice.style.inset='max(12px, env(safe-area-inset-top)) 0 auto';
+   notice.style.margin='0 auto';
+  }
+  notice.style.width='min(calc(100% - 24px), 480px)';
+  notice.querySelector('#adminNoticeBody').style.whiteSpace='pre-wrap';
+  notice.addEventListener('cancel',event=>event.preventDefault());
+  document.body.append(notice);
+  notice.showModal();
+  notice.querySelector('#adminNoticeBody').focus();
   const button=document.getElementById('adminNoticeAck');
   if(data.notice_kind==='global_moderation'){
    const appeal=document.createElement('button');
@@ -424,7 +443,12 @@ async function checkAdminPopupNotice(){
     await markImportantNoticeRead(data.id,uid);
     document.getElementById('adminNoticeOverlay')?.remove();
     void checkAdminPopupNotice();
-   }catch(e){button.disabled=false;toast(errorText(e));}
+   }catch(error){
+    button.disabled=false;
+    const status=notice.querySelector('#adminNoticeStatus');
+    status.textContent=errorText(error);
+    status.hidden=false;
+   }
   });
  }catch(e){console.warn('Admin notice unavailable',e);}
  finally{state.adminNoticeLoading=false;}
@@ -2930,8 +2954,7 @@ async function refreshWiredStaffAccess(){
 async function refreshUser(){
   const {data:{session}}=await sb.auth.getSession();
   state.user=session?.user||null;
-  const importantButton=document.getElementById('importantNotificationsBtn');
-  if(importantButton)importantButton.hidden=!state.user;
+  void checkAdminPopupNotice();
   await refreshWiredMaintenance();
   if(wiredMaintenancePaused())return;
   if(state.user){await loadGlobalStore().catch(e=>console.warn('Wallet refresh unavailable',e));await loadProfile().catch(()=>{});await loadCommunities().catch(()=>{});await loadProfileSocial().catch(e=>console.warn("Profile social data unavailable",e));await loadGlobalNotifications().catch(e=>console.warn("Notifications unavailable",e));subscribeGlobalNotifications();subscribeFriendGifts();subscribeRelationshipEnds();subscribeCommunityRelationshipEnds();await loadRelationshipData().catch(e=>console.warn("Relationship data unavailable",e));}
@@ -2977,20 +3000,7 @@ function nav(page,{chatSection="home",loadChatInbox=true,storeSection="home",gif
  }if(page==="people"||page==="home")loadPeople().then(()=>{if(state.page==="home")renderDiscoverPeople();});if(page==="profile"&&state.user)Promise.all([loadProfile(),loadProfileSocial(),loadRelationshipData(),loadPetParadise()]).then(()=>{if(state.page==="profile")render();}).catch(e=>toast(errorText(e)));}
 document.querySelectorAll("[data-page]").forEach(b=>b.addEventListener("click",()=>nav(b.dataset.page)));
 document.querySelectorAll("[data-go]").forEach(b=>b.addEventListener("click",()=>nav(b.dataset.go)));
-const notificationBell=$("notificationsBtn");
-notificationBell?.addEventListener("click",openNotifications);
-if(notificationBell){
- const importantButton=document.createElement("button");
- importantButton.id="importantNotificationsBtn";
- importantButton.type="button";
- importantButton.className=notificationBell.className;
- importantButton.title="Important Notifications";
- importantButton.setAttribute("aria-label","Important Notifications");
- importantButton.textContent="❗";
- importantButton.hidden=true;
- importantButton.addEventListener("click",openImportantNotifications);
- notificationBell.after(importantButton);
-}
+$("notificationsBtn")?.addEventListener("click",openNotifications);
 const recentCommunityLimit=6;
 function recentCommunityIds(userId){
  try{
