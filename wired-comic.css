@@ -1151,3 +1151,63 @@ body #view .yokai-sanctuary-choice:is(:hover, :focus-visible) {
   box-shadow: none !important;
   transform: none;
 }
+
+/* Important notices stay within the mobile viewport, with persistent actions. */
+body dialog.wired-important-notice#adminNoticeOverlay {
+ --important-accent: #d6a6ef;
+ --important-top: max(12px, env(safe-area-inset-top));
+ box-sizing: border-box;
+ inset: var(--important-top) 0 auto;
+ margin: 0 auto;
+ width: min(560px, calc(100% - 24px));
+ max-height: calc(100dvh - var(--important-top) - max(12px, env(safe-area-inset-bottom)));
+ padding: 0;
+ overflow: hidden;
+ color: #faf0e5 !important;
+ background-color: #201c22 !important;
+ background-image: repeating-linear-gradient(132deg, #fff1e503 0 1px, transparent 1px 5px) !important;
+ border: 1px solid #665461 !important;
+ border-top: 3px solid var(--important-accent) !important;
+ border-radius: 10px;
+ box-shadow: 0 14px 34px #08050885;
+ text-align: left;
+}
+body dialog.wired-important-notice#adminNoticeOverlay[open] { display: flex; flex-direction: column; }
+body dialog.wired-important-notice#adminNoticeOverlay[data-severity="strike"] { --important-accent: #e9b65f; }
+body dialog.wired-important-notice#adminNoticeOverlay[data-severity="ban"] { --important-accent: #f28492; }
+.wired-important-notice::backdrop { background: #100a15b3; }
+.wired-important-heading { padding: clamp(12px, 4vw, 24px) clamp(14px, 4vw, 24px) 10px; }
+.wired-important-label { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; font-size: .83rem; }
+.wired-important-label strong { color: var(--important-accent); letter-spacing: .08em; }
+.wired-important-label span { color: #e3d4de; }
+body dialog#adminNoticeOverlay.wired-important-notice h2 {
+ margin: 8px 0 0;
+ padding: 0;
+ color: #fff2e9 !important;
+ background: transparent !important;
+ border: 0 !important;
+ box-shadow: none !important;
+ font-size: clamp(1.12rem, 5vw, 1.65rem);
+ line-height: 1.2;
+}
+.wired-important-message {
+ min-height: 0;
+ padding: 0 clamp(14px, 4vw, 24px);
+ overflow-y: auto;
+ overscroll-behavior: contain;
+}
+.wired-important-message p {
+ margin: 0 0 14px;
+ line-height: 1.5;
+ white-space: pre-wrap;
+ overflow-wrap: anywhere;
+}
+.wired-important-actions {
+ margin-top: auto;
+ padding: 10px clamp(14px, 4vw, 24px);
+ border-top: 1px solid #665461;
+ background: #291f2b;
+}
+.wired-important-buttons { display: flex; flex-wrap: wrap; gap: 8px; }
+.wired-important-actions button { min-height: 44px; }
+.wired-important-actions [role="status"] { margin: 8px 0 0; }
