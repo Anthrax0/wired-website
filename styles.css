@@ -3018,6 +3018,11 @@ img.profile-portrait-photo {
   .wired-member-identity h2.equipped-nameplate{
     padding-inline:clamp(.75em, 3.5vw, 1.4em) !important;
   }
+  .wired-member-identity h2.equipped-nameplate.glitched-nameplate{
+    /* The illustrated end caps each occupy 1.65em. */
+    padding-inline:1.85em !important;
+    font-size:clamp(1rem, 5vw, 1.45rem);
+  }
 }
 
 
