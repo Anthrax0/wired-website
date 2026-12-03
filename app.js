@@ -2843,7 +2843,7 @@ function handleCommunityNavigation(page){
 }
 function goGlobalHome(){if(state.page==='community'){state.page='home';try{sessionStorage.removeItem('wired:lastCommunityProfile');}catch{}}nav('home');window.scrollTo({top:0,behavior:'smooth'});}
 document.querySelector('.brand')?.addEventListener('click',event=>{event.preventDefault();goGlobalHome();});
-function nav(page,{chatSection=state.globalChatSection,loadChatInbox=true,storeSection="home",giftTarget=null,sanctuaryView="home",sanctuaryCompanionId=null,discoveryMode=""}={}){try{sessionStorage.removeItem("wired:openedMember");sessionStorage.removeItem("wired:sanctuaryView");}catch(e){}if(page==="discover")page="home";if(page==="home")state.discoveryMode=discoveryMode;if(page==="chats"){state.globalChatSection=chatSection;try{sessionStorage.setItem("wired:globalChatSection",chatSection);}catch(e){}}if(page==="pets"){state.yokaiSanctuaryView=sanctuaryView;state.yokaiListingCompanionId=sanctuaryCompanionId;}if(page==="store"){wiredGiftTarget=storeSection==="gifts"?giftTarget:null;wiredStoreSection=storeSection;try{sessionStorage.setItem("wired:storeSection",storeSection);}catch(e){}}if(!wiredBackBusy&&!wiredRestoringRoute&&handleCommunityNavigation(page))return;if((page==="bugs"||page==="features")&&!wiredStaffAccess)return;if(page==="notifications"){openNotifications();return;}state.page=page;state.activeCommunity=null;state.communityProfileId=null;state.activeThread=null;updateCommunityNavigation();try{sessionStorage.setItem("wired:lastPage",page);sessionStorage.removeItem("wired:lastCommunity");sessionStorage.removeItem('wired:lastCommunityProfile');}catch(e){}document.querySelectorAll(".tab").forEach(b=>b.classList.toggle("active",b.dataset.page===page));saveWiredRoute();render();if(page==="home")void refreshCommunityChatUnread();if(page==="home"||page==="communities"||page==="all-communities")loadCommunities().then(render).catch(e=>toast(errorText(e)));if(page==="chats"&&loadChatInbox)loadThreads();if(page==="pets")loadPetParadise().then(render).catch(e=>toast(errorText(e)));if(page==="store"&&state.user){
+function nav(page,{chatSection=state.globalChatSection,loadChatInbox=true,storeSection="home",giftTarget=null,sanctuaryView="home",sanctuaryCompanionId=null,discoveryMode=""}={}){try{sessionStorage.removeItem("wired:openedMember");sessionStorage.removeItem("wired:sanctuaryView");}catch(e){}if(page==="discover")page="home";if(page==="home")state.discoveryMode=discoveryMode;if(page==="chats"){state.globalChatSection=chatSection;try{sessionStorage.setItem("wired:globalChatSection",chatSection);}catch(e){}}if(page==="pets"){state.yokaiSanctuaryView=sanctuaryView;state.yokaiListingCompanionId=sanctuaryCompanionId;}if(page==="store"){wiredGiftTarget=storeSection==="gifts"?giftTarget:null;wiredStoreSection=storeSection;try{sessionStorage.setItem("wired:storeSection",storeSection);}catch(e){}}if(!wiredBackBusy&&!wiredRestoringRoute&&handleCommunityNavigation(page))return;if((page==="bugs"||page==="features")&&!wiredStaffAccess)return;if(page==="notifications"){openNotifications();return;}state.page=page;state.activeCommunity=null;state.communityProfileId=null;state.activeThread=null;updateCommunityNavigation();try{sessionStorage.setItem("wired:lastPage",page);sessionStorage.removeItem("wired:lastCommunity");sessionStorage.removeItem('wired:lastCommunityProfile');}catch(e){}document.querySelectorAll(".tab").forEach(b=>b.classList.toggle("active",b.dataset.page===page));saveWiredRoute();render();if(page==="home")void refreshCommunityChatUnread();if(page==="home"||page==="communities"||page==="all-communities"||page==="your-communities")loadCommunities().then(render).catch(e=>toast(errorText(e)));if(page==="chats"&&loadChatInbox)loadThreads();if(page==="pets")loadPetParadise().then(render).catch(e=>toast(errorText(e)));if(page==="store"&&state.user){
  const userId=state.user.id;
  const isCurrent=()=>state.user?.id===userId&&state.page==="store"&&wiredStoreSection===storeSection&&wiredGiftTarget===giftTarget;
  Promise.all([loadProfile(),loadGlobalStore(),loadPetParadise(),...(storeSection==="gifts"?[loadGiftFriends(),loadReturnedGiftInventory()]:[])])
@@ -3175,7 +3175,7 @@ function renderWiredHome(view){
   '<input type="search" id="wiredHomeSearch" placeholder="Search communities and members" value="'+escapeHTML(wiredHomeSearch.query)+'"></label>'+
   '<div class="wired-home-search-filters" role="group" aria-label="Search categories">'+[['all','All'],['communities','Communities'],['people','Members']].map(([key,label])=>
    '<button type="button" class="ghost" data-home-search-scope="'+key+'" aria-pressed="'+(wiredHomeSearch.scope===key)+'">'+label+'</button>').join('')+'</div></section>'+
-  (joinedCommunities.length||shortcuts?'<section class="wired-home-shortcuts" id="wiredHomeShortcuts" aria-labelledby="wiredHomeJoinedHeading"><h2 id="wiredHomeJoinedHeading">Your Communities</h2>'+
+  (joinedCommunities.length||shortcuts?'<section class="wired-home-shortcuts" id="wiredHomeShortcuts" aria-labelledby="wiredHomeJoinedHeading"><h2 id="wiredHomeJoinedHeading"><button type="button" id="openYourCommunities" style="font:inherit;color:inherit;background:none;border:0;padding:0;box-shadow:none;text-align:left;cursor:pointer">Your Communities ›</button></h2>'+
    (joinedCommunities.length?communityCards(joinedCommunities):'')+shortcuts+'</section>':'')+
   '<div class="wired-home-discovery" id="wiredHomeDiscovery">'+
    '<section id="wiredHomeCommunities"><div class="wired-community-section-heading"><h2>Discover Communities</h2>'+
@@ -3216,6 +3216,7 @@ function renderWiredHome(view){
  $('wiredHomeDiscovery').addEventListener('click',openHomeCommunity);
  bindHomeCommunityOrder($('wiredHomeShortcuts')?.querySelector('.amino-community-grid'),userId);
  $('wiredHomeShortcuts')?.addEventListener('click',openHomeCommunity);
+ $('openYourCommunities')?.addEventListener('click',()=>nav('your-communities'));
  $('homeCreateCommunity').onclick=()=>nav('create');
  $('viewAllCommunities').onclick=()=>{
   if(wiredHomeSearch.query.trim())allCommunitySearch={userId,query:wiredHomeSearch.query,joinedOnly:false};
@@ -6540,6 +6541,16 @@ function render(){
  if(state.page==="bugs"){renderBugReports();return;}
  if(state.page==="features"){renderFeatureRequests();return;}
  if(state.page==="feature-voting"){renderFeatureVoting(v);return;}
+ if(state.page==="your-communities"){
+  const userId=state.user?.id;
+  const joined=userId?homeCommunityOrder(state.communities.filter(c=>directoryCommunityIsJoined(c,userId)),userId):[];
+  v.innerHTML='<section class="wired-all-communities"><div class="section-head"><h2>Your Communities</h2><button type="button" class="ghost" id="backYourCommunities">← Home</button></div><p class="hint">'+joined.length+' '+(joined.length===1?'community':'communities')+' · Hold and drag to reorder</p><div id="yourCommunityCards">'+(joined.length?communityCards(joined):'<p class="empty">You have no joined communities yet.</p>')+'</div></section>';
+  $('backYourCommunities').onclick=()=>nav('home');
+  const host=$('yourCommunityCards');
+  bindHomeCommunityOrder(host.querySelector('.amino-community-grid'),userId);
+  host.addEventListener('click',event=>{const button=event.target.closest('[data-open-community]');if(button)void openCommunity(button.dataset.openCommunity,'overview');});
+  return;
+ }
  if(state.page==="all-communities"){
   const userId=state.user?.id;
   const activeId=document.activeElement?.id;
@@ -11864,7 +11875,7 @@ async function restoreWiredRoute(route){
   if(state.threads.some(thread=>thread.id===route.threadId&&isGlobalThread(thread)))await openThread(route.threadId);
   return true;
  }
- const pages=['home','discover','all-communities','pets','store','profile','communities','people','create','bugs','features','feature-voting'];
+ const pages=['home','discover','all-communities','your-communities','pets','store','profile','communities','people','create','bugs','features','feature-voting'];
  if(!pages.includes(route.page)||(['bugs','features'].includes(route.page)&&!wiredStaffAccess))return false;
  if(route.page==='profile')state.editAccountOpen=!!route.editAccountOpen;
  nav(route.page,{
