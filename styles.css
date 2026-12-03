@@ -3106,3 +3106,24 @@ img.profile-portrait-photo {
     flex-basis:72px;
   }
 }
+
+
+.wired-member-quick-actions{
+  display:flex;
+  justify-content:center;
+  flex-wrap:wrap;
+  gap:8px;
+  margin:8px 0;
+}
+body .wired-member-quick-actions > button.small{
+  min-width:76px;
+  min-height:36px;
+  padding:6px 13px;
+  border-color:#a96fe0 !important;
+  background:#632e91 !important;
+  color:#fff !important;
+  font-weight:700;
+}
+body .wired-member-quick-actions > button.small:enabled:hover{
+  background:#7638ad !important;
+}
