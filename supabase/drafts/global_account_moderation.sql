@@ -108,3 +108,30 @@ end;
 $$;
 revoke all on function public.moderate_wired_account(uuid, text, text, integer) from public, anon;
 grant execute on function public.moderate_wired_account(uuid, text, text, integer) to authenticated;
+
+-- Extend the existing REST hook without changing its maintenance checks.
+create or replace function public.wired_maintenance_pre_request()
+returns void language plpgsql stable security definer set search_path = ''
+as $$
+declare
+  request_method text := coalesce(current_setting('request.method', true), '');
+  request_path text := coalesce(current_setting('request.path', true), '');
+  restriction text := wired_private.active_account_restriction(auth.uid());
+begin
+  if restriction is not null and not (
+    (request_path = '/admin_popup_notices' and request_method in ('GET', 'HEAD', 'PATCH'))
+    or (request_path = '/rpc/my_wired_account_restriction' and request_method in ('GET', 'HEAD', 'POST'))
+  ) then
+    if restriction = 'ban' then
+      raise sqlstate 'PT403' using message = 'Wired Moderators have issued a ban.';
+    elsif request_method not in ('GET', 'HEAD', 'OPTIONS') then
+      raise sqlstate 'PT403' using message = 'Your WIRED account is read-only while your strike is active.';
+    end if;
+  end if;
+
+  if request_method not in ('GET', 'HEAD', 'OPTIONS')
+    and not public.wired_maintenance_write_allowed() then
+    raise sqlstate 'PT503' using message = 'WIRED is temporarily in maintenance mode. Please try again shortly.';
+  end if;
+end;
+$$;
