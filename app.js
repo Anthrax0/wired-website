@@ -6115,7 +6115,10 @@ function toggleInboxPin(button){
  const input=$('view').querySelector('[data-global-chat-search]');
  if(search&&input){input.value=search;input.dispatchEvent(new Event('input'));}
  const controls=$('view').querySelectorAll('[data-pin-inbox-thread="'+CSS.escape(id)+'"]');
- ([...controls].find(control=>!control.closest('[hidden]'))||input)?.focus({preventScroll:true});
+ const visibleControl=[...controls].find(control=>!control.closest('[hidden]'));
+ const options=visibleControl?.closest('details');
+ if(options)options.open=true;
+ (visibleControl||input)?.focus({preventScroll:true});
 }
 function inboxCommunityName(thread){
  const id=thread.community_id||thread.communityId;
@@ -6134,6 +6137,14 @@ function bindGlobalChatCards(root){
  bindChatProfiles(root);
  root.querySelectorAll("[data-chat-folder-thread]").forEach(control=>control.addEventListener("change",()=>void assignChatFolder(control)));
  root.querySelectorAll("[data-open-thread]").forEach(button=>button.addEventListener("click",()=>void openInboxThread(button.dataset.openThread)));
+ root.querySelectorAll('[data-inbox-chat-options]').forEach(options=>options.addEventListener('toggle',()=>{
+  if(!options.open||options.querySelector('[data-thread-mute]'))return;
+  const button=document.createElement('button');
+  button.type='button';
+  button.className='ghost small';
+  options.querySelector('.inbox-row-actions').append(button);
+  bindThreadMuteButton(button,options.dataset.inboxChatOptions);
+ }));
  root.querySelectorAll('[data-pin-inbox-thread]').forEach(button=>button.addEventListener('click',()=>toggleInboxPin(button)));
  root.querySelectorAll("[data-delete-thread]").forEach(button=>button.addEventListener("click",()=>deleteThread(button.dataset.deleteThread)));
 }
@@ -6265,8 +6276,9 @@ function render(){
    return '<article class="inbox-conversation"><button type="button" class="ghost inbox-conversation-open" data-open-thread="'+id+'">'+
     '<span class="inbox-conversation-copy"><strong>'+escapeHTML(title)+'</strong><small>'+scope+(thread.direct_archived?' · Archived':'')+(pinned?' · Pinned':'')+'</small><span>'+escapeHTML(thread.last_body||'No messages yet')+'</span></span>'+
     (count?'<span class="inbox-unread" aria-label="'+count+' unread messages">'+(count>99?'99+':count)+'</span>':'')+'</button>'+
+    '<details class="inbox-chat-options" data-inbox-chat-options="'+id+'"><summary aria-label="Options for '+escapeHTML(title)+'">⋯</summary>'+
     '<div class="inbox-row-actions"><button type="button" class="ghost small" data-pin-inbox-thread="'+id+'" aria-pressed="'+pinned+'" aria-label="Pin '+escapeHTML(title)+'">'+(pinned?'Unpin':'Pin')+'</button>'+
-    (thread.kind==='community'?'':'<button type="button" class="chat-delete" data-delete-thread="'+id+'" aria-label="Delete '+escapeHTML(title)+' from your inbox">Delete</button>')+'</div>'+
+    (thread.kind==='community'?'':'<button type="button" class="chat-delete" data-delete-thread="'+id+'" aria-label="Delete '+escapeHTML(title)+' from your inbox">Delete</button>')+'</div></details>'+
     (!community&&folderReady&&chatFolders.folders.length?'<label class="field inbox-folder">Folder<select data-chat-folder-thread="'+id+'"><option value="">No folder</option>'+chatFolderOptions(chatFolders.assignments.get(thread.id))+'</select></label>':'')+'</article>';
   }).join('');
   const filters='<nav class="inbox-filters" aria-label="Filter conversations">'+[['all','All'],['global','Global'],['communities','Communities']].map(([id,label])=>
@@ -9267,8 +9279,14 @@ function mountThreadMuteButton(menu){
  button.type='button';
  button.className='ghost small';
  menu.insertBefore(button,menu.querySelector('#leaveChatBtn'));
+ bindThreadMuteButton(button,thread);
+}
+function bindThreadMuteButton(button,thread){
+ const owner=state.user?.id;
+ if(!owner)return;
+ button.dataset.threadMute='';
  let muted;
- const isCurrent=()=>button.isConnected&&state.activeThread===thread&&state.user?.id===owner;
+ const isCurrent=()=>button.isConnected&&state.user?.id===owner;
  async function update(next){
   button.disabled=true;
   button.textContent=next===undefined?'Loading mute setting…':'Saving mute setting…';
