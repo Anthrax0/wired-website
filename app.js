@@ -408,34 +408,33 @@ async function checkAdminPopupNotice(){
   if(state.user?.id!==uid)return;
   void mountWiredAccountActionsLauncher(uid).catch(error=>console.warn('WIRED Actions unavailable',error));
   if(!data||state.user?.id!==uid)return;
-  const kicker=data.notice_kind==='yokai_adoption_win'?'YOKAI POUND':data.notice_kind==='global_moderation'?'IMPORTANT NOTIFICATION':'WIRED ADMINISTRATION';
+  const adoptionNotice=data.notice_kind==='yokai_adoption_win';
   const notice=document.createElement('dialog');
   notice.id='adminNoticeOverlay';
-  notice.className='relationship-end-dialog';
+  notice.className=adoptionNotice?'relationship-end-dialog':'wired-important-notice';
   notice.dataset.recipient=uid;
+  if(data.notice_kind==='global_moderation_strike')notice.dataset.severity='strike';
+  if(data.notice_kind==='global_moderation_ban')notice.dataset.severity='ban';
   notice.setAttribute('role','alertdialog');
   notice.setAttribute('aria-labelledby','adminNoticeTitle');
   notice.setAttribute('aria-describedby','adminNoticeBody');
-  notice.innerHTML='<p class="relationship-end-kicker">'+kicker+'</p><h2 id="adminNoticeTitle">'+escapeHTML(data.title)+'</h2><p id="adminNoticeBody" tabindex="-1">'+escapeHTML(data.body)+'</p><button type="button" class="primary" id="adminNoticeAck">Mark as read</button><p role="status" id="adminNoticeStatus" hidden></p>';
-  if(data.notice_kind!=='yokai_adoption_win'){
-   notice.style.inset='max(12px, env(safe-area-inset-top)) 0 auto';
-   notice.style.margin='0 auto';
-  }
-  notice.style.width='min(calc(100% - 24px), 480px)';
-  notice.querySelector('#adminNoticeBody').style.whiteSpace='pre-wrap';
+  const title=escapeHTML(data.title),body=escapeHTML(data.body);
+  notice.innerHTML=adoptionNotice
+   ? '<p class="relationship-end-kicker">YOKAI POUND</p><h2 id="adminNoticeTitle">'+title+'</h2><p id="adminNoticeBody" tabindex="-1">'+body+'</p><button type="button" class="primary" id="adminNoticeAck">Mark as read</button><p role="status" id="adminNoticeStatus" hidden></p>'
+   : '<header class="wired-important-heading"><div class="wired-important-label"><strong>WIRED</strong><span>Important Notification</span></div><h2 id="adminNoticeTitle">'+title+'</h2></header><div class="wired-important-message" tabindex="0" role="region" aria-label="Notification message"><p id="adminNoticeBody" tabindex="-1">'+body+'</p></div><footer class="wired-important-actions"><div class="wired-important-buttons"><button type="button" class="primary" id="adminNoticeAck">Mark as read</button></div><p role="status" id="adminNoticeStatus" hidden></p></footer>';
   notice.addEventListener('cancel',event=>event.preventDefault());
-  document.body.append(notice);
-  notice.showModal();
-  notice.querySelector('#adminNoticeBody').focus();
-  const button=document.getElementById('adminNoticeAck');
-  if(data.notice_kind==='global_moderation'){
+  const button=notice.querySelector('#adminNoticeAck');
+  if(data.notice_kind.startsWith('global_moderation')){
    const appeal=document.createElement('button');
    appeal.type='button';
    appeal.className='ghost';
-   appeal.textContent='View action or appeal';
+   appeal.textContent=notice.dataset.severity?'Appeal this action':'View WIRED Actions';
    appeal.onclick=()=>openWiredAccountActions(data.id);
-   button.before(appeal);
+   button.after(appeal);
   }
+  document.body.append(notice);
+  notice.showModal();
+  notice.querySelector('#adminNoticeBody').focus({preventScroll:true});
   button.addEventListener('click',async()=>{
    if(state.user?.id!==uid){document.getElementById('adminNoticeOverlay')?.remove();return;}
    button.disabled=true;
