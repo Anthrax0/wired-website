@@ -6094,6 +6094,29 @@ async function assignChatFolder(control){
  }catch(error){control.value=previous||'';toast(errorText(error));}
  finally{control.disabled=false;}
 }
+function pinnedInboxThreads(){
+ const userId=state.user?.id;
+ if(!userId)return new Set();
+ try{
+  const ids=JSON.parse(localStorage.getItem('wired:pinnedThreads:'+userId)||'[]');
+  return new Set(Array.isArray(ids)?ids.filter(id=>typeof id==='string'):[]);
+ }catch{return new Set();}
+}
+function toggleInboxPin(button){
+ const userId=state.user?.id,id=button.dataset.pinInboxThread;
+ if(!userId||state.page!=='chats'||!state.threads.some(thread=>String(thread.id)===id))return;
+ const pins=pinnedInboxThreads();
+ if(pins.has(id))pins.delete(id);
+ else pins.add(id);
+ try{localStorage.setItem('wired:pinnedThreads:'+userId,JSON.stringify([...pins]));}
+ catch{toast('Could not save this chat pin.');return;}
+ const search=$('view').querySelector('[data-global-chat-search]')?.value;
+ render();
+ const input=$('view').querySelector('[data-global-chat-search]');
+ if(search&&input){input.value=search;input.dispatchEvent(new Event('input'));}
+ const controls=$('view').querySelectorAll('[data-pin-inbox-thread="'+CSS.escape(id)+'"]');
+ ([...controls].find(control=>!control.closest('[hidden]'))||input)?.focus({preventScroll:true});
+}
 function inboxCommunityName(thread){
  const id=thread.community_id||thread.communityId;
  return id?(state.communities.find(community=>community.id===id)?.name||'Community'):'';
@@ -6111,6 +6134,7 @@ function bindGlobalChatCards(root){
  bindChatProfiles(root);
  root.querySelectorAll("[data-chat-folder-thread]").forEach(control=>control.addEventListener("change",()=>void assignChatFolder(control)));
  root.querySelectorAll("[data-open-thread]").forEach(button=>button.addEventListener("click",()=>void openInboxThread(button.dataset.openThread)));
+ root.querySelectorAll('[data-pin-inbox-thread]').forEach(button=>button.addEventListener('click',()=>toggleInboxPin(button)));
  root.querySelectorAll("[data-delete-thread]").forEach(button=>button.addEventListener("click",()=>deleteThread(button.dataset.deleteThread)));
 }
 
@@ -6217,6 +6241,7 @@ function render(){
  if(state.page==="chats"){
   const mode=['global','communities','direct','groups'].includes(state.globalChatSection)?state.globalChatSection:'all';
   const composing=mode==='direct'||mode==='groups';
+  const pins=pinnedInboxThreads();
   const inboxUnread=thread=>isGlobalThread(thread)?Number(thread.unreadCount)||0:communityUnreadCount(thread.id,true);
   const folderReady=chatFolders.userId===state.user?.id;
   const selected=folderReady?chatFolderSelection:'';
@@ -6230,15 +6255,18 @@ function render(){
    if(thread.direct_archived&&!thread.last_body)return false;
    if(mode==='global'&&!global||mode==='communities'&&global)return false;
    return !selected||mode==='communities'||chatFolders.assignments.get(thread.id)===selected;
-  }).sort((first,second)=>Number(inboxUnread(second)>0)-Number(inboxUnread(first)>0));
+  }).sort((first,second)=>Number(pins.has(String(second.id)))-Number(pins.has(String(first.id)))||
+   Number(inboxUnread(second)>0)-Number(inboxUnread(first)>0));
   const chatCards=items=>items.map(thread=>{
    const id=escapeHTML(thread.id),community=inboxCommunityName(thread),count=inboxUnread(thread);
    const title=thread.directPeer?.username||thread.title||(thread.kind==='community'?'Public chat':'Conversation');
    const scope=community?escapeHTML(community):'Global';
+   const pinned=pins.has(String(thread.id));
    return '<article class="inbox-conversation"><button type="button" class="ghost inbox-conversation-open" data-open-thread="'+id+'">'+
-    '<span class="inbox-conversation-copy"><strong>'+escapeHTML(title)+'</strong><small>'+scope+(thread.direct_archived?' · Archived':'')+'</small><span>'+escapeHTML(thread.last_body||'No messages yet')+'</span></span>'+
+    '<span class="inbox-conversation-copy"><strong>'+escapeHTML(title)+'</strong><small>'+scope+(thread.direct_archived?' · Archived':'')+(pinned?' · Pinned':'')+'</small><span>'+escapeHTML(thread.last_body||'No messages yet')+'</span></span>'+
     (count?'<span class="inbox-unread" aria-label="'+count+' unread messages">'+(count>99?'99+':count)+'</span>':'')+'</button>'+
-    (thread.kind==='community'?'':'<button type="button" class="chat-delete" data-delete-thread="'+id+'" aria-label="Delete '+escapeHTML(title)+' from your inbox">Delete</button>')+
+    '<div class="inbox-row-actions"><button type="button" class="ghost small" data-pin-inbox-thread="'+id+'" aria-pressed="'+pinned+'" aria-label="Pin '+escapeHTML(title)+'">'+(pinned?'Unpin':'Pin')+'</button>'+
+    (thread.kind==='community'?'':'<button type="button" class="chat-delete" data-delete-thread="'+id+'" aria-label="Delete '+escapeHTML(title)+' from your inbox">Delete</button>')+'</div>'+
     (!community&&folderReady&&chatFolders.folders.length?'<label class="field inbox-folder">Folder<select data-chat-folder-thread="'+id+'"><option value="">No folder</option>'+chatFolderOptions(chatFolders.assignments.get(thread.id))+'</select></label>':'')+'</article>';
   }).join('');
   const filters='<nav class="inbox-filters" aria-label="Filter conversations">'+[['all','All'],['global','Global'],['communities','Communities']].map(([id,label])=>
