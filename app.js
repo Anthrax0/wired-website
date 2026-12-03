@@ -1819,7 +1819,11 @@ function openProfileReportDialog(title, content) {
  dialog.innerHTML = `<h2 id="wiredProfileReportTitle">${escapeHTML(title)}</h2>${content}
    <button class="ghost" type="button" data-profile-report-close>Close</button>`;
  dialog.querySelector('[data-profile-report-close]').onclick = () => dialog.close();
- dialog.addEventListener('close', () => dialog.remove(), {once:true});
+ dialog.addEventListener('close', () => {
+  if(Object.hasOwn(dialog.dataset,'suspendForProfilePreview')){
+   delete dialog.dataset.suspendForProfilePreview;
+  }else dialog.remove();
+ });
  document.body.append(dialog);
  dialog.showModal();
  return dialog;
@@ -2168,25 +2172,33 @@ function bindPreviewCommentControls(root){
   if(reply)reply.hidden=!reply.hidden;
  }));
 }
-function openGlobalProfilePreview(){
- if(!state.user||!state.profile||document.querySelector('dialog[open]'))return;
- const dialog=document.createElement('dialog');
- dialog.className='wired-dialog';
- dialog.style.width='min(100%, 920px)';
- dialog.style.maxWidth='calc(100% - 24px)';
- dialog.setAttribute('aria-label','Global profile preview');
- dialog.innerHTML='<div></div>';
- const profile={...state.profile,id:state.user.id,displayRelationship:state.activeRelationship,comments:state.profileComments||[]};
- $('view')?.querySelector('[data-profile-music] :is(audio,video)')?.pause();
- const backgroundMusic=$('view')?.querySelector('[data-profile-music]:has(iframe)');
- if(backgroundMusic&&profile.music_youtube_id){
-  backgroundMusic.outerHTML=profileMusicMarkup(profile.music_youtube_id);
-  bindWiredYouTube($('view'),{playOnClick:true});
+let globalProfilePreview=null;
+
+function closeGlobalProfilePreview(reopenEditor=false){
+ const preview=globalProfilePreview;
+ if(!preview)return;
+ globalProfilePreview=null;
+ if(preview.editor&&!reopenEditor)preview.editor.remove();
+ if(reopenEditor&&state.user?.id===preview.profile.id&&state.page===preview.page){
+  render();
+  window.scrollTo({top:preview.scrollTop,behavior:'instant'});
+  if(preview.editor?.isConnected)preview.editor.showModal();
  }
- renderMemberProfile(profile,dialog.lastElementChild,true);
- dialog.addEventListener('close',()=>dialog.remove(),{once:true});
- document.body.append(dialog);
- dialog.showModal();
+}
+
+function openGlobalProfilePreview(overrides={},editor=null){
+ if(!state.user||!state.profile||(!editor&&document.querySelector('dialog[open]')))return;
+ if(editor){
+  editor.dataset.suspendForProfilePreview='';
+  editor.close();
+ }
+ globalProfilePreview={
+  page:state.page,scrollTop:window.scrollY,editor,
+  profile:{...state.profile,id:state.user.id,displayRelationship:state.activeRelationship,
+   comments:state.profileComments||[],...overrides}
+ };
+ render();
+ window.scrollTo({top:0,behavior:'instant'});
 }
 
 function profileMusicMarkup(id,audioPath,videoPath,hideAudioPlayer=false){
@@ -2283,8 +2295,7 @@ async function mountProfileMedia(root){
   if(!audio.isConnected)return;
   if(error)throw error;
   audio.src=data.signedUrl;
-  const canAutoplay=()=>audio.isConnected&&(root.closest("dialog")||
-   !document.querySelector('dialog[open][aria-label="Global profile preview"]'));
+  const canAutoplay=()=>audio.isConnected;
   if(!canAutoplay())return;
   try{
    applyWiredAppAudio(audio);
@@ -2510,8 +2521,11 @@ function renderMemberProfile(p=state.viewingProfile,v=$('view'),preview=false){
  mountLinkedCommunities(v,p.id,false,preview);
  if(preview){
   v.querySelector('#backMemberProfile').textContent='Close preview';
-  v.querySelector('#backMemberProfile').addEventListener('click',()=>v.closest('dialog')?.close());
-  v.querySelectorAll('button:not(#backMemberProfile):not([data-load-youtube]):not([data-show-reply])').forEach(button=>button.disabled=true);
+  v.querySelector('#backMemberProfile').addEventListener('click',()=>closeGlobalProfilePreview(true));
+  v.querySelectorAll('button:not(#backMemberProfile):not([data-load-youtube]):not([data-show-reply])').forEach(button=>{
+   button.disabled=true;
+   button.style.opacity='1';
+  });
   bindPreviewCommentControls(v);
   void loadProfileCommentImages(v);
   return;
@@ -2979,7 +2993,7 @@ function handleCommunityNavigation(page){
 }
 function goGlobalHome(){if(state.page==='community'){state.page='home';try{sessionStorage.removeItem('wired:lastCommunityProfile');}catch{}}nav('home');window.scrollTo({top:0,behavior:'smooth'});}
 document.querySelector('.brand')?.addEventListener('click',event=>{event.preventDefault();goGlobalHome();});
-function nav(page,{chatSection=state.globalChatSection,loadChatInbox=true,storeSection="home",giftTarget=null,sanctuaryView="home",sanctuaryCompanionId=null,discoveryMode=""}={}){try{sessionStorage.removeItem("wired:openedMember");sessionStorage.removeItem("wired:sanctuaryView");}catch(e){}if(page==="discover")page="home";if(page==="home")state.discoveryMode=discoveryMode;if(page==="chats"){state.globalChatSection=chatSection;try{sessionStorage.setItem("wired:globalChatSection",chatSection);}catch(e){}}if(page==="pets"){state.yokaiSanctuaryView=sanctuaryView;state.yokaiListingCompanionId=sanctuaryCompanionId;}if(page==="store"){wiredGiftTarget=storeSection==="gifts"?giftTarget:null;wiredStoreSection=storeSection;try{sessionStorage.setItem("wired:storeSection",storeSection);}catch(e){}}if(!wiredBackBusy&&!wiredRestoringRoute&&handleCommunityNavigation(page))return;if((page==="bugs"||page==="features")&&!wiredStaffAccess)return;if(page==="notifications"){openNotifications();return;}state.page=page;state.activeCommunity=null;state.communityProfileId=null;state.activeThread=null;updateCommunityNavigation();try{sessionStorage.setItem("wired:lastPage",page);sessionStorage.removeItem("wired:lastCommunity");sessionStorage.removeItem('wired:lastCommunityProfile');}catch(e){}document.querySelectorAll(".tab").forEach(b=>b.classList.toggle("active",b.dataset.page===page));saveWiredRoute();render();if(page==="home")void refreshCommunityChatUnread();if(page==="home"||page==="communities"||page==="all-communities"||page==="your-communities")loadCommunities().then(render).catch(e=>toast(errorText(e)));if(page==="chats"&&loadChatInbox)loadThreads();if(page==="pets")loadPetParadise().then(render).catch(e=>toast(errorText(e)));if(page==="store"&&state.user){
+function nav(page,{chatSection=state.globalChatSection,loadChatInbox=true,storeSection="home",giftTarget=null,sanctuaryView="home",sanctuaryCompanionId=null,discoveryMode=""}={}){closeGlobalProfilePreview();try{sessionStorage.removeItem("wired:openedMember");sessionStorage.removeItem("wired:sanctuaryView");}catch(e){}if(page==="discover")page="home";if(page==="home")state.discoveryMode=discoveryMode;if(page==="chats"){state.globalChatSection=chatSection;try{sessionStorage.setItem("wired:globalChatSection",chatSection);}catch(e){}}if(page==="pets"){state.yokaiSanctuaryView=sanctuaryView;state.yokaiListingCompanionId=sanctuaryCompanionId;}if(page==="store"){wiredGiftTarget=storeSection==="gifts"?giftTarget:null;wiredStoreSection=storeSection;try{sessionStorage.setItem("wired:storeSection",storeSection);}catch(e){}}if(!wiredBackBusy&&!wiredRestoringRoute&&handleCommunityNavigation(page))return;if((page==="bugs"||page==="features")&&!wiredStaffAccess)return;if(page==="notifications"){openNotifications();return;}state.page=page;state.activeCommunity=null;state.communityProfileId=null;state.activeThread=null;updateCommunityNavigation();try{sessionStorage.setItem("wired:lastPage",page);sessionStorage.removeItem("wired:lastCommunity");sessionStorage.removeItem('wired:lastCommunityProfile');}catch(e){}document.querySelectorAll(".tab").forEach(b=>b.classList.toggle("active",b.dataset.page===page));saveWiredRoute();render();if(page==="home")void refreshCommunityChatUnread();if(page==="home"||page==="communities"||page==="all-communities"||page==="your-communities")loadCommunities().then(render).catch(e=>toast(errorText(e)));if(page==="chats"&&loadChatInbox)loadThreads();if(page==="pets")loadPetParadise().then(render).catch(e=>toast(errorText(e)));if(page==="store"&&state.user){
  const userId=state.user.id;
  const isCurrent=()=>state.user?.id===userId&&state.page==="store"&&wiredStoreSection===storeSection&&wiredGiftTarget===giftTarget;
  Promise.all([loadProfile(),loadGlobalStore(),loadPetParadise(),...(storeSection==="gifts"?[loadGiftFriends(),loadReturnedGiftInventory()]:[])])
@@ -6708,6 +6722,13 @@ function render(){
  }
  if(state.activeThread&&$("backChats")&&(state.page==="chats"||state.page==="community"))return;
  const v=$("view");
+ if(globalProfilePreview){
+  if(globalProfilePreview.page===state.page&&globalProfilePreview.profile.id===state.user?.id){
+   renderMemberProfile(globalProfilePreview.profile,v,true);
+   return;
+  }
+  closeGlobalProfilePreview();
+ }
  if(Object.hasOwn(PROFILE_PAGES,state.page)){renderProfilePage(v);return;}
  if(state.page==="bugs"){renderBugReports();return;}
  if(state.page==="features"){renderFeatureRequests();return;}
@@ -6853,7 +6874,7 @@ function render(){
   bindWiredYouTube(v,{playOnClick:true,autoplayProfileMusic:true});
   void mountProfileMedia(v);
   v.querySelector('[data-global-aesthetic]')?.addEventListener('click',()=>openProfileAesthetic());
-  $("globalProfilePreview")?.addEventListener("click",openGlobalProfilePreview);
+  $("globalProfilePreview")?.addEventListener("click",()=>openGlobalProfilePreview());
   $("copyOwnGlobalMemberId")?.addEventListener("click",()=>void copyMemberId(state.user?.id));
   $("relationshipEndOwnBtn")?.addEventListener("click",()=>{if(state.activeRelationship)relationshipAction(state.activeRelationship.id,"ended")});
   v.querySelectorAll("[data-relationship-partner]").forEach(b=>b.addEventListener("click",()=>openMemberProfile(b.dataset.relationshipPartner)));
@@ -9357,6 +9378,11 @@ async function openProfileAesthetic(cid=null){
   previewButton.onclick=()=>{
    if(!current())return;
    const selected=Object.fromEntries(slotNames.map(slot=>[slot,items.get(form.elements[slot].value)?.id||null]));
+   if(!cid){
+    openGlobalProfilePreview({cover_url:coverUrl,background_image_path:backgroundPath,
+     ...Object.fromEntries(slotNames.map(slot=>[field(slot),selected[slot]]))},dialog);
+    return;
+   }
    const preview=openProfileReportDialog('Preview on Profile','<p class="hint">Unsaved preview · only you can see this.</p><div data-aesthetic-profile-preview></div>');
    preview.style.width='min(100%, 920px)';
    preview.style.maxWidth='calc(100% - 24px)';
@@ -9364,13 +9390,6 @@ async function openProfileAesthetic(cid=null){
    preview.setAttribute('aria-labelledby','wiredAestheticPreviewTitle');
    preview.querySelector('[data-profile-report-close]').textContent='Back to Aesthetic';
    const target=preview.querySelector('[data-aesthetic-profile-preview]');
-   if(!cid){
-    renderMemberProfile({...state.profile,id:userId,cover_url:coverUrl,
-     background_image_path:backgroundPath,
-     displayRelationship:state.activeRelationship,comments:state.profileComments||[],
-     ...Object.fromEntries(slotNames.map(slot=>[field(slot),selected[slot]]))},target,true);
-    return;
-   }
    target.textContent='Loading profile…';
    void openCommunityMemberProfile(userId,cid,()=>current()&&preview.open,true,{
     host:target,cosmetics:selected,cover:coverUrl,background:backgroundPath
@@ -12202,6 +12221,7 @@ function updateWiredBackButton(){
  if(button)button.hidden=!wiredRouteHistory.length||wiredBackBusy;
 }
 async function wiredGoBack(){
+ if(globalProfilePreview){closeGlobalProfilePreview(true);return;}
  if(wiredBackBusy||!wiredRouteHistory.length)return;
  if(wiredBrowserHistoryReady&&wiredBrowserDepth>0){
   history.back();
