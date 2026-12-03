@@ -387,7 +387,7 @@ async function checkAdminPopupNotice(){
   const {data,error}=await sb.from('admin_popup_notices').select('id,title,body,notice_kind').eq('recipient_id',uid).is('acknowledged_at',null).order('created_at').limit(1).maybeSingle();
   if(error)throw error;
   if(!data||state.user?.id!==uid)return;
-  const kicker=data.notice_kind==='yokai_adoption_win'?'YOKAI POUND':'WIRED ADMINISTRATION';
+  const kicker=data.notice_kind==='yokai_adoption_win'?'YOKAI POUND':data.notice_kind==='global_moderation'?'IMPORTANT NOTIFICATION':'WIRED ADMINISTRATION';
   document.body.insertAdjacentHTML('beforeend','<div class="relationship-end-overlay" id="adminNoticeOverlay"><section class="relationship-end-dialog" role="alertdialog" aria-modal="true" aria-labelledby="adminNoticeTitle"><p class="relationship-end-kicker">'+kicker+'</p><h2 id="adminNoticeTitle">'+escapeHTML(data.title)+'</h2><p>'+escapeHTML(data.body)+'</p><button type="button" class="primary" id="adminNoticeAck">OK</button></section></div>');
   const button=document.getElementById('adminNoticeAck');
   button.addEventListener('click',async()=>{
@@ -1716,6 +1716,13 @@ function bindProfileActions(root, member, community = null, moderate = null, man
  if (!menu) return;
  const summary = menu.querySelector('summary');
  const close = () => { menu.open = false; summary.focus(); };
+ if (wiredStaffAccess && member.id !== state.user?.id) {
+  const action = document.createElement('button');
+  action.type = 'button';
+  action.textContent = 'WIRED Account Moderation';
+  menu.querySelector('[data-profile-action="block"]').before(action);
+  action.onclick = () => { close(); openWiredAccountModeration(member); };
+ }
  menu.addEventListener('keydown', event => {
   if (event.key === 'Escape' && menu.open) { event.preventDefault(); close(); }
  });
@@ -1824,6 +1831,53 @@ function openCommunityPostFlag(post){
    if(state.user?.id===reporter)toast("Post flagged for review.");
   }catch(error){if(dialog.open&&state.user?.id===reporter)status.textContent=errorText(error);}
   finally{submit.disabled=false;}
+ };
+}
+
+function openWiredAccountModeration(member) {
+ const actor = state.user?.id;
+ if (!actor || !wiredStaffAccess || member.id === actor) return;
+ const dialog = openProfileReportDialog('WIRED Account Moderation', `
+  <p>${escapeHTML(member.username || 'WIRED member')}</p>
+  <form>
+   <label class="field">App-wide action<select name="action">
+    <option value="strike">Issue a strike</option>
+    <option value="ban">Ban from WIRED</option>
+    <option value="lift">Lift active restrictions</option>
+   </select></label>
+   <label class="field">Strike duration in hours<input name="hours" type="number" min="1" max="24" value="24" required></label>
+   <label class="field">Reason shown to the member<textarea name="reason" required maxlength="1000" rows="4"></textarea></label>
+   <p role="status"></p>
+   <button type="submit" class="danger">Apply app-wide action</button>
+  </form>`);
+ const form = dialog.querySelector('form');
+ const {action, hours, reason} = form.elements;
+ const feedback = form.querySelector('[role="status"]');
+ const submit = form.querySelector('[type="submit"]');
+ action.onchange = () => {
+  hours.disabled = hours.closest('label').hidden = action.value !== 'strike';
+  reason.disabled = reason.closest('label').hidden = action.value === 'lift';
+ };
+ form.onsubmit = async event => {
+  event.preventDefault();
+  if (submit.disabled || !dialog.open || state.user?.id !== actor || !wiredStaffAccess) return;
+  submit.disabled = action.disabled = true;
+  feedback.textContent = 'Applying action…';
+  try {
+   const {error} = await sb.rpc('moderate_wired_account', {
+    p_member: member.id,
+    p_action: action.value,
+    p_reason: reason.disabled ? null : reason.value.trim(),
+    p_hours: hours.disabled ? null : Number(hours.value)
+   });
+   if (error) throw error;
+   if (dialog.open) dialog.close();
+   if (state.user?.id === actor) toast('WIRED account moderation updated.');
+  } catch (error) {
+   if (dialog.open && state.user?.id === actor) feedback.textContent = errorText(error);
+  } finally {
+   submit.disabled = action.disabled = false;
+  }
  };
 }
 
