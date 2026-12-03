@@ -4189,14 +4189,14 @@ async function loadPetParadise(){
   const [data,progress,bonds]=await Promise.all([
    api("/pets?fresh="+Date.now()),
    sb.from("user_pets").select("id,level,xp,level_xp,xp_to_next_level,is_test_subject,allow_duel_invites").eq("owner_id",owner),
-   sb.rpc("my_yokai_care_bonds"),
+   sb.rpc("my_yokai_care_bond_days"),
    loadYokaiBackgrounds().catch(error=>console.warn("Yokai background refresh unavailable",error))
   ]);
   if(state.user?.id!==owner)return;
   state.petSpecies=data.species||[];
   const progressByPet = new Map((progress.data || []).map(pet => [pet.id, pet]));
-  const bondsByPet = new Map((bonds.data||[]).map(row=>[row.pet_id,row.care_count]));
-  state.userPets = (data.owned || []).map(pet => ({...pet,...progressByPet.get(pet.id),bondCareCount:bondsByPet.get(pet.id)}));
+  const bondsByPet = new Map((bonds.data||[]).map(row=>[row.pet_id,row.care_days]));
+  state.userPets = (data.owned || []).map(pet => ({...pet,...progressByPet.get(pet.id),bondCareDays:bondsByPet.get(pet.id)}));
   state.petEquipment=data.equipment||[];
   const {data:careRecharges,error:careRechargeError}=await sb.rpc("my_yokai_care_recharges");
   if(!careRechargeError)state.yokaiCareRecharges=Object.fromEntries((careRecharges||[]).map(x=>[String(x.pet_id)+":"+x.action_type,x.ready_at]));
@@ -4291,20 +4291,20 @@ const YOKAI_WHISPERS={"Kodama":["The roots remember every footstep.","The forest
 const yokaiSpeech=new Map();
 const yokaiBondMilestones=[
  {care:0,label:'Getting acquainted',dialogue:''},
- {care:5,label:'Familiar',dialogue:'I know your footsteps now.'},
- {care:15,label:'Trusted',dialogue:'When the veil grows thin, I will stay beside you.'},
+ {care:3,label:'Familiar',dialogue:'I know your footsteps now.'},
+ {care:14,label:'Trusted',dialogue:'When the veil grows thin, I will stay beside you.'},
  {care:30,label:'Kindred',dialogue:'Even beyond the veil, I would find you again.'}
 ];
 function yokaiBondMilestone(pet){
- return yokaiBondMilestones.findLast(tier=>tier.care<=(pet.bondCareCount??0));
+ return yokaiBondMilestones.findLast(tier=>tier.care<=(pet.bondCareDays??0));
 }
 function yokaiBondMarkup(pet){
- if(pet.bondCareCount==null)return '<p class="hint">Care bond progress unavailable.</p>';
+ if(pet.bondCareDays==null)return '<p class="hint">Care bond progress unavailable.</p>';
  const milestone=yokaiBondMilestone(pet);
  const next=yokaiBondMilestones.find(tier=>tier.care>milestone.care);
  return '<div class="pet-stat"><strong>Care bond · '+milestone.label+'</strong>'+
-  '<div><progress aria-label="Care bond progress" value="'+pet.bondCareCount+'" max="30"></progress></div>'+
-  '<small>'+(next?pet.bondCareCount+' / '+next.care+' care actions to '+next.label:'Highest bond reached')+'</small></div>';
+  '<div><progress aria-label="Care bond progress" value="'+pet.bondCareDays+'" max="'+yokaiBondMilestones.at(-1).care+'"></progress></div>'+
+  '<small>'+(next?pet.bondCareDays+' / '+next.care+' care days to '+next.label:'Highest bond reached')+'</small><small>One bond day per UTC day with care.</small></div>';
 }
 
 function yokaiReaction(pet,action){
