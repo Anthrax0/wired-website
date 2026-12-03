@@ -2518,6 +2518,11 @@ function renderMemberProfile(p=state.viewingProfile,v=$('view'),preview=false){
  quick.innerHTML=['Followers','Following','Friends'].map((label,i)=>'<button type="button" class="ghost small" data-member-social="'+['followers','following','friends'][i]+'">'+label+'</button>').join('');
  const companionSection=v.querySelector('.profile-yokai-card, .profile-companion, .profile-yokai, .bonded-companion, .profile-yokai-section, .profile-companion-section');
  if(companionSection)companionSection.before(quick);else (v.querySelector('.profile-about')||v.querySelector('.profile-person'))?.before(quick);
+ const actions=document.createElement('div');
+ actions.className='wired-member-quick-actions';
+ actions.innerHTML='<button type="button" class="small" data-member-quick-follow>'+(p.isFollowing?'Unfollow':'Follow')+'</button>'+
+  '<button type="button" class="small" data-member-quick-chat>Chat</button>';
+ quick.before(actions);
  mountLinkedCommunities(v,p.id,false,preview);
  if(preview){
   v.querySelector('#backMemberProfile').textContent='Close preview';
@@ -2532,6 +2537,8 @@ function renderMemberProfile(p=state.viewingProfile,v=$('view'),preview=false){
  }
  attachProfileCommentHandlers(p.id);
  bindBondedChallenge(v,p,p.companion);
+ actions.querySelector('[data-member-quick-follow]').onclick=()=>void toggleFollow(p.id);
+ actions.querySelector('[data-member-quick-chat]').onclick=()=>void startDMByUsername(p.username);
  quick.querySelectorAll('[data-member-social]').forEach(el=>el.addEventListener('click',()=>openViewedMemberSocial(p.id,el.dataset.memberSocial)));
  $('backMemberProfile')?.addEventListener('click',()=>{if(wiredRouteHistory.length)void wiredGoBack();else nav('people');});
 
