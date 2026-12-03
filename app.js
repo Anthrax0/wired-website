@@ -7409,6 +7409,61 @@ function openCuratorTools(community){
  });
  void load().catch(error=>{status.textContent=errorText(error);});
 }
+function openCommunityCategories(community,kind){
+ const staff=['owner','mod'].includes(state.activeCommunityRole)||state.activeCommunityCurator;
+ const dialog=openProfileReportDialog(kind==='wiki'?'Wiki categories':'Community topics',
+  '<p role="status">Loading categories…</p><div data-category-content></div>');
+ const status=dialog.querySelector('[role="status"]'),host=dialog.querySelector('[data-category-content]');
+ const user=state.user?.id;
+ const current=()=>dialog.open&&state.activeCommunity?.id===community.id&&state.user?.id===user;
+ const rpc=(action,args={})=>sb.rpc('community_content_categories',{p_community_id:community.id,p_action:action,...args});
+ const postOptions=(items)=>items.map(post=>'<option value="'+escapeHTML(post.id)+'">'+escapeHTML(post.title||'Post')+'</option>').join('');
+ let busy=false;
+ async function load(){
+  const {data,error}=await rpc('list');
+  if(error)throw error;
+  if(!current())return;
+  const categories=data.categories.filter(item=>item.kind===kind);
+  const posts=state.posts;
+  status.textContent='';
+  host.innerHTML=(categories.length?categories.map(category=>'<section class="card"><h3>'+escapeHTML(category.name)+'</h3>'+
+   (kind==='topic'?(posts.filter(post=>data.topics[post.id]===category.id).map(post=>
+    '<button type="button" class="ghost small" data-topic-post="'+escapeHTML(post.id)+'">'+escapeHTML(post.title||'Post')+'</button>').join('')||'<p>No posts in this topic.</p>'):'')+
+   (staff?'<form data-category-action="rename" data-category-id="'+escapeHTML(category.id)+'"><label class="field">Category name<input name="name" required maxlength="48" value="'+escapeHTML(category.name)+'"></label><div class="card-actions"><button class="ghost small" type="submit">Rename</button><button class="ghost small" type="button" data-delete-category="'+escapeHTML(category.id)+'">Delete empty category</button></div></form>':'')+'</section>').join(''):'<p>No categories yet.</p>')+
+   (staff?'<form data-category-action="create"><label class="field">New category<input name="name" maxlength="48" required></label><button class="primary" type="submit">Add category</button></form>':'')+
+   (staff&&kind==='topic'&&posts.length&&(categories.length||Object.keys(data.topics).length)?
+    '<form data-category-action="assign"><h3>Organize a post</h3><label class="field">Post<select name="post" required>'+postOptions(posts)+'</select></label>'+
+    '<label class="field">Topic<select name="category"><option value="">No topic</option>'+categories.map(category=>'<option value="'+escapeHTML(category.id)+'">'+escapeHTML(category.name)+'</option>').join('')+
+    '</select></label><button type="submit" class="primary">Save topic</button></form>':'');
+ }
+ async function change(action,args){
+  if(busy||!current())return;
+  busy=true;
+  status.textContent='Saving…';
+  try{
+   const {error}=await rpc(action,args);
+   if(error)throw error;
+   await load();
+  }catch(error){if(current())status.textContent=errorText(error);}
+  finally{busy=false;}
+ }
+ host.addEventListener('submit',event=>{
+  event.preventDefault();
+  const form=event.target,fields=new FormData(form);
+  void change(form.dataset.categoryAction,{p_kind:kind,p_name:fields.get('name'),
+   p_category_id:form.dataset.categoryId||fields.get('category')||null,p_post_id:fields.get('post')});
+ });
+ host.addEventListener('click',event=>{
+  const button=event.target.closest('button');
+  if(!button||busy)return;
+  if(button.dataset.deleteCategory)void change('delete',{p_category_id:button.dataset.deleteCategory});
+  if(button.dataset.topicPost){
+   dialog.close();
+   void revealCommunityPost(community.id,button.dataset.topicPost,'latest',user).catch(error=>toast(errorText(error)));
+  }
+ });
+ void load().catch(error=>{if(current())status.textContent=errorText(error);});
+}
 function openCommunityWikiCatalog(community){
  const dialog=openProfileReportDialog('Wiki catalog','<div role="status">Loading the catalog…</div><div data-catalog-entries></div>');
  const status=dialog.querySelector('[role="status"]'),host=dialog.querySelector('[data-catalog-entries]');
@@ -7419,8 +7474,12 @@ function openCommunityWikiCatalog(community){
   p_community_id:communityId,p_action:action,p_post_id:postId,p_category:category
  });
  async function load(){
-  const {data,error}=await request('list');
+  const [{data,error},categoryResult]=await Promise.all([
+   request('list'),sb.rpc('community_content_categories',{p_community_id:communityId})
+  ]);
   if(!current())return;
+  if(categoryResult.error){status.textContent=errorText(categoryResult.error);return;}
+  const wikiCategories=categoryResult.data.categories.filter(category=>category.kind==='wiki');
   if(error){status.textContent=errorText(error);return;}
   const posts=new Map(state.posts.filter(isCommunityWiki).map(post=>[post.id,post]));
   const rows=data.filter(row=>posts.has(row.post_id));
@@ -7429,17 +7488,20 @@ function openCommunityWikiCatalog(community){
   const own=Array.from(posts.values()).filter(post=>post.author_id===userId&&!rows.some(row=>row.post_id===post.id));
   const categories=Array.from(new Set(approved.map(row=>row.category))).sort((a,b)=>a.localeCompare(b));
   status.textContent='';
-  host.innerHTML=(categories.length?categories.map(category=>'<section><h3>'+escapeHTML(category)+'</h3>'+
+  host.innerHTML=(staff?'<button type="button" class="ghost" data-manage-wiki-categories>Manage wiki categories</button>':'')+
+   (categories.length?categories.map(category=>'<section><h3>'+escapeHTML(category)+'</h3>'+
    approved.filter(row=>row.category===category).map(row=>'<div class="moderation-row">'+wikiTileMarkup(posts.get(row.post_id))+
    (staff?'<button type="button" class="ghost small" data-catalog-action="remove" data-post="'+escapeHTML(row.post_id)+'">Remove from catalog</button>':'')+'</div>').join('')+'</section>').join(''):'<p>No approved wiki entries yet.</p>')+
    (staff?'<section><h3>Pending review</h3>'+(pending.map(row=>'<div class="moderation-row">'+wikiTileMarkup(posts.get(row.post_id))+
    '<span>'+escapeHTML(row.category)+'</span><div class="card-actions">'+
    ['approve','decline'].map(action=>'<button type="button" class="ghost small" data-catalog-action="'+action+'" data-post="'+escapeHTML(row.post_id)+'">'+(action==='approve'?'Approve':'Decline')+'</button>').join('')+'</div></div>').join('')||'<p>No submissions to review.</p>')+'</section>':
    pending.length?'<p>Awaiting review: '+pending.map(row=>escapeHTML(posts.get(row.post_id).title)).join(', ')+'</p>':'')+
-   (own.length?'<form><h3>Submit a wiki</h3><label class="field">Wiki entry<select name="post" required>'+
+   (own.length&&wikiCategories.length?'<form><h3>Submit a wiki</h3><label class="field">Wiki entry<select name="post" required>'+
    own.map(post=>'<option value="'+escapeHTML(post.id)+'">'+escapeHTML(post.title)+'</option>').join('')+
-   '</select></label><label class="field">Category<input name="category" required maxlength="48"></label>'+
-   '<button class="primary" type="submit">Submit for review</button></form>':'');
+   '</select></label><label class="field">Category<select name="category" required>'+
+   wikiCategories.map(category=>'<option>'+escapeHTML(category.name)+'</option>').join('')+'</select></label>'+
+   '<button class="primary" type="submit">Submit for review</button></form>':
+    own.length?'<p>Staff must add a wiki category before members can submit entries.</p>':'');
  }
  let busy=false;
  async function change(action,postId,category){
@@ -7456,7 +7518,10 @@ function openCommunityWikiCatalog(community){
  host.addEventListener('click',event=>{
   const button=event.target.closest('button');
   if(!button||busy)return;
-  if(button.dataset.catalogAction){
+  if(button.hasAttribute('data-manage-wiki-categories')){
+   dialog.close();
+   openCommunityCategories(community,'wiki');
+  }else if(button.dataset.catalogAction){
    void change(button.dataset.catalogAction,button.dataset.post,null);
   }else if(button.dataset.openWiki){
    const postId=button.dataset.openWiki;
@@ -8259,6 +8324,7 @@ function renderCommunity(){
  
   html+='<div class="wired-feed-heading wired-community-section-heading"><h2>'+title+'</h2></div>';
   if(pinned.length)html+='<section class="community-pinned-posts" aria-label="Pinned announcements"><div class="wired-community-section-heading"><h3>Pinned Announcements</h3></div>'+pinned.map(postCard).join('')+'</section>';
+  if(joined&&activeTab==='latest')html+='<button type="button" class="ghost" id="openCommunityTopics">Browse topics</button>';
   if(joined&&activeTab==='wiki')html+='<button type="button" class="ghost" id="openCommunityWikiCatalog">Browse wiki catalog</button>';
   const collectionFeed=['saved','featured'].includes(activeTab);
   if(state.communityFeedError||collectionFeed&&collections.error){
@@ -8352,6 +8418,7 @@ function renderCommunity(){
  v.querySelectorAll('[data-member-ban]').forEach(b=>b.addEventListener('click',()=>setMemberBanned(b.dataset.memberBan,b.dataset.banned!=='true')));v.querySelectorAll('[data-member-warning]').forEach(b=>b.addEventListener('click',async()=>{const reason=await wiredDialog('Enter the reason for this member warning:',{input:true,danger:false});if(reason?.trim())try{await issueMemberWarning(b.dataset.memberWarning,reason.trim())}catch(e){toast(errorText(e))}}));
  $('communityMemberReports')?.addEventListener('click',()=>openMemberProfileReports(c));
  $('communitySlowMode')?.addEventListener('click',()=>openCommunitySlowMode(c));
+ $('openCommunityTopics')?.addEventListener('click',()=>openCommunityCategories(c,'topic'));
  $('openCommunityWikiCatalog')?.addEventListener('click',()=>openCommunityWikiCatalog(c));
  $('manageCommunityCurators')?.addEventListener('click',()=>openCommunityCurators(c));
  $('manageCommunityIdentity')?.addEventListener('click',()=>openCommunityIdentity(c));
