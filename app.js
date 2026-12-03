@@ -1328,7 +1328,9 @@ async function renderLinkedCommunities(host,profileId,editing=false,preview=fals
 }
 function mountLinkedCommunities(root,profileId,editing=false,preview=false){
  const host=document.createElement("section");host.className="card wired-profile-rows";host.textContent="Loading linked communities…";
- root.append(host);void renderLinkedCommunities(host,profileId,editing,preview);
+ const before=editing?null:root.querySelector('.profile-yokai-card')||root.querySelector('.profile-about');
+ if(before)before.before(host);else root.append(host);
+ void renderLinkedCommunities(host,profileId,editing,preview);
 }
 function renderProfilePage(view){
  if(!state.user){nav("home");return;}
@@ -2429,11 +2431,11 @@ function renderMemberProfile(p=state.viewingProfile,v=$('view'),preview=false){
  void paintProfileBackground(v.querySelector('.profile-custom-card'),profileBackgroundClass(p.equipped_background_item_id)?null:p.background_image_path);
  bindWiredYouTube(v,{playOnClick:true,autoplayProfileMusic:true});
  void mountProfileMedia(v);
- mountLinkedCommunities(v,p.id,false,preview);
  const quick=document.createElement('div');quick.className='profile-social-actions wired-member-social-tabs';
  quick.innerHTML=['Followers','Following','Friends'].map((label,i)=>'<button type="button" class="ghost small" data-member-social="'+['followers','following','friends'][i]+'">'+label+'</button>').join('');
  const companionSection=v.querySelector('.profile-yokai-card, .profile-companion, .profile-yokai, .bonded-companion, .profile-yokai-section, .profile-companion-section');
  if(companionSection)companionSection.before(quick);else (v.querySelector('.profile-about')||v.querySelector('.profile-person'))?.before(quick);
+ mountLinkedCommunities(v,p.id,false,preview);
  if(preview){
   v.querySelector('#backMemberProfile').textContent='Close preview';
   v.querySelector('#backMemberProfile').addEventListener('click',()=>v.closest('dialog')?.close());
