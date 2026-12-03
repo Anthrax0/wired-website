@@ -18,6 +18,34 @@ create index account_restrictions_member_active
   on wired_private.account_restrictions (member_id, kind, expires_at)
   where lifted_at is null;
 
+create table wired_private.account_restriction_communities (
+  restriction_id uuid not null references wired_private.account_restrictions(id) on delete cascade,
+  community_id uuid not null references public.communities(id) on delete cascade,
+  primary key (community_id, restriction_id)
+);
+alter table wired_private.account_restriction_communities enable row level security;
+revoke all on wired_private.account_restriction_communities from public, anon, authenticated;
+
+create function public.community_wired_restriction_history(p_community uuid, p_member uuid default null)
+returns table (
+  id uuid, target_user_id uuid, target_username text, action text, created_at timestamptz
+)
+language sql stable security definer set search_path = ''
+as $
+  select r.id, r.member_id, p.username, 'app-wide ' || r.kind, r.issued_at
+  from wired_private.account_restriction_communities c
+  join wired_private.account_restrictions r on r.id = c.restriction_id
+  join public.profiles p on p.id = r.member_id
+  where c.community_id = p_community
+    and auth.uid() is not null
+    and public.can_moderate_community(p_community)
+    and (p_member is null or r.member_id = p_member)
+  order by r.issued_at desc, r.id desc
+  limit 100
+$;
+revoke all on function public.community_wired_restriction_history(uuid, uuid) from public, anon;
+grant execute on function public.community_wired_restriction_history(uuid, uuid) to authenticated;
+
 create function wired_private.active_account_restriction(p_member uuid)
 returns text language sql stable security definer set search_path = ''
 as $$
@@ -100,6 +128,10 @@ begin
   insert into wired_private.account_restrictions(member_id, issued_by, kind, reason, expires_at)
   values (p_member, actor, p_action, reason_text, end_time)
   returning id into restriction_id;
+
+  -- Preserve the history in each affected community if the member later leaves.
+  insert into wired_private.account_restriction_communities(restriction_id, community_id)
+  select restriction_id, m.community_id from public.community_members m where m.user_id = p_member;
 
   insert into public.admin_popup_notices(recipient_id, title, body, notice_kind)
   values (p_member, notice_title, notice_body || E'\n\nReason: ' || reason_text, 'global_moderation');
