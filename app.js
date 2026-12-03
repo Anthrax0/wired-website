@@ -2253,7 +2253,7 @@ function mountProfileMediaEditor(body,userId,kind="audio"){
   (duel?'':'<h3>Upload Profile Audio</h3>')+'<label class="field">Audio file<input name="mediaFile" type="file" accept=".mp3,.m4a,audio/mpeg,audio/mp4,audio/x-m4a" required></label>'+
   '<p class="hint">MP3 or M4A, up to '+maxMB+' MB. '+(duel?'Your track loops during your duels and plays only for you.':'Upload tracks you have permission to use. An uploaded track takes priority over your YouTube link.')+'</p>'+
   '<button class="primary" type="submit">Upload track</button> <button class="ghost" type="button" data-remove-audio>Remove uploaded track</button>'+
-  (duel?'':'<label class="field"><span><input type="checkbox" name="hideAudioPlayer"> Hide the uploaded audio player on my profile</span></label><p class="hint" data-audio-visibility-status role="status"></p>'))+
+  (duel?'':'<label class="profile-audio-visibility"><span>Hide audio player</span><span class="profile-audio-switch"><input type="checkbox" role="switch" name="hideAudioPlayer"><span class="profile-audio-switch-track" aria-hidden="true"></span></span></label><p class="hint" data-audio-visibility-status role="status"></p>'))+
   '<p class="hint" role="status"></p>';
  body.append(form);
  const input=form.elements.mediaFile;

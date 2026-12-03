@@ -303,6 +303,16 @@
     .wired-home-community-icon { width: 36px; height: 36px; border-radius: 8px; object-fit: cover; flex: none; }
     .wired-home-directory { margin-top: 12px; min-height: 44px; }
   </style>
+  <style>
+    .profile-audio-visibility { display:flex; justify-content:space-between; align-items:center; gap:12px; min-height:44px; max-width:24rem; cursor:pointer; }
+    .profile-audio-switch { position:relative; display:grid; align-items:center; width:48px; min-height:44px; flex:none; }
+    .profile-audio-switch input { position:absolute; inset:0; width:100%; height:100%; margin:0; opacity:0; cursor:pointer; }
+    .profile-audio-switch-track { display:flex; align-items:center; width:48px; height:26px; padding:3px; border-radius:999px; border:1px solid #a279bb; background:#352641; pointer-events:none; }
+    .profile-audio-switch-track::before { content:""; width:18px; height:18px; border-radius:50%; background:#f5e5ff; }
+    .profile-audio-switch input:checked + .profile-audio-switch-track { justify-content:flex-end; background:#7544a3; }
+    .profile-audio-switch input:focus-visible + .profile-audio-switch-track { outline:2px solid #e7bfff; outline-offset:3px; }
+    .profile-audio-switch input:disabled + .profile-audio-switch-track { opacity:.6; }
+  </style>
 </head>
 <body>
   <header class="topbar">
@@ -394,7 +404,7 @@
         script.src = sources[index];
         script.onload = function () {
           const app = document.createElement("script");
-          app.src = "app.js?v=watch-viewer-count-1-avatar-presence-profile-audio-16mb-music-heading-profile-video-25mb-video-banner-upload-banner-section-video-autoplay-duel-music-shared-duel-music-1-duel-audio-ios-2-duel-autoplay-3-battle-only-audio-4-hidden-duel-audio-5-duel-draw-popup-1-center-duel-results-1-victory-audio-2-duel-notification-labels-1-duel-loss-audio-2-duel-draw-audio-1-community-nav-1-home-community-pins-1-unified-inbox-1-focused-community-menu-1-community-content-1-inbox-pins-1-inbox-mute-1-yokai-care-ready-1-inbox-unread-refresh-1-unread-filter-1-inbox-position-1-community-switcher-pins-1-all-community-search-1-joined-community-filter-1-inbox-community-back-1-yokai-care-filter-1-integrated-home-discovery-1-inbox-community-icons-1-community-post-xp-1-profile-audio-visibility-1";
+          app.src = "app.js?v=watch-viewer-count-1-avatar-presence-profile-audio-16mb-music-heading-profile-video-25mb-video-banner-upload-banner-section-video-autoplay-duel-music-shared-duel-music-1-duel-audio-ios-2-duel-autoplay-3-battle-only-audio-4-hidden-duel-audio-5-duel-draw-popup-1-center-duel-results-1-victory-audio-2-duel-notification-labels-1-duel-loss-audio-2-duel-draw-audio-1-community-nav-1-home-community-pins-1-unified-inbox-1-focused-community-menu-1-community-content-1-inbox-pins-1-inbox-mute-1-yokai-care-ready-1-inbox-unread-refresh-1-unread-filter-1-inbox-position-1-community-switcher-pins-1-all-community-search-1-joined-community-filter-1-inbox-community-back-1-yokai-care-filter-1-integrated-home-discovery-1-inbox-community-icons-1-community-post-xp-1-profile-audio-visibility-1-profile-audio-toggle-1";
           app.onerror = function () {
             document.getElementById("view").innerHTML =
               '<div class="card"><h2>WIRED could not start</h2><p>The app script did not load. Please reload the page.</p><button class="primary" onclick="location.reload()">Reload WIRED</button></div>';
