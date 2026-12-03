@@ -4797,13 +4797,13 @@ function showYokaiDuelResult(duel, actor) {
     ${rewards.length ? `<p class="wired-gift-points">${rewards.join(' · ')}</p>` : ''}
     <form method="dialog" style="display:flex;justify-content:center;"><button class="primary" autofocus>Continue</button></form>`;
   const victory = !draw && !defeated && duel.winner === actor;
-  const resultAudio = (victory || defeated) ? document.querySelector('[data-duel-music-player]') : null;
-  const lossAudio = defeated && !resultAudio ? new Audio() : null;
-  const player = resultAudio || lossAudio;
+  const resultAudio = (victory || defeated || draw) ? document.querySelector('[data-duel-music-player]') : null;
+  const fallbackAudio = (defeated || draw) && !resultAudio ? new Audio() : null;
+  const player = resultAudio || fallbackAudio;
   if (player) {
     dialog.dataset.duelResultAudio = 'true';
     player.pause();
-    player.dataset.track = defeated ? 'defeat' : 'victory';
+    player.dataset.track = draw ? 'draw' : defeated ? 'defeat' : 'victory';
     player.loop = false;
   }
   dialog.addEventListener('close', () => {
@@ -4821,9 +4821,9 @@ function showYokaiDuelResult(duel, actor) {
   dialog.showModal();
   if (player) void (async () => {
     try {
-      const url = defeated ? 'assets/duel-loss.mp3?v=2' : await preloadDuelVictory(player);
+      const url = draw ? 'assets/duel-draw.mp3' : defeated ? 'assets/duel-loss.mp3?v=2' : await preloadDuelVictory(player);
       if (!url || !dialog.open || !dialog.isConnected) return;
-      if (lossAudio) lossAudio.volume = 0.4;
+      if (fallbackAudio) fallbackAudio.volume = 0.4;
       player.src = url;
       await player.play();
     } catch (error) { console.warn('Duel result audio unavailable', error); }
