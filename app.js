@@ -564,8 +564,21 @@ async function openPointsHistory(pageHost=null){
  }catch(err){if(host.isConnected)host.innerHTML='<p class="hint">Could not load points history: '+escapeHTML(errorText(err))+'</p>';}
 }
 document.addEventListener('click',e=>{if(e.target.closest('#headerPoints'))openPointsHistory();});
+function inboxThreadUnread(thread){
+ return isGlobalThread(thread)?Math.max(0,Number(thread.unreadCount)||0):communityUnreadCount(thread.id,true);
+}
+function updateInboxUnreadRows(){
+ const counts=new Map(state.threads.map(thread=>[String(thread.id),inboxThreadUnread(thread)]));
+ document.querySelectorAll('[data-inbox-unread-thread]').forEach(badge=>{
+  const count=counts.get(badge.dataset.inboxUnreadThread)||0;
+  badge.hidden=!count;
+  badge.textContent=count>99?'99+':String(count);
+  badge.setAttribute('aria-label',count+' unread messages');
+ });
+}
 function updateWiredChatBadges(){
- const total=(state.threads||[]).reduce((sum,t)=>sum+(isGlobalThread(t)?Math.max(0,Number(t.unreadCount)||0):communityUnreadCount(t.id,true)),0);
+ const total=(state.threads||[]).reduce((sum,t)=>sum+inboxThreadUnread(t),0);
+ if(state.page==='chats'&&!state.activeThread)updateInboxUnreadRows();
  document.querySelectorAll('.tab[data-page="chats"],[data-wired-drawer-page="chats"]').forEach(button=>{
   let badge=button.querySelector('[data-wired-chat-unread]');
   if(!badge){badge=document.createElement('span');badge.className='notification-count';badge.dataset.wiredChatUnread='';button.append(badge);}
@@ -595,7 +608,10 @@ function subscribeGlobalNotifications(){
    if(notice.notification_type==="event_reminder")toast(notice.details||"A community event you RSVP’d to starts soon.");
   }
   return loadGlobalNotifications({preserveOlder:true}).then(()=>{
-  if(state.page==="chats"&&(!state.activeThread||payload?.new?.notification_type==="global_chat_leave"))loadThreads();
+  if(state.page==="chats"&&(!state.activeThread||notice?.notification_type==="global_chat_leave")){
+   if(notice?.notification_type==="global_chat_message"&&state.threads.some(thread=>thread.id===notice.thread_id))void refreshInboxUnread();
+   else void loadThreads();
+  }
   if(state.page==="community"&&state.communityTab==="chats"&&payload?.new?.community_id===state.activeCommunity?.id)loadThreads();
   if(state.page==='notifications')renderNotifications();
   else if(isCommunitySection(state.activeCommunity?.id,'notifications'))renderCommunityNotifications();
@@ -6266,7 +6282,7 @@ function render(){
   const mode=['global','communities','direct','groups'].includes(state.globalChatSection)?state.globalChatSection:'all';
   const composing=mode==='direct'||mode==='groups';
   const pins=pinnedInboxThreads();
-  const inboxUnread=thread=>isGlobalThread(thread)?Number(thread.unreadCount)||0:communityUnreadCount(thread.id,true);
+  const inboxUnread=inboxThreadUnread;
   const folderReady=chatFolders.userId===state.user?.id;
   const selected=folderReady?chatFolderSelection:'';
   const folderControls=folderReady?
@@ -6288,7 +6304,7 @@ function render(){
    const pinned=pins.has(String(thread.id));
    return '<article class="inbox-conversation"><button type="button" class="ghost inbox-conversation-open" data-open-thread="'+id+'">'+
     '<span class="inbox-conversation-copy"><strong>'+escapeHTML(title)+'</strong><small>'+scope+(thread.direct_archived?' · Archived':'')+(pinned?' · Pinned':'')+'</small><span>'+escapeHTML(thread.last_body||'No messages yet')+'</span></span>'+
-    (count?'<span class="inbox-unread" aria-label="'+count+' unread messages">'+(count>99?'99+':count)+'</span>':'')+'</button>'+
+    '<span class="inbox-unread" data-inbox-unread-thread="'+id+'" '+(count?'':'hidden')+' aria-label="'+count+' unread messages">'+(count>99?'99+':count)+'</span></button>'+
     '<details class="inbox-chat-options" data-inbox-chat-options="'+id+'"><summary aria-label="Options for '+escapeHTML(title)+'">⋯</summary>'+
     '<div class="inbox-row-actions"><button type="button" class="ghost small" data-pin-inbox-thread="'+id+'" aria-pressed="'+pinned+'" aria-label="Pin '+escapeHTML(title)+'">'+(pinned?'Unpin':'Pin')+'</button>'+
     (thread.kind==='community'?'':'<button type="button" class="chat-delete" data-delete-thread="'+id+'" aria-label="Delete '+escapeHTML(title)+' from your inbox">Delete</button>')+'</div></details>'+
@@ -8902,6 +8918,24 @@ function directChatIdentity(t){
 }
 function bindChatProfiles(root){root.querySelectorAll('[data-chat-profile]').forEach(b=>b.onclick=()=>state.page==='community'?openCommunityMemberProfile(b.dataset.chatProfile):openMemberProfile(b.dataset.chatProfile));}
 let inboxThreadsUserId=null;
+let inboxUnreadRequest=0;
+async function refreshInboxUnread(){
+ const userId=state.user?.id,threads=state.threads;
+ if(!userId||state.page!=='chats'||state.activeThread||document.hidden||inboxThreadsUserId!==userId)return;
+ const request=++inboxUnreadRequest;
+ const [global]=await Promise.allSettled([
+  sb.rpc('wired_global_unread_counts'),
+  refreshCommunityChatUnread()
+ ]);
+ if(request!==inboxUnreadRequest||state.user?.id!==userId||threads!==state.threads||state.page!=='chats'||state.activeThread)return;
+ if(global.status==='fulfilled'&&!global.value.error){
+  const counts=new Map((global.value.data||[]).map(row=>[String(row.thread_id),Number(row.unread_count)]));
+  for(const thread of threads)if(isGlobalThread(thread))thread.unreadCount=counts.get(String(thread.id))||0;
+  updateWiredChatBadges();
+ }
+}
+window.setInterval(()=>void refreshInboxUnread(),30000);
+document.addEventListener('visibilitychange',()=>{if(!document.hidden)void refreshInboxUnread();});
 async function loadThreads(){
  const sequence=++inboxRefreshSequence;
  const userId=state.user?.id;
