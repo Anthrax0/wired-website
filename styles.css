@@ -1921,7 +1921,9 @@ button.post-author:hover,button.post-author:focus-visible{color:var(--bright);te
 .wired-local-profile-toolbar{position:relative;z-index:2;display:flex;justify-content:space-between;gap:10px;min-height:44px;margin-bottom:12px}
 .has-member-moderation .wired-local-profile-toolbar{padding-right:52px}
 .community-local-profile-detail .member-moderation-trigger{z-index:1}
-.wired-local-profile-identity{min-width:0;overflow-wrap:anywhere}
+.community-local-profile-detail > .profile-unified-content > .profile-person{flex-direction:column;text-align:center}
+.community-local-profile-detail .profile-person > .community-local-avatar-wrap{margin:0}
+.wired-local-profile-identity{min-width:0;max-width:100%;overflow-wrap:anywhere}
 .wired-local-profile-identity h2{margin:0;font-size:clamp(1.5rem,5vw,2.1rem);line-height:1.12;overflow-wrap:anywhere}
 .wired-local-profile-identity small{color:#e1cdec}
 .wired-local-profile-stats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));border-block:1px solid #5a377c;background:#1e122c}
