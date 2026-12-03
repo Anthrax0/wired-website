@@ -3146,11 +3146,13 @@ function renderWiredHome(view){
  const focused=Boolean(existingSearch&&document.activeElement===existingSearch);
  const selection=focused?[existingSearch.selectionStart,existingSearch.selectionEnd]:null;
  const shortcuts=recentCommunitiesMarkup();
+ const joinedCommunities=state.communities.filter(community=>directoryCommunityIsJoined(community,userId));
  view.innerHTML='<section class="wired-home-search" aria-label="Search WIRED"><label class="field">Search WIRED'+
   '<input type="search" id="wiredHomeSearch" placeholder="Search communities and members" value="'+escapeHTML(wiredHomeSearch.query)+'"></label>'+
   '<div class="wired-home-search-filters" role="group" aria-label="Search categories">'+[['all','All'],['communities','Communities'],['people','Members']].map(([key,label])=>
    '<button type="button" class="ghost" data-home-search-scope="'+key+'" aria-pressed="'+(wiredHomeSearch.scope===key)+'">'+label+'</button>').join('')+'</div></section>'+
-  (shortcuts?'<section class="wired-home-shortcuts" id="wiredHomeShortcuts"><h2>Your Communities</h2>'+shortcuts+'</section>':'')+
+  (joinedCommunities.length||shortcuts?'<section class="wired-home-shortcuts" id="wiredHomeShortcuts" aria-labelledby="wiredHomeJoinedHeading"><h2 id="wiredHomeJoinedHeading">Your Communities</h2>'+
+   (joinedCommunities.length?communityCards(joinedCommunities):'')+shortcuts+'</section>':'')+
   '<div class="wired-home-discovery" id="wiredHomeDiscovery">'+
    '<section id="wiredHomeCommunities"><div class="wired-community-section-heading"><h2>Discover Communities</h2>'+
     '<button type="button" class="ghost small" id="homeCreateCommunity">Create Community</button></div>'+
@@ -3171,9 +3173,7 @@ function renderWiredHome(view){
   view.querySelectorAll('[data-home-search-scope]').forEach(button=>button.setAttribute('aria-pressed',String(button.dataset.homeSearchScope===scope)));
   if(communities){
    const results=homeFeaturedCommunities(state.communities,query,userId);
-   communityResults.innerHTML=results.map(c=>'<button type="button" class="ghost wired-home-result-link wired-home-result" data-open-community="'+escapeHTML(c.id)+'">'+
-    (c.icon_url?'<img class="wired-home-community-icon" src="'+escapeHTML(c.icon_url)+'" alt="" loading="lazy" decoding="async">':'')+
-    '<span class="wired-home-result-copy"><strong>'+escapeHTML(c.name||'Community')+'</strong><small>'+escapeHTML(c.category||c.description||'Community')+'</small></span><span aria-hidden="true">›</span></button>').join('')||
+   communityResults.innerHTML=results.length?communityCards(results):
     '<p class="hint">'+(query.trim()?'No communities match your search.':'No communities to show yet.')+'</p>';
   }
   if(members){
