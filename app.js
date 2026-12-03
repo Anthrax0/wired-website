@@ -1628,7 +1628,7 @@ function renderProfileSocialPage(){
 async function openMemberProfile(userId){
  if(!userId)return;
  if(state.user?.id===userId){state.profileReturnPage=state.page;state.page='profile';render();return;}
- try{const block=await wiredBlockState(userId);if(block.blockedBy){toast('This profile is unavailable.');return;}if(block.blocked){state.profileReturnPage=state.page;state.viewingProfile={id:userId,username:'Blocked member',wiredBlocked:true};state.page='member-profile';saveWiredRoute();renderMemberProfile();return;}}catch(e){toast(errorText(e));return;}
+ try{const block=await wiredBlockState(userId);if(block.blockedBy){toast('This profile is unavailable.');return;}if(block.blocked){state.profileReturnPage=state.page;state.viewingProfile={id:userId,username:'Blocked member',wiredBlocked:true};state.page='member-profile';saveWiredRoute();render();return;}}catch(e){toast(errorText(e));return;}
  try{
   state.profileReturnPage=state.page;
   const [profileResult,companionResult]=await Promise.all([
@@ -1663,7 +1663,7 @@ async function openMemberProfile(userId){
     if(partnerError)throw partnerError;
     displayRelationship={...publicRelationship,person:partner||{id:partnerId,username:'WIRED member'}};
   }
-  state.viewingProfile={...data,comments:(comments||[]).map(x=>({...x,author:authorMap.get(x.author_id)||{username:'WIRED member'}})),isFollowing:!!follow,followsMe:!!reverseFollow,friendRequest:friend||null,relationshipRequest:relationship||null,currentRelationship:currentRelationship||null,displayRelationship};state.page='member-profile';try{sessionStorage.setItem('wired:openedMember',userId);sessionStorage.setItem('wired:lastPage','member-profile');}catch(e){}saveWiredRoute();renderMemberProfile();
+  state.viewingProfile={...data,comments:(comments||[]).map(x=>({...x,author:authorMap.get(x.author_id)||{username:'WIRED member'}})),isFollowing:!!follow,followsMe:!!reverseFollow,friendRequest:friend||null,relationshipRequest:relationship||null,currentRelationship:currentRelationship||null,displayRelationship};state.page='member-profile';try{sessionStorage.setItem('wired:openedMember',userId);sessionStorage.setItem('wired:lastPage','member-profile');}catch(e){}saveWiredRoute();render();
  }catch(e){toast(errorText(e));}
 }
 function yokaiTypeName(name){
@@ -2494,24 +2494,30 @@ function searchDiscoverPeople(query){
  clearTimeout(discoverPeopleSearchTimer);
  const userId=state.user?.id;
  const term=query.trim();
- const search={userId,term,status:term?"loading":"idle",results:[]};
+ const search={userId,term,status:"loading",results:[]};
  state.discoverPeopleSearch=search;
  renderDiscoverPeople();
- if(userId&&term)discoverPeopleSearchTimer=setTimeout(()=>loadDiscoverPeopleSearch(search),250);
+ if(userId)discoverPeopleSearchTimer=setTimeout(()=>loadDiscoverPeopleSearch(search),term?250:0);
 }
 async function loadDiscoverPeopleSearch(search, more=false){
  if(state.discoverPeopleSearch!==search||state.user?.id!==search.userId||search.pending)return;
  search.pending=true;
  const offset=more?search.offset||0:0;
  try{
-  const {data,error}=await sb.from("profiles").select("id,username,bio,avatar_url,id_verified,is_test_bot")
-    .neq("id",search.userId).ilike("username","%"+search.term+"%").order("username").order("id").range(offset,offset+24);
+  const query=sb.from("profiles").select("id,username,bio,avatar_url,id_verified,is_test_bot")
+    .neq("id",search.userId).order("created_at",{ascending:false,nullsFirst:false}).order("id");
+  if(search.term)query.ilike("username","%"+search.term+"%");
+  const pageSize=search.term?24:5;
+  const [{data,error}]=await Promise.all([
+   query.range(offset,offset+pageSize),
+   (offset===0?refreshGlobalMemberConnections():Promise.resolve()).catch(error=>console.warn("Could not load member connections",error))
+  ]);
   if(error)throw error;
   if(state.discoverPeopleSearch!==search||state.user?.id!==search.userId)return;
-  const rows=data||[], page=rows.slice(0,24);
+  const rows=data||[], page=rows.slice(0,pageSize);
   search.results=more?[...new Map([...search.results,...page].map(p=>[p.id,p])).values()]:page;
   search.offset=offset+page.length;
-  search.hasMore=rows.length>24;
+  search.hasMore=rows.length>pageSize;
   search.status="ready";search.moreError=false;
  }catch{
   if(more)search.moreError=true;else search.status="error";
@@ -2853,6 +2859,10 @@ function nav(page,{chatSection=state.globalChatSection,loadChatInbox=true,storeS
  }if(page==="people"||page==="home")loadPeople().then(()=>{if(state.page==="home")renderDiscoverPeople();});if(page==="profile"&&state.user)Promise.all([loadProfile(),loadProfileSocial(),loadRelationshipData(),loadPetParadise()]).then(()=>{if(state.page==="profile")render();}).catch(e=>toast(errorText(e)));}
 document.querySelectorAll("[data-page]").forEach(b=>b.addEventListener("click",()=>nav(b.dataset.page)));
 document.querySelectorAll("[data-go]").forEach(b=>b.addEventListener("click",()=>nav(b.dataset.go)));
+$('homeExploreCommunities')?.addEventListener('click',()=>{
+ if(state.user)nav('all-communities');
+ else openAuth('login');
+});
 $("notificationsBtn")?.addEventListener("click",openNotifications);
 const recentCommunityLimit=6;
 function recentCommunityIds(userId){
@@ -2979,9 +2989,6 @@ async function loadGlobalMemberDirectory(reset=false){
   state.globalMemberDirectory=[];
   state.globalMemberOffset=0;
   state.globalMemberHasMore=true;
-  state.globalMemberFollowing=new Set();
-  state.globalMemberFollowers=new Set();
-  state.globalMemberFriends=new Set();
  }
  if(state.globalMemberHasMore===false)return;
  const request={userId};
@@ -2989,8 +2996,7 @@ async function loadGlobalMemberDirectory(reset=false){
  if(state.page==="global-members")renderGlobalMemberDirectory();
  try{
   const offset=state.globalMemberOffset;
-  const {data,error}=await sb.from("profiles").select("id,username,bio,avatar_url,id_verified,is_test_bot")
-    .order("username",{ascending:true}).order("id",{ascending:true}).range(offset,offset+globalMemberPageSize);
+  const {data,error}=await sb.rpc("wired_global_member_directory",{p_offset:offset});
   if(state.user?.id!==userId||globalMemberDirectoryRequest!==request)return;
   if(error)throw error;
   const page=(data||[]).slice(0,globalMemberPageSize);
@@ -3070,8 +3076,9 @@ function renderGlobalMemberDirectory(){
  const members=directoryIsCurrent?state.globalMemberDirectory:[];
  v.innerHTML='<div class="section-head"><div><h2>All Global Members</h2><p>Explore WIRED-wide profiles.</p></div></div><button class="ghost" id="globalMembersBack">← Back to Discover</button><div class="people-grid">'+members.map(p=>{
  const self=p.id===state.user?.id;
+ const staffLabel={owner:"WIRED Owner",admin:"WIRED Administrator",moderator:"WIRED Moderator"}[p.staff_role];
  const following=state.globalMemberFollowing?.has(String(p.id));
- return '<article class="card global-member-card"><button class="discover-person-result global-member-profile" type="button" data-global-member="'+escapeHTML(p.id)+'"><span class="profile-avatar wired-presence-avatar">'+(p.avatar_url?'<img loading="lazy" decoding="async" src="'+escapeHTML(p.avatar_url)+'" alt="">':'W')+accountPresenceMarkup(p.id)+'</span><span><b>'+escapeHTML(p.username||"WIRED member")+'</b>'+aiBotBadge(p)+'<small>'+escapeHTML(p.bio||"WIRED member")+'</small></span><span class="discover-person-open">View profile →</span></button><div class="global-member-actions">'+(self?'<span class="hint">Your profile</span>':'<button class="ghost" type="button" data-directory-follow="'+escapeHTML(p.id)+'">'+(following?'Unfollow':'Follow')+'</button><button class="ghost" type="button" data-directory-chat="'+escapeHTML(p.id)+'">Chat</button>')+'</div></article>';
+ return '<article class="card global-member-card"><button class="discover-person-result global-member-profile" type="button" data-global-member="'+escapeHTML(p.id)+'"><span class="profile-avatar wired-presence-avatar">'+(p.avatar_url?'<img loading="lazy" decoding="async" src="'+escapeHTML(p.avatar_url)+'" alt="">':'W')+accountPresenceMarkup(p.id)+'</span><span><b>'+escapeHTML(p.username||"WIRED member")+'</b>'+aiBotBadge(p)+(staffLabel?'<small>'+staffLabel+'</small>':'')+'<small>'+escapeHTML(p.bio||"WIRED member")+'</small></span><span class="discover-person-open">View profile →</span></button><div class="global-member-actions">'+(self?'<span class="hint">Your profile</span>':'<button class="ghost" type="button" data-directory-follow="'+escapeHTML(p.id)+'">'+(following?'Unfollow':'Follow')+'</button><button class="ghost" type="button" data-directory-chat="'+escapeHTML(p.id)+'">Chat</button>')+'</div></article>';
  }).join("")+'</div>'+(state.user&&globalMemberDirectoryRequest?.userId===state.user.id?'<div class="empty">Loading members…</div>':directoryIsCurrent&&state.globalMemberHasMore?'<button class="ghost" id="globalMembersMore">Load more members</button>':members.length?'':'<div class="empty">No global profiles found.</div>');
  $("globalMembersBack")?.addEventListener("click",()=>wiredRouteHistory.at(-1)?.page==='home'?wiredGoBack():nav("home"));
  $("globalMembersMore")?.addEventListener("click",()=>loadGlobalMemberDirectory());
@@ -3088,22 +3095,20 @@ function renderDiscoverPeople(){
  const q=state.discoverPeopleQuery.trim().toLowerCase();
  const search=state.discoverPeopleSearch;
  const current=search?.userId===state.user.id&&search.term.toLowerCase()===q;
- if(q&&!current){searchDiscoverPeople(state.discoverPeopleQuery);return;}
- if(q&&search.status==="loading"){host.innerHTML='<div class="empty">Searching members…</div>';return;}
- if(q&&search.status==="error"){
+ if(!current){searchDiscoverPeople(state.discoverPeopleQuery);return;}
+ if(search.status==="loading"){host.innerHTML=q?'<div class="empty">Searching members…</div>':'<div class="empty">Loading members…</div>';return;}
+ if(search.status==="error"){
   host.innerHTML='<div class="empty">Member search couldn’t load. <button type="button" class="ghost" id="retryDiscoverPeople">Retry</button></div>';
   $("retryDiscoverPeople").addEventListener("click",()=>searchDiscoverPeople(state.discoverPeopleQuery));
   return;
  }
- const members=q?search.results.filter(p=>String(p.username||'').toLowerCase().includes(q)):
-  state.globalMemberDirectoryUser===state.user.id?(state.globalMemberDirectory||[]).filter(p=>p.id!==state.user.id).slice(0,5):[];
- const loading=globalMemberDirectoryRequest?.userId===state.user.id;
+ const members=q?search.results.filter(p=>String(p.username||'').toLowerCase().includes(q)):search.results;
  host.innerHTML=members.map(p=>{
   const following=state.globalMemberFollowing?.has(String(p.id)),id=escapeHTML(p.id);
   return '<article class="wired-home-result"><button class="ghost wired-home-result-link" type="button" data-discover-person="'+id+'">'+
    compactMemberAvatarMarkup(p.avatar_url,p.id,p.username)+'<span class="wired-home-result-copy"><strong>'+escapeHTML(p.username||'WIRED member')+'</strong>'+aiBotBadge(p)+
    '<small>View Profile</small></span></button><button class="ghost small" type="button" data-directory-follow="'+id+'">'+(following?'Unfollow':'Follow')+'</button></article>';
- }).join('')||'<p class="hint" role="status">'+(q?'No members match your search.':loading?'Loading members…':'No members to show.')+'</p>';
+ }).join('')||'<p class="hint" role="status">'+(q?'No members match your search.':'No members to show.')+'</p>';
  if(q&&search.hasMore){
   host.insertAdjacentHTML("beforeend",'<button type="button" class="ghost" id="moreDiscoverPeople" '+(search.pending?'disabled':'')+'>'+(search.pending?'Loading…':search.moreError?'Retry loading more':'Load more members')+'</button>');
   $("moreDiscoverPeople").addEventListener("click",()=>{void loadDiscoverPeopleSearch(search,true);renderDiscoverPeople();});
@@ -3173,7 +3178,6 @@ function renderWiredHome(view){
   }
   if(members){
    state.discoverPeopleQuery=query;
-   if(!query.trim()&&state.globalMemberDirectoryUser!==userId)void loadGlobalMemberDirectory();
    renderDiscoverPeople();
   }else{
    clearTimeout(discoverPeopleSearchTimer);
@@ -3196,8 +3200,8 @@ function renderWiredHome(view){
   state.page='global-members';
   try{sessionStorage.setItem('wired:lastPage','global-members');}catch{}
   saveWiredRoute();
-  renderGlobalMemberDirectory();
-  if(state.globalMemberDirectoryUser!==userId||!state.globalMemberDirectory?.length)void loadGlobalMemberDirectory(true);
+  render();
+  void loadGlobalMemberDirectory(true);
  };
  updateDiscovery();
  if(focused){input.focus({preventScroll:true});if(selection[0]!=null)input.setSelectionRange(...selection);}
@@ -6508,7 +6512,7 @@ function render(){
  updateCommunityNavigation();
  const hero=document.querySelector("#app > .hero");
  if(hero){
-  hero.hidden=state.page!=="home"||Boolean(state.user);
+  hero.hidden=state.page!=="home";
  }
  if(state.activeThread&&$("backChats")&&(state.page==="chats"||state.page==="community"))return;
  const v=$("view");
