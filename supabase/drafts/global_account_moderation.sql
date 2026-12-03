@@ -87,13 +87,13 @@ begin
       raise exception 'This member already has an active account restriction.';
     end if;
     end_time := now() + make_interval(hours => p_hours);
-    notice_title := 'Wired Moderators have issued a strike';
+    notice_title := 'WIRED Moderators have issued a strike';
     notice_body := 'Your WIRED account is read-only across the app for ' || p_hours || ' hour(s).';
   else
     if wired_private.active_account_restriction(p_member) = 'ban' then
       raise exception 'This member is already banned from WIRED.';
     end if;
-    notice_title := 'Wired Moderators have issued a ban';
+    notice_title := 'WIRED Moderators have issued a ban';
     notice_body := 'Your account is banned across WIRED.';
   end if;
 
@@ -123,7 +123,7 @@ begin
     or (request_path = '/rpc/my_wired_account_restriction' and request_method in ('GET', 'HEAD', 'POST'))
   ) then
     if restriction = 'ban' then
-      raise sqlstate 'PT403' using message = 'Wired Moderators have issued a ban.';
+      raise sqlstate 'PT403' using message = 'WIRED Moderators have issued a ban.';
     elsif request_method not in ('GET', 'HEAD', 'OPTIONS') then
       raise sqlstate 'PT403' using message = 'Your WIRED account is read-only while your strike is active.';
     end if;
