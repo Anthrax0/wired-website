@@ -266,6 +266,15 @@ $$;
 revoke all on function public.decide_wired_account_appeal(uuid, boolean, text) from public, anon;
 grant execute on function public.decide_wired_account_appeal(uuid, boolean, text) to authenticated;
 
+-- Members may remove only their own acknowledged important notifications.
+grant delete on public.admin_popup_notices to authenticated;
+create policy own_read_notice_delete on public.admin_popup_notices
+  for delete to authenticated
+  using (recipient_id = (select auth.uid()) and acknowledged_at is not null);
+create policy unread_notice_delete_guard on public.admin_popup_notices
+  as restrictive for delete to authenticated
+  using (acknowledged_at is not null);
+
 -- Extend the existing REST hook without changing its maintenance checks.
 create or replace function public.wired_maintenance_pre_request()
 returns void language plpgsql stable security definer set search_path = ''
@@ -276,7 +285,7 @@ declare
   restriction text := wired_private.active_account_restriction(auth.uid());
 begin
   if restriction is not null and not (
-    (request_path = '/admin_popup_notices' and request_method in ('GET', 'HEAD', 'PATCH'))
+    (request_path = '/admin_popup_notices' and request_method in ('GET', 'HEAD', 'PATCH', 'DELETE'))
     or (request_path in ('/rpc/my_wired_account_restriction', '/rpc/my_wired_account_actions')
       and request_method in ('GET', 'HEAD', 'POST'))
     or (request_path = '/rpc/appeal_wired_account_action' and request_method = 'POST')
