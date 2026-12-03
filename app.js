@@ -1328,7 +1328,9 @@ async function renderLinkedCommunities(host,profileId,editing=false,preview=fals
 }
 function mountLinkedCommunities(root,profileId,editing=false,preview=false){
  const host=document.createElement("section");host.className="card wired-profile-rows";host.textContent="Loading linked communities…";
- root.append(host);void renderLinkedCommunities(host,profileId,editing,preview);
+ const before=editing?null:root.querySelector('.profile-yokai-card')||root.querySelector('.profile-about');
+ if(before)before.before(host);else root.append(host);
+ void renderLinkedCommunities(host,profileId,editing,preview);
 }
 function renderProfilePage(view){
  if(!state.user){nav("home");return;}
@@ -2429,11 +2431,11 @@ function renderMemberProfile(p=state.viewingProfile,v=$('view'),preview=false){
  void paintProfileBackground(v.querySelector('.profile-custom-card'),profileBackgroundClass(p.equipped_background_item_id)?null:p.background_image_path);
  bindWiredYouTube(v,{playOnClick:true,autoplayProfileMusic:true});
  void mountProfileMedia(v);
- mountLinkedCommunities(v,p.id,false,preview);
  const quick=document.createElement('div');quick.className='profile-social-actions wired-member-social-tabs';
  quick.innerHTML=['Followers','Following','Friends'].map((label,i)=>'<button type="button" class="ghost small" data-member-social="'+['followers','following','friends'][i]+'">'+label+'</button>').join('');
  const companionSection=v.querySelector('.profile-yokai-card, .profile-companion, .profile-yokai, .bonded-companion, .profile-yokai-section, .profile-companion-section');
  if(companionSection)companionSection.before(quick);else (v.querySelector('.profile-about')||v.querySelector('.profile-person'))?.before(quick);
+ mountLinkedCommunities(v,p.id,false,preview);
  if(preview){
   v.querySelector('#backMemberProfile').textContent='Close preview';
   v.querySelector('#backMemberProfile').addEventListener('click',()=>v.closest('dialog')?.close());
@@ -2578,14 +2580,14 @@ async function paintProfileBackground(card,path){
 }
 
 function mountBackgroundEditor(root,userId,communityId,path,onSaved){
- const form=document.createElement("form");
+ const form=document.createElement("div");
  form.className="settings-form";
- form.innerHTML='<label class="field">Upload background image<input name="backgroundImage" type="file" accept="image/jpeg,image/png,image/webp,image/gif" required></label>'+
+ form.innerHTML='<label class="field">Upload background image<input name="backgroundImage" type="file" accept="image/jpeg,image/png,image/webp,image/gif"></label>'+
   '<p class="hint">JPG, PNG, WEBP or GIF up to 10 MB. Equipped background cosmetics display over your uploaded image.</p>'+
-  '<div><button type="submit" class="primary">Save Background</button> <button type="button" class="ghost" data-remove-background>Remove Background</button></div><p role="status"></p>';
+  '<div><button type="button" class="primary" data-save-background>Save Background</button> <button type="button" class="ghost" data-remove-background>Remove Background</button></div><p role="status"></p>';
  root.append(form);
- const input=form.elements.backgroundImage;
- const submit=form.querySelector('[type="submit"]');
+ const input=form.querySelector('[name="backgroundImage"]');
+ const submit=form.querySelector('[data-save-background]');
  const remove=form.querySelector('[data-remove-background]');
  const status=form.querySelector('[role="status"]');
  remove.disabled=!path;
@@ -2625,10 +2627,7 @@ function mountBackgroundEditor(root,userId,communityId,path,onSaved){
    if(state.user?.id===userId){
     if(communityId){
      onSaved?.(path);
-     if(state.activeCommunity?.id===communityId&&state.communityProfileId===userId){
-      void paintProfileBackground($("view")?.querySelector(".community-local-profile-detail"),path);
-     }
-    }else if(state.profile){
+     }else if(state.profile){
      state.profile.background_image_path=path;
      onSaved?.(path);
      if(state.page==="profile"&&!profileBackgroundClass(state.profile.equipped_background_item_id)){
@@ -2645,7 +2644,7 @@ function mountBackgroundEditor(root,userId,communityId,path,onSaved){
   }catch(error){status.textContent=errorText(error);}
   finally{input.disabled=submit.disabled=false;remove.disabled=!path;}
  }
- form.onsubmit=event=>{event.preventDefault();if(input.files[0])void save(input.files[0]);};
+ submit.onclick=()=>{if(input.files[0])void save(input.files[0]);else status.textContent="Choose a background image first.";};
  remove.onclick=()=>void save(null);
 }
 
@@ -2653,6 +2652,54 @@ function checkProfileImage(file){
  if(!["image/jpeg","image/png","image/webp","image/gif"].includes(file.type))throw new Error("Choose a JPG, PNG, WEBP, or GIF image.");
  if(file.size>10*1024*1024)throw new Error("Images must be under 10 MB each.");
 }
+function mountAestheticBannerEditor(root,userId,communityId,cover,onSaved){
+ root.innerHTML='<label class="field">Upload banner image<input type="file" accept="image/jpeg,image/png,image/webp,image/gif"></label>'+
+  '<p class="hint">JPG, PNG, WEBP or GIF up to 10 MB. An equipped banner takes precedence over your upload.</p>'+
+  '<div class="card-actions"><button type="button" class="primary" data-save-banner>Save Banner</button></div><p role="status"></p>';
+ const input=root.querySelector('input'),button=root.querySelector('[data-save-banner]'),status=root.querySelector('[role="status"]');
+ button.onclick=async()=>{
+  const file=input.files?.[0];
+  if(!file){status.textContent='Choose a banner image first.';return;}
+  if(button.disabled||state.user?.id!==userId)return;
+  button.disabled=input.disabled=true;
+  status.textContent='Uploading banner…';
+  const bucket=sb.storage.from('profile-media');
+  let path=null,saved=false;
+  try{
+   checkProfileImage(file);
+   if(!file.size)throw new Error('Choose a nonempty image.');
+   const table=communityId?'community_profiles':'profiles';
+   if(communityId&&!cover){
+    const {error}=await sb.from(table).upsert({
+     community_id:communityId,user_id:userId,nickname:(state.profile?.username||'Member').slice(0,40)
+    },{onConflict:'community_id,user_id',ignoreDuplicates:true});
+    if(error)throw error;
+   }
+   const extension={'image/jpeg':'jpg','image/png':'png','image/webp':'webp','image/gif':'gif'}[file.type];
+   const prefix=communityId?userId+'/communities/'+communityId+'/':userId+'/';
+   path=prefix+'cover-'+crypto.randomUUID()+'.'+extension;
+   const {error:uploadError}=await bucket.upload(path,file,{contentType:file.type,cacheControl:'3600',upsert:false});
+   if(uploadError){path=null;throw uploadError;}
+   if(state.user?.id!==userId)throw new Error('Your session changed. Reopen the editor and try again.');
+   const url=bucket.getPublicUrl(path).data.publicUrl;
+   let update=sb.from(table).update(communityId?{cover_url:url,updated_at:new Date().toISOString()}:{cover_url:url});
+   update=communityId?update.eq('community_id',communityId).eq('user_id',userId):update.eq('id',userId);
+   update=cover?update.eq('cover_url',cover):update.is('cover_url',null);
+   const {data,error}=await update.select('cover_url').maybeSingle();
+   if(error)throw error;
+   if(!data)throw new Error('The banner changed. Reopen the editor and try again.');
+   saved=true;
+   cover=data.cover_url;
+   if(state.user?.id===userId)onSaved(cover);
+   input.value='';
+   status.textContent='Banner saved.';
+  }catch(error){
+   if(path&&!saved&&state.user?.id===userId)await bucket.remove([path]).catch(()=>{});
+   status.textContent=errorText(error);
+  }finally{button.disabled=input.disabled=false;}
+ };
+}
+
 async function removeGlobalProfileBanner(banner){
  const userId=state.user?.id, cover=state.profile?.cover_url;
  if(!userId||!cover)return;
@@ -9192,16 +9239,28 @@ async function openProfileAesthetic(cid=null){
   ]);
   if(!current()||document.querySelector('dialog[data-profile-aesthetic]'))return;
   if(inventory.error||equipment?.error||profile.error)throw inventory.error||equipment?.error||profile.error;
-  let backgroundPath=profile.data?.background_image_path;
+  let backgroundPath=profile.data?.background_image_path,coverUrl=profile.data?.cover_url;
   const purchases=inventory.data||[];
   const items=new Map(purchases.map(p=>[String(p.id),p.global_store_items]));
   state.globalStoreItems=[...new Map([...(state.globalStoreItems||[]),...items.values()].filter(Boolean).map(item=>[item.id,item])).values()];
   const equipped=cid?Object.fromEntries((equipment.data||[]).map(row=>[row.slot,String(row.purchase_id)])):
    Object.fromEntries(slotNames.map(slot=>[slot,profile.data[field(slot)]]));
-  const dialog=openProfileReportDialog('Add Profile Aesthetic',`<p>Only this ${cid?'community':'global'} profile will change.</p><form>${slotNames.map(slot=>`<label>${slots[slot]}<select name="${slot}"><option value="">None</option>${purchases.filter(p=>profileCosmeticFitsSlot(p.global_store_items,slot)).map(p=>`<option value="${escapeHTML(p.id)}" ${equipped[slot]===(cid?String(p.id):p.global_store_items.id)?'selected':''}>${escapeHTML(p.global_store_items.name)}</option>`).join('')}</select></label>`).join('')}<button type="button" class="ghost" data-aesthetic-preview>Preview on Profile</button> <button type="submit" class="primary">Save Aesthetic</button><p role="status"></p></form>`);
+  const dialog=openProfileReportDialog('Add Profile Aesthetic',`<p>Only this ${cid?'community':'global'} profile will change.</p><form>${slotNames.map(slot=>`<label>${slots[slot]}<select name="${slot}"><option value="">None</option>${purchases.filter(p=>profileCosmeticFitsSlot(p.global_store_items,slot)).map(p=>`<option value="${escapeHTML(p.id)}" ${equipped[slot]===(cid?String(p.id):p.global_store_items.id)?'selected':''}>${escapeHTML(p.global_store_items.name)}</option>`).join('')}</select></label>${['banner','background'].includes(slot)?'<div data-aesthetic-upload="'+slot+'"></div>':''}`).join('')}<button type="button" class="ghost" data-aesthetic-preview>Preview on Profile</button> <button type="submit" class="primary">Save Aesthetic</button><p role="status"></p></form>`);
   dialog.dataset.profileAesthetic='';
   const form=dialog.querySelector('form');
-  mountBackgroundEditor(dialog,userId,cid,backgroundPath,path=>{backgroundPath=path;});
+  const profileCard=()=>cid?$('view')?.querySelector('.community-local-profile-detail'):$('view')?.querySelector('.profile-unified-card');
+  mountAestheticBannerEditor(form.querySelector('[data-aesthetic-upload="banner"]'),userId,cid,coverUrl,url=>{
+   coverUrl=url;
+   if(!cid&&state.profile)state.profile.cover_url=url;
+   if(current()&&!equipped.banner){
+    const cover=profileCard()?.querySelector(':scope > .profile-cover');
+    if(cover)cover.outerHTML=globalProfileBannerMarkup(url);
+   }
+  });
+  mountBackgroundEditor(form.querySelector('[data-aesthetic-upload="background"]'),userId,cid,backgroundPath,path=>{
+   backgroundPath=path;
+   if(current()&&!equipped.background)void paintProfileBackground(profileCard(),path);
+  });
   const previewButton=form.querySelector('[data-aesthetic-preview]');
   const button=form.querySelector('[type="submit"]');
   const close=dialog.querySelector('[data-profile-report-close]');
@@ -9217,7 +9276,7 @@ async function openProfileAesthetic(cid=null){
    preview.querySelector('[data-profile-report-close]').textContent='Back to Aesthetic';
    const target=preview.querySelector('[data-aesthetic-profile-preview]');
    if(!cid){
-    renderMemberProfile({...state.profile,id:userId,cover_url:profile.data.cover_url,
+    renderMemberProfile({...state.profile,id:userId,cover_url:coverUrl,
      background_image_path:backgroundPath,
      displayRelationship:state.activeRelationship,comments:state.profileComments||[],
      ...Object.fromEntries(slotNames.map(slot=>[field(slot),selected[slot]]))},target,true);
@@ -9225,7 +9284,7 @@ async function openProfileAesthetic(cid=null){
    }
    target.textContent='Loading profile…';
    void openCommunityMemberProfile(userId,cid,()=>current()&&preview.open,true,{
-    host:target,cosmetics:selected,cover:profile.data?.cover_url,background:backgroundPath
+    host:target,cosmetics:selected,cover:coverUrl,background:backgroundPath
    }).then(opened=>{if(opened!==true&&preview.open&&!target.querySelector('section'))target.textContent='Could not load this profile preview.';});
   };
   form.onsubmit=async event=>{
@@ -9233,7 +9292,7 @@ async function openProfileAesthetic(cid=null){
    if(!current()||button.disabled)return;
    button.disabled=previewButton.disabled=close.disabled=true;
    const choices=new FormData(form);
-   const status=form.querySelector('[role="status"]');
+   const status=form.querySelector(':scope > [role="status"]');
    status.textContent='';
    try{
     for(const slot of slotNames){
