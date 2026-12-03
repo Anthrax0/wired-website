@@ -1088,7 +1088,7 @@ body #view :is(.global-chat-hub, .discovery-hub, .notification-columns, .store-g
 }
 
 /* Profile artwork provides the backdrop for its own sections. */
-body #view :is(.profile-unified-card, .profile-custom-card, .community-local-profile-detail)
+body :is(#view, dialog) :is(.profile-unified-card, .profile-custom-card, .community-local-profile-detail)
   :is(.profile-about, .profile-comments, .profile-social-list, .profile-yokai-card, .wired-local-profile-stats) {
   background: transparent !important;
   border: 0 !important;
@@ -1198,3 +1198,23 @@ body #view .community-chat-row-copy { display: grid; min-width: 0; gap: 2px; }
 body #view .community-chat-row-copy small { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 body #view .community-chat-row-copy strong { overflow-wrap: anywhere; }
 body #view .community-chat-row > span:last-child { grid-column: 3; }
+
+/* Profile previews share the live profile surface without changing identity layout. */
+body dialog:has(.profile-custom-card) {
+  background: var(--wired-surface) !important;
+  border: 1px solid var(--wired-divider) !important;
+  border-radius: 6px !important;
+  box-shadow: none !important;
+}
+body dialog:has(.profile-custom-card) :is(.profile-custom-card,.member-profile-cover) {
+  border-color: var(--wired-divider) !important;
+  box-shadow: none !important;
+}
+body dialog:has(.profile-custom-card) .profile-custom-card:not(.equipped-profile-theme):not([class*="-theme"]):not([class*="-background"]) {
+  background-color: var(--wired-surface) !important;
+}
+body dialog:has(.profile-custom-card) > form[method="dialog"] > button {
+  box-shadow: none !important;
+  border: 1px solid var(--wired-divider) !important;
+  border-radius: 6px !important;
+}
