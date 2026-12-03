@@ -8013,7 +8013,7 @@ function renderPostCard(p){
    const rows=questions.map((q,i)=>{const r=result.results?.[i]||{},correctText=q.options?.[r.correct_index]||'Unavailable';return '<article class="quiz-result-question"><b>'+(i+1)+'. '+escapeHTML(q.prompt)+'</b><p class="'+(r.correct?'quiz-answer-correct':'quiz-answer-wrong')+'">'+(r.correct?'✓ Correct':'✕ Incorrect')+' · Correct answer: '+escapeHTML(correctText)+'</p></article>';}).join('');
    interactive='<section class="quiz-results"><div class="quiz-score"><span>YOUR SCORE</span><strong>'+Number(result.score)+' / '+Number(result.total)+'</strong><small>'+Math.round(Number(result.score)/Math.max(1,Number(result.total))*100)+'% correct</small></div>'+rows+'<button type="button" class="ghost small" data-quiz-retake="'+escapeHTML(p.id)+'">Retake quiz</button></section>';
   }else{
-   interactive='<form class="quiz-run-form" data-quiz-submit="'+escapeHTML(p.id)+'"><button type="button" class="primary" data-quiz-start>Start quiz</button><div data-quiz-play hidden><p data-quiz-progress role="status"></p><ol class="quiz-run-questions">'+questions.map((q,i)=>'<li class="quiz-run-question"><b>'+escapeHTML(q.prompt)+'</b><div class="quiz-run-options">'+(q.options||[]).map((option,j)=>'<label class="quiz-run-option"><input type="radio" name="quiz-answer-'+i+'" value="'+j+'" required><span>'+escapeHTML(option)+'</span></label>').join('')+'</div></li>').join('')+'</ol><button type="button" class="ghost" data-quiz-back>Back</button> <button type="button" class="primary" data-quiz-next>Next</button> <button class="primary" type="submit">Submit quiz</button></div></form>';
+   interactive='<form class="quiz-run-form" data-quiz-submit="'+escapeHTML(p.id)+'"><div data-quiz-setup><label class="field">Play mode<select data-quiz-mode><option value="classic">Classic · no timer</option><option value="timed">Timed · 10 seconds per question</option><option value="hell">Hell Mode · 5 seconds and flipped answers</option></select></label><p data-quiz-attempt-status role="status"></p><button type="button" class="primary" data-quiz-start>Start quiz</button></div><div data-quiz-play hidden><p data-quiz-progress role="status"></p><p data-quiz-clock role="timer" hidden></p><ol class="quiz-run-questions">'+questions.map((q,i)=>'<li class="quiz-run-question"><b>'+escapeHTML(q.prompt)+'</b><div class="quiz-run-options">'+(q.options||[]).map((option,j)=>'<label class="quiz-run-option"><input type="radio" name="quiz-answer-'+i+'" value="'+j+'" required><span>'+escapeHTML(option)+'</span></label>').join('')+'</div></li>').join('')+'</ol><button type="button" class="ghost" data-quiz-back>Back</button> <button type="button" class="primary" data-quiz-next>Next</button> <button class="primary" type="submit">Submit quiz</button></div></form>';
   }
   interactive+='<button type="button" class="ghost small" data-quiz-rankings="'+escapeHTML(p.id)+'">Quiz rankings</button>';
  }else if(p.kind==='quiz'){
@@ -9217,26 +9217,79 @@ async function voteOnPost(id,optionIndex,button){
 const pendingQuizAttempts=new Set();
 function bindQuizPlay(form){
  const steps=Array.from(form.querySelectorAll('.quiz-run-question'));
+ const setup=form.querySelector('[data-quiz-setup]');
  const start=form.querySelector('[data-quiz-start]');
+ const modeSelect=form.querySelector('[data-quiz-mode]');
+ const attemptStatus=form.querySelector('[data-quiz-attempt-status]');
+ const clock=form.querySelector('[data-quiz-clock]');
  const play=form.querySelector('[data-quiz-play]');
  const back=form.querySelector('[data-quiz-back]');
  const next=form.querySelector('[data-quiz-next]');
  const submit=form.querySelector('[type="submit"]');
  let index=0;
+ let seconds=0;
+ let deadline=0;
+ let timer;
+
+ function stopTimer(){
+  clearTimeout(timer);
+  deadline=0;
+ }
+
+ function expireAttempt(){
+  stopTimer();
+  for(const input of form.querySelectorAll('input[type="radio"]'))input.checked=false;
+  play.hidden=true;
+  setup.hidden=false;
+  attemptStatus.textContent='Time ran out. Start a new attempt to try again.';
+  start.focus();
+ }
+
+ function checkDeadline(){
+  if(!deadline||performance.now()<deadline)return true;
+  expireAttempt();
+  return false;
+ }
+
+ function tick(){
+  if(!form.isConnected){stopTimer();return;}
+  if(!checkDeadline())return;
+  clock.textContent=Math.ceil((deadline-performance.now())/1000)+' seconds left';
+  timer=setTimeout(tick,100);
+ }
 
  function showQuestion(){
+  stopTimer();
   steps.forEach((step,i)=>{step.hidden=i!==index;});
   form.querySelector('[data-quiz-progress]').textContent='Question '+(index+1)+' of '+steps.length;
-  back.hidden=index===0;
+  back.hidden=index===0||seconds>0;
   next.hidden=index===steps.length-1;
   submit.hidden=!next.hidden;
+  clock.hidden=seconds===0;
+  if(seconds){
+   deadline=performance.now()+seconds*1000;
+   tick();
+  }
   const current=steps[index];
   (current.querySelector('input:checked')||current.querySelector('input'))?.focus();
  }
 
- start.onclick=()=>{start.hidden=true;play.hidden=false;showQuestion();};
- back.onclick=()=>{index--;showQuestion();};
+ start.onclick=()=>{
+  const mode=modeSelect.value;
+  seconds=mode==='hell'?5:mode==='timed'?10:0;
+  for(const label of form.querySelectorAll('.quiz-run-option span')){
+   label.style.rotate=mode==='hell'?'180deg':'';
+   label.style.display=mode==='hell'?'inline-block':'';
+  }
+  index=0;
+  attemptStatus.textContent='';
+  setup.hidden=true;
+  play.hidden=false;
+  showQuestion();
+ };
+ back.onclick=()=>{if(index>0&&!seconds){index--;showQuestion();}};
  next.onclick=()=>{
+  if(next.hidden||!checkDeadline())return;
   if(!steps[index].querySelector('input:checked')){
    steps[index].querySelector('input')?.reportValidity();
    return;
@@ -9245,7 +9298,10 @@ function bindQuizPlay(form){
   showQuestion();
  };
  form.addEventListener('submit',event=>{
-  if(play.hidden||index!==steps.length-1){event.preventDefault();return;}
+  event.preventDefault();
+  if(play.hidden||index!==steps.length-1||!checkDeadline())return;
+  stopTimer();
+  clock.hidden=true;
   void submitQuiz(event,form.dataset.quizSubmit);
  });
 }
