@@ -6202,6 +6202,8 @@ async function openInboxThread(id){
  if(state.page==='chats'&&communityId){
   await openCommunity(communityId,'chats');
   if(!isCommunitySection(communityId,'chats')||!state.activeCommunityRole)return;
+  await openThread(id,{replaceInboxCommunityEntry:true});
+  return;
  }
  await openThread(id);
 }
@@ -9347,7 +9349,7 @@ async function setMessageReaction(id,reaction,remove){
  finally{pendingMessageReactions.delete(key);}
 }
 window.setInterval(()=>void refreshMessageReactions(),8000);
-async function openThread(id){
+async function openThread(id,{replaceInboxCommunityEntry=false}={}){
  const sequence=++wiredThreadOpenSequence;
  const userId=state.user?.id;
  try{
@@ -9357,7 +9359,7 @@ async function openThread(id){
   chatReplyTarget=null;
   state.activeThread=id;
   if(state.page==="community"){state.communityTab="chats";state.communityProfileId=null;}
-  saveWiredRoute();
+  saveWiredRoute(replaceInboxCommunityEntry);
   const messages=await loadThreadMessages(id);
   const current=()=>sequence===wiredThreadOpenSequence&&state.activeThread===id&&state.user?.id===userId;
   if(!current())return;
@@ -11191,7 +11193,11 @@ function renderThread(){updateCommunitySidebar();const v=$("view");const thread=
  <span class="hint" role="status" data-voice-status></span>
  <div class="voice-preview" data-voice-preview hidden><audio controls preload="metadata" aria-label="Voice clip preview"></audio>
  <button type="button" class="primary small" data-send-voice>Send voice clip</button>
- <button type="button" class="ghost small" data-discard-voice>Discard</button></div></div>`}</section>`;if(thread&&!thread.direct_archived)mountWiredWatchParty();mountWiredCallButtons(thread);if(thread&&!thread.direct_archived)wiredChatMediaMenu();bindChatProfiles(v);$("backChats").addEventListener("click",()=>state.page==='community'?openCommunitySection('chats'):nav("chats",{chatSection:state.globalChatSection}));updateChatRejoinButton();$("inviteFollowersBtn")?.addEventListener("click",toggleFollowerInvitePanel);$("leaveChatBtn")?.addEventListener("click",async()=>{const tid=state.activeThread,cid=thread?.community_id;if(!confirm("Leave this chat? You will no longer receive its messages."))return;const btn=$("leaveChatBtn");btn.disabled=true;try{await api("/threads/"+encodeURIComponent(tid)+"/leave","POST",{});state.activeThread=null;try{sessionStorage.removeItem("wired:lastThread");}catch(e){}await loadThreads();if(cid&&state.activeCommunity)openCommunitySection("chats");else nav("chats",{chatSection:thread?.kind==="group"?"groups":"direct"});toast("You left the chat.");}catch(e){toast(errorText(e));btn.disabled=false;}});if(!thread?.direct_archived){$("messageForm").addEventListener("submit",sendMessage);bindChatDraft($("messageBody"),state.user?.id,state.activeThread);bindChatStickerPicker($("messageForm"));attachMessageActions($('chatLog'));$('openChatMessageSearch').onclick=openChatMessageSearch;renderChatReplyTarget();attachVoiceRecorder($('chatVoiceTools'),$('chatLog'),state.activeThread);attachChatImages($('chatImageTools'),$('chatLog'),state.activeThread);}renderThreadMessages();
+ <button type="button" class="ghost small" data-discard-voice>Discard</button></div></div>`}</section>`;if(thread&&!thread.direct_archived)mountWiredWatchParty();mountWiredCallButtons(thread);if(thread&&!thread.direct_archived)wiredChatMediaMenu();bindChatProfiles(v);$("backChats").addEventListener("click",()=>{
+ if(isWiredInboxRoute(wiredRouteHistory.at(-1))){void wiredGoBack();return;}
+ if(state.page==='community')void openCommunitySection('chats');
+ else nav("chats",{chatSection:state.globalChatSection});
+});updateChatRejoinButton();$("inviteFollowersBtn")?.addEventListener("click",toggleFollowerInvitePanel);$("leaveChatBtn")?.addEventListener("click",async()=>{const tid=state.activeThread,cid=thread?.community_id;if(!confirm("Leave this chat? You will no longer receive its messages."))return;const btn=$("leaveChatBtn");btn.disabled=true;try{await api("/threads/"+encodeURIComponent(tid)+"/leave","POST",{});state.activeThread=null;try{sessionStorage.removeItem("wired:lastThread");}catch(e){}await loadThreads();if(cid&&state.activeCommunity)openCommunitySection("chats");else nav("chats",{chatSection:thread?.kind==="group"?"groups":"direct"});toast("You left the chat.");}catch(e){toast(errorText(e));btn.disabled=false;}});if(!thread?.direct_archived){$("messageForm").addEventListener("submit",sendMessage);bindChatDraft($("messageBody"),state.user?.id,state.activeThread);bindChatStickerPicker($("messageForm"));attachMessageActions($('chatLog'));$('openChatMessageSearch').onclick=openChatMessageSearch;renderChatReplyTarget();attachVoiceRecorder($('chatVoiceTools'),$('chatLog'),state.activeThread);attachChatImages($('chatImageTools'),$('chatLog'),state.activeThread);}renderThreadMessages();
  mountChatSlowMode(v,thread);
  // Keep the composer in place between pressing Send and submitting the form.
  v.querySelector('.chat-composer button')?.addEventListener('pointerdown',event=>{
@@ -11383,7 +11389,10 @@ async function wiredGoBack(){
  finally{wiredLastRoute=null;wiredBackBusy=false;saveWiredRoute();updateWiredBackButton();}
 }
 
-function saveWiredRoute(){
+function isWiredInboxRoute(route){
+ return route?.page==='chats'&&!route.threadId&&!['direct','groups'].includes(route.globalChatSection);
+}
+function saveWiredRoute(replaceInboxCommunityEntry=false){
  if(wiredRestoringRoute||wiredBackBusy)return;
  const community=state.page==='community',communityProfileId=community?state.communityProfileId:null;
  const route={
@@ -11412,13 +11421,16 @@ function saveWiredRoute(){
  };
  const accountChanged=wiredLastRoute&&wiredLastRoute.userId!==route.userId;
  const changed=wiredLastRoute&&!accountChanged&&wiredRouteIdentity(wiredLastRoute)!==wiredRouteIdentity(route);
+ const replace=replaceInboxCommunityEntry===true&&changed&&isWiredInboxRoute(wiredRouteHistory.at(-1))&&
+  wiredLastRoute.page==='community'&&wiredLastRoute.communitySection==='chats'&&!wiredLastRoute.communityThreadId&&
+  route.page==='community'&&route.communityId===wiredLastRoute.communityId&&Boolean(route.communityThreadId);
  if(accountChanged){wiredRouteHistory=[];wiredBrowserDepth=0;}
- else if(changed){
+ else if(changed&&!replace){
   wiredRouteHistory.push(wiredLastRoute);
   if(wiredRouteHistory.length>WIRED_BACK_STACK_LIMIT)wiredRouteHistory.shift();
  }
  wiredLastRoute=route;updateWiredBackButton();
- writeWiredBrowserRoute(route,changed&&wiredBrowserHistoryReady);
+ writeWiredBrowserRoute(route,changed&&!replace&&wiredBrowserHistoryReady);
  try{
   sessionStorage.setItem(WIRED_ROUTE_KEY,JSON.stringify(route));
   sessionStorage.setItem(WIRED_BACK_STACK_KEY,JSON.stringify(wiredRouteHistory));
