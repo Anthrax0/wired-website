@@ -1436,6 +1436,7 @@ function renderProfilePage(view){
   body.querySelector("#wiredAvatarUpload").onchange=e=>uploadProfileImage(e,"avatar");
   body.querySelector("#wiredCoverUpload").onchange=e=>uploadProfileImage(e,"cover");
  }else if(page==="profile-settings"){
+  mountWiredAppAudioSetting(body);
   void mountOnlineVisibilitySetting(body);
   void mountInboundChatSettings(body);
   void mountCommunityChatSettings(body);
@@ -2226,6 +2227,7 @@ async function mountProfileMedia(root){
    !document.querySelector('dialog[open][aria-label="Global profile preview"]'));
   if(!canAutoplay())return;
   try{
+   applyWiredAppAudio(audio);
    await audio.play();
   }catch(error){
    if(videoPath&&error.name==="NotAllowedError"&&canAutoplay()){
@@ -2237,6 +2239,63 @@ async function mountProfileMedia(root){
   if(audio.isConnected)showError();
  }
 }
+
+const appAudioMutedMedia=new WeakSet();
+const appAudioShadowRoots=new WeakSet();
+let appAudioPreference={key:null,enabled:true};
+function wiredAppAudioEnabled(){
+ const key='wired:app-audio:'+(state.user?.id||'guest');
+ if(appAudioPreference.key!==key){
+  let enabled=true;
+  try{enabled=localStorage.getItem(key)!=='off';}catch{}
+  appAudioPreference={key,enabled};
+ }
+ return appAudioPreference.enabled;
+}
+function applyWiredAppAudio(media){
+ if(!(media instanceof HTMLMediaElement))return;
+ if(!wiredAppAudioEnabled()){
+  if(!media.muted){appAudioMutedMedia.add(media);media.muted=true;}
+ }else if(appAudioMutedMedia.delete(media))media.muted=false;
+}
+function mountWiredAppAudioSetting(body){
+ const section=document.createElement('section');
+ section.className='settings-form';
+ section.innerHTML='<label class="profile-audio-visibility"><span>App audio</span><span class="profile-audio-switch">'+
+  '<input type="checkbox" role="switch" aria-describedby="wiredAppAudioHint"><span class="profile-audio-switch-track" aria-hidden="true"></span></span></label>'+
+  '<p id="wiredAppAudioHint" class="hint">Turn off sound and music in WIRED on this device.</p>';
+ body.append(section);
+ const input=section.querySelector('input');
+ input.checked=wiredAppAudioEnabled();
+ input.addEventListener('change',()=>{
+  appAudioPreference.enabled=input.checked;
+  try{localStorage.setItem(appAudioPreference.key,input.checked?'on':'off');}catch{}
+  refreshWiredAppAudio();
+ });
+}
+function bindWiredAppAudioEvents(root){
+ for(const event of ['play','volumechange'])root.addEventListener(event,event=>applyWiredAppAudio(event.target),true);
+}
+function applyWiredHyperbeamAudio(surface){
+ const root=surface?.shadowRoot;
+ if(!root)return;
+ if(!appAudioShadowRoots.has(root)){
+  appAudioShadowRoots.add(root);
+  bindWiredAppAudioEvents(root);
+ }
+ root.querySelectorAll('audio,video').forEach(applyWiredAppAudio);
+}
+function refreshWiredAppAudio(){
+ document.querySelectorAll('audio,video').forEach(applyWiredAppAudio);
+ document.querySelectorAll('.wired-hyperbeam-surface').forEach(applyWiredHyperbeamAudio);
+ document.querySelector('#wiredWatchParty')?.dispatchEvent(new Event('wired-app-audio-change'));
+}
+bindWiredAppAudioEvents(document);
+window.addEventListener('storage',event=>{
+ if(event.key!==appAudioPreference.key)return;
+ appAudioPreference.key=null;
+ refreshWiredAppAudio();
+});
 
 function mountProfileMediaEditor(body,userId,kind="audio"){
  const video=kind==="video", duel=kind==="duel";
@@ -5062,7 +5121,9 @@ function showYokaiDuelResult(duel, actor) {
       const url = draw ? 'assets/duel-draw.mp3' : defeated ? 'assets/duel-loss.mp3?v=2' : await preloadDuelVictory(player);
       if (!url || !dialog.open || !dialog.isConnected) return;
       if (fallbackAudio) fallbackAudio.volume = 0.4;
+      if(!wiredAppAudioEnabled())return;
       player.src = url;
+      applyWiredAppAudio(player);
       await player.play();
     } catch (error) { console.warn('Duel result audio unavailable', error); }
   })();
@@ -5493,6 +5554,7 @@ function playDuelMusicFromGesture(host){
  const audio=host.querySelector('[data-duel-music-player]');
  if(!audio.src)return;
  audio.hidden=false;
+ applyWiredAppAudio(audio);
  audio.play().catch(()=>{});
 }
 async function syncDuelMusic(host,active){
@@ -5509,6 +5571,7 @@ async function syncDuelMusic(host,active){
   if(!host.isConnected||document.querySelector("dialog[data-duel-result-audio][open]")||!(host.dataset.duelMusicActive==="true"||host.dataset.duelSpectating==="true")||!audio.src)return;
   audio.dataset.track="active";
   audio.hidden=false;
+  applyWiredAppAudio(audio);
   if(audio.paused)await audio.play();
  }catch(error){status.textContent=error.name==="NotAllowedError"?"Tap Play to start duel music.":"Unable to play duel music: "+errorText(error);}
 }
@@ -9791,6 +9854,13 @@ function mountWiredWatchParty(){
  };
  const youtubeVisible=()=>valid()&&!q('panel').hidden&&!q('youtube').hidden;
  let player=null,ready=false,joined=false,row=null,interval=null,generation=0;
+ let appMutedPlayer=null;
+ function applyWatchAudio(){
+  if(!ready||!player)return;
+  if(!wiredAppAudioEnabled()&&!player.isMuted()){player.mute();appMutedPlayer=player;}
+  else if(wiredAppAudioEnabled()&&appMutedPlayer===player){appMutedPlayer=null;player.unMute();}
+ }
+ panel.addEventListener('wired-app-audio-change',applyWatchAudio);
  let loadedItem=null,playedItem=null,appliedRevision=null,busy=false,reading=null,renderedQueue='',renderedMembers='';
  const canControl=()=>!!row&&(row.host_id===user||row.cohosts.includes(user));
  const titles=new Map();
@@ -10071,6 +10141,7 @@ function mountWiredWatchParty(){
     onReady:()=>{
      if(!valid()||token!==generation)return;
      ready=true;
+     applyWatchAudio();
      q('pop').hidden=false;
      synchronize();
      render();
@@ -10448,6 +10519,7 @@ function mountWiredHyperbeam(q,thread,valid){
       onConnectionStateChange:({state:connectionState})=>{
        if(!isMounted())return;
        streaming=connectionState==='playing';
+       applyWiredHyperbeamAudio(surface);
        needsReconnect=connectionState==='failed';
        if(connectionState==='playing')status.textContent=setupPrivate?'Private setup. Finish signing in and close any account or payment screens before sharing.':'Shared browser connected.';
        if(connectionState==='reconnecting')status.textContent='Reconnecting the in-chat player…';
@@ -10460,6 +10532,7 @@ function mountWiredHyperbeam(q,thread,valid){
     }
     if(!current()||!isMounted()||Date.now()>=expiresAt){connection.destroy();return;}
     client=connection;
+    applyWiredHyperbeamAudio(surface);
     currentUrl=url.href;
     view.hidden=shell.hidden=false;
    }
@@ -10507,6 +10580,7 @@ function mountWiredHyperbeam(q,thread,valid){
   }
   const results=await Promise.allSettled(media.map(element=>{
    if(element.tagName==='VIDEO')element.playsInline=true;
+   applyWiredAppAudio(element);
    return element.play();
   }));
   if(surface!==player.firstElementChild)return;
@@ -10545,13 +10619,17 @@ function bindWiredYouTube(log,{playOnClick=false,autoplayProfileMusic=false}={})
    const host=button.closest('[data-wired-youtube]'),id=host?.dataset.wiredYoutube;
    if(!/^[A-Za-z0-9_-]{11}$/.test(id||''))return;
    const frame=document.createElement('iframe');
-   frame.src='https://www.youtube-nocookie.com/embed/'+id+(playOnClick?'?autoplay=1&playsinline=1':'');
+   const options=new URLSearchParams();
+   if(playOnClick){options.set('autoplay','1');options.set('playsinline','1');}
+   if(!wiredAppAudioEnabled())options.set('mute','1');
+   frame.src='https://www.youtube-nocookie.com/embed/'+id+(options.size?'?'+options.toString():'');
+   frame.dataset.wiredYoutubeId=id;
    frame.title='YouTube video';frame.allow=(playOnClick?'autoplay; ':'')+'encrypted-media; picture-in-picture; fullscreen';
    frame.allowFullscreen=true;frame.referrerPolicy='strict-origin-when-cross-origin';
    frame.style.cssText='width:100%;min-width:200px;min-height:200px;aspect-ratio:16/9;border:0;';
    button.replaceWith(frame);
   };
-  if(autoplayProfileMusic&&button.closest('[data-profile-music]'))button.onclick();
+  if(autoplayProfileMusic&&wiredAppAudioEnabled()&&button.closest('[data-profile-music]'))button.onclick();
  });
 }
 const WIRED_YOUTUBE_PARTY_INVITE='WIRED Watch Party invitation';
@@ -10642,7 +10720,7 @@ function renderThreadMessages(mode){
  }
  for(const [id,frame] of youtubePlayers){
   const button=log.querySelector('[data-chat-message-id="'+CSS.escape(id)+'"] [data-load-youtube]');
-  if(button&&frame.src==='https://www.youtube-nocookie.com/embed/'+button.closest('[data-wired-youtube]').dataset.wiredYoutube)button.replaceWith(frame);
+  if(button&&frame.dataset.wiredYoutubeId===button.closest('[data-wired-youtube]').dataset.wiredYoutube)button.replaceWith(frame);
  }
  bindWiredYouTube(log);
  if(mode==='prepend')log.scrollTop=oldTop+log.scrollHeight-oldHeight;
@@ -10843,6 +10921,7 @@ async function playVoiceClip(button,log,thread){
   audio.src=URL.createObjectURL(mime?new Blob([data],{type:mime}):data);
   if(navigator.audioSession){try{navigator.audioSession.type='playback';}catch(e){}}
   audio.muted=false;audio.volume=1;
+  applyWiredAppAudio(audio);
   audio.addEventListener('error',()=>{toast('This voice clip could not be decoded. Try recording a new clip.');},{once:true});
   target.replaceWith(audio);
   try{await audio.play();}catch(err){toast(err.name==='NotAllowedError'?'Tap play on the audio player to listen.':'Voice playback failed. Tap play to retry.');}
