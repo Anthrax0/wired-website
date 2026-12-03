@@ -1100,7 +1100,7 @@ function relationshipSubtitleMarkup(r, own=false){
 }
 function relationshipMarkup(p){
  const r=p.relationshipRequest;
- if(r&&r.status==="accepted")return '<section class="profile-relationship"><h3>In a Relationship</h3><p>Mutually confirmed with this member.</p>'+(p.currentRelationship&&p.currentRelationship.id===r.id?'<button class="ghost" id="relationshipEndBtn">End Relationship</button>':'')+'</section>';
+ if(r?.status==="accepted")return "";
  if(r&&r.status==="pending"&&r.recipient_id===state.user.id)return '<section class="profile-relationship"><h3>Relationship Request</h3><button class="primary" id="relationshipAcceptBtn">Accept</button><button class="ghost" id="relationshipDeclineBtn">Decline</button></section>';
  if(r&&r.status==="pending")return '<section class="profile-relationship"><h3>Relationship Request Sent</h3><button class="ghost" id="relationshipCancelBtn">Cancel</button></section>';
  return "";
@@ -1676,6 +1676,8 @@ async function copyMemberId(memberId){
 }
 
 function profileActionsMarkup(community, moderation, manageTitles = false, member = null) {
+ const canEndRelationship = member?.relationshipRequest?.status === 'accepted' &&
+  member.currentRelationship?.id === member.relationshipRequest.id;
  const canRequestRelationship = member?.friendRequest?.status === 'accepted' && !member.currentRelationship && !['accepted','pending'].includes(member.relationshipRequest?.status);
  return `<details class="wired-profile-actions">
    <summary class="ghost" aria-label="${community ? 'Community profile actions' : 'Global profile actions'}">
@@ -1689,6 +1691,7 @@ function profileActionsMarkup(community, moderation, manageTitles = false, membe
      ${moderation ? '<button type="button" data-profile-action="moderate">Moderation Tools</button>' : ''}
      ${member ? '<button type="button" data-profile-action="gift">Send Gift</button><button type="button" data-profile-action="duel">Challenge to Duel</button>' : ''}
      ${canRequestRelationship ? '<button type="button" data-profile-action="relationship">Request Relationship</button>' : ''}
+     ${canEndRelationship ? '<button type="button" data-profile-action="end-relationship">End Relationship</button>' : ''}
      <button type="button" data-profile-action="block">Block User</button>
    </div>
  </details>`;
@@ -1728,7 +1731,8 @@ function bindProfileActions(root, member, community = null, moderate = null, man
  const memberActions = {
   gift: () => openGiftShopForProfile(member.id, member.username),
   duel: () => openYokaiDuelChallenge(member),
-  relationship: () => requestRelationship(member.id)
+  relationship: () => requestRelationship(member.id),
+  'end-relationship': () => relationshipAction(member.relationshipRequest.id,'ended')
  };
  for (const [action, run] of Object.entries(memberActions)) {
   menu.querySelector('[data-profile-action="' + action + '"]')?.addEventListener('click', () => { close(); void run(); });
@@ -2450,7 +2454,6 @@ function renderMemberProfile(p=state.viewingProfile,v=$('view'),preview=false){
  $('relationshipAcceptBtn')?.addEventListener('click',()=>relationshipAction(p.relationshipRequest.id,'accepted'));
  $('relationshipDeclineBtn')?.addEventListener('click',()=>relationshipAction(p.relationshipRequest.id,'declined'));
  $('relationshipCancelBtn')?.addEventListener('click',()=>relationshipAction(p.relationshipRequest.id,'ended'));
- $('relationshipEndBtn')?.addEventListener('click',()=>relationshipAction(p.relationshipRequest.id,'ended'));
 }
 async function toggleFollow(userId){
  try{const {data:existing,error}=await sb.from('profile_follows').select('follower_id').eq('follower_id',state.user.id).eq('following_id',userId).maybeSingle();if(error)throw error;
