@@ -1628,7 +1628,7 @@ function renderProfileSocialPage(){
 async function openMemberProfile(userId){
  if(!userId)return;
  if(state.user?.id===userId){state.profileReturnPage=state.page;state.page='profile';render();return;}
- try{const block=await wiredBlockState(userId);if(block.blockedBy){toast('This profile is unavailable.');return;}if(block.blocked){state.profileReturnPage=state.page;state.viewingProfile={id:userId,username:'Blocked member',wiredBlocked:true};state.page='member-profile';saveWiredRoute();renderMemberProfile();return;}}catch(e){toast(errorText(e));return;}
+ try{const block=await wiredBlockState(userId);if(block.blockedBy){toast('This profile is unavailable.');return;}if(block.blocked){state.profileReturnPage=state.page;state.viewingProfile={id:userId,username:'Blocked member',wiredBlocked:true};state.page='member-profile';saveWiredRoute();render();return;}}catch(e){toast(errorText(e));return;}
  try{
   state.profileReturnPage=state.page;
   const [profileResult,companionResult]=await Promise.all([
@@ -1663,7 +1663,7 @@ async function openMemberProfile(userId){
     if(partnerError)throw partnerError;
     displayRelationship={...publicRelationship,person:partner||{id:partnerId,username:'WIRED member'}};
   }
-  state.viewingProfile={...data,comments:(comments||[]).map(x=>({...x,author:authorMap.get(x.author_id)||{username:'WIRED member'}})),isFollowing:!!follow,followsMe:!!reverseFollow,friendRequest:friend||null,relationshipRequest:relationship||null,currentRelationship:currentRelationship||null,displayRelationship};state.page='member-profile';try{sessionStorage.setItem('wired:openedMember',userId);sessionStorage.setItem('wired:lastPage','member-profile');}catch(e){}saveWiredRoute();renderMemberProfile();
+  state.viewingProfile={...data,comments:(comments||[]).map(x=>({...x,author:authorMap.get(x.author_id)||{username:'WIRED member'}})),isFollowing:!!follow,followsMe:!!reverseFollow,friendRequest:friend||null,relationshipRequest:relationship||null,currentRelationship:currentRelationship||null,displayRelationship};state.page='member-profile';try{sessionStorage.setItem('wired:openedMember',userId);sessionStorage.setItem('wired:lastPage','member-profile');}catch(e){}saveWiredRoute();render();
  }catch(e){toast(errorText(e));}
 }
 function yokaiTypeName(name){
@@ -2853,6 +2853,10 @@ function nav(page,{chatSection=state.globalChatSection,loadChatInbox=true,storeS
  }if(page==="people"||page==="home")loadPeople().then(()=>{if(state.page==="home")renderDiscoverPeople();});if(page==="profile"&&state.user)Promise.all([loadProfile(),loadProfileSocial(),loadRelationshipData(),loadPetParadise()]).then(()=>{if(state.page==="profile")render();}).catch(e=>toast(errorText(e)));}
 document.querySelectorAll("[data-page]").forEach(b=>b.addEventListener("click",()=>nav(b.dataset.page)));
 document.querySelectorAll("[data-go]").forEach(b=>b.addEventListener("click",()=>nav(b.dataset.go)));
+$('homeExploreCommunities')?.addEventListener('click',()=>{
+ if(state.user)nav('all-communities');
+ else openAuth('login');
+});
 $("notificationsBtn")?.addEventListener("click",openNotifications);
 const recentCommunityLimit=6;
 function recentCommunityIds(userId){
@@ -3196,7 +3200,7 @@ function renderWiredHome(view){
   state.page='global-members';
   try{sessionStorage.setItem('wired:lastPage','global-members');}catch{}
   saveWiredRoute();
-  renderGlobalMemberDirectory();
+  render();
   if(state.globalMemberDirectoryUser!==userId||!state.globalMemberDirectory?.length)void loadGlobalMemberDirectory(true);
  };
  updateDiscovery();
@@ -6508,7 +6512,7 @@ function render(){
  updateCommunityNavigation();
  const hero=document.querySelector("#app > .hero");
  if(hero){
-  hero.hidden=state.page!=="home"||Boolean(state.user);
+  hero.hidden=state.page!=="home";
  }
  if(state.activeThread&&$("backChats")&&(state.page==="chats"||state.page==="community"))return;
  const v=$("view");
