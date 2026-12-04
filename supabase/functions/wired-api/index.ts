@@ -356,8 +356,8 @@ Deno.serve(async(req:Request)=>{
     if(kind==='quiz'){
      if(!admin){await sb.from('posts').delete().eq('id',data.id);return err('Quiz answer storage is not configured.',500);}
      const answerResult=quizAnswerRows.length
-      ?await admin.schema('wired_private').from('post_quiz_questions').insert(quizAnswerRows.map(x=>({...x,post_id:data.id,created_by:uid})))
-      :await admin.schema('wired_private').from('post_quiz_answers').insert({post_id:data.id,correct_index:legacyCorrectIndex,created_by:uid});
+      ?await admin.from('wired_api_post_quiz_questions').insert(quizAnswerRows.map(x=>({...x,post_id:data.id,created_by:uid})))
+      :await admin.from('wired_api_post_quiz_answers').insert({post_id:data.id,correct_index:legacyCorrectIndex,created_by:uid});
      if(answerResult.error){await sb.from('posts').delete().eq('id',data.id);throw answerResult.error;}
     }
     return out(data,201);
@@ -420,7 +420,7 @@ Deno.serve(async(req:Request)=>{
     if(option>=options.length)return err('That answer is not available.');
     const {data:prior,error:ve}=await sb.from('post_poll_votes').select('option_index').eq('post_id',postId).eq('user_id',uid).maybeSingle();if(ve)throw ve;
     const result=prior?await sb.from('post_poll_votes').update({option_index:option,created_at:new Date().toISOString()}).eq('post_id',postId).eq('user_id',uid):await sb.from('post_poll_votes').insert({post_id:postId,user_id:uid,option_index:option});
-    if(result.error)throw result.error;if(post.kind==='quiz'){if(!admin)return err('Quiz answer storage is not configured.',500);const {data:answer,error:answerError}=await admin.schema('wired_private').from('post_quiz_answers').select('correct_index').eq('post_id',postId).single();if(answerError)throw answerError;return out({ok:true,correct:option===answer.correct_index});}return out({ok:true});
+    if(result.error)throw result.error;if(post.kind==='quiz'){if(!admin)return err('Quiz answer storage is not configured.',500);const {data:answer,error:answerError}=await admin.from('wired_api_post_quiz_answers').select('correct_index').eq('post_id',postId).single();if(answerError)throw answerError;return out({ok:true,correct:option===answer.correct_index});}return out({ok:true});
    }
   }
   if(req.method==='GET'&&p[2]==='reports'){const {data:ps,error:pe}=await sb.from('posts').select('id,title,author_id,profiles:profiles!posts_author_id_fkey(username)').eq('community_id',cid);if(pe)throw pe;const ids=(ps||[]).map((x:any)=>String(x.id));if(!ids.length)return items([]);const {data:rs,error}=await sb.from('reports').select('*').in('target_id',ids).eq('status','open');if(error)throw error;const map=new Map((ps||[]).map((x:any)=>[String(x.id),x]));return items((rs||[]).map((r:any)=>{const x:any=map.get(r.target_id)||{};return {...r,title:x.title||'Post',author:x.profiles?.username||'Member',author_id:x.author_id||''}}));}
@@ -443,12 +443,12 @@ Deno.serve(async(req:Request)=>{
     const questions=post.metadata.questions,answers=Array.isArray(b.answers)?b.answers.map((x:any)=>Number(x)):[];
     if(answers.length!==questions.length)return err('Answer every question before submitting.');
     for(let i=0;i<answers.length;i++){const options=Array.isArray(questions[i]?.options)?questions[i].options:[];if(!Number.isInteger(answers[i])||answers[i]<0||answers[i]>=options.length)return err('One or more answers are invalid.');}
-    const {data:correctRows,error:answerError}=await admin.schema('wired_private').from('post_quiz_questions').select('question_index,correct_index').eq('post_id',postId).order('question_index',{ascending:true});
+    const {data:correctRows,error:answerError}=await admin.from('wired_api_post_quiz_questions').select('question_index,correct_index').eq('post_id',postId).order('question_index',{ascending:true});
     if(answerError)throw answerError;if(!correctRows||correctRows.length!==questions.length)return err('Quiz answer key is incomplete. Please contact a moderator.',500);
     const answerKey=new Map(correctRows.map((x:any)=>[Number(x.question_index),Number(x.correct_index)]));
     const results=answers.map((answer:number,i:number)=>({question_index:i,selected_index:answer,correct_index:answerKey.get(i),correct:answer===answerKey.get(i)}));
     const score=results.filter((x:any)=>x.correct).length,total=questions.length;
-    const {data:attempt,error:attemptError}=await admin.schema('wired_private').from('post_quiz_attempts').insert({post_id:postId,user_id:uid,score,total,answers}).select('id').single();
+    const {data:attempt,error:attemptError}=await admin.from('wired_api_post_quiz_attempts').insert({post_id:postId,user_id:uid,score,total,answers}).select('id').single();
     if(attemptError)throw attemptError;
     return out({ok:true,score,total,results,attempt_id:attempt.id});
    }
@@ -491,7 +491,7 @@ Deno.serve(async(req:Request)=>{
     if(option>=options.length)return err('That answer is not available.');
     const {data:prior,error:ve}=await sb.from('post_poll_votes').select('option_index').eq('post_id',postId).eq('user_id',uid).maybeSingle();if(ve)throw ve;
     const result=prior?await sb.from('post_poll_votes').update({option_index:option,created_at:new Date().toISOString()}).eq('post_id',postId).eq('user_id',uid):await sb.from('post_poll_votes').insert({post_id:postId,user_id:uid,option_index:option});
-    if(result.error)throw result.error;if(post.kind==='quiz'){if(!admin)return err('Quiz answer storage is not configured.',500);const {data:answer,error:answerError}=await admin.schema('wired_private').from('post_quiz_answers').select('correct_index').eq('post_id',postId).single();if(answerError)throw answerError;return out({ok:true,correct:option===answer.correct_index});}return out({ok:true});
+    if(result.error)throw result.error;if(post.kind==='quiz'){if(!admin)return err('Quiz answer storage is not configured.',500);const {data:answer,error:answerError}=await admin.from('wired_api_post_quiz_answers').select('correct_index').eq('post_id',postId).single();if(answerError)throw answerError;return out({ok:true,correct:option===answer.correct_index});}return out({ok:true});
    }
   }
   if(req.method==='POST'&&p[0]==='posts'&&p[2]==='remove'){const {error}=await sb.from('posts').update({removed:true}).eq('id',p[1]);if(error)throw error;return out({ok:true});}
