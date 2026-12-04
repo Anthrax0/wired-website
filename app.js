@@ -1912,10 +1912,10 @@ async function viewReportScreenshot(button,table){
  }finally{button.disabled=false;}
 }
 
-function openCommunityPostFlag(post){
+function openCommunityPostFlag(post, subject='Post'){
  const reporter=state.user?.id;
  if(!reporter||!state.activeCommunityRole||post.author_id===reporter)return;
- const dialog=openProfileReportDialog("Flag Post",`<p>${escapeHTML(post.title||"Community post")}</p><form>
+ const dialog=openProfileReportDialog("Flag "+subject,`<p>${escapeHTML(post.title||"Community post")}</p><form>
   <label class="field">What happened?<textarea name="reason" required maxlength="1500" rows="4"></textarea></label>
   ${reportScreenshotField}<p role="status"></p><button type="submit" class="primary">Send Report</button>
  </form>`);
@@ -1934,7 +1934,7 @@ function openCommunityPostFlag(post){
    const {error}=await sb.from("reports").insert({reporter_id:reporter,target_type:"post",target_id:post.id,reason,screenshot_data});
    if(error)throw error;
    if(dialog.open)dialog.close();
-   if(state.user?.id===reporter)toast("Post flagged for review.");
+   if(state.user?.id===reporter)toast(subject+" flagged for review.");
   }catch(error){if(dialog.open&&state.user?.id===reporter)status.textContent=errorText(error);}
   finally{submit.disabled=false;}
  };
@@ -7176,6 +7176,7 @@ const COMMUNITY_SECTIONS={
  latest:['Latest Feed','Latest posts','Be the first to share something.'],
  featured:['Featured','Featured posts','Community staff can feature posts here.'],
  wiki:['Wiki','Community wikis','No wiki entries yet.'],
+ gallery:['Shared Folder','Shared Folder',''],
  events:['Events','Community Events',''],
  settings:['Settings','Community Settings',''],
  activities:['Polls & Quizzes','Polls & quizzes','No polls or quizzes yet.'],
@@ -7339,7 +7340,7 @@ function communitySidebarMarkup(community){
   '<nav class="community-side-links" aria-label="Community menu">'+
   (state.activeCommunityRole?
    group((Array.isArray(community.modules)?community.modules:['members','events','wiki']).concat('settings'))+
-   group(['compose','notifications'])+
+   group(['gallery','compose','notifications'])+
    '<details class="community-side-more" '+(['overview','featured','activities','saved','online','guidelines'].includes(state.communityTab)?'open':'')+
    '><summary>More</summary>'+group(Array.isArray(community.modules)?['overview','saved']:['overview','featured','activities','saved','online','guidelines'])+'</details>'+
    (manager?'<div class="community-side-group"><button type="button" data-community-destination="manager" '+(state.managerOpen?'aria-current="page"':'')+
@@ -8337,7 +8338,7 @@ function communityActivityMarkup(){
 
 function communityFeedNavigation(active){
  const modules=communityModules(state.activeCommunity).filter(key=>['featured','activities'].includes(key));
- const tabs=['latest',...modules,'saved'].map(key=>[key,COMMUNITY_SECTIONS[key][0]]);
+ const tabs=['latest',...modules,'gallery','saved'].map(key=>[key,COMMUNITY_SECTIONS[key][0]]);
  return '<nav class="wired-community-feed-tabs" aria-label="Community feed">'+tabs.map(([section,label])=>
   '<button type="button" data-community-destination="'+section+'" '+(section===active?'aria-current="page"':'')+'>'+label+'</button>'
  ).join('')+'</nav>';
@@ -8683,11 +8684,12 @@ function renderCommunity(){
   html+='<section id="communityMemberSettings"><h2>Community Settings</h2></section>';
  }
  const communityHeader=communityHeaderMarkup(c,joined,state.moderationMembers.length);
- const feedVisible=joined&&!state.managerOpen&&['latest','featured','activities','saved','wiki'].includes(activeTab);
+ const feedVisible=joined&&!state.managerOpen&&['latest','featured','activities','saved','wiki','gallery'].includes(activeTab);
  const toolbar=joined?'<nav class="wired-community-tools" aria-label="Community shortcuts"><button type="button" data-community-destination="overview">← Overview</button><div><button type="button" data-community-destination="points">Points</button><button type="button" data-community-destination="store">Store</button><button type="button" data-community-destination="notifications">Notifications <span class="notification-count" data-community-unread hidden></span></button></div></nav>':'';
  const checkin=state.communityCheckinState?.checked_in_today;
  const feedActions=feedVisible&&activeTab==='latest'?'<div class="wired-community-feed-actions"><button type="button" class="ghost small" id="communityLeaderboardBtn">Leaderboard</button><button type="button" class="primary small" id="communityCheckinBtn" '+(checkin?'disabled':'')+'>'+(checkin?'Checked in today':'Check In')+'</button></div>':'';
  if(feedVisible&&activeTab==='online')html+='<section><h2>Members Online</h2>'+communityActivityMarkup()+'<button class="ghost" type="button" data-community-destination="members">View member directory</button></section>';
+ if(joined&&!state.managerOpen&&activeTab==='gallery')html+='<section id="communitySharedFolder"><div class="section-head"><h2>Shared Folder</h2><button type="button" class="primary small" data-gallery-upload>Upload photo or GIF</button></div><p role="status"></p><div data-gallery-items style="display:grid;grid-template-columns:repeat(auto-fill,minmax(min(145px,100%),1fr));gap:12px"></div><button type="button" class="ghost" data-gallery-more hidden>Load more</button></section>';
  if(joined&&!state.managerOpen&&activeTab==='chats')html+='<section id="communityChatList"></section>';
  if(joined&&!state.managerOpen&&activeTab==='notifications')html+='<section id="communityNotificationList"></section>';
  v.innerHTML=(featuringOnly?toolbar+communityHeader:'')+feedActions+(feedVisible?communityFeedNavigation(activeTab):featuringOnly?
@@ -8695,6 +8697,7 @@ function renderCommunity(){
    '<button type="button" data-community-destination="'+tab+'" '+(tab===activeTab?'aria-current="page"':'')+'>'+COMMUNITY_SECTIONS[tab][0]+'</button>').join('')+'</nav>':'')+'<div class="community-main">'+html+memberDirectory+'</div>';
  v.dataset.feedScrollKey=communityFeedScrollKey();
  restoreCommunityFeedScroll();
+ if($('communitySharedFolder'))bindCommunitySharedFolder($('communitySharedFolder'),c.id);
  if($('communityEventsPanel'))void bindCommunityEvents(c.id);
  if($('communityMemberSettings'))void mountInboundChatSettings($('communityMemberSettings'),c.id);
  $('communityMemberDirectory')?.addEventListener('click',event=>void handleCommunityDirectoryClick(event,c));
@@ -9288,6 +9291,104 @@ const communityPostUploads=new WeakMap();
 function communityPostSubmissionKey(userId,communityId){
  return userId+':'+communityId;
 }
+function communityImageExtension(file){
+ if(!file?.size||file.size>10*1024*1024)throw new Error('Choose an image up to 10 MB.');
+ const ext=({'image/jpeg':'jpg','image/png':'png','image/webp':'webp','image/gif':'gif'})[file.type];
+ if(!ext)throw new Error('Choose JPG, PNG, WEBP, or GIF images.');
+ return ext;
+}
+function sharedFolderImage(post){
+ const urls=Array.isArray(post.metadata?.media_urls)?post.metadata.media_urls:[post.metadata?.media_url];
+ return urls.length===1&&typeof urls[0]==='string'&&/^https:\/\//i.test(urls[0])?urls[0]:null;
+}
+
+function bindCommunitySharedFolder(panel,communityId){
+ const userId=state.user.id;
+ const current=()=>panel.isConnected&&state.user?.id===userId&&isCommunitySection(communityId,'gallery');
+ const status=panel.querySelector('[role="status"]');
+ const items=panel.querySelector('[data-gallery-items]');
+ const more=panel.querySelector('[data-gallery-more]');
+ let page=0;
+
+ async function load(){
+  more.disabled=true;
+  status.textContent='Loading images…';
+  try{
+   const size=24;
+   const {data,error}=await sb.from('posts').select('id,author_id,title,metadata,created_at')
+    .eq('community_id',communityId).eq('kind','image').eq('removed',false)
+    .order('created_at',{ascending:false}).order('id',{ascending:false}).range(page*size,(page+1)*size);
+   if(error)throw error;
+   if(!current())return;
+   for(const post of data.slice(0,size)){
+    const url=sharedFolderImage(post);
+    if(!url)continue;
+    const card=document.createElement('article');
+    card.className='card';
+    card.innerHTML='<button type="button" class="ghost" data-gallery-view style="padding:0;width:100%"><img class="post-media" style="width:100%;aspect-ratio:1;object-fit:cover;margin:0" src="'+escapeHTML(url)+'" alt="'+escapeHTML(post.title)+'" loading="lazy" decoding="async"></button><p>'+escapeHTML(post.title)+'</p>'+
+     (post.author_id!==userId?'<button type="button" class="ghost small" data-gallery-flag>Flag image</button>':'');
+    card.querySelector('[data-gallery-view]').onclick=()=>openProfileReportDialog(post.title,
+     '<img class="post-media" src="'+escapeHTML(url)+'" alt="'+escapeHTML(post.title)+'">');
+    card.querySelector('[data-gallery-flag]')?.addEventListener('click',()=>openCommunityPostFlag(post,'Image'));
+    items.append(card);
+   }
+   page++;
+   more.hidden=data.length<=size;
+   more.textContent='Load more';
+   status.textContent=!items.childElementCount&&more.hidden?'No images in Shared Folder yet.':'';
+  }catch(error){
+   if(!current())return;
+   status.textContent=errorText(error);
+   more.hidden=false;
+   more.textContent='Retry';
+  }finally{more.disabled=false;}
+ }
+ more.onclick=load;
+ panel.querySelector('[data-gallery-upload]').onclick=()=>openSharedFolderUpload(communityId,userId);
+ void load();
+}
+
+function openSharedFolderUpload(communityId,userId){
+ const dialog=openProfileReportDialog('Upload to Shared Folder',
+  '<form><label class="field">Title<input name="title" required maxlength="120"></label>'+
+  '<label class="field">Photo or GIF<input type="file" name="image" accept="image/jpeg,image/png,image/webp,image/gif" required></label>'+
+  '<p role="status"></p><button type="submit" class="primary">Upload</button></form>');
+ const form=dialog.querySelector('form');
+ const button=form.querySelector('[type="submit"]');
+ const status=form.querySelector('[role="status"]');
+ let uploadedFile,uploadedUrl;
+ form.onsubmit=async event=>{
+  event.preventDefault();
+  if(button.disabled||state.user?.id!==userId||!isCommunitySection(communityId,'gallery'))return;
+  button.disabled=true;
+  status.textContent='Uploading…';
+  try{
+   const title=form.elements.title.value.trim();
+   if(!title)throw new Error('Enter a title.');
+   const file=form.elements.image.files[0],ext=communityImageExtension(file);
+   if(file!==uploadedFile){
+    const media=sb.storage.from('post-media'),path=userId+'/'+crypto.randomUUID()+'.'+ext;
+    const {error}=await media.upload(path,file,{cacheControl:'3600',upsert:false,contentType:file.type});
+    if(error)throw error;
+    uploadedUrl=media.getPublicUrl(path).data.publicUrl;
+    uploadedFile=file;
+   }
+   if(state.user?.id!==userId||!dialog.open)return;
+   await api('/communities/'+encodeURIComponent(communityId)+'/posts','POST',{
+    title,body:'',kind:'image',metadata:{media_url:uploadedUrl,media_urls:[uploadedUrl]}
+   });
+   dialog.close();
+   if(state.user?.id===userId){
+    toast('Image added to Shared Folder.');
+    if(state.page==='community'&&state.activeCommunity?.id===communityId){
+     void refreshCommunityPosts().catch(()=>{if(isCommunitySection(communityId,'gallery'))renderCommunity();});
+    }
+   }
+  }catch(error){if(dialog.open)status.textContent=errorText(error);}
+  finally{button.disabled=false;}
+ };
+}
+
 async function createPost(e){
  e.preventDefault();
  const communityId=state.activeCommunity?.id,userId=state.user?.id;
@@ -9307,12 +9408,7 @@ async function createPost(e){
   if(!title)throw new Error('Enter a title.');
   if(files.length>5)throw new Error('You can attach up to 5 images to one post.');
   if(kind==='image'&&!files.length)throw new Error('Choose at least one image for an image post.');
-  const attachments=files.map(file=>{
-   if(file.size>10*1024*1024)throw new Error('Each image must be under 10 MB.');
-   const ext=({'image/jpeg':'jpg','image/png':'png','image/webp':'webp','image/gif':'gif'})[file.type];
-   if(!ext)throw new Error('Choose JPG, PNG, WEBP, or GIF images.');
-   return {file,ext};
-  });
+  const attachments=files.map(file=>({file,ext:communityImageExtension(file)}));
   if(kind==='poll'){
    metadata.options=postOptions();
    if(metadata.options.length<2)throw new Error('Add at least two poll options.');
