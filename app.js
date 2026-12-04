@@ -13098,6 +13098,16 @@ async function init(){
 if("serviceWorker" in navigator)window.addEventListener("load",()=>navigator.serviceWorker.register("./sw.js").catch(()=>{}));
 
 const wiredReleaseNotes=[
+ {date:'2026-12-04',label:'December 4, 2026',entries:[
+  ['Shared Folder','Open Shared Folder in a community to browse photos and GIFs. Choose an album when uploading, move your existing photos between albums, or flag an image for moderators.'],
+  ['Custom chat stickers','Open Stickers in a chat to save and reuse your own JPG, PNG, WebP, or GIF stickers up to 2 MB.']
+ ]},
+ {date:'2026-12-03',label:'December 3, 2026',entries:[
+  ['Community quizzes','Play one question at a time in Classic, Timed, or Hell Mode. The quiz rankings use your first completed attempt.'],
+  ['Yokai care bonds','Care on separate days to unlock Familiar, Trusted, and Kindred. Those tiers add 2%, 4%, and 6% XP and points to care-sheet actions and skills.'],
+  ['Direct chats','Find conversations by the other member’s photo and flag a message or image from its options menu.'],
+  ['Your Communities','Home uses your custom community order and skips the Recent Communities list.']
+ ]},
  {date:'2026-12-02',label:'December 2, 2026',entries:[
   ['Watch Party','Start a YouTube party inside a chat and post a Join Watch Party invitation. Hyperbeam offers in-chat playback, personal pinch zoom, a movable mini-player, and an optional separate window for the same room.'],
   ['Notifications','Mark Global and Community notifications as read separately. Inside a community, the button applies to that community. Pending chat requests stay visible.'],
