@@ -1944,7 +1944,37 @@ function openMemberProfileFlag(member, community) {
 async function openRuneDraftReview() {
  if(!state.user||!wiredStaffAccess)return;
  const userId=state.user.id;
- const dialog=openProfileReportDialog('Rune Draft Review','<p role="status">Loading drafts…</p><div data-rune-drafts></div>');
+ const dialog=openProfileReportDialog('Rune Draft Review',`
+  <p role="status">Loading drafts…</p><div data-rune-drafts></div>
+  <details><summary>Rune’s communities</summary>
+   <p data-rune-community-status role="status"></p>
+   <div data-rune-communities></div>
+  </details>`);
+ const communities=dialog.querySelector('[data-rune-communities]');
+ const communityStatus=dialog.querySelector('[data-rune-community-status]');
+ async function loadCommunities(){
+  communityStatus.textContent='Loading communities…';
+  const {data,error}=await sb.rpc('wired_rune_communities');
+  if(!current())return;
+  if(error)throw error;
+  communityStatus.textContent=data.length?'':'No eligible communities.';
+  communities.innerHTML=data.map(community=>'<article class="moderation-row"><strong>'+escapeHTML(community.name)+'</strong>'+
+   (community.joined?'<span class="hint">Joined</span>':'<button type="button" class="ghost" data-rune-join="'+escapeHTML(community.community_id)+'">Add Rune</button>')+'</article>').join('');
+ }
+ const communitySection=communities.closest('details');
+ const refreshCommunities=()=>loadCommunities().catch(error=>{if(current())communityStatus.textContent=errorText(error);});
+ communitySection.addEventListener('toggle',()=>{if(communitySection.open)void refreshCommunities();});
+ communities.addEventListener('click',async event=>{
+  const button=event.target.closest('[data-rune-join]');
+  if(!button||button.disabled||!current())return;
+  button.disabled=true;
+  try{
+   const {error}=await sb.rpc('wired_join_rune_community',{p_community:button.dataset.runeJoin});
+   if(error)throw error;
+   if(current())await refreshCommunities();
+  }catch(error){if(current())communityStatus.textContent=errorText(error);}
+  finally{button.disabled=false;}
+ });
  const status=dialog.querySelector('[role="status"]'),list=dialog.querySelector('[data-rune-drafts]');
  const current=()=>dialog.open&&state.user?.id===userId;
  async function load(){
@@ -1969,7 +1999,7 @@ async function openRuneDraftReview() {
    const {error}=await sb.rpc('wired_review_rune_draft',{p_queue_id:button.dataset.queueId,p_approve:approve});
    if(error)throw error;
    if(!current())return;
-   toast(approve?'Rune’s comment was published.':'Rune’s draft was rejected.');
+   toast(approve?'Rune’s draft was published.':'Rune’s draft was rejected.');
    await load();
   }catch(error){if(current())status.textContent=errorText(error);}
   finally{reviewing=false;buttons.forEach(control=>control.disabled=false);}
