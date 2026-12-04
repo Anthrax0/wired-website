@@ -666,12 +666,28 @@ body #view .chat-window .message-bubble.message-own {
 }
 body #view .chat-window .message-bubble .meta {color:#cdb5db;font-size:11px;line-height:1.4;}
 body #view .chat-window .message-bubble p {line-height:1.45;}
-body #view .chat-window .message-bubble button {
+body #view .chat-window .message-bubble button:not(.chat-message-author) {
  background:#150d1d!important;color:var(--comic-paper)!important;border:1px solid #765285!important;
  border-radius:3px!important;box-shadow:2px 2px 0 #050307!important;font-size:12px;padding:6px 10px;min-height:32px;
 }
 body #view .chat-window :is(.chat-composer,.chat-image-tools,.chat-voice-tools) {background:#160d20;border-color:var(--comic-line);}
 body #view .chat-window :is(textarea,input) {background:#0e0813;color:var(--text);border:1px solid var(--comic-line);border-radius:4px;}
+body #view .chat-window .message-bubble .chat-message-author {
+  appearance:none;
+  cursor:pointer;
+  background:transparent;
+  border:0;
+  box-shadow:none;
+  padding:4px 2px;
+  color:inherit;
+  font:inherit;
+  text-decoration:underline;
+  text-underline-offset:2px;
+}
+body #view .chat-window .message-bubble .chat-message-author:focus-visible {
+  outline:2px solid currentColor;
+  outline-offset:2px;
+}
 body #view .chat-window :is(.chat-back,#openChatMessageSearch,[data-wired-media-menu] button,#wiredWatchParty button) {
  background:#211327!important;color:var(--comic-paper)!important;border:1px solid var(--comic-line)!important;border-radius:4px!important;box-shadow:2px 2px 0 #050307!important;
 }

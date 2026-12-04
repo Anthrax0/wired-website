@@ -11610,7 +11610,10 @@ function renderThreadMessages(mode){
   const original=message.reply_to_id?(state.messages.find(item=>String(item.id)===String(message.reply_to_id))||message.reply):null;
   const quote=message.reply_to_id&&!message.unsent_at?
    '<button type="button" class="ghost small" data-jump-chat-reply="'+escapeHTML(message.reply_to_id)+'">'+escapeHTML(chatReplyLabel(original))+'</button>':'';
-  return '<article class="message-bubble'+(own?' message-own':'')+'" data-chat-message-id="'+escapeHTML(message.id)+'" '+(actions||' tabindex="-1"')+'><div class="meta">'+compactMemberAvatarMarkup(message.avatar_url,message.author_id||message.user_id||message.sender_id,message.username)+escapeHTML(message.username||'Member')+aiBotBadge(message)+' · '+escapeHTML(new Date(message.created_at).toLocaleString())+'</div>'+quote+
+  const authorId=message.author_id||message.user_id||message.sender_id;
+  const authorName=escapeHTML(message.username||'Member');
+  const author=authorId?'<button type="button" class="chat-message-author" data-chat-profile="'+escapeHTML(authorId)+'">'+authorName+'</button>':authorName;
+  return '<article class="message-bubble'+(own?' message-own':'')+'" data-chat-message-id="'+escapeHTML(message.id)+'" '+(actions||' tabindex="-1"')+'><div class="meta">'+compactMemberAvatarMarkup(message.avatar_url,authorId,message.username)+author+aiBotBadge(message)+' · '+escapeHTML(new Date(message.created_at).toLocaleString())+'</div>'+quote+
    (message.unsent_at?'<p class="hint message-unsent">Message unsent</p>' :message.image_path?'<div class="chat-image" data-chat-image="'+escapeHTML(message.id)+'"><button type="button" class="ghost small">Load '+chatImageLabel(message.image_path)+'</button></div>':message.voice_path?'<button type="button" class="ghost small" data-play-voice="'+escapeHTML(message.id)+'">▶ Play voice clip</button>':chatStickerMarkup(message))+
    (!message.unsent_at?'<button type="button" class="ghost small" data-open-chat-reply>Reply</button> ':'')+
    (!own&&!message.unsent_at?'<button type="button" class="ghost small" data-open-message-options aria-haspopup="dialog" aria-label="Message options">⋯</button> ':'')+
@@ -11633,6 +11636,7 @@ function renderThreadMessages(mode){
   const button=log.querySelector('[data-chat-message-id="'+CSS.escape(id)+'"] [data-load-youtube]');
   if(button&&frame.dataset.wiredYoutubeId===button.closest('[data-wired-youtube]').dataset.wiredYoutube)button.replaceWith(frame);
  }
+ bindChatProfiles(log);
  bindWiredYouTube(log);
  if(mode==='prepend')log.scrollTop=oldTop+log.scrollHeight-oldHeight;
  else if(atBottom||mode==='bottom')log.scrollTop=log.scrollHeight;
