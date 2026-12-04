@@ -1941,6 +1941,42 @@ function openMemberProfileFlag(member, community) {
  };
 }
 
+async function openRuneDraftReview() {
+ if(!state.user||!wiredStaffAccess)return;
+ const userId=state.user.id;
+ const dialog=openProfileReportDialog('Rune Draft Review','<p role="status">Loading drafts…</p><div data-rune-drafts></div>');
+ const status=dialog.querySelector('[role="status"]'),list=dialog.querySelector('[data-rune-drafts]');
+ const current=()=>dialog.open&&state.user?.id===userId;
+ async function load(){
+  const {data,error}=await sb.rpc('wired_pending_rune_drafts');
+  if(!current())return;
+  if(error){status.textContent=errorText(error);return;}
+  status.textContent=data.length?'':'No pending drafts.';
+  list.innerHTML=data.map(draft=>'<article class="moderation-row"><div><strong>'+escapeHTML(draft.post_title||'Community post')+
+   '</strong><p>'+escapeHTML(draft.draft_body)+'</p></div><div class="card-actions">'+
+   '<button class="primary" type="button" data-rune-review="approve" data-queue-id="'+escapeHTML(draft.queue_id)+'">Approve &amp; publish</button> '+
+   '<button class="ghost" type="button" data-rune-review="reject" data-queue-id="'+escapeHTML(draft.queue_id)+'">Reject</button></div></article>').join('');
+ }
+ let reviewing=false;
+ list.addEventListener('click',async event=>{
+  const button=event.target.closest('[data-rune-review]');
+  if(!button||reviewing||!current())return;
+  reviewing=true;
+  const buttons=list.querySelectorAll('button');
+  buttons.forEach(control=>control.disabled=true);
+  const approve=button.dataset.runeReview==='approve';
+  try{
+   const {error}=await sb.rpc('wired_review_rune_draft',{p_queue_id:button.dataset.queueId,p_approve:approve});
+   if(error)throw error;
+   if(!current())return;
+   toast(approve?'Rune’s comment was published.':'Rune’s draft was rejected.');
+   await load();
+  }catch(error){if(current())status.textContent=errorText(error);}
+  finally{reviewing=false;buttons.forEach(control=>control.disabled=false);}
+ });
+ try{await load();}catch(error){if(current())status.textContent=errorText(error);}
+}
+
 function openMemberProfileReports(community = null) {
  if (!state.user || (!community && !wiredStaffAccess)) return;
  const userId = state.user.id;
@@ -12775,7 +12811,7 @@ function installWiredGlobalDrawer(){
   const accountLinks=state.user
    ? '<div class="community-side-links"><button type="button" data-wired-invites="received">Staff Invitations</button><button type="button" data-wired-invites="redeem">Redeem Community Invite Code</button><button type="button" data-wired-drawer-action="headerPoints">Points History · '+Number(state.globalStoreBalance||0).toLocaleString()+' points</button></div>'
    : '';
-  drawer.innerHTML='<form method="dialog"><button class="ghost" aria-label="Close navigation">×</button></form><button class="wired-global-menu-brand" type="button" data-wired-drawer-page="home" aria-label="WIRED — Global Home">WIRED</button><nav class="community-side-links" aria-label="Global navigation">'+links.map(([key,label])=>'<button type="button" data-wired-drawer-page="'+key+'" '+(state.page===key?'aria-current="page"':'')+'>'+label+'</button>').join('')+'</nav><div class="community-side-links"><button type="button" data-wired-changelog>What’s New</button>'+(wiredMaintenance?.can_manage?'<button type="button" data-wired-maintenance>Maintenance Mode</button>':'')+'</div>'+(wiredStaffAccess?'<div class="community-side-links"><button type="button" data-wired-moderation>Moderation Dashboard</button></div>':'')+accountLinks;
+  drawer.innerHTML='<form method="dialog"><button class="ghost" aria-label="Close navigation">×</button></form><button class="wired-global-menu-brand" type="button" data-wired-drawer-page="home" aria-label="WIRED — Global Home">WIRED</button><nav class="community-side-links" aria-label="Global navigation">'+links.map(([key,label])=>'<button type="button" data-wired-drawer-page="'+key+'" '+(state.page===key?'aria-current="page"':'')+'>'+label+'</button>').join('')+'</nav><div class="community-side-links"><button type="button" data-wired-changelog>What’s New</button>'+(wiredMaintenance?.can_manage?'<button type="button" data-wired-maintenance>Maintenance Mode</button>':'')+'</div>'+(wiredStaffAccess?'<div class="community-side-links"><button type="button" data-wired-moderation>Moderation Dashboard</button><button type="button" data-rune-draft-review>Rune Draft Review</button></div>':'')+accountLinks;
   updateWiredChatBadges();drawer.showModal();button.setAttribute('aria-expanded','true');
  }
  button.addEventListener('click',open);
@@ -12785,6 +12821,7 @@ function installWiredGlobalDrawer(){
   if(target){drawer.close();nav(target.dataset.wiredDrawerPage);return;}
   if(event.target.closest('[data-wired-maintenance]')){drawer.close();openWiredMaintenanceSettings();return;}
   if(event.target.closest('[data-wired-changelog]')){drawer.close();openWiredChangelog(button);return;}
+  if(event.target.closest('[data-rune-draft-review]')){drawer.close();void openRuneDraftReview();return;}
   if(event.target.closest('[data-wired-moderation]')){drawer.close();openMemberProfileReports();return;}
   const invites=event.target.closest('[data-wired-invites]');
   if(invites){drawer.close();openCommunityInvitations(invites.dataset.wiredInvites);return;}
