@@ -1325,7 +1325,7 @@ body :is(#wiredHomeShortcuts, #wiredHomeCommunityResults) > .amino-community-gri
 }
 
 /* Issue #43: readable profile statistics and navigation over artwork. */
-body :is(#view,dialog) :is(.profile-unified-card,.profile-custom-card,.community-local-profile-detail) :is(.wired-local-profile-stats,.wired-local-profile-tabs,.profile-social-actions.wired-member-social-tabs) {
+body :is(#view,dialog) :is(.profile-unified-card,.profile-custom-card,.community-local-profile-detail) :is(.wired-local-profile-stats,.wired-local-profile-tabs) {
  background: rgba(18,9,25,.88) !important;
  color: #fff4ee !important;
 }
