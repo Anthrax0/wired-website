@@ -1342,14 +1342,58 @@ async function renderLinkedCommunities(host,profileId,editing=false,preview=fals
    host.append(track);
    return;
   }
-  for(const c of items){
-   const row=document.createElement("div");row.className="wired-profile-row";
-   const name=document.createElement("button");name.type="button";name.className="ghost";name.innerHTML=profilePageAvatar(c.cover_url)+profilePageRow(c.name);if(preview)name.disabled=true;else name.onclick=()=>openCommunity(c.id,"overview");row.append(name);
-   if(editing){
-    const toggle=document.createElement("button");toggle.type="button";toggle.className="ghost";toggle.textContent=selected.has(c.id)?"Unlink":"Link";
-    toggle.onclick=async()=>{if(state.user?.id!==profileId)return;toggle.disabled=true;try{const result=selected.has(c.id)?await sb.from("profile_linked_communities").delete().eq("profile_id",profileId).eq("community_id",c.id):await sb.from("profile_linked_communities").insert({profile_id:profileId,community_id:c.id});if(result.error)throw result.error;await renderLinkedCommunities(host,profileId,true);}catch(e){toast(errorText(e));toggle.disabled=false;}};row.append(toggle);
-   }host.append(row);
+  async function updateLink(communityId,link){
+   if(state.user?.id!==profileId)return;
+   const controls=[...host.querySelectorAll("button:enabled, select:enabled")];
+   for(const control of controls)control.disabled=true;
+   try{
+    const table=sb.from("profile_linked_communities");
+    const result=link
+     ?await table.insert({profile_id:profileId,community_id:communityId})
+     :await table.delete().eq("profile_id",profileId).eq("community_id",communityId);
+    if(result.error)throw result.error;
+    await renderLinkedCommunities(host,profileId,true);
+   }catch(error){toast(errorText(error));}
+   finally{for(const control of controls)control.disabled=false;}
   }
+  const linked=items.filter(community=>selected.has(community.id));
+  for(const community of linked){
+   const row=document.createElement("div");
+   row.className="wired-profile-row";
+   const name=document.createElement("button");
+   name.type="button";
+   name.className="ghost";
+   name.textContent=community.name;
+   name.onclick=()=>openCommunity(community.id,"overview");
+   const unlink=document.createElement("button");
+   unlink.type="button";
+   unlink.className="ghost";
+   unlink.textContent="Unlink";
+   unlink.setAttribute("aria-label","Unlink "+community.name);
+   unlink.onclick=()=>void updateLink(community.id,false);
+   row.append(name,unlink);
+   host.append(row);
+  }
+  const available=items.filter(community=>!selected.has(community.id));
+  if(!available.length)return;
+  const picker=document.createElement("div");
+  picker.className="settings-form";
+  const label=document.createElement("label");
+  label.className="field";
+  label.textContent="Add a linked community";
+  const select=document.createElement("select");
+  select.append(new Option("Choose a community",""));
+  for(const community of available)select.append(new Option(community.name,community.id));
+  label.append(select);
+  const link=document.createElement("button");
+  link.type="button";
+  link.className="ghost";
+  link.textContent="Link";
+  link.disabled=true;
+  select.onchange=()=>{link.disabled=!select.value;};
+  link.onclick=()=>{if(select.value)void updateLink(select.value,true);};
+  picker.append(label,link);
+  host.append(picker);
  }catch(e){if(host.isConnected)host.textContent="Unable to load linked communities.";}
 }
 function mountLinkedCommunities(root,profileId,editing=false,preview=false){
