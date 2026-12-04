@@ -1400,8 +1400,20 @@ body :is(#view,dialog) .wired-local-profile-identity > small {
   --wired-foil: linear-gradient(105deg, #ff9dd7, #b8a8ff, #83e9ea, #d9ee8f, #ff9dd7);
 }
 
+/* A fixed layer keeps the artwork in place on iOS as the page scrolls. */
+:root[data-wired-theme="goth-punk"]:has(body:not(.wired-community-background))::before {
+  content: "";
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  background:
+    linear-gradient(180deg, #100f1473, #100f14b8 65%, #100f14d9),
+    #100f14 url("./assets/wired-goth-punk-profile.webp") center 30% / cover no-repeat;
+}
+
 [data-wired-theme="goth-punk"] body:not(.wired-community-background) {
-  background: linear-gradient(145deg, #1c1723, #100f14 52%, #1e1726) !important;
+  background: transparent !important;
 }
 
 [data-wired-theme="goth-punk"] body :is(.topbar, .tabs) {
