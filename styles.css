@@ -3122,13 +3122,13 @@ body .wired-member-quick-actions > button.small:enabled:hover{
 .profile-portrait.citrus-frame {
   --portrait-rim: #ef8d20;
   --frame-overlay-content: "";
-  --frame-art: url("assets/profile/citrus/frame.webp");
-  --frame-inset: -26%;
-  --frame-clearance: 24px;
+  --frame-art: url("assets/profile/citrus/frame.webp?v=slim-1");
+  --frame-inset: -10%;
+  --frame-clearance: 12px;
 }
 .store-preview-avatar.citrus-frame {
   border-color: transparent !important;
-  background: url("assets/profile/citrus/frame.webp") center / contain no-repeat;
+  background: url("assets/profile/citrus/frame.webp?v=slim-1") center / contain no-repeat;
   box-shadow: none !important;
 }
 :is(h2,h3,.store-preview-nameplate).citrus-nameplate {
