@@ -10,6 +10,7 @@ const sites = new Map([
   ["hbomax", "https://www.hbomax.com/"],
   ["peacock", "https://www.peacocktv.com/"],
   ["tubi", "https://tubitv.com/"],
+  ["wco", "https://www.wco.tv/"],
 ]);
 const uuid = /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
 const headers = {
