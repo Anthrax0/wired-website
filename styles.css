@@ -2963,12 +2963,12 @@ img.profile-portrait-photo {
 }
 
 /* Preserve illustrated end caps and repeat the rails as the label grows. */
-:is(h2,h3,.store-preview-nameplate):is(.glitched-nameplate,.emo-kitty-nameplate,.thorn-garden-nameplate) {
+:is(h2,h3,.store-preview-nameplate):is(.glitched-nameplate,.emo-kitty-nameplate,.thorn-garden-nameplate,.citrus-nameplate) {
   position: relative;
   isolation: isolate;
   background: transparent !important;
 }
-:is(h2,h3,.store-preview-nameplate):is(.glitched-nameplate,.emo-kitty-nameplate,.thorn-garden-nameplate)::after {
+:is(h2,h3,.store-preview-nameplate):is(.glitched-nameplate,.emo-kitty-nameplate,.thorn-garden-nameplate,.citrus-nameplate)::after {
   content: "";
   position: absolute;
   z-index: -1;
@@ -3117,4 +3117,37 @@ body .wired-member-quick-actions > button.small{
 }
 body .wired-member-quick-actions > button.small:enabled:hover{
   background:#7638ad !important;
+}
+
+.profile-portrait.citrus-frame {
+  --portrait-rim: #ef8d20;
+  --frame-overlay-content: "";
+  --frame-art: url("assets/profile/citrus/frame.webp");
+  --frame-inset: -26%;
+  --frame-clearance: 24px;
+}
+.store-preview-avatar.citrus-frame {
+  border-color: transparent !important;
+  background: url("assets/profile/citrus/frame.webp") center / contain no-repeat;
+  box-shadow: none !important;
+}
+:is(h2,h3,.store-preview-nameplate).citrus-nameplate {
+  display: inline-block;
+  max-width: 100%;
+  padding: .55em 2.2em !important;
+  border: 0 !important;
+  --nameplate-art: url("assets/profile/citrus/nameplate.webp");
+  --nameplate-slices: 124 246 fill;
+  --nameplate-edges: .82em 2.12em;
+  --nameplate-repeat: stretch;
+  color: #281001 !important;
+  box-shadow: none !important;
+  text-align: center;
+  overflow-wrap: anywhere;
+  text-shadow: 0 1px 2px #ffad2b !important;
+}
+.store-purchase-icon > .store-preview-nameplate.citrus-nameplate {
+  width: 100%;
+  min-height: 0;
+  font-size: .62rem;
 }
