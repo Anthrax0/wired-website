@@ -195,7 +195,7 @@ begin
     and decision.action = 'comment'
     and decision.context->>'source' = 'openai_comment_reply'
     and decision.created_at > now() - interval '20 minutes'
-    and public.wired_bot_scheduler_control.enabled
+    and exists (select 1 from public.wired_bot_scheduler_control where enabled)
     and coalesce(bot_auth.banned_until, '-infinity'::timestamptz) <= now()
     and coalesce(member_auth.banned_until, '-infinity'::timestamptz) <= now()
     and not exists (
