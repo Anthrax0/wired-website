@@ -7003,11 +7003,13 @@ function render(){
    '<div class="inbox-actions"><label class="inbox-unread-toggle"><input type="checkbox" id="inboxUnreadOnly" '+(unreadOnly?'checked':'')+'> Unread only</label>'+
    '<button type="button" class="ghost small" data-global-chat-section="direct">New Direct Chat</button>'+
    '<button type="button" class="ghost small" data-global-chat-section="groups">New Group Chat</button></div>'+
+   (!unreadOnly&&mode!=='communities'?memberChatRoomDirectoryMarkup(null):'')+
    (mode==='communities'?'':'<details class="inbox-folders" '+(selected?'open':'')+'><summary>Chat folders</summary>'+folderControls+'</details>')+
    globalChatSearchMarkup(globalChatListMarkup(mode+(unreadOnly?'-unread':''),threads,'<div class="empty">'+(unreadOnly?'No unread conversations here.':'No conversations here yet.')+'</div>',chatCards))+'</section>';
   v.innerHTML='<div class="section-head"><h2>Chats</h2></div>'+
    (state.user?(composing?(mode==='direct'?direct:groups):inbox):'<div class="empty">Log in to use WIRED messages.</div>');
   if(!composing){
+   bindMemberChatRoomDirectory(v.querySelector('[data-room-directory]'),null);
    bindGlobalChatPagination(v,{[mode+(unreadOnly?'-unread':'')]:threads},chatCards);
    bindGlobalChatSearch(v,threads,chatCards,true);
   }
@@ -7445,6 +7447,133 @@ async function openCommunitySection(section){
   }catch(error){toast(errorText(error));}
  }
 }
+function memberChatRoomDirectoryMarkup(scope){
+ return '<details class="wired-room-directory" data-room-directory '+(scope?'open':'')+'><summary>'+ (scope?'Community Chat Rooms':'Global Chat Rooms')+'</summary>'+
+  '<button type="button" class="primary small" data-room-create>Create chat room</button><p role="status"></p>'+
+  '<div class="wired-room-directory-rows" data-room-list></div><button type="button" class="ghost small" data-room-more hidden>Load more</button></details>';
+}
+
+function bindMemberChatRoomDirectory(panel,scope){
+ if(!panel)return;
+ const userId=state.user?.id;
+ const current=()=>panel.isConnected&&state.user?.id===userId;
+ const list=panel.querySelector('[data-room-list]'),status=panel.querySelector('[role="status"]'),more=panel.querySelector('[data-room-more]');
+ let loading=false,loaded=false,offset=0,joining=false;
+ async function load(){
+  if(!current()||loading)return;
+  loading=true;more.disabled=true;
+  status.textContent='Loading chat rooms…';
+  try{
+   const {data,error}=await sb.rpc('list_member_chat_rooms',{p_scope:scope,p_offset:offset});
+   if(error)throw error;
+   if(!current())return;
+   const rooms=data.slice(0,20),paths=[...new Set(rooms.map(room=>room.cover_path).filter(Boolean))];
+   const previews=paths.length?await sb.storage.from(CHAT_ROOM_ART_BUCKET).createSignedUrls(paths,3600):{data:[]};
+   if(!current())return;
+   const covers=new Map((previews.data||[]).filter(image=>image.signedUrl).map(image=>[image.path,image.signedUrl]));
+   for(const room of rooms){
+    const row=document.createElement('button');
+    row.type='button';row.className='wired-room-bar';
+    const url=covers.get(room.cover_path);
+    row.innerHTML=(url?'<img src="'+escapeHTML(url)+'" loading="lazy" decoding="async" alt="">':'')+
+     '<strong>'+escapeHTML(room.room_name)+'</strong>'+
+     (room.description?'<small>'+escapeHTML(room.description)+'</small>':'');
+    row.onclick=async()=>{
+     if(!current()||joining)return;
+     joining=true;row.disabled=true;
+     try{
+      const {data:id,error:joinError}=await sb.rpc('join_member_chat_room',{p_thread_id:room.id});
+      if(joinError)throw joinError;
+      if(current())await enterMemberChatRoom(id,scope,userId);
+     }catch(error){if(current())status.textContent=errorText(error);}
+     finally{joining=false;row.disabled=false;}
+    };
+    list.append(row);
+   }
+   offset+=rooms.length;
+   more.hidden=data.length<=20;
+   more.textContent='Load more';
+   loaded=true;
+   status.textContent=list.childElementCount?'':'No chat rooms yet.';
+  }catch(error){
+   if(current()){status.textContent=errorText(error);more.hidden=false;more.textContent='Retry';}
+  }finally{loading=false;more.disabled=false;}
+ }
+ panel.querySelector('[data-room-create]').onclick=()=>openCreateMemberChatRoom(scope);
+ more.onclick=()=>void load();
+ panel.addEventListener('toggle',()=>{if(panel.open&&!loaded)void load();});
+ if(panel.open)void load();
+}
+
+async function enterMemberChatRoom(id,scope,userId){
+ await loadThreads();
+ if(state.user?.id!==userId)return;
+ if(scope?!isCommunitySection(scope,'chats'):state.page!=='chats'||state.activeThread)return;
+ await openThread(id);
+}
+
+function openCreateMemberChatRoom(scope){
+ const userId=state.user?.id;
+ const dialog=openProfileReportDialog('Create chat room',
+  '<form><label class="field">Room name<input name="roomName" required maxlength="80"></label>'+
+  '<p class="hint">'+(scope?'Community members can find and join this room.':'Signed-in WIRED members can find and join this room.')+'</p>'+
+  '<p role="status"></p><button type="submit" class="primary">Create room</button></form>');
+ const form=dialog.querySelector('form'),button=form.querySelector('[type="submit"]'),status=form.querySelector('[role="status"]');
+ form.onsubmit=async event=>{
+  event.preventDefault();
+  if(button.disabled||state.user?.id!==userId)return;
+  button.disabled=true;
+  status.textContent='Creating room…';
+  try{
+   const {data:id,error}=await sb.rpc('create_member_chat_room',{p_scope:scope,p_name:form.elements.roomName.value});
+   if(error)throw error;
+   dialog.close();
+   if(scope&&state.activeCommunity?.id===scope&&state.communityTab!=='chats')await openCommunitySection('chats');
+   await enterMemberChatRoom(id,scope,userId);
+  }catch(error){if(dialog.open)status.textContent=errorText(error);else toast(errorText(error));}
+  finally{button.disabled=false;}
+ };
+}
+
+function openMemberChatRoomListing(thread,current){
+ const dialog=openProfileReportDialog('Manage chat room',
+  '<form><label class="field">Room name<input name="roomName" required maxlength="80" value="'+escapeHTML(thread.room_name)+'"></label>'+
+  '<label><input type="checkbox" name="listed" '+(thread.room_listed?'checked':'')+'> List this room for new members to join</label>'+
+  '<p role="status"></p><button type="submit" class="primary">Save room</button></form>');
+ const form=dialog.querySelector('form'),button=form.querySelector('[type="submit"]'),status=form.querySelector('[role="status"]');
+ form.onsubmit=async event=>{
+  event.preventDefault();
+  if(button.disabled||!current())return;
+  const name=form.elements.roomName.value.trim(),listed=form.elements.listed.checked;
+  button.disabled=true;
+  try{
+   const {error}=await sb.rpc('set_member_chat_room_listing',{p_thread_id:thread.id,p_name:name,p_listed:listed});
+   if(error)throw error;
+   Object.assign(thread,{room_name:name,title:name,room_listed:listed});
+   if(current()){
+    const heading=document.querySelector('.chat-window-title h2');
+    if(heading)heading.textContent=name;
+    toast('Chat room updated.');
+   }
+   dialog.close();
+  }catch(error){if(dialog.open)status.textContent=errorText(error);}
+  finally{button.disabled=false;}
+ };
+}
+
+async function applyExistingPublicRoomCover(row,id){
+ try{
+  const {data,error}=await sb.from('chat_room_appearance').select('cover_path').eq('thread_id',id).maybeSingle();
+  if(error||!data?.cover_path||!row.isConnected)return;
+  const {data:cover}=await sb.storage.from(CHAT_ROOM_ART_BUCKET).createSignedUrl(data.cover_path,3600);
+  if(!cover?.signedUrl||!row.isConnected)return;
+  const image=document.createElement('img');
+  image.alt='';image.src=cover.signedUrl;image.loading='lazy';
+  row.classList.add('wired-room-bar','wired-existing-room-bar');
+  row.prepend(image);
+ }catch(error){console.warn('Could not load public room cover',error);}
+}
+
 function renderCommunityChatList(communityId){
  const host=$('communityChatList');
  if(!host)return;
@@ -7460,11 +7589,14 @@ function renderCommunityChatList(communityId){
   thread.directPeer?.username||thread.title||'Community conversation',thread.last_body||'No messages yet',communityUnreadCount(thread.id,true))).join('');
  host.innerHTML='<div class="wired-community-section-heading"><h2>Community Chats</h2></div>'+
   chatRow('id="openPublicCommunityChat"',publicThread?.public_chat_name||'Public chat',publicThread?.public_chat_description||'Join the community conversation',publicUnread)+
+  memberChatRoomDirectoryMarkup(communityId)+
   '<div class="wired-community-section-heading community-private-chats"><h3>My Chats</h3>'+
   '<button type="button" class="ghost small" id="communityChatMembers">Find a member</button></div>'+
   globalChatSearchMarkup(threads.length?'<div class="community-chat-rows">'+renderCards(threads)+'</div>':'<p class="hint">No community conversations yet.</p>');
  host.querySelector('#communityChatMembers').addEventListener('click',()=>openCommunitySection('members'));
- host.querySelector('#openPublicCommunityChat').addEventListener('click',()=>openCommunityChat(communityId));
+ const publicRow=host.querySelector('#openPublicCommunityChat');
+ publicRow.addEventListener('click',()=>openCommunityChat(communityId));
+ if(publicThread)void applyExistingPublicRoomCover(publicRow,publicThread.id);
  if(['owner','mod'].includes(state.activeCommunityRole)){
   const remove=document.createElement('button');remove.type='button';remove.className='chat-delete';remove.textContent='Delete Public Chat';remove.style.marginTop='10px';
   host.querySelector('#openPublicCommunityChat').after(remove);
@@ -7476,6 +7608,7 @@ function renderCommunityChatList(communityId){
  }
  bindGlobalChatCards(host);
  bindGlobalChatSearch(host,threads,renderCards);
+ bindMemberChatRoomDirectory(host.querySelector('[data-room-directory]'),communityId);
 }
 function renderCommunityNotifications(){
  const host=$('communityNotificationList');
@@ -8618,7 +8751,7 @@ function bindCommunityPostPicker(community){
   }
   const kind=event.target.closest('[data-post-choice]')?.dataset.postChoice;
   if(!kind)return;
-  if(kind==='public-chat'){void openCommunityChat(community.id);return;}
+  if(kind==='public-chat'){openCreateMemberChatRoom(community.id);return;}
   if(kind!=='drafts'){showEditor(kind);return;}
   showDraftList();
  });
@@ -10591,7 +10724,8 @@ async function loadThreads(){
    (inboxThreadsUserId===userId?state.threads.map(t=>[String(t.id),t.unreadCount]):[]):
    (unread.data||[]).map(x=>[String(x.thread_id),Number(x.unread_count)]));
   if(unread.error)console.warn("Unread counts unavailable",unread.error);
-  state.threads=(d.items||[]).filter(t=>visible.has(String(t.id))&&!locallyDeleted.has(String(t.id)));
+  state.threads=(d.items||[]).filter(t=>visible.has(String(t.id))&&!locallyDeleted.has(String(t.id)))
+   .map(t=>t.room_name?{...t,title:t.room_name}:t);
   inboxThreadsUserId=userId;
   for(const t of state.threads)t.unreadCount=counts.get(String(t.id))||0;
   updateWiredChatBadges();
@@ -12904,6 +13038,12 @@ async function mountChatRoomAppearance(windowElement,thread){
   button.type='button';button.className='ghost small';button.textContent='Room Appearance';
   button.onclick=()=>openChatRoomAppearanceEditor(thread,appearance,images,current,refresh);
   menu.append(button);
+  if(thread.room_name){
+   const manage=document.createElement('button');
+   manage.type='button';manage.className='ghost small';manage.textContent='Manage chat room';
+   manage.onclick=()=>openMemberChatRoomListing(thread,current);
+   menu.append(manage);
+  }
  }catch(error){if(current())console.warn('Could not load room appearance',error);}
 }
 
