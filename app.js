@@ -8689,7 +8689,7 @@ function renderCommunity(){
  const checkin=state.communityCheckinState?.checked_in_today;
  const feedActions=feedVisible&&activeTab==='latest'?'<div class="wired-community-feed-actions"><button type="button" class="ghost small" id="communityLeaderboardBtn">Leaderboard</button><button type="button" class="primary small" id="communityCheckinBtn" '+(checkin?'disabled':'')+'>'+(checkin?'Checked in today':'Check In')+'</button></div>':'';
  if(feedVisible&&activeTab==='online')html+='<section><h2>Members Online</h2>'+communityActivityMarkup()+'<button class="ghost" type="button" data-community-destination="members">View member directory</button></section>';
- if(joined&&!state.managerOpen&&activeTab==='gallery')html+='<section id="communitySharedFolder"><div class="section-head"><h2>Shared Folder</h2><button type="button" class="primary small" data-gallery-upload>Upload photo or GIF</button></div><p role="status"></p><div data-gallery-items style="display:grid;grid-template-columns:repeat(auto-fill,minmax(min(145px,100%),1fr));gap:12px"></div><button type="button" class="ghost" data-gallery-more hidden>Load more</button></section>';
+ if(joined&&!state.managerOpen&&activeTab==='gallery')html+='<section id="communitySharedFolder"><div class="section-head"><h2>Shared Folder</h2><button type="button" class="primary small" data-gallery-upload>Upload photo or GIF</button></div><label class="field">Album<select data-gallery-album><option value="">All photos</option></select></label><p role="status"></p><div data-gallery-items style="display:grid;grid-template-columns:repeat(auto-fill,minmax(min(145px,100%),1fr));gap:12px"></div><button type="button" class="ghost" data-gallery-more hidden>Load more</button></section>';
  if(joined&&!state.managerOpen&&activeTab==='chats')html+='<section id="communityChatList"></section>';
  if(joined&&!state.managerOpen&&activeTab==='notifications')html+='<section id="communityNotificationList"></section>';
  v.innerHTML=(featuringOnly?toolbar+communityHeader:'')+feedActions+(feedVisible?communityFeedNavigation(activeTab):featuringOnly?
@@ -9302,24 +9302,40 @@ function sharedFolderImage(post){
  return urls.length===1&&typeof urls[0]==='string'&&/^https:\/\//i.test(urls[0])?urls[0]:null;
 }
 
+let sharedFolderSelection={communityId:null,userId:null,album:''};
 function bindCommunitySharedFolder(panel,communityId){
  const userId=state.user.id;
  const current=()=>panel.isConnected&&state.user?.id===userId&&isCommunitySection(communityId,'gallery');
  const status=panel.querySelector('[role="status"]');
  const items=panel.querySelector('[data-gallery-items]');
  const more=panel.querySelector('[data-gallery-more]');
- let page=0;
+ const filter=panel.querySelector('[data-gallery-album]');
+ if(sharedFolderSelection.communityId!==communityId||sharedFolderSelection.userId!==userId){
+  sharedFolderSelection={communityId,userId,album:''};
+ }
+ let album=sharedFolderSelection.album,page=0,request=0,albums=[];
+ async function loadAlbums(){
+  const {data,error}=await sb.rpc('community_shared_folder_albums',{p_community_id:communityId});
+  if(!current())return;
+  if(error){toast('Could not load Shared Folder albums.');return;}
+  albums=data||[];
+  for(const entry of albums)filter.add(new Option(entry.name,entry.key));
+  if(album&&!albums.some(entry=>entry.key===album))filter.add(new Option(album,album));
+  filter.value=album;
+ }
 
  async function load(){
+  const sequence=++request;
   more.disabled=true;
   status.textContent='Loading images…';
   try{
    const size=24;
-   const {data,error}=await sb.from('posts').select('id,author_id,title,metadata,created_at')
-    .eq('community_id',communityId).eq('kind','image').eq('removed',false)
-    .order('created_at',{ascending:false}).order('id',{ascending:false}).range(page*size,(page+1)*size);
+   let query=sb.from('posts').select('id,author_id,title,metadata,created_at')
+    .eq('community_id',communityId).eq('kind','image').eq('removed',false);
+   if(album)query=query.eq('metadata->>shared_folder_album_key',album);
+   const {data,error}=await query.order('created_at',{ascending:false}).order('id',{ascending:false}).range(page*size,(page+1)*size);
    if(error)throw error;
-   if(!current())return;
+   if(!current()||sequence!==request)return;
    for(const post of data.slice(0,size)){
     const url=sharedFolderImage(post);
     if(!url)continue;
@@ -9337,25 +9353,37 @@ function bindCommunitySharedFolder(panel,communityId){
    more.textContent='Load more';
    status.textContent=!items.childElementCount&&more.hidden?'No images in Shared Folder yet.':'';
   }catch(error){
-   if(!current())return;
+   if(!current()||sequence!==request)return;
    status.textContent=errorText(error);
    more.hidden=false;
    more.textContent='Retry';
-  }finally{more.disabled=false;}
+  }finally{if(sequence===request)more.disabled=false;}
  }
+ filter.onchange=()=>{
+  album=sharedFolderSelection.album=filter.value;
+  page=0;
+  items.replaceChildren();
+  more.hidden=true;
+  void load();
+ };
  more.onclick=load;
- panel.querySelector('[data-gallery-upload]').onclick=()=>openSharedFolderUpload(communityId,userId);
+ panel.querySelector('[data-gallery-upload]').onclick=()=>openSharedFolderUpload(communityId,userId,album,albums);
+ void loadAlbums();
  void load();
 }
 
-function openSharedFolderUpload(communityId,userId){
+function openSharedFolderUpload(communityId,userId,album,albums){
  const dialog=openProfileReportDialog('Upload to Shared Folder',
   '<form><label class="field">Title<input name="title" required maxlength="120"></label>'+
   '<label class="field">Photo or GIF<input type="file" name="image" accept="image/jpeg,image/png,image/webp,image/gif" required></label>'+
+  '<label class="field">Album (optional)<input name="album" maxlength="60" list="sharedFolderAlbumNames"></label><datalist id="sharedFolderAlbumNames"></datalist>'+
   '<p role="status"></p><button type="submit" class="primary">Upload</button></form>');
  const form=dialog.querySelector('form');
  const button=form.querySelector('[type="submit"]');
  const status=form.querySelector('[role="status"]');
+ const names=dialog.querySelector('datalist');
+ for(const entry of albums)names.append(new Option(entry.name,entry.name));
+ form.elements.album.value=albums.find(entry=>entry.key===album)?.name||album;
  let uploadedFile,uploadedUrl;
  form.onsubmit=async event=>{
   event.preventDefault();
@@ -9374,9 +9402,12 @@ function openSharedFolderUpload(communityId,userId){
     uploadedFile=file;
    }
    if(state.user?.id!==userId||!dialog.open)return;
-   await api('/communities/'+encodeURIComponent(communityId)+'/posts','POST',{
-    title,body:'',kind:'image',metadata:{media_url:uploadedUrl,media_urls:[uploadedUrl]}
-   });
+   const albumName=form.elements.album.value.trim().replace(/\s+/g,' ');
+   const albumKey=albumName.toLowerCase();
+   const metadata={media_url:uploadedUrl,media_urls:[uploadedUrl]};
+   if(albumName){metadata.shared_folder_album=albumName;metadata.shared_folder_album_key=albumKey;}
+   await api('/communities/'+encodeURIComponent(communityId)+'/posts','POST',{title,body:'',kind:'image',metadata});
+   if(isCommunitySection(communityId,'gallery')&&state.user?.id===userId)sharedFolderSelection={communityId,userId,album:albumKey};
    dialog.close();
    if(state.user?.id===userId){
     toast('Image added to Shared Folder.');
