@@ -1239,3 +1239,67 @@ body :is(#wiredHomeShortcuts, #wiredHomeCommunityResults) > .amino-community-gri
  width: auto;
 }
 body :is(#wiredHomeShortcuts, #wiredHomeCommunityResults) > .amino-community-grid > .amino-community-card:has(button[aria-label^="Hold and drag"]) {position:relative;}
+
+
+/* Profile text uses the same contrast treatment for owners, visitors and previews. */
+:is(body #view, body dialog) :is(.profile-unified-card, .profile-custom-card, .community-local-profile-detail) {
+  --wired-profile-copy: #fff4ee;
+  --wired-profile-muted: #efd8ed;
+  --wired-profile-link: #f2ccff;
+}
+
+/* Orange Grove is a light color theme. Uploaded or equipped artwork uses the dark treatment below. */
+:is(body #view, body dialog) :is(.profile-unified-card, .profile-custom-card, .community-local-profile-detail)
+  .profile-comments :is(.profile-comment-top strong, [data-editable-body], .profile-reply-context) {
+  color: var(--wired-profile-copy) !important;
+  text-shadow: none;
+}
+:is(body #view, body dialog) :is(.profile-unified-card, .profile-custom-card, .community-local-profile-detail)
+  .profile-comments :is(.comment-heading, .hint, time) {
+  color: var(--wired-profile-muted) !important;
+}
+:is(body #view, body dialog) :is(.profile-unified-card, .profile-custom-card, .community-local-profile-detail)
+  .profile-comments .profile-comment-reply {
+  color: var(--wired-profile-link) !important;
+}
+
+:is(body #view, body dialog) :is(.profile-unified-card, .profile-custom-card, .community-local-profile-detail).orange-fruit-theme
+  :is(.profile-comments, .profile-about, .profile-yokai-card) {
+  --wired-profile-copy: #301408;
+  --wired-profile-muted: #522b16;
+  --wired-profile-link: #691c42;
+}
+:is(body #view, body dialog) :is(.profile-unified-card, .profile-custom-card, .community-local-profile-detail).orange-fruit-theme
+  :is(.profile-about, .profile-yokai-card) {
+  background: #ffdda7 !important;
+  color: var(--wired-profile-copy);
+}
+:is(body #view, body dialog) :is(.profile-unified-card, .profile-custom-card, .community-local-profile-detail).orange-fruit-theme
+  :is(.profile-about h3, .profile-about p, .profile-yokai-info h3, .profile-yokai-info p, .profile-yokai-info span) {
+  color: var(--wired-profile-copy) !important;
+  text-shadow: none;
+}
+
+/* Blend a dark text scrim into illustrated backgrounds, leaving the profile artwork visible. */
+:is(body #view, body dialog) :is(.profile-unified-card, .profile-custom-card, .community-local-profile-detail)
+  :is(.profile-about, .profile-yokai-card, .profile-comments) {
+  box-sizing: border-box;
+}
+:is(body #view, body dialog) :is(.profile-unified-card, .profile-custom-card, .community-local-profile-detail):is(
+  [class*="-profile-background"], [data-profile-background]:not([data-profile-background=""]),
+  .equipped-profile-theme:not(.orange-fruit-theme)
+) :is(.profile-about, .profile-yokai-card, .profile-comments) {
+  --wired-profile-copy: #fff4ee;
+  --wired-profile-muted: #efd8ed;
+  --wired-profile-link: #f2ccff;
+  background: linear-gradient(90deg, #170c20e8 0%, #170c20dc 86%, #170c20c9 100%) !important;
+  color: var(--wired-profile-copy) !important;
+  padding-inline: clamp(.75rem, 3vw, 1.125rem);
+}
+:is(body #view, body dialog) :is(.profile-unified-card, .profile-custom-card, .community-local-profile-detail):is(
+  [class*="-profile-background"], [data-profile-background]:not([data-profile-background=""]),
+  .equipped-profile-theme:not(.orange-fruit-theme)
+) :is(.profile-about h3, .profile-about p, .profile-yokai-info h3, .profile-yokai-info p, .profile-yokai-info span) {
+  color: var(--wired-profile-copy) !important;
+  text-shadow: 0 1px 2px #100619;
+}
