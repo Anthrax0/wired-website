@@ -3490,11 +3490,13 @@ function renderWiredHome(view){
  const focused=Boolean(existingSearch&&document.activeElement===existingSearch);
  const selection=focused?[existingSearch.selectionStart,existingSearch.selectionEnd]:null;
  const shortcuts=pinnedCommunitiesMarkup();
+ const featuredCommunities=homeFeaturedCommunities(state.communities,'',userId);
  const joinedCommunities=homeCommunityOrder(state.communities.filter(community=>directoryCommunityIsJoined(community,userId)),userId);
  view.innerHTML='<section class="wired-home-search" aria-label="Search WIRED"><label class="field">Search WIRED'+
   '<input type="search" id="wiredHomeSearch" placeholder="Search communities and members" value="'+escapeHTML(wiredHomeSearch.query)+'"></label>'+
   '<div class="wired-home-search-filters" role="group" aria-label="Search categories">'+[['all','All'],['communities','Communities'],['people','Members']].map(([key,label])=>
    '<button type="button" class="ghost" data-home-search-scope="'+key+'" aria-pressed="'+(wiredHomeSearch.scope===key)+'">'+label+'</button>').join('')+'</div></section>'+
+  (featuredCommunities.length?'<section id="wiredHomeFeatured" aria-labelledby="wiredHomeFeaturedHeading"><h2 id="wiredHomeFeaturedHeading">Featured Communities</h2>'+communityCards(featuredCommunities)+'</section>':'')+
   (joinedCommunities.length||shortcuts?'<section class="wired-home-shortcuts" id="wiredHomeShortcuts" aria-labelledby="wiredHomeJoinedHeading"><h2 id="wiredHomeJoinedHeading"><button type="button" id="openYourCommunities" style="font:inherit;color:inherit;background:none;border:0;padding:0;box-shadow:none;text-align:left;cursor:pointer">Your Communities ›</button></h2>'+
    (joinedCommunities.length?communityCards(joinedCommunities):'')+shortcuts+'</section>':'')+
   '<div class="wired-home-discovery" id="wiredHomeDiscovery">'+
@@ -3510,6 +3512,7 @@ function renderWiredHome(view){
  function updateDiscovery(){
   const {query,scope}=wiredHomeSearch;
   const communities=scope!=='people',members=scope!=='communities';
+  if($('wiredHomeFeatured'))$('wiredHomeFeatured').hidden=!communities||Boolean(query.trim());
   if($('wiredHomeShortcuts'))$('wiredHomeShortcuts').hidden=Boolean(query.trim());
   $('wiredHomeCommunities').hidden=!communities;
   $('wiredHomeMembers').hidden=!members;
@@ -3534,6 +3537,7 @@ function renderWiredHome(view){
   updateDiscovery();
  }));
  $('wiredHomeDiscovery').addEventListener('click',openHomeCommunity);
+ $('wiredHomeFeatured')?.addEventListener('click',openHomeCommunity);
  bindHomeCommunityOrder($('wiredHomeShortcuts')?.querySelector('.amino-community-grid'),userId);
  $('wiredHomeShortcuts')?.addEventListener('click',openHomeCommunity);
  $('openYourCommunities')?.addEventListener('click',()=>nav('your-communities'));

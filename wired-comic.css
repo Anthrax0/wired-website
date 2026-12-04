@@ -1239,8 +1239,8 @@ body dialog:has(.profile-custom-card) > form[method="dialog"] > button {
   border-radius: 6px !important;
 }
 
-/* Home joined communities: horizontal shelf; full directory remains a grid. */
-body :is(#wiredHomeShortcuts, #wiredHomeCommunityResults) > .amino-community-grid {
+/* Home community shelves scroll horizontally. */
+body :is(#wiredHomeFeatured, #wiredHomeShortcuts, #wiredHomeCommunityResults) > .amino-community-grid {
  display: flex !important;
  flex-wrap: nowrap !important;
  justify-content: flex-start;
@@ -1253,7 +1253,7 @@ body :is(#wiredHomeShortcuts, #wiredHomeCommunityResults) > .amino-community-gri
  max-width: 100%;
  -webkit-overflow-scrolling: touch;
 }
-body :is(#wiredHomeShortcuts, #wiredHomeCommunityResults) > .amino-community-grid > .amino-community-card {
+body :is(#wiredHomeFeatured, #wiredHomeShortcuts, #wiredHomeCommunityResults) > .amino-community-grid > .amino-community-card {
  flex: 0 0 clamp(124px, 32vw, 190px);
  min-width: 0;
  width: auto;
