@@ -4926,10 +4926,182 @@ const yokaiCareSkills = [
     xp:65, criticalXp:20, restoration:'+30 happiness, +20 fullness, and +30 energy'}
 ];
 
+// Row-major order of the 8 × 6 static portrait sheet.
+const yokaiEvolutionStillFiles = [
+  "Sasquatch.GIF", "aka manto.GIF", "amabie.GIF", "bakeneko.GIF", "betobeto-san.GIF", "dodomeki.GIF", "futakuchi-onna .GIF", "gashadokuro.GIF",
+  "jinmenken-1.gif", "jinmenken-2.gif", "jinmenken-3.gif", "jinmenken-4.jpg", "jinmenken.GIF", "jurogumo.GIF", "kamaitachi.GIF", "kappa.GIF",
+  "kasa-obake.GIF", "kejōrō.GIF", "keukegen.GIF", "kitsune.GIF", "kodama.GIF", "komainu.GIF", "makuwauri no bakemono.GIF", "nekomata.GIF",
+  "nuppeppō.GIF", "nurarihyon.GIF", "nure-onna.GIF", "nurikabe.GIF", "oni.GIF", "onryō.GIF", "rokurokubi.GIF", "shinigami.GIF",
+  "shironeri-1.gif", "shironeri-2.gif", "shironeri-3.gif", "shironeri-4.gif", "tengu.GIF", "tsutsugamushi.GIF", "ushi-oni.gif", "yanari.GIF",
+  "yatagarasu.GIF", "yeti.GIF", "yuki-onna.GIF", "zashiki-warashi.GIF"
+];
+
+const yokaiEvolutionAcknowledged = new Set();
+let loadingYokaiEvolution = false;
+let activeYokaiDuelOwner = null;
+
+function yokaiEvolutionLevel(species, index) {
+  return Number([1, species.evolution_level, species.third_evolution_level, species.fourth_evolution_level][index])
+    || [1, 15, 45, 90][index];
+}
+
+function yokaiEvolutionForm(species, index) {
+  const names = [species.name, species.evolved_name, species.third_evolved_name, species.fourth_evolved_name];
+  const fallback = ['','Awakened ','Ascendant ','Eternal '][index] + (species.name || 'Yokai');
+  return yokaiTypeName(names[index] || fallback) || fallback;
+}
+
+function yokaiEvolutionStill(species, level) {
+  const url = yokaiPortraitUrl(species.name, species.slug, level);
+  const filename = decodeURIComponent(url.split('?')[0].split('/').pop());
+  const index = yokaiEvolutionStillFiles.indexOf(filename);
+  if (index < 0) return '<span class="yokai-evolution-sigil">✦</span>';
+  const x = (index % 8) * 100 / 7;
+  const y = Math.floor(index / 8) * 100 / 5;
+  return `<span class="yokai-evolution-portrait" style="background-position:${x}% ${y}%"></span>`;
+}
+
+function yokaiEvolutionSinglePlayGif(bytes) {
+  // GIFs play once when the looping application extension is absent.
+  const looping = /!\xff\x0b(?:NETSCAPE2\.0|ANIMEXTS1\.0)\x03\x01[\s\S]{2}\x00/;
+  const match = looping.exec(new TextDecoder('latin1').decode(bytes));
+  return new Blob(match ? [bytes.subarray(0, match.index), bytes.subarray(match.index + match[0].length)] : [bytes], {type:'image/gif'});
+}
+
+function showYokaiEvolution(pet, index, {event, onDone} = {}) {
+  const species = pet.pet_species || {};
+  const level = event?.unlock_level ?? yokaiEvolutionLevel(species, index);
+  const {name:skill} = yokaiCareSkillDetails(pet, index);
+  const companion = yokaiCompanionName(pet.nickname, species.name) || 'Your Yokai';
+  const dialog = document.createElement('dialog');
+  dialog.className = 'card yokai-duel-dialog yokai-evolution-dialog';
+  dialog.setAttribute('aria-labelledby', 'yokai-evolution-title');
+  dialog.innerHTML = `<p class="eyebrow">LEVEL ${level} EVOLUTION</p>
+    <h2 id="yokai-evolution-title">${escapeHTML(companion)} evolved!</h2>
+    <div class="yokai-evolution-art" aria-hidden="true">
+      <div class="yokai-evolution-before">${yokaiEvolutionStill(species, level - 1)}</div>
+      <div class="yokai-evolution-after">${yokaiEvolutionStill(species, level)}</div>
+    </div>
+    <p class="yokai-evolution-form">${escapeHTML(yokaiEvolutionForm(species, index))}</p>
+    <p>New skill unlocked · <strong>${escapeHTML(skill)}</strong></p>
+    <form method="dialog" class="yokai-evolution-actions">
+      <button type="button" class="ghost" data-evolution-skip hidden>Skip animation</button>
+      <button class="ghost" value="skill">View Skill</button>
+      <button class="primary" value="continue" autofocus>Continue</button>
+    </form>`;
+  const skip = dialog.querySelector('[data-evolution-skip]');
+  let animationUrl, portrait, skipped = false;
+  const animationRequest = new AbortController();
+  const stopPortrait = () => {
+    animationRequest.abort();
+    if (portrait) {
+      if (portrait.isConnected) {
+        const still = document.createElement('span');
+        still.innerHTML = yokaiEvolutionStill(species, level);
+        portrait.replaceWith(still.firstElementChild);
+      }
+      portrait = null;
+    }
+    if (animationUrl) URL.revokeObjectURL(animationUrl);
+    animationUrl = null;
+  };
+  const motion = matchMedia('(prefers-reduced-motion: reduce)');
+  const finishAnimation = () => {
+    dialog.classList.remove('is-revealing');
+    if (document.activeElement === skip) dialog.querySelector('[value="continue"]').focus();
+    skip.hidden = true;
+  };
+  skip.addEventListener('click', () => { skipped = true; stopPortrait(); finishAnimation(); });
+  const art = dialog.querySelector('.yokai-evolution-after');
+  art.addEventListener('animationend', finishAnimation);
+  const stopForPreference = e => { if (e.matches) { skipped = true; stopPortrait(); finishAnimation(); } };
+  motion.addEventListener('change', stopForPreference);
+  if (!motion.matches) {
+    skip.hidden = false;
+    dialog.classList.add('is-revealing');
+  }
+  dialog.addEventListener('close', () => {
+    const viewSkill = dialog.returnValue === 'skill';
+    stopPortrait();
+    motion.removeEventListener('change', stopForPreference);
+    dialog.remove();
+    const next = () => { if (onDone) void onDone(); };
+    if (viewSkill && (!event || state.user?.id === event.owner_id)) {
+      showYokaiCareSkillDetails(pet, index).addEventListener('close', next, {once:true});
+    } else {
+      next();
+    }
+  }, {once:true});
+  document.body.append(dialog);
+  dialog.showModal();
+  const url = yokaiPortraitUrl(species.name, species.slug, level);
+  if (!motion.matches && /\.gif(?:\?|$)/i.test(url)) {
+    void Promise.all([
+      new Promise(resolve => setTimeout(resolve, 900)),
+      fetch(url, {signal:animationRequest.signal}).then(response => response.ok ? response.arrayBuffer() : null)
+    ]).then(([,buffer]) => {
+      if (!buffer || !dialog.open || skipped || motion.matches || !dialog.classList.contains('is-revealing')) return;
+      animationUrl = URL.createObjectURL(yokaiEvolutionSinglePlayGif(new Uint8Array(buffer)));
+      portrait = new Image();
+      portrait.className = 'yokai-evolution-animated-portrait';
+      portrait.alt = '';
+      portrait.onload = () => {
+        if (!dialog.open || skipped || motion.matches) return;
+        art.querySelector('.yokai-evolution-portrait, .yokai-evolution-sigil')?.replaceWith(portrait);
+      };
+      portrait.src = animationUrl;
+    }).catch(() => { /* The static portrait remains available. */ });
+  }
+}
+
+async function showPendingYokaiEvolution({petId, afterDuel = false} = {}) {
+  const owner = state.user?.id;
+  const isOwnedView = () => state.page === 'pets' && state.yokaiSanctuaryView === 'owned';
+  const canShow = () => owner && state.user?.id === owner && !document.hidden
+    && (afterDuel || isOwnedView()) && activeYokaiDuelOwner !== owner
+    && !document.querySelector('dialog[open], .yokai-acquisition-overlay');
+  if (loadingYokaiEvolution || !canShow()) return;
+  const pets = new Map((state.userPets || []).filter(pet => !petId || pet.id === petId).map(pet => [pet.id, pet]));
+  if (!pets.size) return;
+  loadingYokaiEvolution = true;
+  try {
+    const {data, error} = await sb.from('yokai_evolution_reveals')
+      .select('pet_id,owner_id,skill_index,unlock_level').eq('owner_id', owner).eq('seen', false)
+      .in('pet_id', [...pets.keys()]).order('created_at').order('skill_index');
+    if (error) throw error;
+    if (!canShow()) return;
+    const keyFor = event => `${owner}:${event.pet_id}:${event.skill_index}`;
+    const event = (data || []).find(row => !yokaiEvolutionAcknowledged.has(keyFor(row)));
+    if (!event) return;
+    const pet = pets.get(event.pet_id);
+    showYokaiEvolution(pet, event.skill_index, {event, onDone: async () => {
+      if (state.user?.id !== owner) return;
+      yokaiEvolutionAcknowledged.add(keyFor(event));
+      const {error:ackError} = await sb.from('yokai_evolution_reveals').update({seen:true})
+        .eq('owner_id', owner).eq('pet_id', event.pet_id).eq('skill_index', event.skill_index).eq('seen', false);
+      if (ackError) console.warn('Evolution reveal could not be acknowledged', ackError);
+      await showPendingYokaiEvolution({petId, afterDuel});
+    }});
+  } catch (error) {
+    console.warn('Evolution reveals unavailable', error);
+  } finally {
+    loadingYokaiEvolution = false;
+  }
+}
+
+function yokaiEvolutionReplayMarkup(pet) {
+  const species = pet.pet_species || {};
+  const stages = [1,2,3].filter(index => Number(pet.level) >= yokaiEvolutionLevel(species, index));
+  if (!stages.length) return '';
+  return `<details class="yokai-evolution-history"><summary>Replay evolution</summary>
+    ${stages.map(index => `<button class="ghost small" type="button" data-evolution-replay="${index}">Level ${yokaiEvolutionLevel(species, index)} · ${escapeHTML(yokaiEvolutionForm(species, index))}</button>`).join('')}
+  </details>`;
+}
+
 function yokaiCareSkillDetails(pet, index) {
   const skill = yokaiCareSkills[index];
   const species = pet.pet_species || {};
-  const unlock = [1, Number(species.evolution_level || 15), 45, 90][index];
+  const unlock = yokaiEvolutionLevel(species, index);
   const speciesKey = yokaiSpeciesKey(species.name || species.slug || '');
   const descriptions = Object.hasOwn(yokaiEvolutionSkillDescriptions, speciesKey) ? yokaiEvolutionSkillDescriptions[speciesKey] : [];
   const rarity = species.rarity?.toLowerCase();
@@ -4980,6 +5152,7 @@ function showYokaiCareSkillDetails(pet, index) {
   dialog.addEventListener('close', () => dialog.remove(), {once:true});
   document.body.append(dialog);
   dialog.showModal();
+  return dialog;
 }
 
 function bindYokaiCareSkills(section, pet) {
@@ -5669,6 +5842,10 @@ function showYokaiDuelResult(duel, actor) {
       player.load();
     }
     dialog.remove();
+    if (state.user?.id === actor && hasYokaiDuelReward(duel)) {
+      const petId = fighter?.pet_id || (duel.challenger === actor ? duel.challenger_pet : duel.challenged_pet_id);
+      void loadPetParadise().then(() => showPendingYokaiEvolution({petId, afterDuel:true})).catch(error => console.warn('Evolution refresh unavailable', error));
+    }
   }, {once:true});
   document.body.append(dialog);
   dialog.showModal();
@@ -5889,6 +6066,7 @@ async function refreshYokaiDuels() {
   try {
     const duels = await yokaiDuelRequest('list');
     if (state.user?.id !== actor) return;
+    activeYokaiDuelOwner = duels.some(duel => duel.status === 'active') ? actor : null;
     let host = document.querySelector('[data-duel-arena]');
     let earnedReward = false;
     for (const duel of duels) {
@@ -5911,7 +6089,7 @@ async function refreshYokaiDuels() {
       duelInvitesSeen.add(duel.id);
       if (!host) toast(duel.challenger_name + ' challenged you. Open Yokai → Duel Arena.');
     }
-    if (earnedReward) void Promise.allSettled([loadPetParadise(), loadGlobalStore()]);
+    if (earnedReward) void Promise.allSettled([loadPetParadise(), loadGlobalStore()]).then(() => showPendingYokaiEvolution());
     host = document.querySelector('[data-duel-arena]');
     if (!host) return;
     const botForm = host.querySelector('[data-duel-bot] form');
@@ -6404,11 +6582,11 @@ function renderPetParadise(ownedSortOverride){
     if(sortOptions.some(([value])=>value===ownedSortOverride))sortOrder=ownedSortOverride;
   }
   const renderPetCard=p=>{
-    const species=p.pet_species||{},level=Number(p.level)||1,evolved=level>=Number(species.evolution_level||15),ascendant=level>=45,eternal=level>=90;
+    const species=p.pet_species||{},level=Number(p.level)||1,evolved=level>=yokaiEvolutionLevel(species,1),ascendant=level>=yokaiEvolutionLevel(species,2),eternal=level>=yokaiEvolutionLevel(species,3);
     const displayName=eternal?(species.fourth_evolved_name||("Eternal "+(species.third_evolved_name||species.name||"Yokai"))):ascendant?(species.third_evolved_name||("Ascendant "+(species.evolved_name||species.name||"Yokai"))):evolved?(species.evolved_name||("Awakened "+(species.name||"Yokai"))):(species.name||"WIRED spirit");
     const portraitUrl=yokaiPortraitUrl(species.name,species.slug,level);
     const backgroundSku=state.yokaiBackgrounds?.[p.id]?.sku;
-    return '<article data-owned-yokai="'+escapeHTML(p.id)+'" class="pet-card pet-rarity-'+escapeHTML(species.rarity||"common")+'"><div class="pet-card-top"><div class="yokai-card-classification"><span class="pet-rarity">'+rarityLabel(species.rarity||"common")+'</span>'+yokaiTestSubjectBadge(p)+'</div><div class="yokai-card-controls"><span class="pet-level">LVL '+level+'</span>'+ownedYokaiActions(p)+'</div></div><label class="yokai-invite-switch"><span>Allow Invites to Duels</span><input type="checkbox" role="switch" data-duel-invites="'+escapeHTML(p.id)+'"'+(p.allow_duel_invites?' checked':'')+'><span class="yokai-invite-track" aria-hidden="true"></span></label><div class="pet-creature yokai-owned-art yokai-motion yokai-'+escapeHTML(species.slug||"spirit")+(evolved?" yokai-awakened":"")+yokaiBackgroundClass(backgroundSku)+'"'+yokaiBackgroundStyle(backgroundSku)+'><img class="yokai-portrait-image" src="'+portraitUrl+'" alt="'+escapeHTML(yokaiTypeName(displayName))+' gothic anime portrait">' + yokaiAccessoryOverlay((state.petEquipment||[]).filter(x=>x.pet_id===p.id),p) + '</div><h3>'+escapeHTML(yokaiCompanionName(p.nickname,species.name))+'</h3><p class="pet-species">'+escapeHTML(yokaiTypeName(displayName))+(eternal?' <span class="yokai-evolved-tag">✵ ETERNAL</span>':ascendant?' <span class="yokai-evolved-tag">✺ ASCENDANT</span>':evolved?' <span class="yokai-evolved-tag">✦ AWAKENED</span>':'')+'</p><button type="button" class="ghost small yokai-care-shortcut" data-yokai-care-summary="'+escapeHTML(p.id)+'">'+yokaiCareReadyLabel(p.id)+'</button>'+yokaiXpProgressMarkup(p,level)+(eternal?'<p class="yokai-evolution-note">✵ '+escapeHTML(species.fourth_evolution_description||"Your yokai has transcended!")+'</p>':ascendant?'<p class="yokai-evolution-note">✺ '+escapeHTML(species.third_evolution_description||"Your yokai has ascended!")+' Next transcendence: level 90.</p>':evolved?'<p class="yokai-evolution-note">✦ '+escapeHTML(species.evolution_description||"Your yokai has awakened!")+' Next ascension: level 45. Transcendence at level 90.</p>':'<p class="yokai-evolution-note">Next awakening: '+escapeHTML(yokaiTypeName(species.evolved_name||"Awakened form"))+' at level '+Number(species.evolution_level||15)+'. Ascension at level 45, transcendence at level 90.</p>')+'<p class="yokai-evolution-note">As your yokai grows, each awakening unlocks one additional skill.</p>'+petStat("Happiness",p.happiness,"🖤")+petStat("Fullness",p.hunger,"🥩")+petStat("Energy",p.energy,"⚡")+yokaiBondMarkup(p)+yokaiCareSkillsMarkup(p,eternal?4:ascendant?3:evolved?2:1)+'<div class="pet-actions" data-yokai-basic-care>'+yokaiCareButtonsMarkup(p.id)+'</div><p class="pet-footnote">Your yokai never gets sick or loses progress while you are away.</p></article>';
+    return '<article data-owned-yokai="'+escapeHTML(p.id)+'" class="pet-card pet-rarity-'+escapeHTML(species.rarity||"common")+'"><div class="pet-card-top"><div class="yokai-card-classification"><span class="pet-rarity">'+rarityLabel(species.rarity||"common")+'</span>'+yokaiTestSubjectBadge(p)+'</div><div class="yokai-card-controls"><span class="pet-level">LVL '+level+'</span>'+ownedYokaiActions(p)+'</div></div><label class="yokai-invite-switch"><span>Allow Invites to Duels</span><input type="checkbox" role="switch" data-duel-invites="'+escapeHTML(p.id)+'"'+(p.allow_duel_invites?' checked':'')+'><span class="yokai-invite-track" aria-hidden="true"></span></label><div class="pet-creature yokai-owned-art yokai-motion yokai-'+escapeHTML(species.slug||"spirit")+(evolved?" yokai-awakened":"")+yokaiBackgroundClass(backgroundSku)+'"'+yokaiBackgroundStyle(backgroundSku)+'><img class="yokai-portrait-image" src="'+portraitUrl+'" alt="'+escapeHTML(yokaiTypeName(displayName))+' gothic anime portrait">' + yokaiAccessoryOverlay((state.petEquipment||[]).filter(x=>x.pet_id===p.id),p) + '</div><h3>'+escapeHTML(yokaiCompanionName(p.nickname,species.name))+'</h3><p class="pet-species">'+escapeHTML(yokaiTypeName(displayName))+(eternal?' <span class="yokai-evolved-tag">✵ ETERNAL</span>':ascendant?' <span class="yokai-evolved-tag">✺ ASCENDANT</span>':evolved?' <span class="yokai-evolved-tag">✦ AWAKENED</span>':'')+'</p><button type="button" class="ghost small yokai-care-shortcut" data-yokai-care-summary="'+escapeHTML(p.id)+'">'+yokaiCareReadyLabel(p.id)+'</button>'+yokaiXpProgressMarkup(p,level)+(eternal?'<p class="yokai-evolution-note">✵ '+escapeHTML(species.fourth_evolution_description||"Your yokai has transcended!")+'</p>':ascendant?'<p class="yokai-evolution-note">✺ '+escapeHTML(species.third_evolution_description||"Your yokai has ascended!")+' Next transcendence: level 90.</p>':evolved?'<p class="yokai-evolution-note">✦ '+escapeHTML(species.evolution_description||"Your yokai has awakened!")+' Next ascension: level 45. Transcendence at level 90.</p>':'<p class="yokai-evolution-note">Next awakening: '+escapeHTML(yokaiTypeName(species.evolved_name||"Awakened form"))+' at level '+Number(species.evolution_level||15)+'. Ascension at level 45, transcendence at level 90.</p>')+'<p class="yokai-evolution-note">As your yokai grows, each awakening unlocks one additional skill.</p>'+petStat("Happiness",p.happiness,"🖤")+petStat("Fullness",p.hunger,"🥩")+petStat("Energy",p.energy,"⚡")+yokaiBondMarkup(p)+yokaiCareSkillsMarkup(p,eternal?4:ascendant?3:evolved?2:1)+yokaiEvolutionReplayMarkup(p)+'<div class="pet-actions" data-yokai-basic-care>'+yokaiCareButtonsMarkup(p.id)+'</div><p class="pet-footnote">Your yokai never gets sick or loses progress while you are away.</p></article>';
   };
   const petCards=sanctuaryView!=='owned'?'':sortOrder==='rarity'
     ?groupYokaiByRarity(pets).map(([rarity,group])=>group.length?'<section class="yokai-rarity-group"><h3 class="yokai-rarity-heading">'+rarityLabel(rarity)+' <span>('+group.length+')</span></h3><div class="pet-collection">'+group.map(renderPetCard).join("")+'</div></section>':'').join('')
@@ -6551,6 +6729,11 @@ function renderPetParadise(ownedSortOverride){
     controls?.querySelector('button:not(:disabled)')?.focus({preventScroll:true});
   }));
   v.querySelectorAll("[data-pet-care]").forEach(b=>b.addEventListener("click",()=>careForPet(b.dataset.petCare,b.dataset.action)));
+  v.querySelectorAll('[data-evolution-replay]').forEach(button=>button.addEventListener('click',()=>{
+    const pet = pets.find(p => p.id === button.closest('[data-owned-yokai]')?.dataset.ownedYokai);
+    if (pet) showYokaiEvolution(pet, Number(button.dataset.evolutionReplay));
+  }));
+  if (sanctuaryView === 'owned') void showPendingYokaiEvolution();
   v.querySelectorAll('[data-yokai-care-skills]').forEach(section=>{
     const pet = pets.find(pet => String(pet.id) === section.dataset.yokaiCareSkills);
     if (pet) bindYokaiCareSkills(section, pet);
