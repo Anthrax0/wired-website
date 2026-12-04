@@ -2517,8 +2517,11 @@ function scheduleProfileNameplateFit(){
    if(available<=0)continue;
    badge.style.removeProperty('font-size');
    const original=parseFloat(getComputedStyle(badge).fontSize);
-   badge.style.setProperty('max-width','none','important');
-   const fits=()=>badge.getBoundingClientRect().width<=available;
+   const label=badge.querySelector('.profile-nameplate-label');
+   if(!label)badge.style.setProperty('max-width','none','important');
+   const fits=()=>label
+    ?label.getBoundingClientRect().width<=badge.clientWidth*.46
+    :badge.getBoundingClientRect().width<=available;
    if(!fits()){
     let low=0,high=original;
     for(let i=0;i<9;i++){
@@ -2543,9 +2546,12 @@ document.fonts?.ready.then(scheduleProfileNameplateFit);
 function profileMemberNameMarkup(profile,fallback='WIRED member'){
  const color=/^#[0-9a-f]{6}$/i.test(profile?.nickname_color||'')?profile.nickname_color:'inherit';
  const name=profile?.display_name||profile?.username||fallback;
- return '<h3 class="wired-profile-member-name '+profileNameplateClass(profile?.equipped_nameplate_item_id,profile?.equipped_theme_item_id)+'">'+
-  '<span style="color:'+color+'">'+escapeHTML(name)+'</span>'+aiBotBadge(profile)+
-  (profile?.id_verified?' <span class="pill">✓ Verified</span>':'')+'</h3>';
+ const classes=profileNameplateClass(profile?.equipped_nameplate_item_id,profile?.equipped_theme_item_id);
+ const illustrated=classes.split(' ').some(name=>/^(citrus|glitched|emo-kitty|thorn-garden)-nameplate$/.test(name));
+ const label='<span style="color:'+color+'">'+escapeHTML(name)+'</span>'+aiBotBadge(profile)+
+  (profile?.id_verified?' <span class="pill">✓ Verified</span>':'');
+ return '<h3 class="wired-profile-member-name '+classes+'">'+
+  (illustrated?'<span class="profile-nameplate-label">'+label+'</span>':label)+'</h3>';
 }
 
 function renderMemberProfile(p=state.viewingProfile,v=$('view'),preview=false){

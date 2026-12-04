@@ -3151,3 +3151,29 @@ body .wired-member-quick-actions > button.small:enabled:hover{
   min-height: 0;
   font-size: .62rem;
 }
+
+/* Preserve the original aspect ratio of illustrated profile nameplates. */
+.profile-person :is(h2,h3).equipped-nameplate:is(.citrus-nameplate,.glitched-nameplate,.emo-kitty-nameplate,.thorn-garden-nameplate) {
+  display: inline-grid;
+  grid-template-columns: minmax(0, 1fr);
+  place-items: center;
+  width: min(100%, 17rem);
+  aspect-ratio: 3 / 1;
+  padding: 0 !important;
+  background: var(--nameplate-art) center / contain no-repeat !important;
+}
+.profile-person :is(h2,h3).equipped-nameplate.thorn-garden-nameplate {
+  aspect-ratio: 720 / 164;
+}
+.profile-person :is(h2,h3).equipped-nameplate:is(.citrus-nameplate,.glitched-nameplate,.emo-kitty-nameplate,.thorn-garden-nameplate)::after {
+  content: none;
+}
+.profile-nameplate-label {
+  width: max-content;
+  white-space: nowrap;
+  line-height: 1;
+}
+.profile-nameplate-label .pill {
+  font-size: .65em;
+  padding: .12em .35em;
+}
