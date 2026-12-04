@@ -327,6 +327,26 @@
     .profile-audio-switch input:focus-visible + .profile-audio-switch-track { outline:2px solid #e7bfff; outline-offset:3px; }
     .profile-audio-switch input:disabled + .profile-audio-switch-track { opacity:.6; }
   </style>
+  <style>
+    #view .post .wired-post-author-copy { display:grid; gap:2px; min-width:0; text-align:start; }
+    #view .post .wired-post-author-copy small { color:var(--muted); font-weight:400; white-space:normal; }
+    #view .post .wired-post-title { margin-block:12px 5px; overflow-wrap:anywhere; }
+    #view .post .wired-post-body { white-space:pre-wrap; overflow-wrap:anywhere; }
+    #view .wired-post-images { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:4px; margin-block:12px; border-radius:10px; overflow:hidden; }
+    #view .wired-post-images-1 { grid-template-columns:minmax(0,1fr); }
+    #view .wired-post-images > button { position:relative; display:block; min-width:0; min-height:0; padding:0; margin:0; border:0; border-radius:0; background:#130e1a; box-shadow:none; overflow:hidden; }
+    #view .wired-post-images > button:focus-visible { outline:2px solid var(--bright); outline-offset:-3px; z-index:1; }
+    #view .wired-post-images img { display:block; width:100%; height:100%; margin:0; border:0; object-fit:cover; }
+    #view .wired-post-images-1 img { height:auto; max-height:420px; object-fit:contain; }
+    #view .wired-post-images-2 > button { aspect-ratio:1; }
+    #view .wired-post-images-3 { grid-template-columns:2fr 1fr; grid-template-rows:repeat(2,minmax(0,1fr)); aspect-ratio:3/2; }
+    #view .wired-post-images-3 > button:first-child { grid-row:span 2; }
+    .wired-post-image-count { position:absolute; inset:0; display:grid; place-items:center; background:#140e1bc9; color:white; font-size:1.3rem; font-weight:700; }
+    dialog.wired-post-image-dialog { width:min(94vw,780px); }
+    .wired-post-image-viewer { touch-action:pan-y pinch-zoom; }
+    .wired-post-image-viewer img { display:block; width:100%; max-height:65vh; object-fit:contain; margin:auto; }
+    .wired-post-image-controls { display:flex; align-items:center; justify-content:space-between; gap:8px; margin-block:8px; }
+  </style>
 </head>
 <body>
   <header class="topbar">
@@ -414,7 +434,7 @@
         script.src = sources[index];
         script.onload = function () {
           const app = document.createElement("script");
-          app.src = "app.js?v=chat-author-profile-1-techmythos-room-1-watch-viewer-count-1-avatar-presence-profile-audio-16mb-music-heading-profile-video-25mb-video-banner-upload-banner-section-video-autoplay-duel-music-shared-duel-music-1-duel-audio-ios-2-duel-autoplay-3-battle-only-audio-4-hidden-duel-audio-5-duel-draw-popup-1-center-duel-results-1-victory-audio-2-duel-notification-labels-1-duel-loss-audio-2-duel-draw-audio-1-community-nav-1-home-community-pins-1-unified-inbox-1-focused-community-menu-1-community-content-1-inbox-pins-1-inbox-mute-1-yokai-care-ready-1-inbox-unread-refresh-1-unread-filter-1-inbox-position-1-community-switcher-pins-1-all-community-search-1-joined-community-filter-1-inbox-community-back-1-yokai-care-filter-1-integrated-home-discovery-1-inbox-community-icons-1-community-post-xp-1-profile-audio-visibility-1-profile-audio-toggle-1-app-audio-setting-1-home-welcome-banner-1-member-order-1-community-cards-1-community-profile-layout-1-shared-aesthetic-1-community-reorder-1-your-communities-1-discover-heading-1-member-directory-search-1-member-profile-nameplate-1-linked-community-cards-1-profile-follow-menu-1-bonded-challenge-right-1-full-width-global-preview-1-group-media-rooms-1-profile-quick-actions-1-account-logout-1-fit-all-nameplates-1-clean-profile-duplicates-1-shared-global-nameplate-1-community-badge-parity-1-chat-content-flagging-1-community-quiz-1-quiz-modes-1-remove-recents-1-inbox-member-avatars-1-yokai-bond-days-1-bond-rewards-1-nameplate-fit-2-citrus-slim-1-rune-posts-1-aesthetic-upload-1-linked-picker-1-community-background-1-aesthetic-uploads-visible-1-home-featured-1-shared-folder-1-custom-stickers-1-shared-folder-albums-1-move-gallery-images-1-december-release-notes-1-wco-hyperbeam-1-community-feed-layout-1";
+          app.src = "app.js?v=chat-author-profile-1-techmythos-room-1-watch-viewer-count-1-avatar-presence-profile-audio-16mb-music-heading-profile-video-25mb-video-banner-upload-banner-section-video-autoplay-duel-music-shared-duel-music-1-duel-audio-ios-2-duel-autoplay-3-battle-only-audio-4-hidden-duel-audio-5-duel-draw-popup-1-center-duel-results-1-victory-audio-2-duel-notification-labels-1-duel-loss-audio-2-duel-draw-audio-1-community-nav-1-home-community-pins-1-unified-inbox-1-focused-community-menu-1-community-content-1-inbox-pins-1-inbox-mute-1-yokai-care-ready-1-inbox-unread-refresh-1-unread-filter-1-inbox-position-1-community-switcher-pins-1-all-community-search-1-joined-community-filter-1-inbox-community-back-1-yokai-care-filter-1-integrated-home-discovery-1-inbox-community-icons-1-community-post-xp-1-profile-audio-visibility-1-profile-audio-toggle-1-app-audio-setting-1-home-welcome-banner-1-member-order-1-community-cards-1-community-profile-layout-1-shared-aesthetic-1-community-reorder-1-your-communities-1-discover-heading-1-member-directory-search-1-member-profile-nameplate-1-linked-community-cards-1-profile-follow-menu-1-bonded-challenge-right-1-full-width-global-preview-1-group-media-rooms-1-profile-quick-actions-1-account-logout-1-fit-all-nameplates-1-clean-profile-duplicates-1-shared-global-nameplate-1-community-badge-parity-1-chat-content-flagging-1-community-quiz-1-quiz-modes-1-remove-recents-1-inbox-member-avatars-1-yokai-bond-days-1-bond-rewards-1-nameplate-fit-2-citrus-slim-1-rune-posts-1-aesthetic-upload-1-linked-picker-1-community-background-1-aesthetic-uploads-visible-1-home-featured-1-shared-folder-1-custom-stickers-1-shared-folder-albums-1-move-gallery-images-1-december-release-notes-1-wco-hyperbeam-1-community-feed-layout-1-post-image-layout-1";
           app.onerror = function () {
             document.getElementById("view").innerHTML =
               '<div class="card"><h2>WIRED could not start</h2><p>The app script did not load. Please reload the page.</p><button class="primary" onclick="location.reload()">Reload WIRED</button></div>';
