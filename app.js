@@ -4774,6 +4774,10 @@ async function releasePet(id,button){
 function yokaiPortraitUrl(name,slug,level=1){
   const keys=[slug,name].filter(Boolean).map(value=>String(value).toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g,"").replace(/[^a-z0-9]/g,""));
   const base="./assets/yokai/";
+  if(keys.includes("jinmenken")){
+    const stage=level>=90?4:level>=45?3:level>=15?2:1;
+    return base+["jinmenken-1.gif","jinmenken-2.gif","jinmenken-3.gif","jinmenken-4.jpg"][stage-1];
+  }
   if(keys.includes("shironeri")){
     const stage=level>=90?4:level>=45?3:level>=15?2:1;
     return base+"shironeri-"+stage+".gif";
@@ -4781,7 +4785,6 @@ function yokaiPortraitUrl(name,slug,level=1){
   const gifs={
     "makuwaurinobakemono":"makuwauri no bakemono.GIF",
     "tsutsugamushi":"tsutsugamushi.GIF",
-    "jinmenken":"jinmenken.GIF",
     "akamanto":"aka manto.GIF",
     "betobetosan":"betobeto-san.GIF",
     "dodomeki":"dodomeki.GIF",
