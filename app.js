@@ -4871,12 +4871,12 @@ function yokaiRechargeLabel(readyAt){
  if(!remaining)return null;
  return String(Math.floor(remaining/3600)).padStart(2,"0")+":"+String(Math.floor(remaining%3600/60)).padStart(2,"0")+":"+String(remaining%60).padStart(2,"0");
 }
-const yokaiSpeciesSkillNames = {"shironeri":["Stitched Coil","Tattered Lash","Hollow Roar"],"tsutsugamushi":["Crescent Lash","Pestilent Bite","Plague Frenzy"],"makuwauri no bakemono":["Crescent Cleave","Harvest Fury","Cursed Samurai’s Wrath"],"makuwauri-no-bakemono":["Crescent Cleave","Harvest Fury","Cursed Samurai’s Wrath"],"jinmenken": ["Toxic Flatulence", "Unholy Howl", "Pestilent Miasma"], "aka manto": ["Scarlet Deception", "Curse of the Red Cloak", "Final Choice"], "aka-manto": ["Scarlet Deception", "Curse of the Red Cloak", "Final Choice"]};
+const yokaiSpeciesSkillNames = {"shironeri":["Stitched Coil","Tattered Lash","Hollow Roar"],"tsutsugamushi":["Crescent Lash","Pestilent Bite","Plague Frenzy"],"makuwauri no bakemono":["Crescent Cleave","Harvest Fury","Cursed Samurai’s Wrath"],"makuwauri-no-bakemono":["Crescent Cleave","Harvest Fury","Cursed Samurai’s Wrath"],"jinmenken": ["Gravewind", "Cursed Stream", "Doom Dump"], "aka manto": ["Scarlet Deception", "Curse of the Red Cloak", "Final Choice"], "aka-manto": ["Scarlet Deception", "Curse of the Red Cloak", "Final Choice"]};
 const yokaiEvolutionSkillDescriptions = {
   "shironeri":["Coils its stitched body around its target.","Whips at its target with strips of tattered cloth.","Unleashes a roar from its fully awakened dragon form."],
   "makuwauri no bakemono":["Sweeps its katana in a crescent arc.","Unleashes a furious series of golden slashes.","Channels its final awakening into a devastating sword strike."],
   "tsutsugamushi":["Sweeps its crescent tail at the opponent.","Delivers a venomous mandible bite.","Unleashes a frenzy of mandible and tail strikes."],
-  "jinmenken": ["Releases a foul green cloud that overwhelms its opponent.", "Unleashes a chilling human-like howl.", "Engulfs its opponent in a devastating cloud of pestilent vapor."],
+  "jinmenken": ["Lets out a fart that rolls across the arena as a foul green cloud.", "Lifts a hind leg and sends a cursed stream of pee at its target.", "Squats and drops a steaming turd that lands with a heavy thud."],
   "aka manto": ["Conjures deceptive crimson and blue illusions to strike from an unexpected direction.", "Unfurls its cursed mantle in a powerful wave of crimson energy.", "Unleashes the full power of its final awakening in a devastating crimson strike."],
   "betobeto-san": ["A second pair of footsteps joins its own, tracking whoever dares look back.", "The whole road goes quiet except for a single step that lands just behind you.", "It folds the road into an endless procession of footsteps, then walks out alone."],
   "kappa": ["It stirs the pond into a tight whirlpool and reels the current in with its webbed hands.", "The river bends to its will, sweeping past the banks it guards.", "It opens a path into the riverbed and sends the drowned current surging back through it."],
@@ -5398,7 +5398,8 @@ function yokaiDuelMoveName(fighter, move) {
   if (move >= 2 && move < duelMoves.length) {
     const key = yokaiSpeciesKey(fighter.species || fighter.slug || '');
     const custom = Object.hasOwn(yokaiSpeciesSkillNames, key) ? yokaiSpeciesSkillNames[key] : [];
-    const name = (move === 2 && fighter.skill) || custom[move - 3] || yokaiCareSkills[move - 2].name;
+    const firstSkill = key === 'jinmenken' ? 'Snot Shot' : fighter.skill;
+    const name = (move === 2 && firstSkill) || custom[move - 3] || yokaiCareSkills[move - 2].name;
     return `${duelMoves[move]}: ${name}`;
   }
   return duelMoves[move];
@@ -5425,24 +5426,38 @@ const tsutsugamushiDuelEffects = [
   {motion:"charge",duration:990,scale:2.05,effect:"swipe",color:"#ff244b"}
 ];
 const jinmenkenDuelEffects = [
-  {motion:'low', duration:660, scale:1.2, effect:'bite', color:'#a8c65a'},
+  {motion:'cast', duration:660, scale:1.2, effect:'snot', color:'#a5d96b'},
   {motion:'cast', duration:1000, scale:1.45, effect:'gas', color:'#83c94b'},
-  {motion:'loom', duration:870, scale:1.7, effect:'howl', color:'#b4d77a'},
-  {motion:'cast', duration:1250, scale:2.05, effect:'gas', color:'#729c35'}
+  {motion:'cast', duration:870, scale:1.7, effect:'pee', color:'#ebc555'},
+  {motion:'low', duration:1250, scale:2.05, effect:'slam', color:'#a77348'}
 ];
-function jinmenkenParticles(stage, origin, target, effect, delay, duration, scale) {
-  const count = effect === 'gas' ? Math.round(7 * scale) : effect === 'howl' ? 3 : 5;
-  for(let i=0;i<count;i++){
-    const p=document.createElement('span');
-    p.setAttribute('aria-hidden','true');
-    const gas=effect==='gas', howl=effect==='howl';
-    Object.assign(p.style,{position:'absolute',pointerEvents:'none',zIndex:'5',left:origin+'px',top:gas?'52%':'42%',width:gas?'36px':howl?'32px':'6px',height:gas?'30px':howl?'32px':'6px',borderRadius:'50%',background:gas?'radial-gradient(ellipse, #b5e76c99, #548e3b66 55%, transparent 75%)':howl?'transparent':'#a5d96b',border:howl?'2px solid #b4d77a':'none'});
-    stage.append(p);
-    const drift=(i%5-2)*12;
-    const anim=p.animate([{opacity:0,transform:'translate(-50%,-50%) scale(.35)'},{opacity:.8,transform:'translate('+((target-origin)*.65)+'px,'+(-15+drift)+'px) scale('+scale+')',offset:.55},{opacity:0,transform:'translate('+(target-origin)+'px,'+(-35+drift)+'px) scale('+(scale*1.7)+')'}],{duration:duration,delay:delay+i*35,easing:'ease-out'});
-    anim.finished.then(()=>p.remove(),()=>p.remove());
+function jinmenkenParticles(stage, origin, target, effect, delay, duration, scale, color) {
+  const gas = effect === 'gas';
+  const dump = effect === 'slam';
+  const count = gas ? Math.round(7 * scale) : dump ? 1 : 5;
+  const distance = dump ? 0 : target - origin;
+  const top = effect === 'snot' ? '42%' : '55%';
+  for (let i = 0; i < count; i++) {
+    const particle = document.createElement('span');
+    particle.setAttribute('aria-hidden', 'true');
+    Object.assign(particle.style, {
+      position:'absolute', pointerEvents:'none', zIndex:'5', left:origin+'px', top,
+      width:gas?'36px':dump?'18px':effect==='pee'?'9px':'6px',
+      height:gas?'30px':dump?'12px':'5px', borderRadius:dump?'45% 60% 42% 45%':'50%',
+      background:gas?'radial-gradient(ellipse, #b5e76c99, #548e3b66 55%, transparent 75%)':color
+    });
+    stage.append(particle);
+    const drift = (i % 5 - 2) * 8;
+    const height = dump ? 24 : gas ? -15 + drift : 8 + drift;
+    const animation = particle.animate([
+      {opacity:0, transform:'translate(-50%, -50%) scale(.4)'},
+      {opacity:.9, transform:'translate('+distance*.65+'px,'+height+'px) scale('+scale+')', offset:.55},
+      {opacity:0, transform:'translate('+distance+'px,'+(height+(gas?-20:18))+'px) scale('+scale+')'}
+    ], {duration, delay:delay+i*35, easing:'ease-out'});
+    animation.finished.then(()=>particle.remove(),()=>particle.remove());
   }
 }
+
 function addYokaiDuelEffect(stage, className, x, color, frames, options, effect) {
   const graphic = document.createElement('span');
   graphic.className = className;
@@ -5521,7 +5536,10 @@ function animateYokaiDuelMoves(card, duel, previousRound) {
       {opacity:1, transform:`translate(-50%, -50%) scale(${1.05 * scale})`, offset:.56},
       {opacity:0, transform:`translate(-50%, -50%) scale(${1.42 * scale})`, offset:1}
     ], {duration:Math.round(duration * .82), delay:delay + Math.round(duration * (projectile ? .25 : .4)), easing:'ease-out'}, effect);
-    if(isJinmenken && move>=2) jinmenkenParticles(stage, effect==='gas' ? origin-direction*stageWidth*.07 : origin, target, effect, delay+Math.round(duration*.25), duration, scale);
+    if (isJinmenken && skill) {
+      const rear = effect === 'gas' || effect === 'pee' || effect === 'slam';
+      jinmenkenParticles(stage, rear ? origin-direction*stageWidth*.07 : origin, target, effect, delay+Math.round(duration*.25), duration, scale, color);
+    }
     delay += Math.round(duration * (skill ? .84 : .66));
   });
 }
