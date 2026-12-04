@@ -20,6 +20,10 @@ body {
   background: linear-gradient(145deg, #241031, #100815 48%, #160b20) !important;
 }
 
+body.wired-community-background {
+  background: linear-gradient(#1008158c, #100815c7), var(--wired-community-background) center / cover no-repeat fixed #100815 !important;
+}
+
 body::before {
   background-image: var(--comic-dots) !important;
   background-size: 7px 7px !important;

@@ -7349,6 +7349,7 @@ function updateCommunitySidebar(){
  const community=state.page==='community'?state.activeCommunity:null;
  const inside=!!(community&&state.activeCommunityRole);
  document.body.classList.toggle('wired-inside-community',inside);
+ updateCommunityBackground(community);
  $('communityNavigation').hidden=!community;
  const tabs=$('communitySectionTabs');
  tabs.hidden=!inside;
@@ -8620,6 +8621,7 @@ function renderCommunity(){
    html+='<section class="manager-panel"><div class="manager-heading"><div><span class="eyebrow">WIRED COMMUNITY TOOLS</span><h2>Community Manager</h2><p class="muted">Manage the look, identity, and settings of your community.</p></div><button class="ghost" id="closeCommunityManager">Back to community</button></div><div class="manager-grid"><article class="manager-tile"><span class="manager-icon">✦</span><b>Appearance</b><small>Theme color and community identity</small></article><article class="manager-tile"><span class="manager-icon">☷</span><b>Community details</b><small>Description, category, rules and welcome</small></article><article class="manager-tile"><span class="manager-icon">⌖</span><b>Discovery</b><small>Visibility in WIRED Discovery</small></article><article class="manager-tile"><span class="manager-icon">♙</span><b>Moderation</b><small>Review member requests below</small></article></div><button type="button" class="ghost" id="communityStaffStatistics">Community Statistics</button><button type="button" class="ghost" id="communityMemberActivity">Member Activity</button>'+(c.owner_id===state.user?.id?'<button type="button" class="ghost" id="communityOwnershipHandoff">Transfer Ownership</button><button type="button" class="ghost" id="manageCommunityStaffInvites">Staff Invitations</button><button type="button" class="ghost" id="manageCommunityInviteCodes">Community Invite Codes</button>':'')+'<form id="managerSettingsForm" class="manager-settings"><div class="section-head"><h3>Community Settings</h3><span class="pill">'+escapeHTML(state.activeCommunityRole)+'</span></div><label class="field">Community name<input value="'+escapeHTML(c.name||'')+'" disabled aria-describedby="managerNameHint"></label><p class="hint" id="managerNameHint">Community renaming will be added in a later manager update.</p><label class="field">Community icon<input id="managerIconFile" type="file" accept="image/jpeg,image/png,image/webp,image/gif"></label><label class="field">Community cover image<input id="managerCoverFile" type="file" accept="image/jpeg,image/png,image/webp,image/gif"></label><p class="hint">Upload a JPG, PNG, WEBP, or GIF (up to 10 MB). Leave blank to keep the current image.</p><label class="field">Description<textarea id="managerDescription" maxlength="500">'+escapeHTML(c.description||'')+'</textarea></label><label class="field">Category<input id="managerCategory" maxlength="40" value="'+escapeHTML(c.category||'')+'"></label><label class="field">Community rules<textarea id="managerRules" maxlength="3000">'+escapeHTML(c.rules||'')+'</textarea></label><label class="field">Welcome message<textarea id="managerWelcome" maxlength="1000">'+escapeHTML(c.welcome_message||'')+'</textarea></label><label class="field manager-color-field">Community accent color<input id="managerThemeColor" type="color" value="'+(/^#[0-9a-fA-F]{6}$/.test(c.theme_color||'')?c.theme_color:'#8b5cf6')+'"></label><label class="field">Community visibility<select id="managerVisibility"><option value="public" '+(c.visibility==='public'?'selected':'')+'>Public</option><option value="private" '+(c.visibility==='private'?'selected':'')+'>Private</option></select></label><label class="manager-check"><input id="managerDiscoverable" type="checkbox" '+(c.discoverable!==false?'checked':'')+'> Show this community in Discovery</label><label class="manager-check"><input id="managerAllowTestBots" type="checkbox" '+(c.allow_test_bots===true?'checked':'')+'> Allow Test Bots</label><p class="hint">Permit clearly labeled WIRED test bots to participate under existing community rules.</p><button class="primary">Save community settings</button><p class="hint" id="managerSettingsStatus" aria-live="polite"></p></form></section>';
   }
   if(state.managerOpen){
+   html+=communityBackgroundForm(c);
    if(c.owner_id===state.user?.id)html+='<section class="card"><h3>Community navigation</h3><div class="card-actions"><button type="button" class="ghost" id="manageCommunityIdentity">Edit name and tagline</button><button type="button" class="ghost" id="manageCommunityCurators">Manage Curators</button><button type="button" class="ghost" id="manageCommunityModules">Customize navigation</button></div></section>';
    html+='<section class="card"><div class="section-head"><h3>Community Rank Titles</h3></div><p class="hint">Rename each level range to fit your community theme. Levels and XP requirements stay the same.</p><form id="communityRankForm" class="manager-settings">'+COMMUNITY_RANKS.map(rank=>'<label class="field">Levels '+rank.min+'–'+(COMMUNITY_RANKS.find(next=>next.min>rank.min)?.min-1||99)+'<input id="communityRankTitle'+rank.min+'" maxlength="32" required value="'+escapeHTML(state.communityRankTitles?.[rank.min]||rank.name)+'"></label>').join('')+'<div class="card-actions"><button type="submit" class="primary">Save rank titles</button><button type="button" class="ghost" id="resetCommunityRanks">Restore defaults</button></div></form></section>';
   }
@@ -8712,6 +8714,7 @@ function renderCommunity(){
  $('communityTabChat')?.addEventListener('click',()=>openCommunityChat(c.id));
  $('communityCheckinBtn')?.addEventListener('click',doCommunityCheckin);
  $('communityLeaderboardBtn')?.addEventListener('click',openCommunityLeaderboard);
+ $('communityBackgroundForm')?.addEventListener('submit',saveCommunityBackground);
  $('closeCommunityLeaderboard')?.addEventListener('click',()=>{state.leaderboardOpen=false;saveWiredRoute();renderCommunity()});
  $('backDiscover')?.addEventListener('click',()=>wiredRouteHistory.length?wiredGoBack():nav('all-communities'));$('closeCommunityManager')?.addEventListener('click',()=>{state.managerOpen=false;renderCommunity()});$('managerSettingsForm')?.addEventListener('submit',saveCommunitySettings);$('communityRankForm')?.addEventListener('submit',saveCommunityRankTitles);$('resetCommunityRanks')?.addEventListener('click',resetCommunityRankTitles);$('joinFromCommunity')?.addEventListener('click',event=>joinCommunity(c.id,event.currentTarget));$('communityChatBtn')?.addEventListener('click',()=>openCommunityChat(c.id));$('postForm')?.addEventListener('submit',createPost);
  bindCommunityPostPicker(c);$('addQuizQuestion')?.addEventListener('click',addQuizQuestion);$('quizQuestionBuilder')?.addEventListener('input',e=>{if(e.target.matches('[data-quiz-options]'))updateQuizQuestionOptions(e.target.closest('[data-quiz-question]'));});$('quizQuestionBuilder')?.addEventListener('click',e=>{const b=e.target.closest('[data-remove-quiz-question]');if(!b)return;const host=$('quizQuestionBuilder');b.closest('[data-quiz-question]')?.remove();Array.from(host.querySelectorAll('[data-quiz-question]')).forEach((card,i)=>{const heading=card.querySelector('.quiz-question-editor-head b');if(heading)heading.textContent='Question '+(i+1);});});$('postImage')?.addEventListener('change',e=>{const host=$('postImagePreview');if(!host)return;const files=Array.from(e.target.files||[]);host.innerHTML=files.slice(0,5).map(f=>'<span>'+escapeHTML(f.name)+'</span>').join(' · ');});updatePostComposer();
@@ -9089,6 +9092,75 @@ async function moderateRemovePost(postId,reportId=null){
   }
  }catch(error){toast(errorText(error));}
 }
+let communityBackgroundRequest=null;
+function updateCommunityBackground(community){
+ const path=community?.is_banned?null:community?.background_path;
+ const userId=state.user?.id;
+ if(!path||!userId){
+  communityBackgroundRequest=null;
+  document.body.classList.remove('wired-community-background');
+  document.body.style.removeProperty('--wired-community-background');
+  return;
+ }
+ if(communityBackgroundRequest?.path===path&&communityBackgroundRequest.userId===userId)return;
+ const request={path,userId};
+ communityBackgroundRequest=request;
+ document.body.classList.remove('wired-community-background');
+ document.body.style.removeProperty('--wired-community-background');
+ sb.storage.from('community-backgrounds').createSignedUrl(path,3600).then(({data,error})=>{
+  if(communityBackgroundRequest!==request)return;
+  if(error){communityBackgroundRequest=null;return;}
+  document.body.style.setProperty('--wired-community-background','url('+JSON.stringify(data.signedUrl)+')');
+  document.body.classList.add('wired-community-background');
+ });
+}
+
+function communityBackgroundForm(community){
+ return '<section class="card"><h3>Community background</h3><form id="communityBackgroundForm" class="manager-settings"><label class="field">Background image<input name="background" type="file" accept="image/jpeg,image/png,image/webp,image/gif"></label><p class="hint">JPG, PNG, WEBP, or GIF · up to 10 MB</p><div class="card-actions"><button class="primary" type="submit" value="upload">Upload background</button>'+
+ (community.background_path?'<button class="ghost" type="submit" value="remove">Remove background</button>':'')+
+ '</div><p class="hint" role="status"></p></form></section>';
+}
+
+async function saveCommunityBackground(event){
+ event.preventDefault();
+ const form=event.currentTarget;
+ if(form.dataset.saving)return;
+ const community=state.activeCommunity;
+ const status=form.querySelector('[role="status"]');
+ const buttons=form.querySelectorAll('button');
+ const remove=event.submitter?.value==='remove';
+ form.dataset.saving='true';
+ buttons.forEach(button=>button.disabled=true);
+ try{
+  let path=null;
+  if(!remove){
+   const file=form.elements.background.files[0];
+   if(!file)throw new Error('Choose a background image.');
+   checkProfileImage(file);
+   const extension={'image/jpeg':'jpg','image/png':'png','image/webp':'webp','image/gif':'gif'}[file.type];
+   path=community.id+'/'+crypto.randomUUID()+'.'+extension;
+   status.textContent='Uploading background…';
+   const {error}=await sb.storage.from('community-backgrounds').upload(path,file,{contentType:file.type,cacheControl:'3600'});
+   if(error)throw error;
+  }
+  const {error}=await sb.rpc('set_community_background',{p_community_id:community.id,p_path:path});
+  if(error)throw error;
+  community.background_path=path;
+  const listed=state.communities.find(item=>item.id===community.id);
+  if(listed)listed.background_path=path;
+  if(state.page==='community'&&state.activeCommunity?.id===community.id){
+   state.activeCommunity.background_path=path;
+   updateCommunityBackground(state.activeCommunity);
+   if(state.managerOpen&&form.isConnected)renderCommunity();
+   toast(remove?'Community background removed.':'Community background saved.');
+  }
+ }catch(error){status.textContent=errorText(error);}
+ finally{
+  delete form.dataset.saving;
+  buttons.forEach(button=>button.disabled=false);
+ }
+}
+
 async function saveCommunitySettings(e){
  e.preventDefault();const status=$('managerSettingsStatus');if(status)status.textContent='Saving settings…';
  const payload={icon_url:state.activeCommunity.icon_url||'',cover_url:state.activeCommunity.cover_url||'',description:$('managerDescription').value.trim(),category:$('managerCategory').value.trim()||'Other',rules:$('managerRules').value.trim(),welcome_message:$('managerWelcome').value.trim(),theme_color:$('managerThemeColor').value,visibility:$('managerVisibility').value,discoverable:$('managerDiscoverable').checked,allow_test_bots:$('managerAllowTestBots').checked};
