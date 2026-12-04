@@ -1346,3 +1346,40 @@ body :is(#view,dialog) .wired-local-profile-identity > small {
  border-radius: 4px;
  text-shadow: 0 1px 3px #100619;
 }
+
+.wired-featured-manager fieldset {
+  min-inline-size: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+.wired-featured-list {
+  display: grid;
+  gap: 4px;
+  margin: 8px 0 16px;
+  padding: 0;
+  list-style: none;
+}
+.wired-featured-list li {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 4px;
+  border-bottom: 1px solid var(--wired-divider);
+}
+.wired-featured-list li span {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.wired-featured-handle {
+  min-width: 44px;
+  min-height: 44px;
+  touch-action: none;
+  user-select: none;
+  cursor: grab;
+}
+.wired-featured-drop {
+  outline: 2px solid var(--comic-paper);
+  outline-offset: -2px;
+}
