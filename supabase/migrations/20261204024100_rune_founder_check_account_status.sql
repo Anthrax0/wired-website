@@ -1,0 +1,1 @@
+alter function public.wired_found_rune_community(text,text,text,text,uuid) security definer;
