@@ -11425,6 +11425,7 @@ function bindWiredYouTube(log,{playOnClick=false,autoplayProfileMusic=false}={})
 const WIRED_YOUTUBE_PARTY_INVITE='WIRED Watch Party invitation';
 const WIRED_SHARED_BROWSER_INVITE='WIRED shared browser invitation';
 const chatBubbleStyles=[
+ {sku:'citrus-chat-bubble',id:'5b8cb6aa-c3c1-4d8d-85fd-4ed46f16db17',family:'citrus'},
  {sku:'emo-kitty-chat-bubble',id:'5a904a84-fb6f-48f7-ac59-937b3a83010a',family:'emo-kitty'},
  {sku:'glitched-chat-bubble',id:'a0acddfc-817d-405e-87bb-ab523209d0bf',family:'glitched'},
  {sku:'thorn-garden-chat-bubble',id:'97d56300-6487-4c56-9504-5115fa0a0703',family:'thorn-garden'}
