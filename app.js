@@ -3024,12 +3024,25 @@ async function deleteGalleryImage(id){
  state.profileImages=state.profileImages.filter(x=>x.id!==id);toast("Photo removed.");render();}catch(err){toast(errorText(err));}
 }
 let communityListRequest=0;
+let featuredCommunityList={userId:null,ids:[]};
+let featuredCommunityRevision=0;
+async function fetchFeaturedCommunityIds(){
+ const {data,error}=await sb.from('featured_communities').select('community_id').order('position');
+ if(error)throw error;
+ return data.map(row=>row.community_id);
+}
 async function loadCommunities(){
   const request=++communityListRequest;
+  const featuredRevision=featuredCommunityRevision;
   const userId=state.user?.id;
   if(!userId){state.communities=[];return;}
-  const data=await api("/communities");
-  if(request===communityListRequest&&state.user?.id===userId)state.communities=data.items||[];
+  const [data,featuredIds]=await Promise.all([
+   api("/communities"),
+   fetchFeaturedCommunityIds().catch(error=>{console.warn('Featured communities unavailable',error);return null;})
+  ]);
+  if(request!==communityListRequest||state.user?.id!==userId)return;
+  state.communities=data.items||[];
+  if(featuredIds&&featuredRevision===featuredCommunityRevision)featuredCommunityList={userId,ids:featuredIds};
 }
 let wiredMaintenance=null;
 let wiredMaintenanceRequest=0;
@@ -3114,9 +3127,16 @@ function openWiredMaintenanceSettings(){
 }
 
 let wiredStaffAccess=false;
+let wiredStaffUserId=null;
+const canManageFeaturedCommunities=()=>wiredStaffAccess&&wiredStaffUserId===state.user?.id;
 async function refreshWiredStaffAccess(){
- wiredStaffAccess=false;
- if(state.user){const {data,error}=await sb.rpc("is_wired_staff");wiredStaffAccess=!error&&data===true;}
+ const userId=state.user?.id;
+ if(userId){
+  const {data,error}=await sb.rpc("is_wired_staff");
+  if(state.user?.id!==userId)return;
+  wiredStaffAccess=!error&&data===true;
+ }else wiredStaffAccess=false;
+ wiredStaffUserId=userId;
  document.querySelectorAll('.tab[data-page="bugs"],.tab[data-page="features"]').forEach(tab=>tab.hidden=!wiredStaffAccess);
  if(!wiredStaffAccess&&(state.page==="bugs"||state.page==="features"))state.page="home";
 }
@@ -3434,7 +3454,10 @@ function communityMatchesSearch(community,query){
  return !term||[community.name,community.description,community.category].some(value=>String(value||'').toLowerCase().includes(term));
 }
 let wiredHomeSearch={userId:null,query:'',scope:'all'};
-function homeFeaturedCommunities(communities,query,userId){
+function eligibleFeaturedCommunity(community){
+ return community.visibility==='public'&&community.discoverable!==false;
+}
+function homeDiscoveryCommunities(communities,query,userId){
  const visible=communities.filter(community=>!community.is_banned&&
   (community.visibility!=='private'||directoryCommunityIsJoined(community,userId))&&
   communityMatchesSearch(community,query));
@@ -3442,6 +3465,134 @@ function homeFeaturedCommunities(communities,query,userId){
  const isWired=community=>String(community.name||'').trim().toLowerCase()==='wired';
  return visible.filter(community=>community.visibility!=='private')
   .sort((a,b)=>Number(isWired(b))-Number(isWired(a))).slice(0,4);
+}
+async function openFeaturedCommunitiesManager(){
+ const userId=state.user?.id;
+ if(!canManageFeaturedCommunities()||document.querySelector('.wired-featured-manager[open]'))return;
+ const dialog=openProfileReportDialog('Manage Featured Communities',`
+  <form class="settings-form">
+   <fieldset disabled>
+    <legend>Featured order</legend>
+    <ol class="wired-featured-list" data-featured-order></ol>
+    <label class="field">Search communities
+     <input type="search" placeholder="Name, description, or category" data-featured-search>
+    </label>
+    <ul class="wired-featured-list" data-featured-results></ul>
+    <button type="submit" class="primary" data-featured-save disabled>Save changes</button>
+   </fieldset>
+   <p class="hint" role="status">Loading featured communities…</p>
+  </form>`);
+ dialog.classList.add('wired-featured-manager');
+ const form=dialog.querySelector('form');
+ const fields=form.querySelector('fieldset');
+ const order=form.querySelector('[data-featured-order]');
+ const results=form.querySelector('[data-featured-results]');
+ const search=form.querySelector('[data-featured-search]');
+ const save=form.querySelector('[data-featured-save]');
+ const status=form.querySelector('[role="status"]');
+ const current=()=>dialog.open&&state.user?.id===userId&&canManageFeaturedCommunities();
+ let original;
+ try{original=await fetchFeaturedCommunityIds();}
+ catch(error){status.textContent=errorText(error);return;}
+ if(!current())return;
+ const communities=new Map(state.communities.map(community=>[community.id,community]));
+ const candidates=[...communities.values()].filter(eligibleFeaturedCommunity)
+  .sort((a,b)=>a.name.localeCompare(b.name));
+ let draft=original.slice();
+ const sameOrder=()=>draft.length===original.length&&draft.every((id,index)=>id===original[index]);
+ const name=id=>communities.get(id)?.name||'Unavailable community';
+ function renderResults(){
+  results.innerHTML=candidates.filter(community=>!draft.includes(community.id)&&communityMatchesSearch(community,search.value))
+   .map(community=>`<li><span>${escapeHTML(community.name)}</span><button type="button" class="ghost small" data-featured-add="${escapeHTML(community.id)}" aria-label="Add ${escapeHTML(community.name)}">Add</button></li>`).join('')
+   ||'<li class="hint">No eligible communities match.</li>';
+ }
+ function renderDraft(focusIndex){
+  order.innerHTML=draft.map((id,index)=>`<li data-featured-index="${index}">
+   <button type="button" class="ghost wired-featured-handle" aria-label="Reorder ${escapeHTML(name(id))}. Use the up and down arrow keys or drag." title="Drag to reorder">⠿</button>
+   <span>${escapeHTML(name(id))}</span>
+   <button type="button" class="ghost" data-featured-remove aria-label="Remove ${escapeHTML(name(id))}">Remove</button>
+  </li>`).join('')||'<li class="hint">No featured communities.</li>';
+  save.disabled=sameOrder();
+  renderResults();
+  if(focusIndex!=null)order.querySelector(`[data-featured-index="${focusIndex}"] button`)?.focus();
+ }
+ function move(from,to){
+  if(to<0||to>=draft.length||from===to)return;
+  const [id]=draft.splice(from,1);
+  draft.splice(to,0,id);
+  renderDraft(to);
+ }
+ search.addEventListener('input',renderResults);
+ results.addEventListener('click',event=>{
+  const id=event.target.closest('[data-featured-add]')?.dataset.featuredAdd;
+  if(!id||!current()||fields.disabled||draft.includes(id))return;
+  draft.push(id);
+  renderDraft();
+  search.focus();
+ });
+ order.addEventListener('click',event=>{
+  if(!event.target.closest('[data-featured-remove]')||!current()||fields.disabled)return;
+  const index=Number(event.target.closest('[data-featured-index]').dataset.featuredIndex);
+  draft.splice(index,1);
+  renderDraft(Math.min(index,draft.length-1));
+  if(!draft.length)search.focus();
+ });
+ order.addEventListener('keydown',event=>{
+  if(!event.target.closest('.wired-featured-handle')||!['ArrowUp','ArrowDown'].includes(event.key)||fields.disabled)return;
+  event.preventDefault();
+  const from=Number(event.target.closest('[data-featured-index]').dataset.featuredIndex);
+  move(from,from+(event.key==='ArrowUp'?-1:1));
+ });
+ let drag=null;
+ function dropTarget(y){
+  const rows=[...order.querySelectorAll('[data-featured-index]')];
+  const index=rows.findIndex(row=>y<row.getBoundingClientRect().bottom);
+  return rows[index<0?rows.length-1:index];
+ }
+ order.addEventListener('pointerdown',event=>{
+  const handle=event.target.closest('.wired-featured-handle');
+  if(!handle||!event.isPrimary||event.button!==0||fields.disabled)return;
+  handle.focus({preventScroll:true});
+  drag={pointerId:event.pointerId,from:Number(handle.closest('[data-featured-index]').dataset.featuredIndex)};
+  order.setPointerCapture(event.pointerId);
+ });
+ order.addEventListener('pointermove',event=>{
+  if(drag?.pointerId!==event.pointerId)return;
+  order.querySelector('.wired-featured-drop')?.classList.remove('wired-featured-drop');
+  dropTarget(event.clientY)?.classList.add('wired-featured-drop');
+ });
+ function finishDrag(event){
+  if(drag?.pointerId!==event.pointerId)return;
+  const {from}=drag;
+  drag=null;
+  order.querySelector('.wired-featured-drop')?.classList.remove('wired-featured-drop');
+  if(event.type==='pointerup'&&!fields.disabled)move(from,Number(dropTarget(event.clientY).dataset.featuredIndex));
+ }
+ order.addEventListener('pointerup',finishDrag);
+ order.addEventListener('lostpointercapture',finishDrag);
+ form.addEventListener('submit',async event=>{
+  event.preventDefault();
+  if(!current()||fields.disabled||sameOrder())return;
+  fields.disabled=true;
+  status.textContent='Saving featured communities…';
+  try{
+   const {error}=await sb.rpc('save_featured_communities',{p_expected:original,p_communities:draft});
+   if(error)throw error;
+   if(state.user?.id!==userId)return;
+   ++featuredCommunityRevision;
+   featuredCommunityList={userId,ids:draft};
+   dialog.close();
+   if(state.page==='home'){
+    render();
+    $('manageFeaturedCommunities')?.focus();
+   }
+   toast('Featured communities saved.');
+  }catch(error){status.textContent=errorText(error);}
+  finally{fields.disabled=false;}
+ });
+ fields.disabled=false;
+ status.textContent='';
+ renderDraft();
 }
 function homeCommunityOrder(items,userId){
  let order=[];try{const saved=JSON.parse(localStorage.getItem('wired:community-order:'+userId)||'[]');if(Array.isArray(saved))order=saved;}catch{}
@@ -3490,13 +3641,19 @@ function renderWiredHome(view){
  const focused=Boolean(existingSearch&&document.activeElement===existingSearch);
  const selection=focused?[existingSearch.selectionStart,existingSearch.selectionEnd]:null;
  const shortcuts=pinnedCommunitiesMarkup();
- const featuredCommunities=homeFeaturedCommunities(state.communities,'',userId);
+ const canManageFeatured=canManageFeaturedCommunities();
+ const eligibleCards=new Map(state.communities.filter(community=>eligibleFeaturedCommunity(community)&&!community.is_banned)
+  .map(community=>[community.id,community]));
+ const featuredCommunities=featuredCommunityList.userId===userId
+  ?featuredCommunityList.ids.map(id=>eligibleCards.get(id)).filter(Boolean):[];
  const joinedCommunities=homeCommunityOrder(state.communities.filter(community=>directoryCommunityIsJoined(community,userId)),userId);
  view.innerHTML='<section class="wired-home-search" aria-label="Search WIRED"><label class="field">Search WIRED'+
   '<input type="search" id="wiredHomeSearch" placeholder="Search communities and members" value="'+escapeHTML(wiredHomeSearch.query)+'"></label>'+
   '<div class="wired-home-search-filters" role="group" aria-label="Search categories">'+[['all','All'],['communities','Communities'],['people','Members']].map(([key,label])=>
    '<button type="button" class="ghost" data-home-search-scope="'+key+'" aria-pressed="'+(wiredHomeSearch.scope===key)+'">'+label+'</button>').join('')+'</div></section>'+
-  (featuredCommunities.length?'<section id="wiredHomeFeatured" aria-labelledby="wiredHomeFeaturedHeading"><h2 id="wiredHomeFeaturedHeading">Featured Communities</h2>'+communityCards(featuredCommunities)+'</section>':'')+
+  (featuredCommunities.length||canManageFeatured?'<section id="wiredHomeFeatured" aria-labelledby="wiredHomeFeaturedHeading"><div class="wired-community-section-heading"><h2 id="wiredHomeFeaturedHeading">Featured Communities</h2>'+
+   (canManageFeatured?'<button type="button" class="ghost small" id="manageFeaturedCommunities">Manage Featured Communities</button>':'')+'</div>'+
+   (featuredCommunities.length?communityCards(featuredCommunities):'')+'</section>':'')+
   (joinedCommunities.length||shortcuts?'<section class="wired-home-shortcuts" id="wiredHomeShortcuts" aria-labelledby="wiredHomeJoinedHeading"><h2 id="wiredHomeJoinedHeading"><button type="button" id="openYourCommunities" style="font:inherit;color:inherit;background:none;border:0;padding:0;box-shadow:none;text-align:left;cursor:pointer">Your Communities ›</button></h2>'+
    (joinedCommunities.length?communityCards(joinedCommunities):'')+shortcuts+'</section>':'')+
   '<div class="wired-home-discovery" id="wiredHomeDiscovery">'+
@@ -3512,14 +3669,14 @@ function renderWiredHome(view){
  function updateDiscovery(){
   const {query,scope}=wiredHomeSearch;
   const communities=scope!=='people',members=scope!=='communities';
-  if($('wiredHomeFeatured'))$('wiredHomeFeatured').hidden=!communities||Boolean(query.trim());
+  if($('wiredHomeFeatured'))$('wiredHomeFeatured').hidden=!canManageFeatured&&(!communities||Boolean(query.trim()));
   if($('wiredHomeShortcuts'))$('wiredHomeShortcuts').hidden=Boolean(query.trim());
   $('wiredHomeCommunities').hidden=!communities;
   $('wiredHomeMembers').hidden=!members;
   $('wiredHomeDiscovery').classList.toggle('single-column',!communities||!members);
   view.querySelectorAll('[data-home-search-scope]').forEach(button=>button.setAttribute('aria-pressed',String(button.dataset.homeSearchScope===scope)));
   if(communities){
-   const results=homeFeaturedCommunities(state.communities,query,userId);
+   const results=homeDiscoveryCommunities(state.communities,query,userId);
    communityResults.innerHTML=results.length?communityCards(results):
     '<p class="hint">'+(query.trim()?'No communities match your search.':'No communities to show yet.')+'</p>';
   }
@@ -3538,6 +3695,7 @@ function renderWiredHome(view){
  }));
  $('wiredHomeDiscovery').addEventListener('click',openHomeCommunity);
  $('wiredHomeFeatured')?.addEventListener('click',openHomeCommunity);
+ $('manageFeaturedCommunities')?.addEventListener('click',openFeaturedCommunitiesManager);
  bindHomeCommunityOrder($('wiredHomeShortcuts')?.querySelector('.amino-community-grid'),userId);
  $('wiredHomeShortcuts')?.addEventListener('click',openHomeCommunity);
  $('openYourCommunities')?.addEventListener('click',()=>nav('your-communities'));
