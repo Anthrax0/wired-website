@@ -7561,14 +7561,38 @@ function openMemberChatRoomListing(thread,current){
  };
 }
 
+const bundledRoomCovers = {
+ 'bundled/techmythos-neon-shrine': 'assets/community/techmythos-neon-shrine.json'
+};
+let roomCoverAssetRequests=new Map();
+async function resolveRoomArt(paths){
+ const distinct=[...new Set(paths.filter(Boolean))];
+ const storagePaths=distinct.filter(path=>!Object.hasOwn(bundledRoomCovers,path));
+ const signed=storagePaths.length?await sb.storage.from(CHAT_ROOM_ART_BUCKET).createSignedUrls(storagePaths,3600):{data:[]};
+ if(signed.error)throw signed.error;
+ const images=Object.fromEntries((signed.data||[]).filter(item=>item.signedUrl).map(item=>[item.path,item.signedUrl]));
+ for(const path of distinct.filter(path=>Object.hasOwn(bundledRoomCovers,path))){
+  if(!roomCoverAssetRequests.has(path)){
+   roomCoverAssetRequests.set(path,fetch(bundledRoomCovers[path]).then(async response=>{
+    if(!response.ok)throw new Error('Room cover unavailable.');
+    const url=await response.json();
+    if(typeof url!=='string'||!/^data:image\/webp;base64,[a-z0-9+/=]+$/i.test(url))throw new Error('Invalid room cover.');
+    return url;
+   }).catch(error=>{roomCoverAssetRequests.delete(path);throw error;}));
+  }
+  images[path]=await roomCoverAssetRequests.get(path);
+ }
+ return images;
+}
+
 async function applyExistingPublicRoomCover(row,id){
  try{
   const {data,error}=await sb.from('chat_room_appearance').select('cover_path').eq('thread_id',id).maybeSingle();
   if(error||!data?.cover_path||!row.isConnected)return;
-  const {data:cover}=await sb.storage.from(CHAT_ROOM_ART_BUCKET).createSignedUrl(data.cover_path,3600);
-  if(!cover?.signedUrl||!row.isConnected)return;
+  const images=await resolveRoomArt([data.cover_path]);
+  if(!images[data.cover_path]||!row.isConnected)return;
   const image=document.createElement('img');
-  image.alt='';image.src=cover.signedUrl;image.loading='lazy';
+  image.alt='';image.src=images[data.cover_path];image.loading='lazy';
   row.classList.add('wired-room-bar','wired-existing-room-bar');
   row.prepend(image);
  }catch(error){console.warn('Could not load public room cover',error);}
@@ -12999,19 +13023,16 @@ async function mountChatRoomAppearance(windowElement,thread){
  if(!windowElement||!thread||!['community','group'].includes(thread.kind))return;
  const viewer=state.user?.id;
  const current=()=>windowElement.isConnected&&state.activeThread===thread.id&&state.user?.id===viewer;
- const roomArt=sb.storage.from(CHAT_ROOM_ART_BUCKET);
  let appearance,images={};
 
  async function refresh(){
   const {data,error}=await sb.from('chat_room_appearance').select('description,cover_path,background_path').eq('thread_id',thread.id).maybeSingle();
   if(error)throw error;
   if(!current())return;
-  const paths=[data?.cover_path,data?.background_path].filter(Boolean);
-  const signed=paths.length?await roomArt.createSignedUrls([...new Set(paths)],3600):{data:[]};
-  if(signed.error)throw signed.error;
+  const resolved=await resolveRoomArt([data?.cover_path,data?.background_path]);
   if(!current())return;
   appearance=data;
-  images=Object.fromEntries((signed.data||[]).filter(image=>image.signedUrl).map(image=>[image.path,image.signedUrl]));
+  images=resolved;
   const banner=windowElement.querySelector('[data-room-cover]');
   const summary=windowElement.querySelector('[data-room-description]');
   const log=windowElement.querySelector('#chatLog');
