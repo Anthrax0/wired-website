@@ -11745,13 +11745,14 @@ function chatStickerPickerMarkup(){
  return '<details id="chatStickerPicker"><summary>Stickers</summary><div aria-label="Send a sticker">'+
   Object.entries(WIRED_CHAT_STICKERS).map(([id,[glyph,label]])=>
    '<button type="button" class="ghost small" data-send-sticker="'+id+'" aria-label="Send '+label+' sticker">'+glyph+'</button>'
-  ).join(' ')+'</div></details>';
+  ).join(' ')+'</div><div><label class="field">Add custom sticker<input type="file" data-sticker-upload accept="image/jpeg,image/png,image/webp,image/gif"></label><p class="hint">JPG, PNG, WebP, or GIF up to 2 MB.</p><p role="status" data-sticker-status></p><div data-custom-stickers style="display:flex;gap:8px;flex-wrap:wrap"></div><button type="button" class="ghost small" data-sticker-more hidden>Load more</button></div></details>';
 }
 
 function bindChatStickerPicker(form){
  const picker=$('chatStickerPicker');
  const submit=form.querySelector('button[type="submit"]');
  const input=$('messageBody');
+ if(picker)bindCustomChatStickers(picker,submit,input);
  picker?.querySelectorAll('[data-send-sticker]').forEach(button=>button.addEventListener('click',async()=>{
   const id=button.dataset.sendSticker;
   if(!Object.hasOwn(WIRED_CHAT_STICKERS,id)||!button.isConnected||button.disabled)return;
@@ -11763,6 +11764,117 @@ function bindChatStickerPicker(form){
    }
   }finally{button.disabled=false;}
  }));
+}
+
+const CUSTOM_STICKER_LIMIT=2*1024*1024;
+function bindCustomChatStickers(picker,submit,input){
+ const user=state.user?.id,thread=state.activeThread;
+ const current=()=>picker.isConnected&&state.user?.id===user&&state.activeThread===thread;
+ const library=sb.storage.from('chat-stickers');
+ const upload=picker.querySelector('[data-sticker-upload]');
+ const status=picker.querySelector('[data-sticker-status]');
+ const list=picker.querySelector('[data-custom-stickers]');
+ const more=picker.querySelector('[data-sticker-more]');
+ const pending=new Map();
+ let busy=false,offset=0,loaded=false;
+
+ async function load(reset=false){
+  if(!current()||busy)return;
+  busy=true;
+  upload.disabled=more.disabled=true;
+  if(reset){offset=0;list.replaceChildren();}
+  status.textContent='Loading custom stickers…';
+  try{
+   const limit=24;
+   const {data,error}=await library.list(user,{limit,offset,sortBy:{column:'created_at',order:'desc'}});
+   if(error)throw error;
+   if(!current())return;
+   const paths=data.filter(item=>item.id).map(item=>user+'/'+item.name);
+   const previews=paths.length?await library.createSignedUrls(paths,3600):{data:[]};
+   if(previews.error)throw previews.error;
+   if(!current())return;
+   for(const preview of previews.data||[]){
+    if(!preview.signedUrl)continue;
+    const item=document.createElement('div');
+    item.innerHTML='<button type="button" class="ghost small" aria-label="Send custom sticker"><img alt="" width="48" height="48" style="display:block;object-fit:contain" loading="lazy"></button>'+
+     '<button type="button" class="ghost small" aria-label="Remove custom sticker">×</button>';
+    const [send,remove]=item.querySelectorAll('button');
+    send.querySelector('img').src=preview.signedUrl;
+    send.onclick=()=>sendSticker(preview.path,send,remove);
+    remove.onclick=async()=>{
+     if(busy||!current()||!await wiredDialog('Remove this sticker from your picker?')||!current())return;
+     remove.disabled=send.disabled=true;
+     const {error}=await library.remove([preview.path]);
+     if(!current())return;
+     if(error){status.textContent=errorText(error);remove.disabled=send.disabled=false;return;}
+     pending.delete(preview.path);
+     await load(true);
+    };
+    list.append(item);
+   }
+   offset+=data.length;
+   loaded=true;
+   more.hidden=data.length<limit;
+   more.textContent='Load more';
+   status.textContent=list.childElementCount?'':'No custom stickers yet.';
+  }catch(error){if(current()){status.textContent=errorText(error);more.hidden=false;more.textContent='Retry';}}
+  finally{busy=false;upload.disabled=more.disabled=false;}
+ }
+
+ async function sendSticker(path,send,remove){
+  if(!current()||submit.disabled||send.disabled||chatSlowModePreventsSend(thread))return;
+  submit.disabled=send.disabled=remove.disabled=true;
+  status.textContent='Sending sticker…';
+  try{
+   let attachment=pending.get(path);
+   if(!attachment){
+    const {data,error}=await library.download(path);
+    if(error)throw error;
+    if(!current())return;
+    const ext=path.split('.').pop();
+    attachment=thread+'/'+user+'/'+crypto.randomUUID()+'.'+ext;
+    const contentType=Object.keys(CHAT_IMAGE_TYPES).find(type=>CHAT_IMAGE_TYPES[type]===ext);
+    const result=await sb.storage.from(CHAT_IMAGE_BUCKET).upload(attachment,data,{contentType});
+    if(result.error)throw result.error;
+    pending.set(path,attachment);
+   }
+   if(!current()||chatSlowModePreventsSend(thread))return;
+   const {data,error}=await sb.rpc('send_my_chat_sticker',{p_thread_id:thread,p_path:attachment});
+   if(error)throw error;
+   const sent=Array.isArray(data)?data[0]:data;
+   if(!sent?.id)throw new Error('Could not confirm the sticker was sent.');
+   pending.delete(path);
+   if(!current())return;
+   mergeThreadMessages([{...sent,username:state.profile?.username||'Member'}]);
+   chatSlowModeMessageSent(thread);
+   renderThreadMessages();
+   picker.open=false;
+   input.focus();
+  }catch(error){if(current())status.textContent=errorText(error);}
+  finally{submit.disabled=send.disabled=remove.disabled=false;void refreshChatSlowMode(thread);}
+ }
+
+ upload.onchange=async()=>{
+  const file=upload.files[0];
+  upload.value='';
+  if(!file||!current()||busy)return;
+  const ext=CHAT_IMAGE_TYPES[file.type];
+  if(!ext||!file.size||file.size>CUSTOM_STICKER_LIMIT){
+   status.textContent='Choose a JPG, PNG, WebP, or GIF up to 2 MB.';
+   return;
+  }
+  busy=true;
+  upload.disabled=more.disabled=true;
+  status.textContent='Saving sticker…';
+  try{
+   const {error}=await library.upload(user+'/'+crypto.randomUUID()+'.'+ext,file,{contentType:file.type});
+   if(error)throw error;
+  }catch(error){if(current())status.textContent=errorText(error);return;}
+  finally{busy=false;upload.disabled=more.disabled=false;}
+  await load(true);
+ };
+ more.onclick=()=>void load();
+ picker.addEventListener('toggle',()=>{if(picker.open&&!loaded)void load();});
 }
 
 function renderThreadMessages(mode){
@@ -11786,7 +11898,7 @@ function renderThreadMessages(mode){
   const authorName=escapeHTML(message.username||'Member');
   const author=authorId?'<button type="button" class="chat-message-author" data-chat-profile="'+escapeHTML(authorId)+'">'+authorName+'</button>':authorName;
   return '<article class="message-bubble'+(own?' message-own':'')+'" data-chat-message-id="'+escapeHTML(message.id)+'" '+(actions||' tabindex="-1"')+'><div class="meta">'+compactMemberAvatarMarkup(message.avatar_url,authorId,message.username)+author+aiBotBadge(message)+' · '+escapeHTML(new Date(message.created_at).toLocaleString())+'</div>'+quote+
-   (message.unsent_at?'<p class="hint message-unsent">Message unsent</p>' :message.image_path?'<div class="chat-image" data-chat-image="'+escapeHTML(message.id)+'"><button type="button" class="ghost small">Load '+chatImageLabel(message.image_path)+'</button></div>':message.voice_path?'<button type="button" class="ghost small" data-play-voice="'+escapeHTML(message.id)+'">▶ Play voice clip</button>':chatStickerMarkup(message))+
+   (message.unsent_at?'<p class="hint message-unsent">Message unsent</p>' :message.image_path?'<div class="chat-image" data-chat-image="'+escapeHTML(message.id)+'"><button type="button" class="ghost small">Load '+(message.body==='Custom sticker'?'sticker':chatImageLabel(message.image_path))+'</button></div>':message.voice_path?'<button type="button" class="ghost small" data-play-voice="'+escapeHTML(message.id)+'">▶ Play voice clip</button>':chatStickerMarkup(message))+
    (!message.unsent_at?'<button type="button" class="ghost small" data-open-chat-reply>Reply</button> ':'')+
    (!own&&!message.unsent_at?'<button type="button" class="ghost small" data-open-message-options aria-haspopup="dialog" aria-label="Message options">⋯</button> ':'')+
    (canReact?'<button type="button" class="ghost small" data-open-message-reactions>React</button> <span data-message-reaction-counts="'+escapeHTML(message.id)+'">'+reactionCountMarkup(message.id)+'</span>':'')+'</article>';
@@ -12227,7 +12339,8 @@ function attachChatImages(panel,log,thread){
   const button=node.querySelector('button');
   const message=state.messages.find(item=>String(item.id)===node.dataset.chatImage);
   if(!connected()||!node.isConnected||!button||button.disabled||!message?.image_path||message.unsent_at)return;
-  const label=chatImageLabel(message.image_path);
+  const sticker=message.body==='Custom sticker';
+  const label=sticker?'sticker':chatImageLabel(message.image_path);
   button.dataset.attempted='true';
   button.disabled=true;
   button.textContent='Loading '+label+'…';
@@ -12237,7 +12350,8 @@ function attachChatImages(panel,log,thread){
    if(!connected()||!node.isConnected)return;
    const received=document.createElement('img');
    received.decoding='async';
-   received.alt=label==='GIF'?'Animated GIF':'Photo attachment';
+   received.alt=sticker?'Custom sticker':label==='GIF'?'Animated GIF':'Photo attachment';
+   if(sticker){received.style.maxWidth='144px';received.style.maxHeight='144px';received.style.objectFit='contain';}
    received.addEventListener('error',()=>{
     URL.revokeObjectURL(received.src);
     if(received.isConnected){
