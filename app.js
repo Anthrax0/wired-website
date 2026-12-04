@@ -8801,7 +8801,11 @@ function renderCommunity(){
  $('communityCheckinBtn')?.addEventListener('click',doCommunityCheckin);
  $('communityLeaderboardBtn')?.addEventListener('click',openCommunityLeaderboard);
  bindCommunityAppearance();
- $('communityBackgroundForm')?.addEventListener('submit',saveCommunityBackground);
+ const backgroundForm=$('communityBackgroundForm');
+ if(backgroundForm){
+  bindCommunityArtworkPreview(backgroundForm.elements.background,$('communityArtworkPreview-background'));
+  backgroundForm.addEventListener('submit',saveCommunityBackground);
+ }
  $('closeCommunityLeaderboard')?.addEventListener('click',()=>{state.leaderboardOpen=false;saveWiredRoute();renderCommunity()});
  $('backDiscover')?.addEventListener('click',()=>wiredRouteHistory.length?wiredGoBack():nav('all-communities'));$('closeCommunityManager')?.addEventListener('click',()=>{state.managerOpen=false;renderCommunity()});$('managerSettingsForm')?.addEventListener('submit',saveCommunitySettings);$('communityRankForm')?.addEventListener('submit',saveCommunityRankTitles);$('resetCommunityRanks')?.addEventListener('click',resetCommunityRankTitles);$('joinFromCommunity')?.addEventListener('click',event=>joinCommunity(c.id,event.currentTarget));$('communityChatBtn')?.addEventListener('click',()=>openCommunityChat(c.id));$('postForm')?.addEventListener('submit',createPost);
  bindCommunityPostPicker(c);$('addQuizQuestion')?.addEventListener('click',addQuizQuestion);$('quizQuestionBuilder')?.addEventListener('input',e=>{if(e.target.matches('[data-quiz-options]'))updateQuizQuestionOptions(e.target.closest('[data-quiz-question]'));});$('quizQuestionBuilder')?.addEventListener('click',e=>{const b=e.target.closest('[data-remove-quiz-question]');if(!b)return;const host=$('quizQuestionBuilder');b.closest('[data-quiz-question]')?.remove();Array.from(host.querySelectorAll('[data-quiz-question]')).forEach((card,i)=>{const heading=card.querySelector('.quiz-question-editor-head b');if(heading)heading.textContent='Question '+(i+1);});});$('postImage')?.addEventListener('change',e=>{const host=$('postImagePreview');if(!host)return;const files=Array.from(e.target.files||[]);host.innerHTML=files.slice(0,5).map(f=>'<span>'+escapeHTML(f.name)+'</span>').join(' · ');});updatePostComposer();
@@ -9217,9 +9221,37 @@ function communityAppearanceMarkup(community){
    '<button type="button" class="ghost small" data-community-accent="'+value+'" aria-pressed="'+(color.toLowerCase()===value)+'"><span style="background:'+value+'" aria-hidden="true"></span>'+name+'</button>').join('')+'</div>'+
   '<label class="field manager-color-field">Custom accent color<input id="managerThemeColor" type="color" value="'+color+'"></label>'+
   images.map(([label,key])=>'<label class="field">Community '+label.toLowerCase()+'<input id="manager'+label+'File" type="file" accept="image/jpeg,image/png,image/webp,image/gif"></label>'+
-   (community[key]?'<label class="manager-check"><input type="checkbox" id="managerRemove'+label+'"> Remove current '+label.toLowerCase()+'</label>':'')).join('')+
+   communityArtworkPreviewMarkup(label.toLowerCase())+(community[key]?'<label class="manager-check"><input type="checkbox" id="managerRemove'+label+'"> Remove current '+label.toLowerCase()+'</label>':'')).join('')+
   '<p class="hint">JPG, PNG, WebP, or GIF up to 10 MB.</p>'+
   '<button type="button" class="ghost small" id="jumpCommunityBackground">Edit background image</button></fieldset>';
+}
+
+function communityArtworkPreviewMarkup(label){
+ return '<figure class="community-artwork-preview" id="communityArtworkPreview-'+label+'" hidden><figcaption>'+label[0].toUpperCase()+label.slice(1)+' preview</figcaption><img alt="Selected community '+label+'"></figure>';
+}
+
+function bindCommunityArtworkPreview(input,preview,onPreview){
+ const image=preview.querySelector('img');
+ let objectUrl;
+ const release=()=>{if(objectUrl)URL.revokeObjectURL(objectUrl);objectUrl=null;};
+ function update(){
+  const file=input.files[0];
+  const valid=file&&file.size>0&&file.size<=10*1024*1024&&['image/jpeg','image/png','image/webp','image/gif'].includes(file.type);
+  release();
+  if(valid)objectUrl=URL.createObjectURL(file);
+  if(objectUrl)image.src=objectUrl;
+  else image.removeAttribute('src');
+  preview.hidden=!objectUrl;
+  onPreview?.(objectUrl);
+ }
+ input.addEventListener('change',update);
+ const observer=new MutationObserver(()=>{
+  if(input.isConnected)return;
+  observer.disconnect();
+  release();
+ });
+ observer.observe($('view'),{childList:true,subtree:true});
+ return update;
 }
 
 function bindCommunityAppearance(){
@@ -9243,30 +9275,19 @@ function bindCommunityAppearance(){
  for(const label of ['Icon','Cover']){
   const input=$('manager'+label+'File'),remove=$('managerRemove'+label);
   const image=preview.querySelector('[data-appearance-image="'+label+'"]'),existing=image.getAttribute('src');
-  let objectUrl;
-  function updateImage(){
-   if(objectUrl){URL.revokeObjectURL(objectUrl);objectUrl=null;}
-   const file=input.files[0];
-   const valid=file&&file.size<=10*1024*1024&&['image/jpeg','image/png','image/webp','image/gif'].includes(file.type);
-   if(valid)objectUrl=URL.createObjectURL(file);
+  input.addEventListener('change',()=>{if(input.files[0]&&remove)remove.checked=false;});
+  const update=bindCommunityArtworkPreview(input,$('communityArtworkPreview-'+label.toLowerCase()),objectUrl=>{
    const source=objectUrl||(remove?.checked?null:existing);
    if(source)image.src=source;
    else image.removeAttribute('src');
    image.hidden=!source;
-  }
-  input.onchange=()=>{if(input.files[0]&&remove)remove.checked=false;updateImage();};
-  if(remove)remove.onchange=()=>{if(remove.checked)input.value='';updateImage();};
-  const observer=new MutationObserver(()=>{
-   if(panel.isConnected)return;
-   observer.disconnect();
-   if(objectUrl)URL.revokeObjectURL(objectUrl);
   });
-  observer.observe($('view'),{childList:true});
+  if(remove)remove.onchange=()=>{if(remove.checked)input.value='';update();};
  }
 }
 
 function communityBackgroundForm(community){
- return '<section class="card"><h3>Community background</h3><form id="communityBackgroundForm" class="manager-settings"><label class="field">Background image<input name="background" type="file" accept="image/jpeg,image/png,image/webp,image/gif"></label><p class="hint">JPG, PNG, WEBP, or GIF · up to 10 MB</p><div class="card-actions"><button class="primary" type="submit" value="upload">Upload background</button>'+
+ return '<section class="card"><h3>Community background</h3><form id="communityBackgroundForm" class="manager-settings"><label class="field">Background image<input name="background" type="file" accept="image/jpeg,image/png,image/webp,image/gif"></label>'+communityArtworkPreviewMarkup('background')+'<p class="hint">JPG, PNG, WEBP, or GIF · up to 10 MB</p><div class="card-actions"><button class="primary" type="submit" value="upload">Upload background</button>'+
  (community.background_path?'<button class="ghost" type="submit" value="remove">Remove background</button>':'')+
  '</div><p class="hint" role="status"></p></form></section>';
 }
