@@ -9342,10 +9342,11 @@ function bindCommunitySharedFolder(panel,communityId){
     const card=document.createElement('article');
     card.className='card';
     card.innerHTML='<button type="button" class="ghost" data-gallery-view style="padding:0;width:100%"><img class="post-media" style="width:100%;aspect-ratio:1;object-fit:cover;margin:0" src="'+escapeHTML(url)+'" alt="'+escapeHTML(post.title)+'" loading="lazy" decoding="async"></button><p>'+escapeHTML(post.title)+'</p>'+
-     (post.author_id!==userId?'<button type="button" class="ghost small" data-gallery-flag>Flag image</button>':'');
+     (post.author_id!==userId?'<button type="button" class="ghost small" data-gallery-flag>Flag image</button>':'<button type="button" class="ghost small" data-gallery-move>Move to album</button>');
     card.querySelector('[data-gallery-view]').onclick=()=>openProfileReportDialog(post.title,
      '<img class="post-media" src="'+escapeHTML(url)+'" alt="'+escapeHTML(post.title)+'">');
     card.querySelector('[data-gallery-flag]')?.addEventListener('click',()=>openCommunityPostFlag(post,'Image'));
+    card.querySelector('[data-gallery-move]')?.addEventListener('click',()=>openSharedFolderMove(post,communityId,userId,albums));
     items.append(card);
    }
    page++;
@@ -9370,6 +9371,39 @@ function bindCommunitySharedFolder(panel,communityId){
  panel.querySelector('[data-gallery-upload]').onclick=()=>openSharedFolderUpload(communityId,userId,album,albums);
  void loadAlbums();
  void load();
+}
+
+function openSharedFolderMove(post,communityId,userId,albums){
+ const dialog=openProfileReportDialog('Move to album',
+  '<form><label class="field">Album<input name="album" list="sharedFolderMoveAlbums" maxlength="60"></label>'+
+  '<datalist id="sharedFolderMoveAlbums"></datalist><p class="hint">Clear the album name to remove the image from its album.</p>'+
+  '<p role="status"></p><button type="submit" class="primary">Save</button></form>');
+ const form=dialog.querySelector('form');
+ const names=form.querySelector('datalist');
+ for(const entry of albums)names.append(new Option(entry.name,entry.name));
+ form.elements.album.value=post.metadata?.shared_folder_album||'';
+ const button=form.querySelector('[type="submit"]');
+ const status=form.querySelector('[role="status"]');
+ form.onsubmit=async event=>{
+  event.preventDefault();
+  if(button.disabled||state.user?.id!==userId||!isCommunitySection(communityId,'gallery'))return;
+  button.disabled=true;
+  status.textContent='Saving…';
+  try{
+   const {data,error}=await sb.rpc('move_shared_folder_image',{
+    p_post_id:post.id,p_community_id:communityId,p_album:form.elements.album.value
+   });
+   if(error)throw error;
+   dialog.close();
+   if(state.user?.id!==userId)return;
+   toast(data?'Image moved to album.':'Image removed from its album.');
+   if(isCommunitySection(communityId,'gallery')){
+    sharedFolderSelection={communityId,userId,album:data||''};
+    renderCommunity();
+   }
+  }catch(error){if(dialog.open)status.textContent=errorText(error);}
+  finally{button.disabled=false;}
+ };
 }
 
 function openSharedFolderUpload(communityId,userId,album,albums){
