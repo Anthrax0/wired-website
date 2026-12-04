@@ -7360,6 +7360,10 @@ function updateCommunitySidebar(){
  tabs.hidden=!inside;
  if(community){
   $('communityNavigationName').textContent=community.name||'Community';
+  const icon=$('communityNavigationIcon');
+  icon.hidden=!community.icon_url;
+  if(community.icon_url)icon.setAttribute('src',community.icon_url);
+  else icon.removeAttribute('src');
   const switcher=$('communitySwitcher');
   const options='<option value="">Switch community</option>'+communitySwitcherGroups(community).map(([label,items])=>
    items.length?'<optgroup label="'+label+'">'+items.map(item=>
@@ -7367,11 +7371,22 @@ function updateCommunitySidebar(){
   ).join('')+'<option value="browse">Browse communities</option>';
   if(switcher.dataset.options!==options){switcher.innerHTML=options;switcher.dataset.options=options;}
  }
+ if(inside){
+  const sections=communityNavigationTabs(community);
+  const markup=sections.map(([key,label])=>'<button type="button" data-community-destination="'+key+'">'+label+'</button>').join('');
+  if(tabs.dataset.markup!==markup){tabs.innerHTML=markup;tabs.dataset.markup=markup;}
+ }
  const currentTab=state.communityProfileId===state.user?.id&&state.communityTab==='profile'?'profile':
-  !state.communityProfileId&&!state.managerOpen?(['overview','latest','featured','wiki','activities','saved'].includes(state.communityTab)?'latest':state.communityTab):null;
+  !state.communityProfileId&&!state.managerOpen?state.communityTab:null;
  for(const button of tabs.querySelectorAll('[data-community-destination]')){
   if(button.dataset.communityDestination===currentTab)button.setAttribute('aria-current','page');
   else button.removeAttribute('aria-current');
+ }
+ const activeButton=tabs.querySelector('[aria-current="page"]');
+ if(inside&&activeButton){
+  const left=activeButton.offsetLeft,right=left+activeButton.offsetWidth;
+  if(left<tabs.scrollLeft)tabs.scrollLeft=left;
+  else if(right>tabs.scrollLeft+tabs.clientWidth)tabs.scrollLeft=right-tabs.clientWidth;
  }
  workspace.classList.toggle('community-workspace-active',!!community);
  sidebar.hidden=trigger.hidden=!community;
@@ -8336,12 +8351,16 @@ function communityActivityMarkup(){
   '<div><strong id="communityActivityLabel">Checking activity…</strong><meter id="communityActivityMeter" min="0" max="3" value="0" aria-label="Community activity level" hidden></meter></div></div>';
 }
 
-function communityFeedNavigation(active){
- const modules=communityModules(state.activeCommunity).filter(key=>['featured','activities'].includes(key));
- const tabs=['latest',...modules,'gallery','saved'].map(key=>[key,COMMUNITY_SECTIONS[key][0]]);
- return '<nav class="wired-community-feed-tabs" aria-label="Community feed">'+tabs.map(([section,label])=>
-  '<button type="button" data-community-destination="'+section+'" '+(section===active?'aria-current="page"':'')+'>'+label+'</button>'
- ).join('')+'</nav>';
+function communityNavigationTabs(community){
+ const modules=communityModules(community);
+ return [
+  ['latest','Latest'],
+  ...(modules.includes('featured')?[['featured','Featured']]:[]),
+  ['chats','Chats'],
+  ...(modules.includes('events')?[['events','Calendar']]:[]),
+  ...['wiki','activities'].filter(key=>modules.includes(key)).map(key=>[key,COMMUNITY_SECTIONS[key][0]]),
+  ['gallery','Shared Folder'],['saved','Saved'],['profile','My Profile']
+ ];
 }
 
 function pinnedCommunityAnnouncements(){
@@ -8692,7 +8711,7 @@ function renderCommunity(){
  if(joined&&!state.managerOpen&&activeTab==='gallery')html+='<section id="communitySharedFolder"><div class="section-head"><h2>Shared Folder</h2><button type="button" class="primary small" data-gallery-upload>Upload photo or GIF</button></div><label class="field">Album<select data-gallery-album><option value="">All photos</option></select></label><p role="status"></p><div data-gallery-items style="display:grid;grid-template-columns:repeat(auto-fill,minmax(min(145px,100%),1fr));gap:12px"></div><button type="button" class="ghost" data-gallery-more hidden>Load more</button></section>';
  if(joined&&!state.managerOpen&&activeTab==='chats')html+='<section id="communityChatList"></section>';
  if(joined&&!state.managerOpen&&activeTab==='notifications')html+='<section id="communityNotificationList"></section>';
- v.innerHTML=(featuringOnly?toolbar+communityHeader:'')+feedActions+(feedVisible?communityFeedNavigation(activeTab):featuringOnly?
+ v.innerHTML=(featuringOnly?toolbar+communityHeader:'')+feedActions+(featuringOnly?
   '<nav class="wired-community-feed-tabs" aria-label="Community posts">'+['overview','latest','featured'].map(tab=>
    '<button type="button" data-community-destination="'+tab+'" '+(tab===activeTab?'aria-current="page"':'')+'>'+COMMUNITY_SECTIONS[tab][0]+'</button>').join('')+'</nav>':'')+'<div class="community-main">'+html+memberDirectory+'</div>';
  v.dataset.feedScrollKey=communityFeedScrollKey();
