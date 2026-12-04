@@ -3179,11 +3179,10 @@ body .wired-member-quick-actions > button.small:enabled:hover{
 }
 
 .profile-aesthetic-upload {
-  margin: 4px 0 10px;
+  margin-block: 4px 14px;
+  margin-inline-start: 1rem;
 }
 
-.profile-aesthetic-upload > summary {
-  padding: 10px 0;
-  cursor: pointer;
-  font-weight: 700;
+.profile-aesthetic-upload input[type="file"] {
+  max-width: 100%;
 }
