@@ -3177,3 +3177,13 @@ body .wired-member-quick-actions > button.small:enabled:hover{
   font-size: .65em;
   padding: .12em .35em;
 }
+
+.profile-aesthetic-upload {
+  margin: 4px 0 10px;
+}
+
+.profile-aesthetic-upload > summary {
+  padding: 10px 0;
+  cursor: pointer;
+  font-weight: 700;
+}

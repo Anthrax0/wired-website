@@ -2791,7 +2791,7 @@ async function paintProfileBackground(card,path){
 function mountBackgroundEditor(root,userId,communityId,path,onSaved){
  const form=document.createElement("div");
  form.className="settings-form";
- form.innerHTML='<label class="field">Upload background image<input name="backgroundImage" type="file" accept="image/jpeg,image/png,image/webp,image/gif"></label>'+
+ form.innerHTML='<label class="field">Choose background image<input name="backgroundImage" type="file" accept="image/jpeg,image/png,image/webp,image/gif"></label>'+
   '<p class="hint">JPG, PNG, WEBP or GIF up to 10 MB. Equipped background cosmetics display over your uploaded image.</p>'+
   '<div><button type="button" class="primary" data-save-background>Save Background</button> <button type="button" class="ghost" data-remove-background>Remove Background</button></div><p role="status"></p>';
  root.append(form);
@@ -2862,7 +2862,7 @@ function checkProfileImage(file){
  if(file.size>10*1024*1024)throw new Error("Images must be under 10 MB each.");
 }
 function mountAestheticBannerEditor(root,userId,communityId,cover,onSaved){
- root.innerHTML='<label class="field">Upload banner image<input type="file" accept="image/jpeg,image/png,image/webp,image/gif"></label>'+
+ root.innerHTML='<label class="field">Choose banner image<input type="file" accept="image/jpeg,image/png,image/webp,image/gif"></label>'+
   '<p class="hint">JPG, PNG, WEBP or GIF up to 10 MB. An equipped banner takes precedence over your upload.</p>'+
   '<div class="card-actions"><button type="button" class="primary" data-save-banner>Save Banner</button></div><p role="status"></p>';
  const input=root.querySelector('input'),button=root.querySelector('[data-save-banner]'),status=root.querySelector('[role="status"]');
@@ -9581,7 +9581,7 @@ async function openProfileAesthetic(cid=null){
   state.globalStoreItems=[...new Map([...(state.globalStoreItems||[]),...items.values()].filter(Boolean).map(item=>[item.id,item])).values()];
   const equipped=cid?Object.fromEntries((equipment.data||[]).map(row=>[row.slot,String(row.purchase_id)])):
    Object.fromEntries(slotNames.map(slot=>[slot,profile.data[field(slot)]]));
-  const dialog=openProfileReportDialog('Add Profile Aesthetic',`<p>Only this ${cid?'community':'global'} profile will change.</p><form>${slotNames.map(slot=>`<label>${slots[slot]}<select name="${slot}"><option value="">None</option>${purchases.filter(p=>profileCosmeticFitsSlot(p.global_store_items,slot)).map(p=>`<option value="${escapeHTML(p.id)}" ${equipped[slot]===(cid?String(p.id):p.global_store_items.id)?'selected':''}>${escapeHTML(p.global_store_items.name)}</option>`).join('')}</select></label>${['banner','background'].includes(slot)?'<div data-aesthetic-upload="'+slot+'"></div>':''}`).join('')}<button type="button" class="ghost" data-aesthetic-preview>Preview on Profile</button> <button type="submit" class="primary">Save Aesthetic</button><p role="status"></p></form>`);
+  const dialog=openProfileReportDialog('Add Profile Aesthetic',`<p>Only this ${cid?'community':'global'} profile will change.</p><form>${slotNames.map(slot=>`<label>${slots[slot]}<select name="${slot}"><option value="">None</option>${purchases.filter(p=>profileCosmeticFitsSlot(p.global_store_items,slot)).map(p=>`<option value="${escapeHTML(p.id)}" ${equipped[slot]===(cid?String(p.id):p.global_store_items.id)?'selected':''}>${escapeHTML(p.global_store_items.name)}</option>`).join('')}</select></label>${['banner','background'].includes(slot)?`<details class="profile-aesthetic-upload"><summary>Upload ${slot} image</summary><div data-aesthetic-upload="${slot}"></div></details>`:''}`).join('')}<button type="button" class="ghost" data-aesthetic-preview>Preview on Profile</button> <button type="submit" class="primary">Save Aesthetic</button><p role="status"></p></form>`);
   dialog.dataset.profileAesthetic='';
   const form=dialog.querySelector('form');
   const profileCard=()=>cid?$('view')?.querySelector('.community-local-profile-detail'):$('view')?.querySelector('.profile-unified-card');
