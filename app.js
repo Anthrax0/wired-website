@@ -3603,6 +3603,8 @@ function storeItemArt(item){
  if(bubble)return '<img class="store-cosmetic-image store-cosmetic-bubble" src="assets/profile/'+bubble.family+'/chat-bubble.webp" alt="" loading="lazy">';
  const type=storeCosmeticType(item);
  const banner=profileArtworkUrl(item,'banner');
+ const citrus=type==='citrus-frame'||type==='citrus-nameplate';
+ if(citrus)return '<img class="store-cosmetic-image" src="assets/profile/citrus/'+type.slice('citrus-'.length)+'.webp" alt="" loading="lazy">';
  const artwork=banner||profileArtworkUrl(item,'background');
  if(artwork)return '<img class="store-cosmetic-image '+(banner?'store-cosmetic-banner':'store-cosmetic-background')+'" src="'+artwork+'" alt="" loading="lazy">';
  const kind=/frame$/.test(type)?'frame':/nameplate$/.test(type)?'nameplate':/theme$|orange-fruit$/.test(type)?'theme':/hoodie$|apparel$/.test(type)?'apparel':'generic';
