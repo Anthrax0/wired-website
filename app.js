@@ -7429,6 +7429,7 @@ function renderCommunityChatList(communityId){
  if(!host)return;
  const scopedThreads=(state.threads||[]).filter(thread=>String(thread.community_id||thread.communityId||'')===String(communityId));
  const threads=scopedThreads.filter(thread=>thread.kind!=='community').sort((a,b)=>Number(communityUnreadCount(b.id,true)>0)-Number(communityUnreadCount(a.id,true)>0));
+ const publicThread=scopedThreads.find(thread=>thread.kind==='community');
  const publicUnread=scopedThreads.filter(thread=>thread.kind==='community').reduce((total,thread)=>total+communityUnreadCount(thread.id,true),0);
  const chatRow=(attributes,title,preview,count)=>'<button type="button" class="ghost community-chat-row" '+attributes+'>'+
   '<span class="community-chat-row-copy"><strong>'+escapeHTML(title)+'</strong><small>'+escapeHTML(preview)+'</small></span>'+
@@ -7437,7 +7438,7 @@ function renderCommunityChatList(communityId){
  const renderCards=items=>items.map(thread=>chatRow('data-open-thread="'+escapeHTML(thread.id)+'"',
   thread.directPeer?.username||thread.title||'Community conversation',thread.last_body||'No messages yet',communityUnreadCount(thread.id,true))).join('');
  host.innerHTML='<div class="wired-community-section-heading"><h2>Community Chats</h2></div>'+
-  chatRow('id="openPublicCommunityChat"','Public chat','Join the community conversation',publicUnread)+
+  chatRow('id="openPublicCommunityChat"',publicThread?.public_chat_name||'Public chat',publicThread?.public_chat_description||'Join the community conversation',publicUnread)+
   '<div class="wired-community-section-heading community-private-chats"><h3>My Chats</h3>'+
   '<button type="button" class="ghost small" id="communityChatMembers">Find a member</button></div>'+
   globalChatSearchMarkup(threads.length?'<div class="community-chat-rows">'+renderCards(threads)+'</div>':'<p class="hint">No community conversations yet.</p>');
