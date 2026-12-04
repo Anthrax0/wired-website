@@ -3186,3 +3186,67 @@ body .wired-member-quick-actions > button.small:enabled:hover{
 .profile-aesthetic-upload input[type="file"] {
   max-width: 100%;
 }
+
+.yokai-evolution-dialog {
+  position: fixed;
+  inset: 0;
+  width: min(92vw, 440px);
+  max-height: 90dvh;
+  margin: auto;
+  box-sizing: border-box;
+  text-align: center;
+}
+
+.yokai-evolution-art {
+  display: grid;
+  place-items: center;
+  min-height: 180px;
+  margin-block: .5rem;
+  background: radial-gradient(ellipse, #7542a649, transparent 65%);
+}
+
+.yokai-evolution-before,
+.yokai-evolution-after {
+  grid-area: 1 / 1;
+}
+
+.yokai-evolution-before { opacity: 0; }
+.yokai-evolution-portrait {
+  display: block;
+  width: min(170px, 65vw);
+  aspect-ratio: 1;
+  background-image: url("./assets/yokai/evolution-stills.webp");
+  background-size: 800% 600%;
+  background-repeat: no-repeat;
+}
+.yokai-evolution-sigil { font-size: 4rem; color: #d9b6ff; }
+.yokai-evolution-form { font-weight: 700; }
+.yokai-evolution-actions { display: flex; gap: .45rem; flex-wrap: wrap; justify-content: center; }
+.yokai-evolution-history { margin-block: .75rem; }
+.yokai-evolution-history button { display: block; margin-block: .35rem; }
+
+@media (prefers-reduced-motion: no-preference) {
+  .yokai-evolution-dialog.is-revealing .yokai-evolution-before {
+    animation: yokai-evolution-fade-out 1.05s ease-in both;
+  }
+  .yokai-evolution-dialog.is-revealing .yokai-evolution-after {
+    animation: yokai-evolution-reveal 2.2s ease-out both;
+  }
+}
+@keyframes yokai-evolution-fade-out {
+  0%, 40% { opacity: 1; }
+  100% { opacity: 0; transform: scale(.95); filter: drop-shadow(0 0 12px #b680ee); }
+}
+@keyframes yokai-evolution-reveal {
+  0%, 37% { opacity: 0; transform: translateY(6px) scale(.94); }
+  64% { opacity: 1; transform: translateY(-3px) scale(1.035); filter: drop-shadow(0 0 14px #b680ee); }
+  100% { opacity: 1; transform: none; filter: none; }
+}
+.yokai-evolution-animated-portrait {
+  display: block;
+  width: min(170px, 65vw);
+  aspect-ratio: 1;
+  object-fit: contain;
+  padding: 5%;
+  box-sizing: border-box;
+}
