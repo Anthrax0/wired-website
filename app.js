@@ -9250,7 +9250,9 @@ function bindCommunityArtworkPreview(input,preview,onPreview){
   observer.disconnect();
   release();
  });
- observer.observe($('view'),{childList:true,subtree:true});
+ const dialog=input.closest('dialog');
+ if(dialog){observer.disconnect();dialog.addEventListener('close',release,{once:true});}
+ else observer.observe($('view'),{childList:true,subtree:true});
  return update;
 }
 
@@ -12858,7 +12860,116 @@ window.setInterval(()=>{
  if(!document.hidden)void refreshChatSlowMode(state.activeThread);
 },10000);
 
-function renderThread(){updateCommunitySidebar();const v=$("view");const thread=state.threads.find(t=>t.id===state.activeThread);v.innerHTML=`<section class="chat-window${thread?.community_id?" community-chat-window":""}"><header class="chat-window-header"><button type="button" class="chat-back" id="backChats" aria-label="Back to messages">‹</button><div class="chat-window-title">${directChatIdentity(thread)||`<span class="chat-window-avatar">W</span><div><h2>${escapeHTML(thread?.title||"Conversation")}</h2><p>WIRED messages</p></div>`}</div>${thread?.direct_archived?'':`<div class="chat-window-actions"><button type="button" class="chat-invite-button" id="inviteFollowersBtn">Invite ${thread?.community_id?'community ':''}followers</button><button type="button" class="ghost small" id="leaveChatBtn">Leave chat</button></div>`}</header><section class="chat-invite-panel" id="inviteFollowersPanel" hidden></section>${thread?.direct_archived?'<p class="hint">Archived conversation · Read-only</p>':'<button type="button" class="chat-invite-button" id="invitePeerBtn" hidden>Invite to chat</button>'}<button type="button" class="ghost small" id="openChatMessageSearch">Search messages</button>${thread&&isGlobalThread(thread)&&!thread.direct_archived&&thread.directPeer?.is_test_bot?
+const CHAT_ROOM_ART_BUCKET='chat-room-art';
+async function mountChatRoomAppearance(windowElement,thread){
+ if(!windowElement||!thread||!['community','group'].includes(thread.kind))return;
+ const viewer=state.user?.id;
+ const current=()=>windowElement.isConnected&&state.activeThread===thread.id&&state.user?.id===viewer;
+ const roomArt=sb.storage.from(CHAT_ROOM_ART_BUCKET);
+ let appearance,images={};
+
+ async function refresh(){
+  const {data,error}=await sb.from('chat_room_appearance').select('description,cover_path,background_path').eq('thread_id',thread.id).maybeSingle();
+  if(error)throw error;
+  if(!current())return;
+  const paths=[data?.cover_path,data?.background_path].filter(Boolean);
+  const signed=paths.length?await roomArt.createSignedUrls([...new Set(paths)],3600):{data:[]};
+  if(signed.error)throw signed.error;
+  if(!current())return;
+  appearance=data;
+  images=Object.fromEntries((signed.data||[]).filter(image=>image.signedUrl).map(image=>[image.path,image.signedUrl]));
+  const banner=windowElement.querySelector('[data-room-cover]');
+  const summary=windowElement.querySelector('[data-room-description]');
+  const log=windowElement.querySelector('#chatLog');
+  if(images[data?.cover_path])banner.src=images[data.cover_path];
+  else banner.removeAttribute('src');
+  banner.hidden=!images[data?.cover_path];
+  const description=data?data.description:thread.public_chat_description;
+  summary.textContent=description||'';
+  summary.hidden=!description;
+  if(images[data?.background_path]){
+   log.style.setProperty('--room-artwork','url('+JSON.stringify(images[data.background_path])+')');
+   log.classList.add('has-room-artwork');
+  }else{
+   log.style.removeProperty('--room-artwork');
+   log.classList.remove('has-room-artwork');
+  }
+ }
+ try{
+  const [access]=await Promise.all([sb.rpc('can_manage_chat_room_appearance',{p_thread_id:thread.id}),refresh()]);
+  if(!current()||access.error||access.data!==true)return;
+  const menu=wiredChatMediaMenu();
+  if(!menu)return;
+  const button=document.createElement('button');
+  button.type='button';button.className='ghost small';button.textContent='Room Appearance';
+  button.onclick=()=>openChatRoomAppearanceEditor(thread,appearance,images,current,refresh);
+  menu.append(button);
+ }catch(error){if(current())console.warn('Could not load room appearance',error);}
+}
+
+function openChatRoomAppearanceEditor(thread,appearance,images,current,refresh){
+ if(!current())return;
+ const fields=[['cover','Banner cover'],['background','Chat background']];
+ const startingDescription=(appearance?appearance.description:thread.public_chat_description)||'';
+ const dialog=openProfileReportDialog('Room Appearance',
+  '<form><label class="field">Room description<textarea name="description" maxlength="300" rows="3">'+escapeHTML(startingDescription)+'</textarea></label>'+
+  fields.map(([key,label])=>{
+   const url=images[appearance?.[key+'_path']];
+   return '<label class="field">'+label+'<input type="file" name="'+key+'" accept="image/jpeg,image/png,image/webp,image/gif"></label>'+
+    (url?'<figure class="community-artwork-preview"><figcaption>Current '+label.toLowerCase()+'</figcaption><img src="'+escapeHTML(url)+'" alt=""></figure><label><input type="checkbox" name="remove_'+key+'"> Remove current '+label.toLowerCase()+'</label>':'')+
+    communityArtworkPreviewMarkup(key);
+  }).join('')+'<p class="hint">JPG, PNG, WebP, or GIF up to 10 MB.</p><p role="status"></p><button type="submit" class="primary">Save appearance</button></form>');
+ const form=dialog.querySelector('form'),button=form.querySelector('[type="submit"]'),status=form.querySelector('[role="status"]');
+ const uploaded=new WeakMap();
+ const viewer=state.user.id;
+ for(const [key] of fields){
+  const input=form.elements[key],remove=form.elements['remove_'+key];
+  const update=bindCommunityArtworkPreview(input,dialog.querySelector('#communityArtworkPreview-'+key));
+  if(remove){
+   input.addEventListener('change',()=>{if(input.files[0])remove.checked=false;});
+   remove.onchange=()=>{if(remove.checked)input.value='';update();};
+  }
+ }
+ form.onsubmit=async event=>{
+  event.preventDefault();
+  if(!current()||button.disabled)return;
+  button.disabled=true;
+  status.textContent='Saving appearance…';
+  try{
+   const description=form.elements.description.value.trim();
+   const request={p_thread_id:thread.id,p_description:description===startingDescription&&appearance?null:description};
+   const choices=fields.map(([key])=>[key,form.elements[key].files[0],form.elements['remove_'+key]?.checked]);
+   for(const [key,file,remove] of choices){
+    let path=null;
+    if(file){
+     const extension=communityImageExtension(file);
+     path=uploaded.get(file);
+     if(!path){
+      path=thread.id+'/'+viewer+'/'+crypto.randomUUID()+'.'+extension;
+      const {error}=await sb.storage.from(CHAT_ROOM_ART_BUCKET).upload(path,file,{contentType:file.type});
+      if(error)throw error;
+      uploaded.set(file,path);
+     }
+    }
+    request['p_'+key+'_path']=path;
+    request['p_change_'+key]=Boolean(file||remove);
+   }
+   if(!current()||!dialog.open)return;
+   const {error}=await sb.rpc('set_chat_room_appearance',request);
+   if(error)throw error;
+   dialog.close();
+   if(current()){
+    toast('Room appearance saved.');
+    await refresh();
+   }
+  }catch(error){
+   if(dialog.open)status.textContent=errorText(error);
+   else if(current())toast('Saved. Reopen the chat to refresh its appearance.');
+  }finally{button.disabled=false;}
+ };
+}
+
+function renderThread(){updateCommunitySidebar();const v=$("view");const thread=state.threads.find(t=>t.id===state.activeThread);v.innerHTML=`<section class="chat-window${thread?.community_id?" community-chat-window":""}"><header class="chat-window-header"><button type="button" class="chat-back" id="backChats" aria-label="Back to messages">‹</button><div class="chat-window-title">${directChatIdentity(thread)||`<span class="chat-window-avatar">W</span><div><h2>${escapeHTML(thread?.title||"Conversation")}</h2><p>WIRED messages</p></div>`}</div>${thread?.direct_archived?'':`<div class="chat-window-actions"><button type="button" class="chat-invite-button" id="inviteFollowersBtn">Invite ${thread?.community_id?'community ':''}followers</button><button type="button" class="ghost small" id="leaveChatBtn">Leave chat</button></div>`}</header>${thread&&['community','group'].includes(thread.kind)?'<img class="wired-chat-room-cover" data-room-cover alt="Chat room cover" hidden><p class="wired-chat-room-description" data-room-description hidden></p>':''}<section class="chat-invite-panel" id="inviteFollowersPanel" hidden></section>${thread?.direct_archived?'<p class="hint">Archived conversation · Read-only</p>':'<button type="button" class="chat-invite-button" id="invitePeerBtn" hidden>Invite to chat</button>'}<button type="button" class="ghost small" id="openChatMessageSearch">Search messages</button>${thread&&isGlobalThread(thread)&&!thread.direct_archived&&thread.directPeer?.is_test_bot?
  '<details class="hint"><summary>Optional AI replies</summary><p>Send <code>/ai on</code> to enable AI replies in this chat. OpenAI receives up to six recent text messages sent here after you enable it. Send <code>/ai off</code> to turn it off.</p></details>':''}<div class="chat-log" id="chatLog"></div><p id="chatSlowMode" class="hint" hidden></p>${thread&&isGlobalThread(thread)&&!thread.direct_archived&&thread.directPeer?.is_test_bot?'<div id="wiredBotTyping" hidden role="status" style="color:#a855f7;padding:4px 12px;font-size:12px"><span aria-hidden="true" class="wired-typing-dots">● ● ●</span> <span data-typing-name></span></div>':''}${thread?.direct_archived?'':`<form id="messageForm" class="chat-composer"><textarea id="messageBody" required maxlength="4000" rows="1" placeholder="Write a message…" aria-label="Write a message"></textarea><button class="primary" type="submit" aria-label="Send message">Send</button></form>${chatStickerPickerMarkup()}<div class="chat-image-tools" id="chatImageTools">
  <button type="button" class="ghost small" data-pick-chat-image>Photo / GIF</button>
  <input type="file" accept="image/jpeg,image/png,image/webp,image/gif" hidden>
@@ -12878,6 +12989,7 @@ function renderThread(){updateCommunitySidebar();const v=$("view");const thread=
  else nav("chats",{chatSection:state.globalChatSection});
 });updateChatRejoinButton();$("inviteFollowersBtn")?.addEventListener("click",toggleFollowerInvitePanel);$("leaveChatBtn")?.addEventListener("click",async()=>{const tid=state.activeThread,cid=thread?.community_id;if(!confirm("Leave this chat? You will no longer receive its messages."))return;const btn=$("leaveChatBtn");btn.disabled=true;try{await api("/threads/"+encodeURIComponent(tid)+"/leave","POST",{});state.activeThread=null;try{sessionStorage.removeItem("wired:lastThread");}catch(e){}await loadThreads();if(cid&&state.activeCommunity)openCommunitySection("chats");else nav("chats",{chatSection:thread?.kind==="group"?"groups":"direct"});toast("You left the chat.");}catch(e){toast(errorText(e));btn.disabled=false;}});if(!thread?.direct_archived){$("messageForm").addEventListener("submit",sendMessage);bindChatDraft($("messageBody"),state.user?.id,state.activeThread);bindChatStickerPicker($("messageForm"));attachMessageActions($('chatLog'));$('openChatMessageSearch').onclick=openChatMessageSearch;renderChatReplyTarget();attachVoiceRecorder($('chatVoiceTools'),$('chatLog'),state.activeThread);attachChatImages($('chatImageTools'),$('chatLog'),state.activeThread);}renderThreadMessages();
  mountChatSlowMode(v,thread);
+ void mountChatRoomAppearance(v.querySelector('.chat-window'),thread);
  // Keep the composer in place between pressing Send and submitting the form.
  v.querySelector('.chat-composer button')?.addEventListener('pointerdown',event=>{
   if(event.currentTarget.closest('.chat-keyboard-open'))event.preventDefault();
