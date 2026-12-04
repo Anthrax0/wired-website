@@ -7553,7 +7553,7 @@ function communityPostFeatureButton(post){
 }
 function communityFeaturingCard(post){
  const mediaUrls=Array.isArray(post.media_urls)?post.media_urls:(post.media_url?[post.media_url]:[]);
- const media=mediaUrls.map((url,index)=>'<img class="post-media" decoding="async" src="'+escapeHTML(url)+'" alt="Post image '+(index+1)+'" loading="lazy">').join('');
+ const media=communityPostMediaMarkup(mediaUrls,post.title);
  return '<article class="card post"><h3>'+escapeHTML(post.title||'Post')+'</h3>'+
   (post.body?'<p>'+escapeHTML(post.body)+'</p>':'')+media+communityPostFeatureButton(post)+'</article>';
 }
@@ -8130,10 +8130,70 @@ function openOwnCommunityPostAction(post,action,onSuccess){
  dialog.showModal();
 }
 
+function communityPostMediaMarkup(urls,title){
+ const images=urls.filter(url=>typeof url==='string'&&/^https?:\/\//i.test(url));
+ if(!images.length)return '';
+ const visible=Math.min(images.length,3);
+ return '<div class="wired-post-images wired-post-images-'+visible+'" data-post-images="'+escapeHTML(JSON.stringify(images))+'" data-image-title="'+escapeHTML(title||'Post images')+'">'+
+  images.slice(0,visible).map((url,index)=>{
+   const remaining=index===visible-1?images.length-visible:0;
+   return '<button type="button" data-open-post-image="'+index+'" aria-label="Open image '+(index+1)+' of '+images.length+'">'+
+    '<img decoding="async" src="'+escapeHTML(url)+'" alt="" loading="lazy">'+
+    (remaining?'<span class="wired-post-image-count" aria-hidden="true">+'+remaining+'</span>':'')+'</button>';
+  }).join('')+'</div>';
+}
+
+document.addEventListener('click',event=>{
+ const trigger=event.target.closest('[data-open-post-image]');
+ const gallery=trigger?.closest('[data-post-images]');
+ if(!gallery)return;
+ const urls=JSON.parse(gallery.dataset.postImages);
+ let index=Number(trigger.dataset.openPostImage);
+ const dialog=openProfileReportDialog(gallery.dataset.imageTitle,
+  '<div class="wired-post-image-viewer"><img alt="" draggable="false"></div>'+
+  (urls.length>1?'<div class="wired-post-image-controls"><button type="button" class="ghost" data-image-previous>Previous</button><span role="status"></span><button type="button" class="ghost" data-image-next>Next</button></div>':''));
+ dialog.classList.add('wired-post-image-dialog');
+ const viewer=dialog.querySelector('.wired-post-image-viewer'),image=viewer.querySelector('img');
+ const previous=dialog.querySelector('[data-image-previous]'),next=dialog.querySelector('[data-image-next]');
+ function show(){
+  image.src=urls[index];
+  image.alt='Post image '+(index+1)+' of '+urls.length;
+  if(previous){dialog.querySelector('[role="status"]').textContent=(index+1)+' / '+urls.length;}
+ }
+ function step(delta){
+  const target=index+delta;
+  if(target>=0&&target<urls.length){index=target;show();}
+ }
+ if(previous){
+  previous.onclick=()=>step(-1);
+  next.onclick=()=>step(1);
+  dialog.addEventListener('keydown',key=>{
+   if(key.key==='ArrowLeft'||key.key==='ArrowRight'){
+    key.preventDefault();step(key.key==='ArrowLeft'?-1:1);
+   }
+  });
+  let swipe;
+  viewer.addEventListener('pointerdown',pointer=>{
+   if(!pointer.isPrimary||pointer.pointerType==='mouse')return;
+   swipe={id:pointer.pointerId,x:pointer.clientX,y:pointer.clientY};
+   viewer.setPointerCapture(pointer.pointerId);
+  });
+  viewer.addEventListener('pointerup',pointer=>{
+   if(swipe?.id!==pointer.pointerId)return;
+   const dx=pointer.clientX-swipe.x,dy=pointer.clientY-swipe.y;
+   swipe=null;
+   if(Math.abs(dx)>45&&Math.abs(dx)>Math.abs(dy))step(dx<0?1:-1);
+  });
+  viewer.addEventListener('pointercancel',()=>{swipe=null;});
+ }
+ dialog.addEventListener('close',()=>{if(trigger.isConnected)trigger.focus();},{once:true});
+ show();
+});
+
 function renderPostCard(p){
  const options=Array.isArray(p.metadata?.options)?p.metadata.options:[],votes=(p.vote_counts||[]),total=votes.reduce((a,n)=>a+n,0);
  const mediaUrls=Array.isArray(p.metadata?.media_urls)?p.metadata.media_urls:(p.metadata?.media_url?[p.metadata.media_url]:[]);
- const media=isCommunityWiki(p)?wikiTileMarkup(p):mediaUrls.map((url,i)=>'<img class="post-media" decoding="async" src="'+escapeHTML(url)+'" alt="Post image '+(i+1)+'" loading="lazy">').join('');
+ const media=isCommunityWiki(p)?wikiTileMarkup(p):communityPostMediaMarkup(mediaUrls,p.title);
  let interactive='';
  if(p.kind==='poll'){
   interactive='<div class="poll-options">'+options.map((o,i)=>{const n=votes[i]||0,percent=total?Math.round(n/total*100):0;return '<button class="poll-option '+(p.my_vote===i?'selected':'')+'" data-vote-post="'+escapeHTML(p.id)+'" data-vote-option="'+i+'"><span>'+escapeHTML(o)+'</span><span class="poll-result">'+n+' · '+percent+'%</span><span class="poll-bar" style="width:'+percent+'%"></span></button>';}).join('')+'</div><p class="hint">'+(p.my_vote===null?'Vote to see community results':'Your vote is recorded · '+total+' vote(s)')+'</p>';
@@ -8159,11 +8219,11 @@ function renderPostCard(p){
  const name=escapeHTML(p.authorName||p.username||'WIRED member');
  const avatar='<span class="post-author-avatar wired-presence-avatar">'+(p.authorAvatar?
   '<img src="'+escapeHTML(p.authorAvatar)+'" alt="" loading="lazy">':'W')+accountPresenceMarkup(p.author_id)+'</span>';
- const identity=avatar+'<span>'+name+'</span>';
+ const identity=avatar+'<span class="wired-post-author-copy"><strong>'+name+'</strong><small>'+escapeHTML(new Date(p.created_at).toLocaleString())+'</small></span>';
  const author=p.author_id?
   '<button type="button" class="post-author" data-profile-id="'+escapeHTML(p.author_id)+'">'+identity+'</button>':
   '<span class="post-author">'+identity+'</span>';
- return '<article class="card post" data-community-post="'+escapeHTML(p.id)+'"><div class="post-author-row">'+author+(p.id_verified?'<span class="hint">✓ Verified</span>':'')+communityPostActions(p)+'</div><div class="meta"><span class="pill">'+escapeHTML(p.kind||'blog')+'</span> · '+new Date(p.created_at).toLocaleString()+'</div>'+(isCommunityWiki(p)?'':'<h3>'+escapeHTML(p.title||'Post')+'</h3>'+(p.body?'<p>'+escapeHTML(p.body)+'</p>':''))+media+interactive+'<div class="post-reactions">'+reactions+'</div>'+actions+profileCommentsMarkup(p.author_id,p.comments,'post')+'</article>';
+ return '<article class="card post" data-community-post="'+escapeHTML(p.id)+'"><div class="post-author-row">'+author+(p.id_verified?'<span class="hint">✓ Verified</span>':'')+communityPostActions(p)+'</div>'+(isCommunityWiki(p)?'':'<h3 class="wired-post-title">'+escapeHTML(p.title||'Post')+'</h3>'+(p.body?'<p class="wired-post-body">'+escapeHTML(p.body)+'</p>':''))+media+interactive+'<div class="post-reactions">'+reactions+'</div>'+actions+profileCommentsMarkup(p.author_id,p.comments,'post')+'</article>';
 }
 let communityDirectoryResult=null;
 let communityDirectoryRequest=null;
