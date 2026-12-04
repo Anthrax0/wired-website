@@ -1420,37 +1420,179 @@ body :is(#view,dialog) .wired-local-profile-identity > small {
   border-color: #ffc8e8 !important;
 }
 
-[data-wired-theme="goth-punk"] #app > .hero {
-  background:
-    linear-gradient(90deg, #100f14 5%, #100f14eb 28%, #100f1400 74%),
-    url("./assets/wired-goth-punk-welcome.webp") right center / auto 100% no-repeat #100f14;
-  border-color: transparent;
-  border-image: var(--wired-foil) 1;
+[data-wired-theme="goth-punk"] body .brand-lettering b {
+  color: #fff2f5 !important;
+  font-style: italic;
+  font-weight: 950;
+  letter-spacing: .025em;
 }
 
-[data-wired-theme="goth-punk"] #app > .hero h1 {
-  background: #fff2f5;
-  box-shadow: 4px 4px 0 #f78bc4;
+[data-wired-theme="goth-punk"] #app > .hero {
+  position: relative;
+  display: grid;
+  align-content: end;
+  align-items: end;
+  width: min(calc(100% - 24px), 1060px);
+  min-height: 0;
+  aspect-ratio: 541 / 368;
+  max-height: 460px;
+  margin: 6px auto 14px;
+  padding: 12px;
+  border: 0;
+  background: #101014 url("./assets/wired-goth-punk-welcome.webp?v=2") center / contain no-repeat;
+  box-shadow: none;
+}
+
+[data-wired-theme="goth-punk"] #app > .hero[hidden] { display: none; }
+[data-wired-theme="goth-punk"] #app > .hero::before { content: none; }
+
+[data-wired-theme="goth-punk"] #app > .hero :is(.eyebrow, h1, p) {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+[data-wired-theme="goth-punk"] #homeExploreCommunities {
+  justify-self: start;
+  margin-top: 4px;
+  min-height: 44px;
+  padding: 7px 12px;
+  font-size: .85rem;
+}
+
+[data-wired-theme="goth-punk"] body #view :is(#wiredHomeFeatured, #wiredHomeShortcuts) {
+  margin-block: 12px 18px;
+}
+
+[data-wired-theme="goth-punk"] body #view :is(#wiredHomeFeatured, #wiredHomeShortcuts) h2 {
+  color: #fff2f5 !important;
+  padding: 0;
+  font: 800 clamp(1.1rem, 4.2vw, 1.45rem)/1.2 system-ui, sans-serif;
 }
 
 [data-wired-theme="goth-punk"] body #view :is(#wiredHomeFeatured, #wiredHomeShortcuts) .amino-community-card {
-  border-color: #aa87bb !important;
-  box-shadow: 3px 3px 0 #08070c !important;
+  position: relative;
+  flex-basis: clamp(142px, 42vw, 195px);
+  min-height: 142px;
+  padding: 8px;
+  border: 2px solid transparent !important;
+  border-radius: 14px;
+  background:
+    linear-gradient(#100e1720, #100e17b8) padding-box,
+    var(--community-cover, linear-gradient(#282033, #282033)) center / cover padding-box,
+    var(--wired-foil) border-box;
+  box-shadow: none !important;
 }
 
-[data-wired-theme="goth-punk"] :is(.member-profile-cover, .profile-unified-card > .profile-cover)[style="overflow:hidden"]:empty {
-  background: #100f14 url("./assets/wired-goth-punk-profile.webp") center 34% / cover no-repeat;
+[data-wired-theme="goth-punk"] body #view :is(#wiredHomeFeatured, #wiredHomeShortcuts) .amino-community-card::before {
+  border-radius: 11px;
+  inset: 1px;
+}
+
+[data-wired-theme="goth-punk"] body #view :is(#wiredHomeFeatured, #wiredHomeShortcuts) .amino-card-content {
+  position: relative;
+  padding-top: 4px;
+}
+
+[data-wired-theme="goth-punk"] body #view :is(#wiredHomeFeatured, #wiredHomeShortcuts) .amino-card-content h3 {
+  font-size: 1.04rem;
+  font-style: italic;
+  font-weight: 900;
+}
+
+[data-wired-theme="goth-punk"] body #view :is(#wiredHomeFeatured, #wiredHomeShortcuts) .amino-card-content p {
+  -webkit-line-clamp: 1;
+}
+
+[data-wired-theme="goth-punk"] :is(#view, dialog) :is(.member-profile-cover, .profile-unified-card > .profile-cover) {
+  position: relative;
+  height: clamp(180px, 52vw, 330px);
+  margin-block: 0;
+  border: 0;
+  border-radius: 0;
+  background: #100f14 url("./assets/wired-goth-punk-profile.webp") center 32% / cover no-repeat !important;
+}
+
+[data-wired-theme="goth-punk"] :is(#view, dialog) :is(.member-profile-cover, .profile-unified-card > .profile-cover)::after {
+  content: "";
+  position: absolute;
+  z-index: 1;
+  inset: auto 0 0;
+  height: 16px;
+  background: #fff2f5;
+  clip-path: polygon(0 9%, 5% 28%, 9% 12%, 16% 51%, 20% 25%, 26% 53%, 32% 31%, 38% 64%, 44% 47%, 49% 77%, 55% 45%, 60% 54%, 66% 26%, 74% 49%, 80% 25%, 85% 42%, 93% 12%, 100% 25%, 100% 45%, 93% 32%, 85% 62%, 80% 45%, 74% 69%, 66% 46%, 60% 74%, 55% 65%, 49% 97%, 44% 67%, 38% 84%, 32% 51%, 26% 73%, 20% 45%, 16% 71%, 9% 32%, 5% 48%, 0 29%);
+  pointer-events: none;
+}
+
+[data-wired-theme="goth-punk"] :is(#view, dialog) :is(.member-profile-cover, .profile-unified-card > .profile-cover) > img {
+  visibility: hidden;
+}
+
+[data-wired-theme="goth-punk"] body :is(#view, dialog) :is(.profile-custom-card, .profile-unified-card) {
+  background: #100f14 !important;
+  border: 0 !important;
+  box-shadow: none !important;
+  color: #fff2f5 !important;
+  --wired-profile-copy: #fff2f5;
+  --wired-profile-muted: #d5c5db;
+}
+
+[data-wired-theme="goth-punk"] body :is(#view, dialog) .profile-custom-card > .wired-global-profile-card-actions {
+  position: absolute;
+  inset: 10px 12px auto auto;
+  margin: 0;
+}
+
+[data-wired-theme="goth-punk"] body :is(#view, dialog) .profile-custom-card {
+  position: relative;
+  padding: 8px 12px 16px;
+}
+
+[data-wired-theme="goth-punk"] body :is(#view, dialog) .profile-custom-card > .profile-person {
+  position: relative;
+  align-items: end;
+  margin-top: -25px;
+  padding-inline-end: 38px;
+}
+
+[data-wired-theme="goth-punk"] :is(.profile-custom-card, .profile-unified-card) .profile-person {
+  --portrait-rim: #ff8dc8;
+}
+
+[data-wired-theme="goth-punk"] :is(.profile-custom-card, .profile-unified-card) .profile-person > .profile-portrait:not(.equipped-frame) {
+  border-color: #ff8dc8;
+  box-shadow: 0 0 0 2px #a9d7ff, 0 0 0 4px #100f14;
+}
+
+[data-wired-theme="goth-punk"] body :is(#view, dialog) .wired-member-quick-actions > button.small {
+  flex: 1 1 0;
+  min-height: 44px;
+  border-radius: 12px;
+  background: #24202b !important;
+  color: #fff2f5 !important;
+  border-color: #aa87bb !important;
+}
+
+[data-wired-theme="goth-punk"] body :is(#view, dialog) .wired-member-quick-actions > button.small:first-child {
+  background: #f78bc4 !important;
+  color: #1c101b !important;
+  border-color: #ffc8e8 !important;
 }
 
 [data-wired-theme="goth-punk"] .wired-member-social-tabs button {
+  flex: 1 1 auto;
   border-color: #aa87bb !important;
+  padding-inline: 6px;
 }
 
-@media (max-width: 600px) {
-  [data-wired-theme="goth-punk"] #app > .hero {
-    padding-top: clamp(180px, 56vw, 300px);
-    background:
-      linear-gradient(180deg, #100f1400 30%, #100f14 69%),
-      url("./assets/wired-goth-punk-welcome.webp") center top / 100% auto no-repeat #100f14;
-  }
+[data-wired-theme="goth-punk"] body :is(#view, dialog) :is(.profile-custom-card, .profile-unified-card) .profile-yokai-card {
+  background: radial-gradient(circle, #dcb5ed39 1px, transparent 1.5px) 100% 0 / 6px 6px, #18141f !important;
+  border: 2px solid #cc9de1 !important;
+  border-radius: 15px;
+  color: #fff2f5 !important;
 }
