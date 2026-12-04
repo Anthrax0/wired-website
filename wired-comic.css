@@ -1383,3 +1383,74 @@ body :is(#view,dialog) .wired-local-profile-identity > small {
   outline: 2px solid var(--comic-paper);
   outline-offset: -2px;
 }
+
+/* Opt-in goth-punk theme. Member and community artwork takes priority. */
+:root[data-wired-theme="goth-punk"] {
+  --comic-paper: #fff2f5;
+  --comic-purple: #ff8dc8;
+  --comic-panel: #191620;
+  --comic-line: #aa87bb;
+  --comic-dots: radial-gradient(circle, #dcb5ed70 1px, transparent 1.5px);
+  --bg: #100f14;
+  --panel: #191620;
+  --line: #816990;
+  --text: #fff2f5;
+  --muted: #d5c5db;
+  --bright: #ffd0ec;
+  --wired-foil: linear-gradient(105deg, #ff9dd7, #b8a8ff, #83e9ea, #d9ee8f, #ff9dd7);
+}
+
+[data-wired-theme="goth-punk"] body:not(.wired-community-background) {
+  background: linear-gradient(145deg, #1c1723, #100f14 52%, #1e1726) !important;
+}
+
+[data-wired-theme="goth-punk"] body :is(.topbar, .tabs) {
+  background: #110f16 !important;
+  border-image: var(--wired-foil) 1;
+}
+
+[data-wired-theme="goth-punk"] body .tabs .tab.active {
+  background: #302132 !important;
+  color: #ffb0dc !important;
+}
+
+[data-wired-theme="goth-punk"] body :is(.primary, .wired-member-quick-actions button:first-child) {
+  background: #f78bc4 !important;
+  color: #1c101b !important;
+  border-color: #ffc8e8 !important;
+}
+
+[data-wired-theme="goth-punk"] #app > .hero {
+  background:
+    linear-gradient(90deg, #100f14 5%, #100f14eb 28%, #100f1400 74%),
+    url("./assets/wired-goth-punk-welcome.webp") right center / auto 100% no-repeat #100f14;
+  border-color: transparent;
+  border-image: var(--wired-foil) 1;
+}
+
+[data-wired-theme="goth-punk"] #app > .hero h1 {
+  background: #fff2f5;
+  box-shadow: 4px 4px 0 #f78bc4;
+}
+
+[data-wired-theme="goth-punk"] body #view :is(#wiredHomeFeatured, #wiredHomeShortcuts) .amino-community-card {
+  border-color: #aa87bb !important;
+  box-shadow: 3px 3px 0 #08070c !important;
+}
+
+[data-wired-theme="goth-punk"] :is(.member-profile-cover, .profile-unified-card > .profile-cover)[style="overflow:hidden"]:empty {
+  background: #100f14 url("./assets/wired-goth-punk-profile.webp") center 34% / cover no-repeat;
+}
+
+[data-wired-theme="goth-punk"] .wired-member-social-tabs button {
+  border-color: #aa87bb !important;
+}
+
+@media (max-width: 600px) {
+  [data-wired-theme="goth-punk"] #app > .hero {
+    padding-top: clamp(180px, 56vw, 300px);
+    background:
+      linear-gradient(180deg, #100f1400 30%, #100f14 69%),
+      url("./assets/wired-goth-punk-welcome.webp") center top / 100% auto no-repeat #100f14;
+  }
+}
