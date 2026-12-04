@@ -10853,7 +10853,7 @@ function mountWiredWatchParty(){
   <div data-watch-hyperbeam hidden>
   <div data-watch-browser-setup>
   <div class="watch-party-field"><label for="wiredHyperbeamSite">Start the browser on</label>
-  <select id="wiredHyperbeamSite" data-watch-browser-site><option value="hbomax">HBO Max</option><option value="hulu">Hulu</option><option value="netflix">Netflix</option><option value="peacock">Peacock</option><option value="prime">Prime Video</option><option value="tubi">Tubi</option><option value="search" selected>Web search</option><option value="youtube">YouTube Browser</option>
+  <select id="wiredHyperbeamSite" data-watch-browser-site><option value="hbomax">HBO Max</option><option value="hulu">Hulu</option><option value="netflix">Netflix</option><option value="peacock">Peacock</option><option value="prime">Prime Video</option><option value="tubi">Tubi</option><option value="wco">WCO TV</option><option value="search" selected>Web search</option><option value="youtube">YouTube Browser</option>
   </select>
   </div>
   <div class="watch-party-actions">
