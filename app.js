@@ -3008,23 +3008,6 @@ async function uploadProfileImage(event,kind){
   if(picker)picker.disabled=false;
  }
 }
-async function uploadGalleryImages(event){
- const files=Array.from(event.target.files||[]);if(!files.length)return;
- try{if((state.profileImages||[]).length+files.length>30)throw new Error("Your gallery can contain up to 30 photos.");
- for(const file of files){checkProfileImage(file);const ext=({"image/jpeg":"jpg","image/png":"png","image/webp":"webp","image/gif":"gif"})[file.type];
- const path=state.user.id+"/gallery-"+crypto.randomUUID()+"."+ext;
- const {error:upErr}=await sb.storage.from("profile-media").upload(path,file,{cacheControl:"3600",upsert:false,contentType:file.type});if(upErr)throw upErr;
- const url=sb.storage.from("profile-media").getPublicUrl(path).data.publicUrl;
- const {error}=await sb.from("profile_images").insert({user_id:state.user.id,image_url:url,storage_path:path});if(error)throw error;
- } await loadProfileGallery();toast("Photos added to your gallery!");render();
- }catch(err){toast(errorText(err));}finally{event.target.value="";}
-}
-async function deleteGalleryImage(id){
- const item=(state.profileImages||[]).find(x=>x.id===id);if(!item)return;if(!await wiredDialog("Remove this photo from your profile?"))return;
- try{const {error}=await sb.from("profile_images").delete().eq("id",id);if(error)throw error;
- const {error:storageError}=await sb.storage.from("profile-media").remove([item.storage_path]);if(storageError)console.warn(storageError);
- state.profileImages=state.profileImages.filter(x=>x.id!==id);toast("Photo removed.");render();}catch(err){toast(errorText(err));}
-}
 let communityListRequest=0;
 let featuredCommunityList={userId:null,ids:[]};
 let featuredCommunityRevision=0;
@@ -3826,17 +3809,6 @@ async function loadGlobalStore(){
  if(ledgerError)console.warn('Wallet ledger unavailable; using store balance',ledgerError);
  updateNotificationBell();
 }
-async function equipGlobalStoreItem(id){
- try{
-  const {data:slot,error}=await sb.rpc('equip_my_profile_cosmetic',{p_item_id:id});
-  if(error)throw error;
-  await Promise.all([loadProfile(),loadGlobalStore()]);
-  const field={frame:'equipped_frame_item_id',nameplate:'equipped_nameplate_item_id',theme:'equipped_theme_item_id'}[slot];
-  if(!field||String(state.profile?.[field])!==String(id))throw new Error('Cosmetic selection could not be verified. Please reload.');
-  toast('New '+slot+' equipped. Previous '+slot+' replaced.');
-  render();
- }catch(e){toast(errorText(e));}
-}
 async function toggleGlobalStoreCosmetic(id,button){
  const wasUnequip=button?.textContent?.trim()==='Unequip';
  if(button){button.disabled=true;button.textContent='Updating…';}
@@ -3856,26 +3828,6 @@ async function toggleGlobalStoreCosmetic(id,button){
   toast('Profile '+data.slot.replace('_',' ')+' '+data.action+'.');
   // Keep the result visible; the next navigation reloads the server state.
  }catch(e){toast(errorText(e));if(button){button.disabled=false;button.textContent=wasUnequip?'Unequip':'Equip';}}
-}
-async function unequipGlobalStoreItem(id){
- try{
-  const item=(state.globalStoreItems||[]).find(x=>String(x.id)===String(id));
-  if(!item)throw new Error('Cosmetic not found. Reload the store.');
-  const key=String(item.sku||'')+' '+String(item.name||'');
-  const slot=/frame/i.test(key)?'frame':/nameplate/i.test(key)?'nameplate':/theme/i.test(key)?'theme':null;
-  if(!slot)throw new Error('This item has no profile cosmetic slot.');
-  const {data,error}=await sb.rpc('unequip_my_profile_cosmetic_slot',{p_slot:slot});
-  if(error)throw error;
-  const field={frame:'equipped_frame_item_id',nameplate:'equipped_nameplate_item_id',theme:'equipped_theme_item_id'}[slot];
-  // The authenticated RPC is the authoritative mutation. Keep the local profile
-  // in sync immediately; a cached profile SELECT must not report false failure.
-  if(state.profile)state.profile[field]=null;
-  render();
-  toast('Profile '+slot+' unequipped.');
-  // Refresh inventory without overwriting the just-confirmed profile mutation.
-  await Promise.all([loadGlobalStore(),loadProfile()]).catch(e=>console.warn('Cosmetic refresh failed',e));
-  if(state.page==="store"||state.page==="profile")render();
- }catch(e){toast(errorText(e));}
 }
 const wiredPendingTransactions=new Set();
 async function wiredRunTransaction(action,run){
@@ -11343,7 +11295,6 @@ async function loadThreads({throwOnError=false}={}){
   else if(isCommunitySection(state.activeCommunity?.id,'chats'))renderCommunityChatList(state.activeCommunity.id);
  }catch(e){if(!isCurrent())return;console.warn("Chat inbox refresh failed",e);if(throwOnError)throw e;toast(errorText(e));}
 }
-async function startDM(e){e.preventDefault();try{const d=await api("/threads/dm","POST",{username:$("dmUsername").value.trim()});await loadThreads();await openThread(d.id)}catch(err){toast(errorText(err))}}
 async function initDirectMemberPicker(){const list=$("dmMemberChoices"),search=$("dmMemberSearch");if(!list||!search||!state.user)return;try{const {data:f,error}=await sb.from("profile_follows").select("follower_id").eq("following_id",state.user.id);if(error)throw error;const ids=[...new Set((f||[]).map(x=>x.follower_id))].filter(x=>x!==state.user.id);let members=[];for(let i=0;i<ids.length;i+=100){const {data,error}=await sb.from("profiles").select("id,username,avatar_url").in("id",ids.slice(i,i+100));if(error)throw error;members.push(...(data||[]));}members.sort((a,b)=>String(a.username).localeCompare(String(b.username)));const sent=new Set();const draw=()=>{list.innerHTML=members.filter(m=>String(m.username).toLowerCase().includes(search.value.trim().toLowerCase())).map(m=>'<div style="display:flex;align-items:center;gap:10px;padding:10px 4px;border-bottom:1px solid #38234e"><span class="wired-presence-avatar" style="width:40px;height:40px;flex-shrink:0;border-radius:50%;overflow:hidden;display:grid;place-items:center;background:#28183e">'+(m.avatar_url?'<img loading="lazy" decoding="async" style="width:100%;height:100%;object-fit:cover" src="'+escapeHTML(m.avatar_url)+'" alt="">':'W')+accountPresenceMarkup(m.id)+'</span><strong style="flex:1;overflow-wrap:anywhere">'+escapeHTML(m.username)+'</strong><button type="button" class="primary small" data-dm-invite="'+escapeHTML(m.id)+'" '+(sent.has(m.id)?'disabled':'')+'>'+(sent.has(m.id)?'Invited':'Invite to chat')+'</button></div>').join('')||'<p class="hint">No matching followers.</p>';list.querySelectorAll('[data-dm-invite]').forEach(btn=>btn.onclick=async()=>{const m=members.find(x=>x.id===btn.dataset.dmInvite);btn.disabled=true;try{const d=await api('/threads/dm','POST',{username:m.username});if(d.id){state.deletedThreadIds?.delete(String(d.id));await loadThreads();await openThread(d.id);return;}sent.add(m.id);draw();toast(d.pending?'Chat request already pending.':'Chat request sent.');}catch(e){btn.disabled=false;toast(errorText(e));}});};search.oninput=draw;draw();}catch(e){list.textContent=errorText(e);}}
 async function initGroupMemberPicker(){
  const list=$("groupMemberChoices"),search=$("groupMemberSearch"),form=$("groupForm");if(!list||!search||!form||!state.user)return;
@@ -13716,7 +13667,6 @@ function renderThread(){updateCommunitySidebar();const v=$("view");const thread=
  else $("messageBody")?.focus();
 }
 async function toggleFollowerInvitePanel(){const panel=$("inviteFollowersPanel");if(!panel)return;if(!panel.hidden){panel.hidden=true;return;}panel.hidden=false;const tid=state.activeThread,communityChat=!!state.threads.find(t=>String(t.id)===String(tid))?.community_id;panel.textContent="Loading followers…";try{const d=await api("/threads/"+encodeURIComponent(tid)+"/followers");const people=d.items||[],selected=new Set();for(let i=0;i<people.length;i+=100){const {data}=await sb.from("profiles").select("id,avatar_url").in("id",people.slice(i,i+100).map(p=>p.id));for(const p of data||[]){const target=people.find(x=>x.id===p.id);if(target)target.avatar_url=p.avatar_url;}}panel.innerHTML='<div class="chat-invite-heading"><strong>Invite '+(communityChat?'community':'global')+' followers</strong><button type="button" class="chat-invite-close" id="closeFollowerInvite" aria-label="Close">×</button></div><input type="search" id="chatInviteSearch" placeholder="Search followers"><div id="chatInviteChoices" style="max-height:280px;overflow:auto"></div><p class="hint" id="chatInviteCount">0 selected</p><button type="button" class="primary" id="sendSelectedInvites" disabled>Send chat requests</button>';const sent=new Set(),draw=()=>{const q=$("chatInviteSearch").value.toLowerCase();$("chatInviteChoices").innerHTML=people.filter(p=>String(p.username).toLowerCase().includes(q)).map(p=>'<label style="display:flex;align-items:center;gap:12px;padding:10px 4px"><span class="wired-presence-avatar" style="width:36px;height:36px;border-radius:50%;overflow:hidden;display:grid;place-items:center;background:#38234e">'+(p.avatar_url?'<img loading="lazy" decoding="async" style="width:100%;height:100%;object-fit:cover" src="'+escapeHTML(p.avatar_url)+'" alt="">':'W')+accountPresenceMarkup(p.id)+'</span><strong style="flex:1">'+escapeHTML(p.username)+'</strong>'+(sent.has(p.id)?'Invited':'<input type="checkbox" style="width:20px;height:20px;accent-color:#a855f7" data-invite-choice="'+escapeHTML(p.id)+'" '+(selected.has(p.id)?'checked':'')+'>')+'</label>').join('')||'<p class="hint">No matching followers.</p>';panel.querySelectorAll('[data-invite-choice]').forEach(c=>c.onchange=()=>{if(c.checked)selected.add(c.dataset.inviteChoice);else selected.delete(c.dataset.inviteChoice);update();});};const update=()=>{$("chatInviteCount").textContent=selected.size+" selected";$("sendSelectedInvites").disabled=!selected.size;};$("closeFollowerInvite").onclick=()=>panel.hidden=true;$("chatInviteSearch").oninput=draw;$("sendSelectedInvites").onclick=async()=>{const btn=$("sendSelectedInvites");btn.disabled=true;let count=0;for(const id of [...selected]){try{const result=await api("/threads/"+encodeURIComponent(tid)+"/invite","POST",{user_id:id});sent.add(id);selected.delete(id);if(result.pending)toast("Chat request already pending.");else count++;}catch(e){toast(errorText(e));}}if(state.activeThread!==tid||!$("chatInviteChoices"))return;draw();update();if(count)toast(count+" chat request(s) sent.");};draw();update();}catch(e){panel.textContent=errorText(e);}}
-async function inviteGlobalFollower(userId,button){if(!userId||!button)return;button.disabled=true;button.textContent="Inviting…";try{await api("/threads/"+encodeURIComponent(state.activeThread)+"/invite","POST",{user_id:userId});button.textContent="Invited";button.classList.add("invited");toast("Follower invited to chat.");}catch(e){button.disabled=false;button.textContent="Invite";toast(errorText(e));}}
 async function sendChatBody(body,button,afterSend,reply=null){
  const thread=state.activeThread;
  const userId=state.user?.id;
