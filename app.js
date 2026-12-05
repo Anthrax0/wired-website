@@ -8259,7 +8259,7 @@ async function toggleCommunityPostCollection(button){
  }catch(error){toast(errorText(error));}
  finally{button.disabled=false;}
 }
-async function openCommunity(id,section='latest'){
+async function openCommunity(id,section='latest',{restoreThreadId}={}){
  try{
   ++communityProfileRequest;
   ++wiredThreadOpenSequence;
@@ -8298,6 +8298,16 @@ async function openCommunity(id,section='latest'){
   if(state.communityTab==='overview'){renderCommunity();window.scrollTo({top:0});}
   else if(['latest','featured','wiki','activities','saved'].includes(state.communityTab))renderCommunity();
   void refreshCommunityActivity(false);
+  if(restoreThreadId&&state.activeCommunityRole&&state.communityTab==='chats'){
+   $('view').innerHTML='<p class="empty" role="status">Reopening your conversation…</p>';
+   await loadThreads();
+   if(!isCurrent()||!isCommunitySection(id,'chats'))return;
+   const thread=state.threads.find(item=>item.id===restoreThreadId&&(item.community_id||item.communityId)===id);
+   if(thread)await openThread(thread.id,{restoring:true});
+   if(!isCurrent())return;
+   if(!state.activeThread&&isCommunitySection(id,'chats'))renderCommunity();
+  }
+  async function loadCommunityDetails(){
   await loadCommunityRankTitles(id);if(!isCurrent())return;
   if(state.activeCommunityRole){
    const initialCheckin=state.communityCheckinState;
@@ -8318,8 +8328,8 @@ async function openCommunity(id,section='latest'){
    }
   }
   state.communityFeedLoading=false;
-  renderCommunity();
-  if(state.activeCommunityRole&&state.communityTab==='chats'&&!wiredBackBusy&&!wiredRestoringRoute){
+  if(!state.activeThread)renderCommunity();
+  if(!restoreThreadId&&state.activeCommunityRole&&state.communityTab==='chats'&&!wiredBackBusy&&!wiredRestoringRoute){
    await Promise.all([loadThreads(),refreshCommunityChatUnread()]);
    if(isCurrent()&&isCommunitySection(id,'chats'))renderCommunityChatList(id);
   }
@@ -8348,6 +8358,9 @@ async function openCommunity(id,section='latest'){
   await loadCommunityMemberLevels(id);
   if(isCurrent()&&state.communityTab==='members'&&communityDirectoryRows()===undefined)void refreshCommunityDirectory(c);
   if(isCurrent()&&!['compose','profile'].includes(state.communityTab)&&!$('closeLocalProfile')&&!$('backChats'))renderCommunity();
+  }
+  if(restoreThreadId)void loadCommunityDetails().catch(error=>console.warn('Community details unavailable',error));
+  else await loadCommunityDetails();
  }catch(e){toast(errorText(e));}
 }
 function isCommunityWiki(post){
@@ -11531,7 +11544,7 @@ async function setMessageReaction(id,reaction,remove){
  finally{pendingMessageReactions.delete(key);}
 }
 window.setInterval(()=>void refreshMessageReactions(),8000);
-async function openThread(id,{replaceInboxCommunityEntry=false}={}){
+async function openThread(id,{replaceInboxCommunityEntry=false,restoring=false}={}){
  const sequence=++wiredThreadOpenSequence;
  const userId=state.user?.id;
  try{
@@ -11584,7 +11597,12 @@ async function openThread(id,{replaceInboxCommunityEntry=false}={}){
      if(current){mergeThreadMessages([{...current,...incoming}]);renderThreadMessages();}
     }
    }).subscribe(status=>{if(status==='SUBSCRIBED'&&current())void refresh();});
- }catch(error){toast(errorText(error));}
+ }catch(error){
+  if(restoring&&sequence===wiredThreadOpenSequence&&state.user?.id===userId&&state.activeThread===id&&!$('backChats')){
+   state.activeThread=null;
+  }
+  toast(errorText(error));
+ }
 }
 function mergeThreadMessages(messages){
  const byId=new Map(state.messages.map(message=>[String(message.id),message]));
@@ -13964,7 +13982,8 @@ async function restoreWiredRoute(route){
   if(section==='members'){
    wiredDirectoryPage={scope:state.user.id+':'+route.communityId,page:restoredCommunityPage(route.communityDirectoryPage)};
   }
-  await openCommunity(route.communityId,section);
+  const restoreThreadId=section==='chats'&&!route.communityProfileId&&!route.communityManagerOpen?route.communityThreadId:null;
+  await openCommunity(route.communityId,section,{restoreThreadId});
   if(!state.activeCommunityRole)return true;
   if(route.communityProfileId&&(section!=='profile'||route.communityProfileId!==state.user.id)){
    await openCommunityMemberProfile(route.communityProfileId,route.communityId);
@@ -13972,11 +13991,8 @@ async function restoreWiredRoute(route){
    await openCommunitySection('profile');
   }else if(route.communityManagerOpen&&['owner','mod'].includes(state.activeCommunityRole)){
    await openCommunitySection('manager');
-  }else if(['chats','notifications'].includes(section)){
+  }else if(!restoreThreadId&&['chats','notifications'].includes(section)){
    await openCommunitySection(section);
-   if(section==='chats'&&route.communityThreadId&&state.threads.some(thread=>
-    thread.id===route.communityThreadId&&(thread.community_id||thread.communityId)===route.communityId
-   ))await openThread(route.communityThreadId);
   }
   if(route.communityWikiId){
    const entries=communityFeedPosts('wiki',state.posts,state.communityPostCollections);
@@ -14028,6 +14044,7 @@ async function restoreWiredRoute(route){
 }
 async function init(){
  const route=readWiredRoute();
+ if(route.communityThreadId) $('view').innerHTML='<p class="empty" role="status">Reopening your conversation…</p>';
  try{
   await refreshUser();
   if(wiredMaintenancePaused())return;
