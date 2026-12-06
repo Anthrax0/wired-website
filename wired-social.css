@@ -274,3 +274,176 @@
   border-radius: 22px;
   margin-top: 8px;
 }
+
+/* Step 4: cover-led community overview. Do not alter other community tabs. */
+:root:not([data-wired-theme="goth-punk"]) body #view .wired-community-overview {
+  min-width: 0;
+  max-width: 920px;
+  margin-inline: auto;
+  --overview-accent: var(--community-accent,#b69af5);
+}
+:root:not([data-wired-theme="goth-punk"]) body #view .wired-community-overview .wired-community-header {
+  box-sizing: border-box;
+  margin: 0;
+  padding: 14px;
+  border: 0;
+  border-radius: 12px 12px 0 0;
+  background: linear-gradient(135deg,color-mix(in srgb,var(--overview-accent) 24%,#202128),#202128);
+}
+:root:not([data-wired-theme="goth-punk"]) body #view .wired-community-overview .wired-community-header.has-community-cover {
+  min-height: clamp(215px,40vw,330px);
+}
+:root:not([data-wired-theme="goth-punk"]) body #view .wired-community-overview .has-community-cover .wired-community-header-glow {
+  background: linear-gradient(0deg,#111217f5 0%,#111217a8 30%,transparent 75%);
+}
+:root:not([data-wired-theme="goth-punk"]) body #view .wired-community-overview .wired-community-header-main {
+  min-width: 0;
+  padding-top: 4px;
+  gap: 8px;
+}
+:root:not([data-wired-theme="goth-punk"]) body #view .wired-community-overview .wired-community-header-identity {
+  gap: 12px;
+}
+:root:not([data-wired-theme="goth-punk"]) body #view .wired-community-overview .wired-community-header-icon {
+  width: clamp(52px,15vw,72px);
+  height: clamp(52px,15vw,72px);
+  border: 2px solid #ffffffc9;
+  border-radius: 50%;
+  box-shadow: none;
+}
+:root:not([data-wired-theme="goth-punk"]) body #view .wired-community-overview .wired-community-header-copy h1 {
+  font: 750 clamp(1.2rem,4.8vw,1.8rem)/1.18 system-ui,sans-serif;
+  text-transform: none;
+  letter-spacing: 0;
+  color: #fff;
+  text-shadow: 0 1px 4px #0009;
+}
+:root:not([data-wired-theme="goth-punk"]) body #view .wired-community-overview .wired-community-header-copy :is(p,.wired-community-header-subtitle) {
+  color: #eae7ef;
+  overflow-wrap: anywhere;
+  font-size: .8rem;
+}
+:root:not([data-wired-theme="goth-punk"]) body #view .wired-community-overview .wired-community-back {
+  min-width: 44px;
+  min-height: 44px;
+  color: #fff;
+  background: #15161db3;
+  border: 0;
+  border-radius: 50%;
+  padding: 0;
+}
+:root:not([data-wired-theme="goth-punk"]) body #view .wired-community-overview .wired-community-overview-stats {
+  display: grid;
+  grid-template-columns: minmax(0,1fr) minmax(0,1.3fr);
+  align-items: center;
+  gap: 10px;
+  margin: 0 0 10px;
+  padding: 12px;
+  border: 0 !important;
+  border-radius: 0 0 12px 12px;
+  background: var(--wired-surface) !important;
+  box-shadow: none !important;
+  font-size: .78rem;
+}
+:root:not([data-wired-theme="goth-punk"]) body #view .wired-community-overview-stats > div {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+:root:not([data-wired-theme="goth-punk"]) body #view .wired-community-overview-stats > div + div {
+  border-inline-start: 1px solid var(--wired-divider);
+  padding-inline-start: 10px;
+}
+:root:not([data-wired-theme="goth-punk"]) body #view .wired-community-overview-action {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin: 10px 0 14px;
+}
+:root:not([data-wired-theme="goth-punk"]) body #view .wired-community-overview-action button {
+  width: auto;
+  flex: 1 1 88px;
+  min-width: 0;
+  min-height: 44px;
+  border-radius: 24px;
+  font-size: .82rem;
+}
+:root:not([data-wired-theme="goth-punk"]) body #view .wired-community-overview .community-home-links {
+  display: grid;
+  grid-template-columns: repeat(auto-fit,minmax(min(95px,100%),1fr));
+  gap: 6px;
+  padding: 10px 0 14px;
+}
+:root:not([data-wired-theme="goth-punk"]) body #view .wired-community-overview .community-home-links button {
+  min-width: 0;
+  min-height: 52px;
+  padding: 8px 5px;
+  border-radius: 9px;
+  background: var(--wired-surface) !important;
+  font: 600 .8rem/1.25 system-ui,sans-serif;
+  letter-spacing: 0;
+  text-transform: none;
+  overflow-wrap: anywhere;
+}
+:root:not([data-wired-theme="goth-punk"]) body #view .wired-community-overview .community-home-about {
+  margin: 0;
+  padding: 14px 0;
+  border-block-end: 1px solid var(--wired-divider);
+}
+:root:not([data-wired-theme="goth-punk"]) body #view .wired-community-overview .community-home-about h2 {
+  font: 700 1.1rem/1.35 system-ui,sans-serif;
+  color: var(--text);
+  margin: 0 0 6px;
+}
+:root:not([data-wired-theme="goth-punk"]) body #view .wired-community-overview .community-home-about p {
+  font-size: .875rem;
+  line-height: 1.55;
+  margin: 6px 0;
+}
+:root:not([data-wired-theme="goth-punk"]) body #view .wired-community-overview .community-home-posts {
+  padding-top: 10px;
+}
+:root:not([data-wired-theme="goth-punk"]) body #view .wired-community-overview .community-home-posts > .wired-community-section-heading {
+  padding: 0 0 6px;
+  border: 0;
+}
+:root:not([data-wired-theme="goth-punk"]) body #view .wired-community-overview .community-home-posts > .wired-community-section-heading button {
+  min-height: 44px;
+  border-radius: 20px;
+}
+:root:not([data-wired-theme="goth-punk"]) body #view .wired-community-overview .community-home-latest-grid {
+  grid-template-columns: repeat(2,minmax(0,1fr));
+  align-items: start;
+  gap: 8px;
+}
+:root:not([data-wired-theme="goth-punk"]) body #view .wired-community-overview .community-home-post-grid .community-home-post {
+  border-radius: 9px;
+  background: var(--wired-surface) !important;
+  padding: 0;
+  text-transform: none;
+  letter-spacing: 0;
+  text-align: start;
+}
+:root:not([data-wired-theme="goth-punk"]) body #view .wired-community-overview .community-home-post img {
+  display: block;
+  width: 100%;
+  aspect-ratio: 4/3;
+  object-fit: cover;
+}
+:root:not([data-wired-theme="goth-punk"]) body #view .wired-community-overview .community-home-post > span {
+  padding: 10px;
+  font: 600 .875rem/1.35 system-ui,sans-serif;
+}
+:root:not([data-wired-theme="goth-punk"]) body #view .wired-community-overview .community-home-post small {
+  font-weight: 400;
+  font-size: .75rem;
+}
+@media (max-width:360px) {
+  :root:not([data-wired-theme="goth-punk"]) body #view .wired-community-overview .wired-community-overview-stats {
+    grid-template-columns: minmax(0,1fr);
+  }
+  :root:not([data-wired-theme="goth-punk"]) body #view .wired-community-overview-stats > div + div {
+    padding-inline-start: 0;
+    border-inline-start: 0;
+  }
+}
