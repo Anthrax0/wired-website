@@ -1968,6 +1968,35 @@ function openExtendedFlag(kind,id,label){
  };
 }
 const WIRED_FLAG_KIND_LABELS={post_comment:'Post comment',profile_comment:'Profile comment',community_profile_comment:'Community profile comment',chat_room:'Chat room',community:'Community',chat_message:'Chat message',member_profile:'Member profile',community_post:'Community post'};
+function openReportEscalation(source,id,community,onSuccess){
+ const user=state.user?.id;
+ if(!user||!community?.id||!id||$('wiredReportEscalation'))return;
+ const dialog=openProfileReportDialog('Escalate Report','<p>This forwards the original report and evidence to WIRED app owners and administrators. Community staff will no longer be able to review or resolve it.</p><form><label class="field">Why are you escalating this report?<textarea name="explanation" required maxlength="1500" rows="5" placeholder="Explain why app administration should review this case…"></textarea></label><p role="status"></p><button type="submit" class="primary">Submit Escalation</button></form>');
+ dialog.id='wiredReportEscalation';
+ const form=dialog.querySelector('form'),status=form.querySelector('[role="status"]'),submit=form.querySelector('[type="submit"]');
+ form.onsubmit=async event=>{
+  event.preventDefault();if(submit.disabled||state.user?.id!==user)return;
+  const explanation=form.elements.explanation.value.trim();
+  if(!explanation){status.textContent='An explanation is required.';return;}
+  submit.disabled=true;status.textContent='Forwarding report…';
+  try{
+   const {error}=await sb.rpc('wired_escalate_report',{p_source:source,p_report:id,p_community:community.id,p_explanation:explanation});
+   if(error)throw error;
+   if(dialog.open)dialog.close();
+   if(state.user?.id===user){toast('Report escalated to WIRED administration.');await onSuccess?.();}
+  }catch(e){if(dialog.open&&state.user?.id===user)status.textContent=errorText(e);}
+  finally{submit.disabled=false;}
+ };
+}
+async function showReportEscalationDetails(source,id){
+ const user=state.user?.id;if(!user||!wiredStaffAccess)return;
+ try{
+  const {data,error}=await sb.rpc('wired_report_escalation_details',{p_source:source,p_report:id});
+  if(error)throw error;if(state.user?.id!==user)return;
+  const row=data?.[0];
+  openProfileReportDialog('Escalation Details',row?'<p class="hint">'+escapeHTML(new Date(row.escalated_at).toLocaleString())+'</p><h3>Escalation explanation</h3><p style="white-space:pre-wrap;overflow-wrap:anywhere">'+escapeHTML(row.explanation)+'</p>':'<p>No manual escalation explanation is available. This report may have been routed automatically.</p>');
+ }catch(e){if(state.user?.id===user)toast(errorText(e));}
+}
 function openFlagCenter(community=null){
  const user=state.user?.id;if(!user||(!community&&!wiredStaffAccess))return;
  const dialog=openProfileReportDialog(community?'Community Flag Center':'WIRED Flag Center','<div class="wired-flag-filters"><label class="field">Status<select name="status"><option value="open">Pending review</option><option value="resolved">Resolved</option></select></label><label class="field">Category<select name="category"><option value="">All categories</option>'+WIRED_FLAG_CATEGORIES.map(c=>'<option>'+escapeHTML(c)+'</option>').join('')+'</select></label><label class="field">Date<select name="days"><option value="0">All dates</option><option value="1">Last 24 hours</option><option value="7">Last 7 days</option><option value="30">Last 30 days</option></select></label></div><p role="status"></p><div data-flag-center-list></div><div class="card-actions"><button class="ghost" type="button" data-flag-prev hidden>Previous</button><button class="ghost" type="button" data-flag-next hidden>Next</button><button class="ghost" type="button" data-flag-refresh>Refresh</button></div>');
@@ -1979,7 +2008,7 @@ function openFlagCenter(community=null){
   try{
    const {data,error}=await sb.rpc('wired_flag_center',{p_community:community?.id||null,p_status:filters[0].value,p_category:filters[1].value,p_days:Number(filters[2].value),p_offset:page*20});
    if(!current())return;if(error)throw error;rows=data.slice(0,20);
-   list.innerHTML=rows.map((r,i)=>'<article class="card"><strong>'+escapeHTML(WIRED_FLAG_KIND_LABELS[r.kind]||r.kind)+'</strong><p class="hint">'+escapeHTML(new Date(r.created_at).toLocaleString())+'</p><p>'+escapeHTML(r.reason)+'</p>'+(r.excerpt?'<blockquote class="wired-profile-report-reason">'+escapeHTML(r.excerpt)+'</blockquote>':'')+'<p class="hint">Target: '+escapeHTML(r.target_id)+'</p><div class="card-actions"><button type="button" class="ghost" data-flag-profile="'+i+'">View member</button>'+(r.has_screenshot?'<button type="button" class="ghost" data-flag-evidence="'+i+'" data-report-screenshot="'+escapeHTML(r.report_id)+'">View screenshot</button>':'')+(r.report_status==='open'?'<button type="button" class="ghost" data-flag-resolve="'+i+'">Resolve</button>': '')+'</div></article>').join('');
+   list.innerHTML=rows.map((r,i)=>'<article class="card"><strong>'+escapeHTML(WIRED_FLAG_KIND_LABELS[r.kind]||r.kind)+'</strong><p class="hint">'+escapeHTML(new Date(r.created_at).toLocaleString())+'</p><p>'+escapeHTML(r.reason)+'</p>'+(r.excerpt?'<blockquote class="wired-profile-report-reason">'+escapeHTML(r.excerpt)+'</blockquote>':'')+'<p class="hint">Target: '+escapeHTML(r.target_id)+'</p><div class="card-actions"><button type="button" class="ghost" data-flag-profile="'+i+'">View member</button>'+(r.has_screenshot?'<button type="button" class="ghost" data-flag-evidence="'+i+'" data-report-screenshot="'+escapeHTML(r.report_id)+'">View screenshot</button>':'')+(r.report_status==='open'?'<button type="button" class="ghost" data-flag-resolve="'+i+'">Resolve</button>'+(community?'<button type="button" class="ghost" data-flag-escalate="'+i+'">Escalate Report</button>':''): '')+(!community?'<button type="button" class="ghost" data-flag-escalation-details="'+i+'">Escalation Details</button>':'')+'</div></article>').join('');
    status.textContent=rows.length?'Page '+(page+1):'No matching flags.';next.hidden=data.length<=20;
   }catch(e){if(current()){status.textContent=errorText(e);next.hidden=true;}}
   finally{busy=false;if(current()){prev.hidden=page===0;[...filters,prev,next,refresh].forEach(b=>b.disabled=false);}}
@@ -1988,10 +2017,12 @@ function openFlagCenter(community=null){
  prev.onclick=()=>{if(page>0&&!busy){page--;void load();}};next.onclick=()=>{if(!busy){page++;void load();}};refresh.onclick=()=>void load();
  list.onclick=async event=>{
   if(!current()||busy)return;
-  const button=event.target.closest('[data-flag-profile],[data-flag-evidence],[data-flag-resolve]');
+  const button=event.target.closest('[data-flag-profile],[data-flag-evidence],[data-flag-resolve],[data-flag-escalate],[data-flag-escalation-details]');
   if(!button||button.disabled)return;
-  const r=rows[Number(button.dataset.flagProfile??button.dataset.flagEvidence??button.dataset.flagResolve)];
+  const r=rows[Number(button.dataset.flagProfile??button.dataset.flagEvidence??button.dataset.flagResolve??button.dataset.flagEscalate??button.dataset.flagEscalationDetails)];
   if(!r)return;
+  if(button.hasAttribute('data-flag-escalate')){openReportEscalation(r.source,r.report_id,community,load);return;}
+  if(button.hasAttribute('data-flag-escalation-details')){await showReportEscalationDetails(r.source,r.report_id);return;}
   if(button.hasAttribute('data-flag-evidence')){await viewReportScreenshot(button,r.source);return;}
   if(button.hasAttribute('data-flag-profile')){dialog.close();await openMemberProfile(r.subject_id);return;}
   if(!await wiredDialog('Resolve this flag? The reporter will receive a private status update.')||!current())return;
@@ -2265,6 +2296,7 @@ function openMemberProfileReports(community = null) {
      <p class="wired-profile-report-reason">${escapeHTML(report.message_removal_reason || '')}</p>` : ''}
      <div class="card-actions"><button type="button" class="ghost" data-view-reported-member="${escapeHTML(report.member_id)}">View Profile</button>
     ${report.has_screenshot ? `<button type="button" class="ghost" data-report-screenshot="${escapeHTML(report.id)}">View Screenshot</button>` : ''}
+     ${community && reportStatus === 'open' ? `<button type="button" class="ghost" data-escalate-profile-report="${escapeHTML(report.id)}">Escalate Report</button>` : !community ? `<button type="button" class="ghost" data-profile-escalation-details="${escapeHTML(report.id)}">Escalation Details</button>` : ''}
      ${reportStatus === 'open' ? `<button type="button" class="ghost" data-resolve-profile-report="${escapeHTML(report.id)}">Resolve</button>
      ${report.message_id != null ? `<button type="button" class="ghost" data-remove-reported-message="${escapeHTML(report.id)}">Remove Message</button>` : ''}` : ''}</div>
    </article>`).join('');
@@ -2283,6 +2315,10 @@ function openMemberProfileReports(community = null) {
  retry.onclick = () => void load();
  list.onclick = async event => {
   if (!isCurrent()) return;
+  const escalate=event.target.closest('[data-escalate-profile-report]');
+  if(escalate){openReportEscalation('member_profile_reports',escalate.dataset.escalateProfileReport,community,load);return;}
+  const details=event.target.closest('[data-profile-escalation-details]');
+  if(details){await showReportEscalationDetails('member_profile_reports',details.dataset.profileEscalationDetails);return;}
   const screenshot=event.target.closest('[data-report-screenshot]');
   if(screenshot){await viewReportScreenshot(screenshot,'member_profile_reports');return;}
   const profile = event.target.closest('[data-view-reported-member]');
@@ -8624,10 +8660,12 @@ function openCuratorTools(community){
   if(error)throw error;
   list.innerHTML=(data||[]).map(report=>'<div class="moderation-row"><div><b>'+escapeHTML(report.title||'Post')+
    '</b><p>'+escapeHTML(report.reason||'Flagged post')+'</p></div><button class="ghost small" type="button" data-curator-resolve="'+
-   escapeHTML(report.id)+'">Resolve</button></div>').join('')||'<p>No open post flags.</p>';
+   escapeHTML(report.id)+'">Resolve</button><button type="button" class="ghost small" data-curator-escalate="'+escapeHTML(report.id)+'">Escalate Report</button></div>').join('')||'<p>No open post flags.</p>';
   status.textContent='';
  }
  list.addEventListener('click',async event=>{
+  const escalate=event.target.closest('[data-curator-escalate]');
+  if(escalate){openReportEscalation('reports',escalate.dataset.curatorEscalate,community,load);return;}
   const button=event.target.closest('[data-curator-resolve]');
   if(!button||button.disabled)return;
   button.disabled=true;
@@ -9646,7 +9684,7 @@ function renderCommunity(){
    (ban.former_role!=='mod'||c.owner_id===state.user?.id?'<button type="button" class="ghost small" data-member-ban="'+escapeHTML(ban.user_id)+'" data-banned="true">Lift ban</button>':'')+'</article>').join('')||'<p class="empty">No active bans.</p>';
   html+='<button type="button" class="ghost" id="communityMemberReports">Community Reports</button> <button type="button" class="ghost" id="communitySlowMode">Slow Mode</button>';
   html+='<div class="section-head"><h3>Open Reports ('+state.moderationReports.length+')</h3></div>';
-  html+=state.moderationReports.map(r=>'<article class="moderation-row"><div><b>'+escapeHTML(r.reason||'Reported content')+'</b><p class="hint">Post · '+escapeHTML(r.target_id)+'</p></div><div class="card-actions">'+(r.has_screenshot?'<button type="button" class="ghost small" data-report-screenshot="'+escapeHTML(r.id)+'">View Screenshot</button>':'')+'<button class="ghost small" data-report-resolve="'+escapeHTML(r.id)+'">Resolve</button><button class="primary small" data-report-remove="'+escapeHTML(r.id)+'" data-report-post="'+escapeHTML(r.target_id)+'">Remove post</button></div></article>').join('')||'<div class="empty">No open reports for this community.</div>';
+  html+=state.moderationReports.map(r=>'<article class="moderation-row"><div><b>'+escapeHTML(r.reason||'Reported content')+'</b><p class="hint">Post · '+escapeHTML(r.target_id)+'</p></div><div class="card-actions">'+(r.has_screenshot?'<button type="button" class="ghost small" data-report-screenshot="'+escapeHTML(r.id)+'">View Screenshot</button>':'')+'<button type="button" class="ghost small" data-community-post-escalate="'+escapeHTML(r.id)+'">Escalate Report</button><button class="ghost small" data-report-resolve="'+escapeHTML(r.id)+'">Resolve</button><button class="primary small" data-report-remove="'+escapeHTML(r.id)+'" data-report-post="'+escapeHTML(r.target_id)+'">Remove post</button></div></article>').join('')||'<div class="empty">No open reports for this community.</div>';
   html+='<div class="section-head"><h3>Community Posts · Moderation</h3><button type="button" class="ghost small" id="communityHiddenPosts">Hidden Posts</button></div>';
   html+=state.posts.map(p=>'<article class="moderation-row"><div><b>'+escapeHTML(p.title||'Post')+'</b><p class="hint">By '+escapeHTML(p.username||'WIRED member')+'</p></div><div class="card-actions">'+(c.owner_id===state.user?.id?'<button type="button" class="ghost small" data-broadcast-community-post="'+escapeHTML(p.id)+'">Broadcast</button>':'')+'<button type="button" class="ghost small" data-hide-community-post="'+escapeHTML(p.id)+'">Hide Post</button><button class="ghost small" data-moderate-remove-post="'+escapeHTML(p.id)+'">Remove post</button></div></article>').join('')||'<div class="empty">No posts to moderate.</div>';
   html+='<div class="section-head"><h3>Moderator Activity Log</h3></div>';html+=state.moderationActions.map(a=>'<article class="moderation-row"><div><b>'+escapeHTML(a.action.replaceAll('_',' '))+'</b><p class="hint">'+new Date(a.created_at).toLocaleString()+'</p><p class="hint">'+escapeHTML(a.details||'')+'</p></div></article>').join('')||'<div class="empty">No moderation activity yet.</div>';html+='<div class="section-head"><h3>Member Warnings</h3></div>';html+=state.moderationWarnings.map(w=>'<article class="moderation-row"><div><b>Warning</b><p class="hint">'+escapeHTML(w.reason)+' · '+new Date(w.created_at).toLocaleString()+'</p></div></article>').join('')||'<div class="empty">No warnings issued.</div>';html+='</section>';
@@ -14996,3 +15034,5 @@ document.addEventListener('click',event=>{
  if(flag){event.preventDefault();openExtendedFlag(flag.dataset.wiredFlagKind,flag.dataset.wiredFlagId,WIRED_FLAG_KIND_LABELS[flag.dataset.wiredFlagKind]||'content');return;}
  if(event.target.closest('[data-wired-community-flag-center]')&&state.activeCommunity){document.getElementById('communityMenu')?.close();openFlagCenter(state.activeCommunity);}
 });
+
+document.addEventListener('click',event=>{const button=event.target.closest('[data-community-post-escalate]');const community=state.activeCommunity;if(!button||!community)return;openReportEscalation('reports',button.dataset.communityPostEscalate,community,async()=>{if(state.activeCommunity?.id===community.id)await openCommunity(community.id,'moderation');});});
