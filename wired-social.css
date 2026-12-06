@@ -138,3 +138,139 @@
     border-radius: 12px 12px 0 0;
   }
 }
+
+/* Step 3: image-led global homepage. Scope to existing home-only IDs. */
+:root:not([data-wired-theme="goth-punk"]) body #view:has(> .wired-home-search) {
+  max-width: 1000px;
+  min-width: 0;
+}
+:root:not([data-wired-theme="goth-punk"]) body #view .wired-home-search:has(#openWiredHomeSearch) {
+  margin: 6px 0 14px;
+}
+:root:not([data-wired-theme="goth-punk"]) body #view #openWiredHomeSearch {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  min-height: 46px;
+  padding: 10px 15px;
+  border-radius: 24px;
+  background: #292a32 !important;
+  color: var(--muted);
+  font: 500 .9rem/1.4 system-ui, sans-serif;
+  text-align: start;
+}
+:root:not([data-wired-theme="goth-punk"]) body #view #openWiredHomeSearch::before {
+  content: "";
+  width: 13px;
+  height: 13px;
+  border: 2px solid currentColor;
+  border-radius: 50%;
+  box-sizing: border-box;
+}
+:root:not([data-wired-theme="goth-punk"]) body #view :is(#wiredHomeFeatured,#wiredHomeShortcuts,#wiredHomeCommunities,#wiredHomeMembers) {
+  min-width: 0;
+  padding: 12px 0;
+  margin: 0;
+  border-block-end: 1px solid var(--wired-divider);
+}
+:root:not([data-wired-theme="goth-punk"]) body #view #wiredHomeDiscovery {
+  display: grid;
+  grid-template-columns: minmax(0,1fr);
+  gap: 0;
+}
+:root:not([data-wired-theme="goth-punk"]) body #view :is(#wiredHomeFeatured,#wiredHomeCommunities,#wiredHomeMembers) > .wired-community-section-heading {
+  border: 0;
+  padding: 0 0 8px;
+}
+:root:not([data-wired-theme="goth-punk"]) body #view #wiredHomeJoinedHeading {
+  font: 700 1.125rem/1.35 system-ui,sans-serif;
+  color: var(--text);
+  margin: 0 0 8px;
+}
+:root:not([data-wired-theme="goth-punk"]) body #view :is(#wiredHomeJoinedHeading,#wiredHomeCommunities h2) > button {
+  min-height: 44px;
+}
+:root:not([data-wired-theme="goth-punk"]) body #view :is(#wiredHomeFeatured,#wiredHomeShortcuts,#wiredHomeCommunityResults) > .amino-community-grid {
+  margin: 0;
+  padding: 4px 3px 10px;
+  gap: 10px;
+}
+:root:not([data-wired-theme="goth-punk"]) body #view :is(#wiredHomeFeatured,#wiredHomeShortcuts,#wiredHomeCommunityResults) > .amino-community-grid > .amino-community-card {
+  flex: 0 0 clamp(156px,43vw,216px);
+  min-height: 208px;
+  padding: 10px;
+  border-radius: 12px;
+  transform: none;
+}
+:root:not([data-wired-theme="goth-punk"]) body #view :is(#wiredHomeFeatured,#wiredHomeShortcuts,#wiredHomeCommunityResults) .amino-community-card::before {
+  background: linear-gradient(180deg,#10111620 0%,#10111645 32%,#101116eb 80%,#101116 100%);
+}
+:root:not([data-wired-theme="goth-punk"]) body #view :is(#wiredHomeFeatured,#wiredHomeShortcuts,#wiredHomeCommunityResults) .amino-card-shade { background: none; }
+:root:not([data-wired-theme="goth-punk"]) body #view :is(#wiredHomeFeatured,#wiredHomeShortcuts,#wiredHomeCommunityResults) .amino-community-icon {
+  width: 40px;
+  height: 40px;
+  border: 2px solid #ffffffc9;
+  border-radius: 50%;
+  box-shadow: none;
+}
+:root:not([data-wired-theme="goth-punk"]) body #view :is(#wiredHomeFeatured,#wiredHomeShortcuts,#wiredHomeCommunityResults) .amino-category {
+  max-width: calc(100% - 46px);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  border-radius: 12px;
+  background: #101116c9;
+  font-size: 10px;
+}
+:root:not([data-wired-theme="goth-punk"]) body #view :is(#wiredHomeFeatured,#wiredHomeShortcuts,#wiredHomeCommunityResults) .amino-card-content {
+  padding-top: 28px;
+}
+:root:not([data-wired-theme="goth-punk"]) body #view :is(#wiredHomeFeatured,#wiredHomeShortcuts,#wiredHomeCommunityResults) .amino-card-content h3 {
+  font: 700 .95rem/1.25 system-ui,sans-serif;
+  color: #fff;
+  text-shadow: 0 1px 3px #000;
+  margin-bottom: 4px;
+}
+:root:not([data-wired-theme="goth-punk"]) body #view :is(#wiredHomeFeatured,#wiredHomeShortcuts,#wiredHomeCommunityResults) .amino-card-content p {
+  font-size: .75rem;
+  color: #e0dfe6;
+  margin-bottom: 8px;
+}
+:root:not([data-wired-theme="goth-punk"]) body #view :is(#wiredHomeFeatured,#wiredHomeShortcuts,#wiredHomeCommunityResults) .amino-card-actions {
+  gap: 5px;
+}
+:root:not([data-wired-theme="goth-punk"]) body #view :is(#wiredHomeFeatured,#wiredHomeShortcuts,#wiredHomeCommunityResults) :is(.amino-enter,.amino-join) {
+  min-height: 44px;
+  width: 100%;
+  font: 650 .75rem/1.15 system-ui,sans-serif;
+  letter-spacing: 0;
+  text-transform: none;
+  border-radius: 20px;
+  background: #e7dcff;
+  color: #25183e;
+  box-shadow: none;
+}
+:root:not([data-wired-theme="goth-punk"]) body #view #wiredHomeShortcuts .amino-card-actions {
+  padding-bottom: 40px; /* Reserve space for the existing drag handle. */
+}
+:root:not([data-wired-theme="goth-punk"]) body #view #wiredHomeShortcuts .amino-community-card:has(button[aria-label^="Hold and drag"]) {
+  min-height: 238px;
+}
+:root:not([data-wired-theme="goth-punk"]) body #view #wiredHomeMembers .wired-home-result-link {
+  min-height: 62px;
+}
+:root:not([data-wired-theme="goth-punk"]) body #view #wiredHomeMembers .wired-compact-avatar {
+  width: 42px;
+  height: 42px;
+}
+:root:not([data-wired-theme="goth-punk"]) body #view #wiredHomeMembers .wired-home-result > button[data-directory-follow] {
+  min-height: 44px;
+  min-width: 76px;
+  border-radius: 22px;
+}
+:root:not([data-wired-theme="goth-punk"]) body #view :is(#viewAllCommunities,#viewAllGlobalMembers) {
+  width: 100%;
+  border-radius: 22px;
+  margin-top: 8px;
+}
