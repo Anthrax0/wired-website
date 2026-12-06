@@ -1275,3 +1275,27 @@ body dialog[data-profile-aesthetic] .wired-aesthetic-actions button {min-height:
 body dialog[data-profile-aesthetic] .wired-aesthetic-actions [data-aesthetic-preview] {color:var(--neon-cyan)!important;border-color:var(--neon-cyan)!important;}
 body dialog[data-profile-aesthetic] .wired-aesthetic-actions [type="submit"] {color:var(--neon-lime)!important;border-color:var(--neon-lime)!important;}
 @media(max-width:500px){.wired-aesthetic-grid{grid-template-columns:repeat(2,minmax(0,1fr));}.wired-aesthetic-art{height:100px;}.wired-aesthetic-actions button{font-size:.8rem;white-space:normal;}}
+
+/* Thorn Garden is a single 720×164 illustration, not a repeatable nine-slice border. */
+body .store-preview-nameplate.thorn-garden-nameplate {
+ display:grid!important;place-items:center;box-sizing:border-box;
+ width:min(100%,17rem)!important;max-width:100%!important;height:auto!important;min-height:0!important;
+ aspect-ratio:720 / 164;flex:0 0 auto;gap:0;
+ padding:0 18%!important;border:0!important;
+ background:url("assets/profile/thorn-garden/nameplate.webp") center / contain no-repeat!important;
+ box-shadow:none!important;transform:none!important;
+ font-size:clamp(9px,2.7vw,17px)!important;line-height:1!important;white-space:nowrap;
+}
+body .store-preview-nameplate.thorn-garden-nameplate::after,
+body .store-preview-nameplate.thorn-garden-nameplate::before {content:none!important;}
+body .store-purchase-row > .store-purchase-icon > .store-preview-nameplate.thorn-garden-nameplate {
+ width:100%!important;min-height:0!important;padding:0!important;font-size:8px!important;
+}
+body .wired-shop-shelf-item .store-item-art .store-preview-nameplate.thorn-garden-nameplate,
+body .wired-aesthetic-art .store-preview-nameplate.thorn-garden-nameplate {
+ width:100%!important;padding:0!important;transform:none!important;font-size:11px!important;
+}
+body .profile-person :is(h2,h3).equipped-nameplate.thorn-garden-nameplate {
+ aspect-ratio:720 / 164;background:url("assets/profile/thorn-garden/nameplate.webp") center / contain no-repeat!important;
+}
+body .profile-person :is(h2,h3).equipped-nameplate.thorn-garden-nameplate::after {content:none!important;}
