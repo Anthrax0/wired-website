@@ -890,3 +890,58 @@
 :root:not([data-wired-theme="goth-punk"]) body :is(#view,dialog) :is(.profile-unified-card,.profile-custom-card,.community-local-profile-detail) .profile-person > .profile-portrait {
   flex-shrink: 0;
 }
+
+/* Chat feature 1: compact composer shortcuts, with existing attachment controls. */
+body #view .chat-window .chat-composer:has([data-chat-shortcut]) {
+  display: flex;
+  flex-wrap: nowrap;
+  align-items: center;
+  gap: 4px;
+  padding: 6px;
+}
+body #view .chat-window .chat-composer .wired-chat-shortcut,
+body #view .chat-window .chat-composer .wired-chat-send {
+  display: grid;
+  place-items: center;
+  flex: 0 0 44px;
+  width: 44px;
+  min-width: 44px;
+  height: 44px;
+  min-height: 44px;
+  padding: 0 !important;
+  border: 0 !important;
+  border-radius: 50% !important;
+  box-shadow: none !important;
+}
+body #view .chat-window .chat-composer .wired-chat-shortcut {
+  background: transparent !important;
+  color: var(--text);
+}
+body #view .chat-window .chat-composer .wired-chat-shortcut[aria-expanded="true"] {
+  background: #b69af52a !important;
+  color: var(--social-accent,#b69af5);
+}
+body #view .chat-window .chat-composer .wired-chat-shortcut:focus-visible,
+body #view .chat-window .chat-composer .wired-chat-send:focus-visible {
+  outline: 2px solid var(--bright,#b69af5);
+  outline-offset: -2px;
+}
+body #view .chat-window .chat-composer:has([data-chat-shortcut]) textarea {
+  flex: 1 1 0;
+  min-width: 0;
+  padding-inline: 10px !important;
+}
+body #view .chat-window:has([data-chat-shortcut]) .chat-attachments:not([open]) {
+  display: none;
+}
+body #view .chat-window:has([data-chat-shortcut]) .chat-attachments[open] {
+  border-block-start: 1px solid var(--wired-divider);
+}
+body #view .chat-window:has([data-chat-shortcut]) .chat-attachments > summary {
+  font-size: .8rem;
+  color: var(--muted);
+}
+@media (max-width: 360px) {
+  body #view .chat-window .chat-composer:has([data-chat-shortcut]) {gap: 0;padding-inline: 4px;}
+  body #view .chat-window .chat-composer:has([data-chat-shortcut]) textarea {padding-inline: 7px !important;}
+}
