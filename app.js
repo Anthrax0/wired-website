@@ -2053,6 +2053,33 @@ async function openRuneDraftReview() {
  try{await load();}catch(error){if(current())status.textContent=errorText(error);}
 }
 
+function openMySubmittedReports(){
+ const user=state.user?.id;
+ if(!user||$('wiredMyReports'))return;
+ const dialog=openProfileReportDialog('My Reports','<p class="hint">Only you can view your submitted report history here. Moderators review reports separately.</p><p role="status"></p><div data-my-report-list></div><div class="card-actions"><button type="button" class="ghost" data-report-back hidden>Previous</button><button type="button" class="ghost" data-report-more hidden>Next</button><button type="button" class="ghost" data-report-refresh>Refresh</button></div>');
+ dialog.id='wiredMyReports';
+ const list=dialog.querySelector('[data-my-report-list]'),status=dialog.querySelector('[role="status"]'),back=dialog.querySelector('[data-report-back]'),more=dialog.querySelector('[data-report-more]'),refresh=dialog.querySelector('[data-report-refresh]');
+ let page=0,busy=false;
+ const current=()=>dialog.open&&state.user?.id===user;
+ async function load(){
+  if(!current()||busy)return;
+  busy=true;back.disabled=more.disabled=refresh.disabled=true;status.textContent='Loading reports…';list.replaceChildren();
+  try{
+   const {data,error}=await sb.rpc('wired_my_submitted_reports',{p_offset:page*20});
+   if(!current())return;
+   if(error)throw error;
+   const rows=Array.isArray(data)?data:[];
+   list.innerHTML=rows.slice(0,20).map(report=>'<article class="card"><strong>'+escapeHTML(report.report_kind)+'</strong><p class="hint">'+escapeHTML(new Date(report.submitted_at).toLocaleString())+'</p><p>'+escapeHTML(report.category||'Report')+'</p><strong>'+escapeHTML(report.report_status)+'</strong></article>').join('');
+   status.textContent=rows.length?'Page '+(page+1):'No submitted reports on this page.';
+   more.hidden=rows.length<=20;
+  }catch(error){if(current()){status.textContent=errorText(error);more.hidden=true;}}
+  finally{busy=false;if(current()){back.hidden=page===0;back.disabled=more.disabled=refresh.disabled=false;}}
+ }
+ back.onclick=()=>{if(page>0&&!busy){page--;void load();}};
+ more.onclick=()=>{if(!busy){page++;void load();}};
+ refresh.onclick=()=>void load();
+ void load();
+}
 function openMemberProfileReports(community = null) {
  if (!state.user || (!community && !wiredStaffAccess)) return;
  const userId = state.user.id;
@@ -7876,7 +7903,7 @@ function communitySidebarMarkup(community){
   (state.activeCommunityRole?
    group('Feeds',['overview','featured','latest','compose','wiki','activities','saved'].filter(key=>!COMMUNITY_MODULES.includes(key)||modules.includes(key)))+
    group('Community',['chats','gallery',...['events','members','online','guidelines'].filter(key=>modules.includes(key))])+
-   group('Your account',['profile','notifications','settings'])+
+   group('Your account',['profile','notifications','settings'])+'<div class="community-side-group"><button type="button" data-my-submitted-reports>My Reports</button></div>'+
    (manager?'<div class="community-side-group"><h3>Staff</h3><button type="button" data-community-destination="manager" '+(state.managerOpen?'aria-current="page"':'')+
    '>Community Manager</button><button type="button" data-community-destination="moderation">Moderation Tools</button></div>':'')+
    (state.activeCommunityCurator?'<div class="community-side-group"><button type="button" data-community-destination="curator-tools">Curator Tools</button></div>':''):
@@ -14416,7 +14443,7 @@ function installWiredGlobalDrawer(){
   if(state.user)links.push(['feature-voting','Feature Voting']);
   if(wiredStaffAccess)links.push(['features','Add Features'],['bugs','Report a Bug']);
   const accountLinks=state.user
-   ? '<div class="community-side-links"><button type="button" data-wired-invites="received">Staff Invitations</button><button type="button" data-wired-invites="redeem">Redeem Community Invite Code</button><button type="button" data-wired-drawer-action="headerPoints">Points History · '+Number(state.globalStoreBalance||0).toLocaleString()+' points</button></div>'
+   ? '<div class="community-side-links"><button type="button" data-wired-my-reports>My Reports</button><button type="button" data-wired-invites="received">Staff Invitations</button><button type="button" data-wired-invites="redeem">Redeem Community Invite Code</button><button type="button" data-wired-drawer-action="headerPoints">Points History · '+Number(state.globalStoreBalance||0).toLocaleString()+' points</button></div>'
    : '';
   drawer.innerHTML='<form method="dialog"><button class="ghost" aria-label="Close navigation">×</button></form><button class="wired-global-menu-brand" type="button" data-wired-drawer-page="home" aria-label="WIRED — Global Home">WIRED</button><nav class="community-side-links" aria-label="Global navigation">'+links.map(([key,label])=>'<button type="button" data-wired-drawer-page="'+key+'" '+(state.page===key?'aria-current="page"':'')+'>'+label+'</button>').join('')+'</nav><div class="community-side-links"><button type="button" data-wired-changelog>What’s New</button>'+(wiredMaintenance?.can_manage?'<button type="button" data-wired-maintenance>Maintenance Mode</button>':'')+'</div>'+(wiredStaffAccess?'<div class="community-side-links"><button type="button" data-wired-moderation>Moderation Dashboard</button><button type="button" data-rune-draft-review>Rune Draft Review</button></div>':'')+accountLinks;
   updateWiredChatBadges();drawer.showModal();button.setAttribute('aria-expanded','true');
@@ -14430,6 +14457,7 @@ function installWiredGlobalDrawer(){
   if(event.target.closest('[data-wired-changelog]')){drawer.close();openWiredChangelog(button);return;}
   if(event.target.closest('[data-rune-draft-review]')){drawer.close();void openRuneDraftReview();return;}
   if(event.target.closest('[data-wired-moderation]')){drawer.close();openMemberProfileReports();return;}
+  if(event.target.closest('[data-wired-my-reports]')){drawer.close();openMySubmittedReports();return;}
   const invites=event.target.closest('[data-wired-invites]');
   if(invites){drawer.close();openCommunityInvitations(invites.dataset.wiredInvites);return;}
   const action=event.target.closest('[data-wired-drawer-action]');
@@ -14825,3 +14853,6 @@ function openWiredGroupMedia(threadId){
   }
  }).catch(error=>{if(alive())status.textContent=errorText(error);});
 }
+
+// Member report history uses a narrow authenticated database lookup.
+document.addEventListener('click',event=>{if(!event.target.closest('[data-my-submitted-reports]'))return;document.getElementById('communityMenu')?.close();openMySubmittedReports();});
