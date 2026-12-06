@@ -1091,3 +1091,17 @@ body #view .wired-store-choice small {color:var(--muted);}
 @media(max-width:650px){body #app > .hero {padding:22px 16px;}}
 
 body #view .wired-store-choice > span:last-child {color:var(--social-accent);}
+
+/* Original owner-supplied W and IRED artwork: independent transparent header assets. */
+body .topbar .brand {gap:4px;min-width:0;}
+body .topbar .brand-icon {width:60px;height:48px;object-fit:contain;border-radius:0;filter:none;flex-shrink:0;}
+body .topbar .brand-lettering {display:flex;flex-direction:column;align-items:flex-start;justify-content:center;gap:2px;min-height:0;min-width:0;}
+body .topbar .brand .brand-lettering b {display:block;line-height:1;letter-spacing:0;}
+body .topbar .brand-wordmark {display:block;width:92px;height:auto;max-width:100%;object-fit:contain;}
+body .topbar .brand .brand-lettering small {align-self:flex-start;font-size:8px;letter-spacing:.08em;color:var(--muted);}
+@media(max-width:650px){
+ body .topbar .brand {gap:2px;}
+ body .topbar .brand-icon {width:48px;height:42px;}
+ body .topbar .brand-wordmark {width:clamp(48px,18vw,78px);}
+ body .topbar .brand .brand-lettering small {display:none;}
+}
