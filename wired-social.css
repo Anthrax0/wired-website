@@ -1379,3 +1379,38 @@ body .wired-nameplate-sample::before,body .wired-nameplate-sample::after {conten
  width:100%;height:100%;object-fit:cover;border-radius:0;
 }
 :root body #view .inbox-community-icon:not([style*="border-radius:50%"]) {border-radius:20%!important;}
+
+/* Global self, visitor and preview share a single profile surface and identity geometry. */
+:root body #view .wired-shared-global-profile {
+ display:block!important;grid-template-columns:none!important;padding:0!important;overflow:hidden;
+}
+:root body #view .wired-shared-global-profile > .profile-cover {
+ width:100%;margin:0!important;border-radius:0!important;border:0!important;height:155px;
+}
+:root body #view .wired-shared-global-profile > .profile-unified-content {
+ position:relative;display:block;padding:48px 18px 18px!important;
+}
+:root body #view .wired-shared-global-profile .wired-global-profile-card-actions {
+ position:absolute;inset-block-start:4px;inset-inline-end:12px;margin:0!important;z-index:2;
+}
+:root body #view .wired-shared-global-profile .profile-person {
+ display:flex!important;flex-direction:column!important;align-items:center!important;
+ justify-content:center;gap:12px;text-align:center!important;width:100%;margin:0 0 16px!important;
+}
+:root body #view .wired-shared-global-profile .profile-person > .wired-member-identity {
+ display:grid!important;grid-template-columns:minmax(0,1fr)!important;justify-items:center!important;
+ width:100%!important;max-width:100%;min-width:0;flex:none!important;gap:8px;text-align:center;
+}
+:root body #view .wired-shared-global-profile .wired-member-identity > * {
+ grid-column:1!important;justify-self:center!important;
+}
+:root body #view .wired-shared-global-profile .profile-person .equipped-nameplate:is(.glitched-nameplate,.emo-kitty-nameplate,.citrus-nameplate,.thorn-garden-nameplate) {
+ display:grid!important;place-items:center!important;width:min(100%,17rem)!important;max-width:100%!important;
+ margin:0 auto!important;min-height:0!important;height:auto!important;grid-column:1!important;
+ aspect-ratio:3 / 1;padding:0!important;background:var(--nameplate-art) center / contain no-repeat!important;
+}
+:root body #view .wired-shared-global-profile .profile-person .equipped-nameplate.thorn-garden-nameplate {aspect-ratio:720 / 164;}
+:root body #view .wired-shared-global-profile .profile-person .equipped-nameplate:is(.glitched-nameplate,.emo-kitty-nameplate,.citrus-nameplate,.thorn-garden-nameplate)::after {content:none!important;}
+:root body #view .wired-shared-global-profile .profile-person .profile-nameplate-label {grid-column:1!important;justify-self:center;white-space:nowrap;}
+:root body #view .wired-shared-global-profile .profile-relationship-subtitle-row {display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:8px;max-width:100%;}
+:root body #view .wired-shared-global-profile .profile-relationship-subtitle {margin:0!important;text-align:center;}
