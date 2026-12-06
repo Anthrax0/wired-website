@@ -11058,7 +11058,7 @@ async function openProfileAesthetic(cid=null){
  if(!userId||document.querySelector('dialog[data-profile-aesthetic]'))return;
  const current=()=>state.user?.id===userId&&state.page===page&&
   (!cid||(state.activeCommunity?.id===cid&&state.communityProfileId===userId));
- const slots=cid?profileCosmeticSlots:{...profileCosmeticSlots,chat_bubble:'Chat Bubble'};
+ const slots={...profileCosmeticSlots,chat_bubble:'Chat Bubble'};
  const slotNames=Object.keys(slots);
  const field=slot=>'equipped_'+slot+'_item_id';
  try{
@@ -11739,6 +11739,23 @@ async function loadThreadMessages(thread,after,before){
  if(error)throw error;
  if(after==null)data.reverse();
  const messages=data.map(({profiles,...message})=>({...message,username:profiles?.username||'Member',avatar_url:profiles?.avatar_url,is_test_bot:profiles?.is_test_bot,chatBubbleItemId:profiles?.equipped_chat_bubble_item_id}));
+ // Resolve chat bubble scope from the thread, not the global preference.
+ if(messages.length){
+  const known=state.threads.find(t=>String(t.id)===String(thread));
+  let communityId=known?.community_id||null;
+  if(!known||!Object.hasOwn(known,'community_id')){
+   const {data:scope,error:scopeError}=await sb.from('threads').select('community_id').eq('id',thread).maybeSingle();
+   if(scopeError)throw scopeError;
+   communityId=scope?.community_id||null;
+  }
+  if(communityId){
+   const authors=[...new Set(messages.map(m=>m.author_id).filter(Boolean))];
+   const {data:local,error:localError}=await sb.from('community_profile_cosmetics').select('user_id,item_id').eq('community_id',communityId).eq('slot','chat_bubble').in('user_id',authors);
+   if(localError)console.warn('Community bubble lookup failed',localError);
+   const byAuthor=new Map((local||[]).map(row=>[row.user_id,row.item_id]));
+   for(const m of messages)m.chatBubbleItemId=byAuthor.get(m.author_id)||null;
+  }
+ }
  const pageIds=new Set(messages.map(message=>String(message.id)));
  const replyIds=[...new Set(messages.map(message=>message.reply_to_id)
   .filter(id=>id!=null&&!pageIds.has(String(id))))];
@@ -13351,6 +13368,61 @@ function chatCopyableText(message){
  if(/^\[WIRED sticker: [a-z-]+\]$/.test(body)||body===WIRED_YOUTUBE_PARTY_INVITE||body===WIRED_SHARED_BROWSER_INVITE)return '';
  return body.trim()?body:'';
 }
+async function openChatBubblePicker(){
+ const thread=state.activeThread,user=state.user?.id;
+ if(!thread||!user||document.querySelector('[data-chat-bubble-picker]'))return;
+ const current=()=>state.activeThread===thread&&state.user?.id===user;
+ try{
+  const {data:scope,error:scopeError}=await sb.from('threads').select('community_id').eq('id',thread).single();
+  if(scopeError)throw scopeError;
+  const cid=scope.community_id;
+  const [inventory,selection]=await Promise.all([
+   sb.rpc('my_store_inventory'),
+   cid?sb.from('community_profile_cosmetics').select('purchase_id,item_id').eq('community_id',cid).eq('user_id',user).eq('slot','chat_bubble').maybeSingle():sb.from('profiles').select('equipped_chat_bubble_item_id').eq('id',user).single()
+  ]);
+  if(!current()||document.querySelector('[data-chat-bubble-picker]'))return;
+  if(inventory.error||selection.error)throw inventory.error||selection.error;
+  const purchases=(inventory.data||[]).filter(p=>chatBubbleStyles.some(style=>style.id===p.global_store_items?.id)&&!p.global_store_items?.retired);
+  const equipped=cid?selection.data?.item_id:selection.data?.equipped_chat_bubble_item_id;
+  const dialog=openProfileReportDialog('Switch Chat Bubble','<p class="hint">'+(cid?'Applies only to this community.':'Applies to all global chats.')+'</p><div class="wired-aesthetic-grid"><button type="button" class="wired-aesthetic-tile" data-bubble-choice="" aria-pressed="'+String(!equipped)+'"><span class="wired-bubble-sample">Hello!</span><strong>Default</strong></button>'+purchases.map(p=>{const item=p.global_store_items,style=chatBubbleStyles.find(x=>x.id===item.id);return '<button type="button" class="wired-aesthetic-tile" data-bubble-choice="'+escapeHTML(p.id)+'" aria-pressed="'+String(item.id===equipped)+'"><span class="wired-bubble-sample profile-chat-text '+style.family+'-chat-text">Hello!</span><strong>'+escapeHTML(item.name)+'</strong><small>'+(item.id===equipped?'Equipped':'')+'</small></button>';}).join('')+'</div>'+(!purchases.length?'<p class="hint">You do not own any chat bubble cosmetics yet. Visit the Store to browse.</p>':'')+'<p role="status" aria-live="polite"></p>');
+  dialog.dataset.chatBubblePicker='';
+  const status=dialog.querySelector('[role="status"]');
+  const controls=dialog.querySelectorAll('button');
+  let saving=false;
+  dialog.addEventListener('cancel',event=>{if(saving)event.preventDefault();});
+  dialog.querySelector('[data-profile-report-close]').onclick=()=>{if(!saving)dialog.close();};
+  for(const button of dialog.querySelectorAll('[data-bubble-choice]'))button.onclick=async()=>{
+   if(saving||!current())return;
+   const purchase=purchases.find(p=>String(p.id)===button.dataset.bubbleChoice);
+   const next=purchase?.global_store_items?.id||null;
+   if(next===(equipped||null)){dialog.close();return;}
+   saving=true;controls.forEach(b=>b.disabled=true);status.textContent='Saving…';
+   try{
+    if(cid){
+     if(next){
+      const {error:profileError}=await sb.from('community_profiles').upsert({community_id:cid,user_id:user,nickname:(state.profile?.username||'Member').slice(0,40)},{onConflict:'community_id,user_id',ignoreDuplicates:true});
+      if(profileError)throw profileError;
+      if(!current())throw new Error('Chat changed. Reopen the picker.');
+      const {error}=await sb.from('community_profile_cosmetics').upsert({community_id:cid,user_id:user,slot:'chat_bubble',purchase_id:purchase.id},{onConflict:'community_id,user_id,slot'});
+      if(error)throw error;
+     }else{
+      const {error}=await sb.from('community_profile_cosmetics').delete().eq('community_id',cid).eq('user_id',user).eq('slot','chat_bubble');if(error)throw error;
+     }
+    }else{
+     const {error}=await sb.rpc('set_my_profile_cosmetic',{p_item_id:next||equipped,p_equip:Boolean(next)});if(error)throw error;
+     if(state.user?.id===user&&state.profile)state.profile.equipped_chat_bubble_item_id=next;
+    }
+    if(current()){
+     for(const m of state.messages)if(messageIsMine(m))m.chatBubbleItemId=next;
+     renderThreadMessages();
+     toast(cid?'Community chat bubble updated.':'Global chat bubble updated.');
+    }
+    if(dialog.open)dialog.close();
+   }catch(error){status.textContent=errorText(error);}
+   finally{saving=false;controls.forEach(b=>b.disabled=false);}
+  };
+ }catch(error){toast(errorText(error));}
+}
 function openMessageActions(bubble){
  const id=bubble?.dataset.messageActions,thread=state.activeThread,user=state.user?.id;
  const message=state.messages.find(item=>String(item.id)===id);
@@ -13368,6 +13440,7 @@ function openMessageActions(bubble){
   ($('messageBody')?'<button type="submit" class="ghost" value="reply">Reply</button>':'')+
   (chatCopyableText(message)?'<button type="button" class="ghost" data-copy-chat-text>Copy message</button>':'')+
   (own&&!message.voice_path&&!message.image_path?'<button class="ghost" value="edit">Edit message</button>':'')+
+  (own?'<button class="ghost" value="bubble">Switch Chat Bubble</button>':'')+
   (own?'<button class="ghost" value="unsend">Unsend</button>':'<button class="ghost" value="flag">Flag '+(message.image_path?'Image':'Message')+'</button>')+
   '<button class="ghost" value="cancel" autofocus>Cancel</button></div></form>';
  const current=()=>state.activeThread===thread&&state.user?.id===user;
@@ -13408,6 +13481,7 @@ function openMessageActions(bubble){
    void setMessageReaction(id,reaction,selected.has(reaction));
   }
   if(action==='edit'&&item&&!item.unsent_at&&messageIsMine(item)&&!item.voice_path&&!item.image_path)void editAuthoredText('message',id,item.body);
+  if(action==='bubble'&&item&&!item.unsent_at&&messageIsMine(item))void openChatBubblePicker();
   if(action==='unsend')void unsendThreadMessage(id);
   if(action==='flag'&&item&&!item.unsent_at&&!messageIsMine(item))openChatMessageFlag(item);
  },{once:true});
@@ -13450,6 +13524,7 @@ function attachHoldActions(scope,selector,open,ignoreControls=false){
   if(!bubble)return;
   press={id:event.pointerId,x:event.clientX,y:event.clientY,timer:setTimeout(()=>{
    cancel();
+   if(ignoreControls)window.getSelection()?.removeAllRanges();
    open(bubble);
   },500)};
  });

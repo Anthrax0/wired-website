@@ -1299,3 +1299,23 @@ body .profile-person :is(h2,h3).equipped-nameplate.thorn-garden-nameplate {
  aspect-ratio:720 / 164;background:url("assets/profile/thorn-garden/nameplate.webp") center / contain no-repeat!important;
 }
 body .profile-person :is(h2,h3).equipped-nameplate.thorn-garden-nameplate::after {content:none!important;}
+
+/* Finish shared neon chrome, excluding personalized art and cosmetic previews. */
+body :is(dialog,.wired-dialog,.relationship-end-dialog,.wired-points-dialog,.yokai-acquisition-box,.wired-gift-dialog,.toast,.wired-profile-action-panel,.community-post-option-buttons):not(:has(.profile-custom-card,.store-preview-profile)) {background:#000!important;color:var(--text);border:1px solid var(--section-neon,var(--neon-violet))!important;box-shadow:none!important;}
+body :is(dialog,.wired-dialog,.relationship-end-dialog,.wired-points-dialog,.yokai-acquisition-box,.wired-gift-dialog) h2:not(:is(.profile-custom-card,.store-preview-profile,.equipped-profile-theme) *) {color:var(--section-neon,var(--neon-violet))!important;background:none!important;box-shadow:none!important;}
+body :is(dialog,.wired-dialog,.relationship-end-dialog,.wired-points-dialog,.yokai-acquisition-box,.wired-gift-dialog) button:not(.wired-aesthetic-tile,.danger,.destructive,[value="unsend"],[value="flag"],[data-profile-action="block"]):not(:is(.profile-custom-card,.store-preview-profile,.equipped-profile-theme,[class*="-theme"],[class*="-background"]) *) {background-color:#000;color:var(--section-neon,var(--neon-violet));border-color:var(--section-neon,var(--neon-violet));}
+body :is(dialog,.wired-dialog) :is([value="unsend"],[value="flag"],.danger,.destructive) {color:#ff657c!important;border-color:#ff657c!important;}
+body #messageActions {background:#000!important;border:1px solid var(--neon-pink)!important;user-select:none;-webkit-user-select:none;}
+body #messageActions textarea {user-select:text;-webkit-user-select:text;}
+body #messageActions .wired-message-action-list {display:grid;gap:5px;}
+body #messageActions .wired-message-action-list [value="bubble"] {color:var(--neon-lime)!important;border-color:var(--neon-lime)!important;}
+body #messageActions .wired-quick-reactions button {border-color:var(--neon-violet)!important;}
+body #chatLog [data-message-actions] {user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;}
+body dialog[data-chat-bubble-picker] {border-color:var(--neon-pink)!important;}
+body dialog[data-chat-bubble-picker] .wired-aesthetic-tile {background:#000;border:1px solid #555;color:var(--text);border-radius:12px;min-width:0;}
+body dialog[data-chat-bubble-picker] .wired-aesthetic-tile[aria-pressed="true"] {border-color:var(--neon-lime);box-shadow:inset 0 0 0 1px var(--neon-lime);}
+.wired-bubble-sample {display:grid;place-items:center;min-height:64px;width:100%;font-size:.9rem;overflow:hidden;}
+body :is(#view,.topbar,dialog) :is(button.ghost,button.primary,.community-action,.wired-store-choice):not(.danger,.destructive,[value="unsend"],[value="flag"]):not(:is(.equipped-profile-theme,[class*="-theme"],[class*="-background"],.store-preview-profile,.profile-chat-text) *) {background-color:#000;}
+body #view :is(.pet-hero,.discovery-hub-panel,.global-chat-hub-panel,.store-heading):not([style*="background-image"]) {background-color:#000;border-color:var(--section-neon);}
+body #view .pet-hero {background-image:none!important;border:1px solid var(--neon-lime)!important;}
+body .toast {color:var(--neon-lime)!important;border-color:var(--neon-lime)!important;}
