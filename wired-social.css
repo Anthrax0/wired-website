@@ -1246,3 +1246,32 @@ body #view .wired-shop-content .store-item-buy button {min-height:44px;width:100
  body #view .wired-shop-content .store-purchase-row{display:grid;grid-template-columns:64px minmax(0,1fr);gap:8px;}
  body #view .wired-shop-content .store-purchase-row>button{min-width:0;min-height:44px;white-space:normal;}
 }
+
+/* Shared profile customization studio, both global and community. */
+body dialog[data-profile-aesthetic] {max-width:calc(100% - 20px);padding:16px!important;background:#000!important;border:1px solid var(--neon-violet)!important;}
+body dialog[data-profile-aesthetic] h2 {color:var(--neon-violet)!important;}
+body dialog[data-profile-aesthetic] .wired-aesthetic-form {display:grid;gap:14px;}
+body dialog[data-profile-aesthetic] [hidden]{display:none!important;}
+.wired-aesthetic-tabs {display:grid;grid-template-columns:1fr 1fr;gap:8px;}
+.wired-aesthetic-tabs button,.wired-aesthetic-slots button {min-height:44px;padding:8px 12px;background:#000;color:var(--muted);border:1px solid #555;border-radius:10px;white-space:nowrap;}
+.wired-aesthetic-tabs button[aria-pressed="true"] {border-color:var(--neon-violet);color:var(--neon-violet);}
+.wired-aesthetic-slots {display:flex;gap:6px;overflow-x:auto;scrollbar-width:none;padding:2px 0 8px;}
+.wired-aesthetic-slots button[aria-pressed="true"] {border-color:var(--neon-pink);color:var(--neon-pink);}
+.wired-aesthetic-form [data-aesthetic-category] h3 {margin:8px 0;color:var(--neon-pink);}
+.wired-aesthetic-grid {display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,140px),1fr));gap:10px;}
+body dialog[data-profile-aesthetic] .wired-aesthetic-tile {display:flex;flex-direction:column;align-items:stretch;justify-content:flex-start;text-align:start;min-width:0;gap:6px;border:1px solid #555;background:#080808;color:var(--text);border-radius:12px;padding:8px;overflow:hidden;}
+body dialog[data-profile-aesthetic] .wired-aesthetic-tile[aria-pressed="true"] {border-color:var(--neon-lime);box-shadow:inset 0 0 0 1px var(--neon-lime);}
+.wired-aesthetic-art {display:flex;align-items:center;justify-content:center;width:100%;height:110px;overflow:hidden;isolation:isolate;background:#101010;border-radius:8px;}
+.wired-aesthetic-art img {max-width:100%;max-height:100%;object-fit:contain;}
+.wired-aesthetic-art :is(.store-preview-avatar,.store-preview-nameplate,.store-preview-profile){flex:none;transform:scale(.53);transform-origin:center;}
+.wired-aesthetic-none {font-size:2rem;color:var(--muted);}
+.wired-aesthetic-tile strong {font-size:.85rem;overflow-wrap:anywhere;}
+.wired-aesthetic-tile small {font-size:.75rem;color:var(--neon-lime);min-height:1.15em;}
+.wired-aesthetic-upload-section {padding:12px;border:1px solid var(--neon-cyan);border-radius:12px;margin:12px 0;}
+.wired-aesthetic-upload-section h3{margin:0 0 8px;color:var(--neon-cyan);}
+.wired-aesthetic-upload-preview {display:block;width:100%;max-height:190px;object-fit:contain;background:#111;border-radius:8px;margin:8px 0;}
+.wired-aesthetic-actions {display:grid;grid-template-columns:1fr 1fr;gap:8px;}
+body dialog[data-profile-aesthetic] .wired-aesthetic-actions button {min-height:44px;border-radius:10px!important;}
+body dialog[data-profile-aesthetic] .wired-aesthetic-actions [data-aesthetic-preview] {color:var(--neon-cyan)!important;border-color:var(--neon-cyan)!important;}
+body dialog[data-profile-aesthetic] .wired-aesthetic-actions [type="submit"] {color:var(--neon-lime)!important;border-color:var(--neon-lime)!important;}
+@media(max-width:500px){.wired-aesthetic-grid{grid-template-columns:repeat(2,minmax(0,1fr));}.wired-aesthetic-art{height:100px;}.wired-aesthetic-actions button{font-size:.8rem;white-space:normal;}}

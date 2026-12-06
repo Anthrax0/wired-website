@@ -11076,9 +11076,42 @@ async function openProfileAesthetic(cid=null){
   state.globalStoreItems=[...new Map([...(state.globalStoreItems||[]),...items.values()].filter(Boolean).map(item=>[item.id,item])).values()];
   const equipped=cid?Object.fromEntries((equipment.data||[]).map(row=>[row.slot,String(row.purchase_id)])):
    Object.fromEntries(slotNames.map(slot=>[slot,profile.data[field(slot)]]));
-  const dialog=openProfileReportDialog('Add Profile Aesthetic',`<p>Only this ${cid?'community':'global'} profile will change.</p><form>${slotNames.map(slot=>`<label>${slots[slot]}<select name="${slot}"><option value="">None</option>${purchases.filter(p=>profileCosmeticFitsSlot(p.global_store_items,slot)).map(p=>`<option value="${escapeHTML(p.id)}" ${equipped[slot]===(cid?String(p.id):p.global_store_items.id)?'selected':''}>${escapeHTML(p.global_store_items.name)}</option>`).join('')}</select></label>${['banner','background'].includes(slot)?`<div class="profile-aesthetic-upload" data-aesthetic-upload="${slot}"></div>`:''}`).join('')}<button type="button" class="ghost" data-aesthetic-preview>Preview on Profile</button> <button type="submit" class="primary">Save Aesthetic</button><p role="status"></p></form>`);
+  const slotPurchases=slot=>purchases.filter(p=>profileCosmeticFitsSlot(p.global_store_items,slot));
+  const isEquipped=(slot,p)=>String(equipped[slot]||'')===String(cid?p.id:p.global_store_items?.id);
+  const dialog=openProfileReportDialog('Customize Profile',`<p class="hint">Only this ${cid?'community':'global'} profile will change.</p><form class="wired-aesthetic-form">
+   <div class="wired-aesthetic-tabs" role="group" aria-label="Customization source"><button type="button" data-aesthetic-tab="cosmetics" aria-pressed="true">My cosmetics</button><button type="button" data-aesthetic-tab="uploads" aria-pressed="false">My uploads</button></div>
+   <div data-aesthetic-pane="cosmetics"><div class="wired-aesthetic-slots" role="group" aria-label="Cosmetic type">${slotNames.map((slot,index)=>`<button type="button" data-aesthetic-slot="${slot}" aria-pressed="${index===0}">${slots[slot]}</button>`).join('')}</div>
+   ${slotNames.map((slot,index)=>`<section data-aesthetic-category="${slot}" ${index?'hidden':''}><h3>${slots[slot]}</h3><select name="${slot}" hidden aria-label="${slots[slot]}"><option value="">None</option>${slotPurchases(slot).map(p=>`<option value="${escapeHTML(p.id)}" ${isEquipped(slot,p)?'selected':''}>${escapeHTML(p.global_store_items.name)}</option>`).join('')}</select><div class="wired-aesthetic-grid">
+   <button type="button" class="wired-aesthetic-tile" data-aesthetic-choice="" data-choice-slot="${slot}"><span class="wired-aesthetic-art wired-aesthetic-none" aria-hidden="true">⊘</span><strong>None</strong><small data-aesthetic-choice-state></small></button>
+   ${slotPurchases(slot).map(p=>`<button type="button" class="wired-aesthetic-tile" data-aesthetic-choice="${escapeHTML(p.id)}" data-choice-slot="${slot}"><span class="wired-aesthetic-art">${storeItemArt(p.global_store_items)}</span><strong>${escapeHTML(p.global_store_items.name)}</strong><small data-aesthetic-choice-state></small></button>`).join('')}</div>${slotPurchases(slot).length?'':'<p class="hint">No owned cosmetics in this category yet. Browse the WIRED Store to find more.</p>'}</section>`).join('')}</div>
+   <div data-aesthetic-pane="uploads" hidden><p class="hint">Choose your own artwork. Uploads save separately when you press their Save button. Equipped cosmetics take precedence.</p><section class="wired-aesthetic-upload-section"><h3>Profile banner</h3><div class="profile-aesthetic-upload" data-aesthetic-upload="banner"></div></section><section class="wired-aesthetic-upload-section"><h3>Profile background</h3><div class="profile-aesthetic-upload" data-aesthetic-upload="background"></div></section></div>
+   <div class="wired-aesthetic-actions"><button type="button" class="ghost" data-aesthetic-preview>Preview on Profile</button><button type="submit" class="primary">Save Aesthetic</button></div><p role="status" aria-live="polite"></p></form>`);
   dialog.dataset.profileAesthetic='';
+  dialog.style.width='min(100%, 720px)';
   const form=dialog.querySelector('form');
+  const syncChoices=()=>{
+   for(const tile of form.querySelectorAll('[data-aesthetic-choice]')){
+    const slot=tile.dataset.choiceSlot,value=tile.dataset.aestheticChoice;
+    const selected=form.elements[slot].value===value;
+    const saved=value?isEquipped(slot,purchases.find(p=>String(p.id)===value)||{}):!equipped[slot];
+    tile.setAttribute('aria-pressed',String(selected));
+    tile.querySelector('[data-aesthetic-choice-state]').textContent=saved?(value?'Equipped':'Current'):selected?'Selected · unsaved':'';
+   }
+  };
+  form.querySelectorAll('[data-aesthetic-tab]').forEach(button=>button.onclick=()=>{
+   for(const tab of form.querySelectorAll('[data-aesthetic-tab]'))tab.setAttribute('aria-pressed',String(tab===button));
+   for(const pane of form.querySelectorAll('[data-aesthetic-pane]'))pane.hidden=pane.dataset.aestheticPane!==button.dataset.aestheticTab;
+  });
+  form.querySelectorAll('[data-aesthetic-slot]').forEach(button=>button.onclick=()=>{
+   for(const tab of form.querySelectorAll('[data-aesthetic-slot]'))tab.setAttribute('aria-pressed',String(tab===button));
+   for(const pane of form.querySelectorAll('[data-aesthetic-category]'))pane.hidden=pane.dataset.aestheticCategory!==button.dataset.aestheticSlot;
+  });
+  form.querySelectorAll('[data-aesthetic-choice]').forEach(tile=>tile.onclick=()=>{
+   if(form.querySelector('[type="submit"]').disabled)return;
+   form.elements[tile.dataset.choiceSlot].value=tile.dataset.aestheticChoice;
+   syncChoices();
+  });
+  syncChoices();
   const profileCard=()=>cid?$('view')?.querySelector('.community-local-profile-detail'):$('view')?.querySelector('.profile-unified-card');
   mountAestheticBannerEditor(form.querySelector('[data-aesthetic-upload="banner"]'),userId,cid,coverUrl,url=>{
    coverUrl=url;
@@ -11092,6 +11125,20 @@ async function openProfileAesthetic(cid=null){
    backgroundPath=path;
    if(current()&&!equipped.background)void paintProfileBackground(profileCard(),path);
   });
+  // Local file preview does not upload or mutate the profile.
+  for(const root of form.querySelectorAll('[data-aesthetic-upload]')){
+   const input=root.querySelector('input[type="file"]');
+   if(!input)continue;
+   const preview=document.createElement('img');
+   preview.className='wired-aesthetic-upload-preview';
+   preview.alt='Selected image preview';
+   preview.hidden=true;
+   input.after(preview);
+   let objectUrl=null;
+   const clear=()=>{if(objectUrl)URL.revokeObjectURL(objectUrl);objectUrl=null;preview.removeAttribute('src');preview.hidden=true;};
+   input.addEventListener('change',()=>{clear();const file=input.files?.[0];if(!file||!file.type.startsWith('image/'))return;objectUrl=URL.createObjectURL(file);preview.src=objectUrl;preview.hidden=false;});
+   dialog.addEventListener('close',()=>{if(!Object.hasOwn(dialog.dataset,'suspendForProfilePreview')&&!dialog.isConnected)clear();});
+  }
   const previewButton=form.querySelector('[data-aesthetic-preview]');
   const button=form.querySelector('[type="submit"]');
   const close=dialog.querySelector('[data-profile-report-close]');
@@ -11152,7 +11199,7 @@ async function openProfileAesthetic(cid=null){
     if(cid)await openCommunityMemberProfile(userId,cid);
     else render();
     toast(cid?'Community aesthetic saved.':'Global aesthetic saved.');
-   }catch(error){status.textContent=errorText(error);}
+   }catch(error){status.textContent=errorText(error);syncChoices();}
    finally{button.disabled=previewButton.disabled=close.disabled=false;}
   };
  }catch(error){toast(errorText(error));}
