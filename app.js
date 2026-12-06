@@ -4112,6 +4112,11 @@ function storeItemArt(item){
  const bubble=chatBubbleStyles.find(style=>style.sku===item?.sku);
  if(bubble)return '<img class="store-cosmetic-image store-cosmetic-bubble" src="assets/profile/'+bubble.family+'/chat-bubble.webp" alt="" loading="lazy">';
  const type=storeCosmeticType(item);
+ const illustratedNameplate=/^(thorn-garden|glitched|emo-kitty|citrus)-nameplate$/.exec(type);
+ if(illustratedNameplate){
+  const family=illustratedNameplate[1];
+  return '<span class="wired-nameplate-sample wired-nameplate-'+family+'"><img src="assets/profile/'+family+'/nameplate.webp" alt="" loading="lazy"><span>WIRED</span></span>';
+ }
  const banner=profileArtworkUrl(item,'banner');
  const citrus=type==='citrus-frame'||type==='citrus-nameplate';
  if(citrus)return '<img class="store-cosmetic-image" src="assets/profile/citrus/'+type.slice('citrus-'.length)+'.webp'+(type==='citrus-frame'?'?v=slim-1':'')+'" alt="" loading="lazy">';

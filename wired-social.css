@@ -1319,3 +1319,26 @@ body :is(#view,.topbar,dialog) :is(button.ghost,button.primary,.community-action
 body #view :is(.pet-hero,.discovery-hub-panel,.global-chat-hub-panel,.store-heading):not([style*="background-image"]) {background-color:#000;border-color:var(--section-neon);}
 body #view .pet-hero {background-image:none!important;border:1px solid var(--neon-lime)!important;}
 body .toast {color:var(--neon-lime)!important;border-color:var(--neon-lime)!important;}
+
+/* Use the intact original artwork for every illustrated catalog nameplate. */
+body .wired-nameplate-sample {
+ position:relative;display:grid;place-items:center;box-sizing:border-box;
+ width:100%;max-width:270px;min-width:0;flex:0 1 auto;isolation:isolate;
+ padding:0!important;margin:0 auto!important;overflow:visible;
+}
+body .wired-nameplate-sample > img {
+ display:block;width:100%!important;height:auto!important;max-width:100%!important;
+ max-height:none!important;object-fit:contain;grid-area:1/1;transform:none!important;
+}
+body .wired-nameplate-sample > span {
+ grid-area:1/1;z-index:1;position:relative;display:block;max-width:60%;
+ font:650 clamp(9px,2.5vw,16px)/1 system-ui,sans-serif!important;
+ letter-spacing:0;white-space:nowrap!important;overflow-wrap:normal!important;word-break:normal!important;
+ text-align:center;color:#f8e5ff;text-shadow:0 1px 3px #000;
+}
+body .wired-nameplate-citrus > span {color:#281001;text-shadow:0 1px 2px #ffad2b;}
+body .wired-nameplate-emo-kitty > span {color:#fff2e3;}
+body .wired-shop-shelf-item .wired-nameplate-sample > span,
+body .wired-aesthetic-art .wired-nameplate-sample > span {font-size:clamp(8px,2vw,12px)!important;}
+body .store-purchase-icon .wired-nameplate-sample > span {font-size:7px!important;}
+body .wired-nameplate-sample::before,body .wired-nameplate-sample::after {content:none!important;}
