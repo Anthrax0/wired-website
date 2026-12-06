@@ -4824,6 +4824,10 @@ function yokaiPortraitUrl(name,slug,level=1){
     const stage=level>=90?4:level>=45?3:level>=15?2:1;
     return base+"shironeri-"+stage+".gif";
   }
+  if(keys.includes("yanari") && level>=15){
+    const stage=level>=90?4:level>=45?3:2;
+    return base+"yanari-"+stage+".gif";
+  }
   const gifs={
     "makuwaurinobakemono":"makuwauri no bakemono.GIF",
     "tsutsugamushi":"tsutsugamushi.GIF",
@@ -4996,6 +5000,10 @@ function yokaiEvolutionForm(species, index) {
 function yokaiEvolutionStill(species, level) {
   const url = yokaiPortraitUrl(species.name, species.slug, level);
   const filename = decodeURIComponent(url.split('?')[0].split('/').pop());
+  if (/^yanari-[234]\.gif$/.test(filename)) {
+    const stillUrl = url.replace(/\.gif$/, '.webp');
+    return `<img class="yokai-evolution-animated-portrait" src="${escapeHTML(stillUrl)}" alt="">`;
+  }
   const index = yokaiEvolutionStillFiles.indexOf(filename);
   if (index < 0) return '<span class="yokai-evolution-sigil">✦</span>';
   const x = (index % 8) * 100 / 7;
@@ -5089,7 +5097,7 @@ function showYokaiEvolution(pet, index, {event, onDone} = {}) {
       portrait.alt = '';
       portrait.onload = () => {
         if (!dialog.open || skipped || motion.matches) return;
-        art.querySelector('.yokai-evolution-portrait, .yokai-evolution-sigil')?.replaceWith(portrait);
+        art.querySelector('.yokai-evolution-portrait, .yokai-evolution-animated-portrait, .yokai-evolution-sigil')?.replaceWith(portrait);
       };
       portrait.src = animationUrl;
     }).catch(() => { /* The static portrait remains available. */ });
