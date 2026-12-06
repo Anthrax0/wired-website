@@ -8949,7 +8949,7 @@ function renderPostCard(p){
  const author=p.author_id?
   '<button type="button" class="post-author" data-profile-id="'+escapeHTML(p.author_id)+'">'+identity+'</button>':
   '<span class="post-author">'+identity+'</span>';
- return '<article class="card post" data-community-post="'+escapeHTML(p.id)+'"><div class="post-author-row">'+author+(p.id_verified?'<span class="hint">✓ Verified</span>':'')+communityPostActions(p)+'</div>'+(wiki?'':'<h3 class="wired-post-title">'+escapeHTML(p.title||'Post')+'</h3>')+media+(!wiki&&p.body?'<p class="wired-post-body">'+escapeHTML(p.body)+'</p>':'')+interactive+'<div class="post-reactions">'+reactions+'</div>'+actions+profileCommentsMarkup(p.author_id,p.comments,'post')+'</article>';
+ return '<article class="card post" data-community-post="'+escapeHTML(p.id)+'"><div class="post-author-row">'+author+(p.id_verified?'<span class="hint">✓ Verified</span>':'')+communityPostActions(p)+'</div>'+(wiki?'':'<h3 class="wired-post-title">'+escapeHTML(p.title||'Post')+'</h3>')+(!wiki&&p.body?'<p class="wired-post-body">'+escapeHTML(p.body)+'</p>':'')+media+interactive+'<footer class="community-post-footer"><div class="post-reactions">'+reactions+'</div>'+actions+'</footer>'+profileCommentsMarkup(p.author_id,p.comments,'post')+'</article>';
 }
 let communityDirectoryResult=null;
 let communityDirectoryRequest=null;
@@ -9438,7 +9438,8 @@ function renderCommunity(){
  const postCard=featuringOnly?communityFeaturingCard:renderPostCard;
  let html='';
 
- if(state.leaderboardOpen){html+='<section class="card community-leaderboard-panel"><div class="section-head"><h2>Community Leaderboard</h2><button type="button" class="ghost small" id="closeCommunityLeaderboard">Close</button></div>'+(state.communityLeaderboard.length?state.communityLeaderboard.map((m,i)=>'<div class="moderation-row"><b>#'+(i+1)+' '+escapeHTML(m.username)+'</b><span>'+communityLevelBadge({communityPoints:m.points})+' · '+Number(m.points)+' XP · '+Number(m.checkins)+' check-ins</span></div>').join(''):'<p class="hint">No check-ins yet. Be the first on the leaderboard!</p>')+'</section>';}
+ const leaderboard=state.leaderboardOpen?'<section class="card community-leaderboard-panel"><div class="section-head"><h2>Community Leaderboard</h2><button type="button" class="ghost small" id="closeCommunityLeaderboard">Close</button></div>'+(state.communityLeaderboard.length?state.communityLeaderboard.map((m,i)=>'<div class="moderation-row"><b>#'+(i+1)+' '+escapeHTML(m.username)+'</b><span>'+communityLevelBadge({communityPoints:m.points})+' · '+Number(m.points)+' XP · '+Number(m.checkins)+' check-ins</span></div>').join(''):'<p class="hint">No check-ins yet. Be the first on the leaderboard!</p>')+'</section>':'';
+ if(activeTab!=='latest'||!joined||state.managerOpen)html+=leaderboard;
  if(!joined&&c.rules)html+='<article class="card"><h3>Community Rules</h3><p>'+escapeHTML(c.rules)+'</p></article>';
  if(joined&&!state.managerOpen&&activeTab==='compose'){
   const publishing=pendingCommunityPosts.has(communityPostSubmissionKey(state.user.id,c.id));
@@ -9483,8 +9484,16 @@ function renderCommunity(){
   if(wiredFeedPage.scope!==scope)wiredFeedPage={scope,page:0};
   const size=COMMUNITY_FEED_PAGE_SIZE,last=Math.max(0,Math.ceil(posts.length/size)-1);
  
-  html+='<div class="wired-feed-heading wired-community-section-heading"><h2>'+title+'</h2></div>';
-  if(joined&&activeTab==='latest')html+='<nav class="community-feed-shortcuts" aria-label="Post tools"><button type="button" class="primary small" data-community-destination="compose">New post</button><button type="button" class="ghost small" id="openCommunityTopics">Browse topics</button></nav>';
+  const showPostTools=joined&&activeTab==='latest';
+  const checkedIn=state.communityCheckinState?.checked_in_today;
+  html+='<section class="community-feed" aria-labelledby="communityFeedTitle">'+
+   '<div class="wired-feed-heading wired-community-section-heading"><h2 id="communityFeedTitle">'+title+'</h2>'+
+   (showPostTools?'<button type="button" class="primary small" data-community-destination="compose">New post</button>':'')+'</div>';
+  if(showPostTools)html+='<nav class="community-feed-tools" aria-label="Feed tools">'+
+   '<button type="button" id="openCommunityTopics">Topics</button>'+
+   '<button type="button" id="communityLeaderboardBtn">Leaderboard</button>'+
+   '<button type="button" id="communityCheckinBtn" '+(checkedIn?'disabled':'')+'>'+(checkedIn?'Checked in today':'Check in')+'</button></nav>';
+  html+=leaderboard;
   if(pinned.length)html+='<section class="community-pinned-posts" aria-label="Pinned announcements"><div class="wired-community-section-heading"><h3>Pinned Announcements</h3></div>'+pinned.map(postCard).join('')+'</section>';
   if(joined&&activeTab==='wiki')html+='<button type="button" class="ghost" id="openCommunityWikiCatalog">Browse wiki catalog</button>';
   const collectionFeed=['saved','featured'].includes(activeTab);
@@ -9499,6 +9508,7 @@ function renderCommunity(){
     visible.length?'<div class="community-feed-posts">'+visible.map(postCard).join('')+'</div>':'')||(pinned.length?'':'<div class="empty">'+empty+'</div>');
    if(last)html+='<div class="section-head"><button type="button" class="ghost" data-feed-page="prev" '+(page===0?'disabled':'')+'>← Previous</button><span>Page '+(page+1)+' of '+(last+1)+'</span><button type="button" class="ghost" data-feed-page="next" '+(page===last?'disabled':'')+'>Next →</button></div>';
   }
+  html+='</section>';
  }
  if(joined&&!state.managerOpen&&activeTab==='guidelines'){
   html+='<section class="wired-guidelines"><h2>Community Guidelines</h2><p>'+escapeHTML(c.rules||'Be respectful, stay on topic, and help keep this community welcoming for everyone.')+'</p></section>';
@@ -9511,13 +9521,11 @@ function renderCommunity(){
  const communityHeader=communityHeaderMarkup(c,joined,state.moderationMembers.length);
  const feedVisible=joined&&!state.managerOpen&&['latest','featured','activities','saved','wiki','gallery'].includes(activeTab);
  const toolbar=joined?'<nav class="wired-community-tools" aria-label="Community shortcuts"><button type="button" data-community-destination="overview">← Overview</button><div><button type="button" data-community-destination="points">Points</button><button type="button" data-community-destination="store">Store</button><button type="button" data-community-destination="notifications">Notifications <span class="notification-count" data-community-unread hidden></span></button></div></nav>':'';
- const checkin=state.communityCheckinState?.checked_in_today;
- const feedActions=feedVisible&&activeTab==='latest'?'<div class="wired-community-feed-actions"><button type="button" class="ghost small" id="communityLeaderboardBtn">Leaderboard</button><button type="button" class="primary small" id="communityCheckinBtn" '+(checkin?'disabled':'')+'>'+(checkin?'Checked in today':'Check In')+'</button></div>':'';
  if(feedVisible&&activeTab==='online')html+='<section><h2>Members Online</h2>'+communityActivityMarkup()+'<button class="ghost" type="button" data-community-destination="members">View member directory</button></section>';
  if(joined&&!state.managerOpen&&activeTab==='gallery')html+='<section id="communitySharedFolder"><div class="section-head"><h2>Photos</h2><button type="button" class="primary small" data-gallery-upload>Upload photo or GIF</button></div><label class="field">Album<select data-gallery-album><option value="">All photos</option></select></label><p role="status"></p><div data-gallery-items class="community-photo-grid"></div><button type="button" class="ghost" data-gallery-more hidden>Load more</button></section>';
  if(joined&&!state.managerOpen&&activeTab==='chats')html+='<section id="communityChatList"></section>';
  if(joined&&!state.managerOpen&&activeTab==='notifications')html+='<section id="communityNotificationList"></section>';
- v.innerHTML=(featuringOnly?toolbar+communityHeader:'')+feedActions+(featuringOnly?
+ v.innerHTML=(featuringOnly?toolbar+communityHeader:'')+(featuringOnly?
   '<nav class="wired-community-feed-tabs" aria-label="Community posts">'+['overview','latest','featured'].map(tab=>
    '<button type="button" data-community-destination="'+tab+'" '+(tab===activeTab?'aria-current="page"':'')+'>'+COMMUNITY_SECTIONS[tab][0]+'</button>').join('')+'</nav>':'')+'<div class="community-main">'+html+memberDirectory+'</div>';
  v.dataset.feedScrollKey=communityFeedScrollKey();

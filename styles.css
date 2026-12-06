@@ -1895,13 +1895,11 @@ button.post-author:hover,button.post-author:focus-visible{color:var(--bright);te
 
 .wired-inside-community .topbar,.wired-inside-community #app>.tabs,.wired-inside-community #communityMenuButton{display:none!important}
 .wired-inside-community #app{padding-bottom:calc(84px + env(safe-area-inset-bottom))}
-.wired-community-tools,.wired-community-tools>div,.wired-community-feed-actions{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.wired-community-tools,.wired-community-tools>div{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
 .wired-community-tools{justify-content:space-between;margin-block:8px 12px}
 .wired-community-tools button,.wired-community-feed-tabs button,#communityDock button{border:0;background:transparent;color:inherit;font:inherit;cursor:pointer}
 .wired-community-tools button{min-height:44px;padding:6px 9px;border-radius:8px;color:var(--bright)}
 .wired-community-tools .notification-count:not([hidden]){position:static;display:inline-grid;vertical-align:middle}
-.wired-community-feed-actions{margin-block:12px}
-.wired-community-feed-actions>button{min-height:44px}
 .wired-community-feed-tabs{display:flex;gap:6px;overflow-x:auto;position:relative;border-bottom:1px solid var(--line);margin-bottom:16px}
 .wired-community-feed-tabs button{min-height:44px;flex:none;padding:9px 12px;border-bottom:3px solid transparent;color:var(--muted);font-weight:700}
 .wired-community-feed-tabs button[aria-current=page]{color:var(--text);border-bottom-color:var(--community-accent,#a85be5)}

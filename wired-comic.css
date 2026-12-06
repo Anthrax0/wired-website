@@ -1698,7 +1698,7 @@ body #view .community-home-about {
 body #view .community-home-about h2 {
   margin-block: 0 8px;
 }
-body #view :is(.community-home-links,.community-feed-shortcuts) {
+body #view .community-home-links {
   display: flex;
   flex-wrap: wrap;
   gap: 8px;
@@ -1816,4 +1816,91 @@ body #view .community-theme-preview .community-appearance-cover:not([hidden]) {
   padding: 9px;
   border-inline-start: 3px solid var(--preview-accent);
   background: var(--wired-surface);
+}
+
+body #view .community-feed {
+  --feed-gutter: clamp(12px, 3vw, 22px);
+  --feed-rule: color-mix(in srgb, var(--community-accent, #bb8ad1) 30%, var(--wired-divider));
+  max-width: 740px;
+  margin-inline: auto;
+  background: var(--wired-surface);
+  border: 1px solid var(--feed-rule);
+  border-radius: 8px;
+}
+body #view .community-feed > :is(.wired-feed-heading, .community-feed-tools, .empty, .section-head, .wiki-library, [role="status"]),
+body #view .community-feed .community-pinned-posts > .wired-community-section-heading {
+  padding-inline: var(--feed-gutter);
+}
+body #view .community-feed .wired-feed-heading h2 {
+  font-size: clamp(1.15rem, 3vw, 1.45rem);
+}
+body #view .community-feed :is(.wired-feed-heading, .community-feed-tools, .community-pinned-posts > .wired-community-section-heading) {
+  border-block-end: 1px solid var(--feed-rule);
+}
+body #view .community-feed-tools {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0 16px;
+}
+body #view .community-feed-tools button {
+  min-height: 44px;
+  padding: 0 2px;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  font-size: .85rem;
+  cursor: pointer;
+}
+body #view .community-feed-tools button:hover:not(:disabled) { text-decoration: underline; }
+body #view .community-feed-tools button:focus-visible { outline: 2px solid var(--comic-paper); }
+body #view .community-feed-tools button:disabled { color: var(--muted); cursor: default; }
+body #view .community-feed .community-pinned-posts { margin: 0; }
+body #view .community-feed .community-pinned-posts > .wired-community-section-heading {
+  background: color-mix(in srgb, var(--community-accent, #bb8ad1) 14%, var(--wired-surface));
+}
+body #view .community-feed .community-pinned-posts h3 { font-size: .85rem; }
+body #view .community-feed :is(.community-feed-posts, .community-pinned-posts) > .card.post {
+  padding: 16px var(--feed-gutter);
+  border-block-end-color: var(--feed-rule) !important;
+}
+body #view .community-feed-posts > .post:last-child { border-block-end: 0 !important; }
+body #view .community-feed .wired-post-title {
+  padding: 0;
+  background: none;
+  clip-path: none;
+  line-height: 1.25;
+}
+body #view .community-feed .wired-post-images {
+  margin-inline: calc(-1 * var(--feed-gutter));
+  border-radius: 0;
+}
+body #view .community-post-footer {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0 14px;
+  border-block-end: 1px solid var(--feed-rule);
+  margin-block: 8px 0;
+}
+body #view .community-post-footer :is(.post-reactions, .community-post-actions) {
+  margin: 0;
+  gap: 4px;
+  flex-wrap: wrap;
+}
+body #view .community-post-footer button {
+  min-height: 44px;
+}
+body #view .community-post-footer .community-post-actions button {
+  border: 0 !important;
+  background: transparent !important;
+}
+body #view .community-feed .post .comment-section .empty {
+  padding: 0;
+  background: transparent;
+  border: 0;
+  text-align: start;
+  font-size: .85rem;
 }
