@@ -1,0 +1,140 @@
+/* WIRED social layout, phase 1. Keep member artwork, cosmetics and community themes. */
+:root:not([data-wired-theme="goth-punk"]) {
+  --wired-surface: #202128;
+  --wired-divider: #ffffff1c;
+  --wired-row-hover: #ffffff09;
+  --social-accent: #b69af5;
+  --social-page: #17181e;
+  --comic-paper: #eeeaf5;
+  --comic-ink: #17181e;
+  --comic-purple: #b69af5;
+  --comic-panel: #202128;
+  --comic-line: #ffffff24;
+  --comic-gutter: none;
+  --comic-dots: none;
+  --comic-display: system-ui, -apple-system, sans-serif;
+  --bg: #17181e;
+  --panel: #202128;
+  --line: #ffffff24;
+  --text: #f6f4fa;
+  --muted: #bcbac7;
+  --bright: #e2d6ff;
+}
+:root:not([data-wired-theme="goth-punk"]) body:not(.wired-community-background) {
+  background: var(--social-page) !important;
+}
+:root:not([data-wired-theme="goth-punk"]) body::before { opacity: 0 !important; }
+:root:not([data-wired-theme="goth-punk"]) body .topbar,
+:root:not([data-wired-theme="goth-punk"]) body #app > .tabs {
+  background: var(--wired-surface) !important;
+}
+:root:not([data-wired-theme="goth-punk"]) body #app > .tabs .tab {
+  color: var(--muted) !important;
+  font-style: normal;
+  text-transform: none;
+  letter-spacing: 0;
+  border-radius: 0;
+}
+:root:not([data-wired-theme="goth-punk"]) body #app > .tabs .tab.active {
+  color: var(--social-accent) !important;
+  background: transparent !important;
+  box-shadow: inset 0 2px 0 var(--social-accent) !important;
+}
+:root:not([data-wired-theme="goth-punk"]) body #communityDock button[aria-current="page"],
+:root:not([data-wired-theme="goth-punk"]) body .wired-community-tabs button.active {
+  color: var(--community-accent, var(--social-accent)) !important;
+  background: transparent !important;
+  box-shadow: inset 0 -2px 0 var(--community-accent, var(--social-accent)) !important;
+}
+:root:not([data-wired-theme="goth-punk"]) body #communityNavigation #communitySectionTabs button {
+  font: 600 .875rem/1.3 system-ui, sans-serif;
+  letter-spacing: 0;
+  text-transform: none;
+}
+:root:not([data-wired-theme="goth-punk"]) body #view :is(.section-head h2, .discovery-topline h2, #global-notifications-heading, #community-notifications-heading, .wired-community-section-heading h2, .wired-community-section-heading h3) {
+  background: transparent !important;
+  color: var(--text) !important;
+  -webkit-text-fill-color: currentColor;
+  clip-path: none;
+  font: 700 1.125rem/1.35 system-ui, sans-serif;
+  text-transform: none;
+  letter-spacing: 0;
+  text-shadow: none;
+  padding: 0;
+}
+:root:not([data-wired-theme="goth-punk"]) #app > .hero {
+  border: 0;
+  border-radius: 12px;
+  box-shadow: none;
+  padding: clamp(18px, 4vw, 38px);
+  min-height: 0;
+}
+:root:not([data-wired-theme="goth-punk"]) #app > .hero h1 {
+  background: transparent;
+  color: #fff;
+  border: 0;
+  box-shadow: none;
+  font: 750 clamp(24px, 5vw, 42px)/1.15 system-ui, sans-serif;
+  text-transform: none;
+  padding: 0;
+  text-shadow: 0 1px 5px #000a;
+}
+:root:not([data-wired-theme="goth-punk"]) body #view :is(.amino-community-card,.wired-community-tile,.wired-join-tile) {
+  border: 1px solid var(--wired-divider) !important;
+  border-radius: 12px;
+  box-shadow: none !important;
+}
+:root:not([data-wired-theme="goth-punk"]) body #view :is(.amino-card-content,.wired-tile-bottom) h3 {
+  font-family: system-ui, sans-serif;
+  font-style: normal;
+  text-transform: none;
+  letter-spacing: 0;
+}
+:root:not([data-wired-theme="goth-punk"]) body #view .wired-community-header {
+  border-radius: 12px;
+  box-shadow: none !important;
+}
+:root:not([data-wired-theme="goth-punk"]) body #view .community-home-latest-grid {
+  grid-template-columns: repeat(2,minmax(0,1fr));
+  gap: 8px;
+}
+:root:not([data-wired-theme="goth-punk"]) body #view .community-home-post-grid .community-home-post {
+  border-radius: 9px;
+  box-shadow: none !important;
+  min-width: 0;
+}
+:root:not([data-wired-theme="goth-punk"]) body :is(#view,.topbar) button.primary:not(.link,.danger,.destructive):not(:is(.equipped-profile-theme,[class*="-theme"],[class*="-background"],.store-preview-profile,.chat-window) *) {
+  border-radius: 20px;
+  background: #6946b0 !important;
+  border-color: transparent !important;
+  color: #fff !important;
+  box-shadow: none !important;
+  font-style: normal;
+  text-transform: none;
+}
+:root:not([data-wired-theme="goth-punk"]) body :is(#wiredGlobalMenu,#communityMenu,#communitySidebar) .community-side-links button {
+  border-radius: 8px;
+  font-family: system-ui, sans-serif;
+  text-transform: none;
+  font-style: normal;
+  box-shadow: none !important;
+}
+:root:not([data-wired-theme="goth-punk"]) body #view .chat-window .message-bubble:not(.message-own):not(:has(> .profile-chat-text)) {
+  background: #2d2f39 !important;
+}
+:root:not([data-wired-theme="goth-punk"]) body #view .chat-window .message-bubble.message-own:not(:has(> .profile-chat-text)) {
+  background: #493867 !important;
+}
+:root:not([data-wired-theme="goth-punk"]) body #view .chat-window .chat-composer textarea {
+  background: #2d2f39 !important;
+}
+@media (max-width:650px) {
+  :root:not([data-wired-theme="goth-punk"]) #app > .hero {
+    padding: 0 16px 16px;
+  }
+  :root:not([data-wired-theme="goth-punk"]) #app > .hero::before {
+    margin: 0 -16px 12px;
+    border: 0;
+    border-radius: 12px 12px 0 0;
+  }
+}
