@@ -211,7 +211,7 @@
   width: 40px;
   height: 40px;
   border: 2px solid #ffffffc9;
-  border-radius: 50%;
+  border-radius: 20%;
   box-shadow: none;
 }
 :root body #view :is(#wiredHomeFeatured,#wiredHomeShortcuts,#wiredHomeCommunityResults) .amino-category {
@@ -308,7 +308,7 @@
   width: clamp(52px,15vw,72px);
   height: clamp(52px,15vw,72px);
   border: 2px solid #ffffffc9;
-  border-radius: 50%;
+  border-radius: 20%;
   box-shadow: none;
 }
 :root body #view .wired-community-overview .wired-community-header-copy h1 {
@@ -1365,3 +1365,17 @@ body .wired-nameplate-sample::before,body .wired-nameplate-sample::after {conten
 :root body .topbar #wiredGlobalMenuButton {color:var(--neon-pink)!important;}
 :root body .topbar #wiredBackButton {color:var(--neon-lime)!important;}
 :root body .topbar #accountBtn {color:var(--neon-violet)!important;}
+
+/* Amino-inspired square community identity; never change member portraits. */
+:root body #view :is(#wiredHomeFeatured,#wiredHomeShortcuts,#wiredHomeCommunityResults) .amino-community-icon {
+ width:clamp(48px,36%,70px);height:auto!important;aspect-ratio:1 / 1!important;
+ border-radius:20%!important;overflow:hidden;border:2px solid #000!important;
+ box-shadow:0 2px 5px #0009;
+}
+:root body :is(.amino-community-icon,.wired-tile-icon,.wired-community-avatar,.wired-community-header-icon,.notification-community-icon) {
+ border-radius:20%!important;aspect-ratio:1 / 1;object-fit:cover;
+}
+:root body :is(.amino-community-icon,.wired-tile-icon,.wired-community-avatar,.notification-community-icon) > img {
+ width:100%;height:100%;object-fit:cover;border-radius:0;
+}
+:root body #view .inbox-community-icon:not([style*="border-radius:50%"]) {border-radius:20%!important;}
