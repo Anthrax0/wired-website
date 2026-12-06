@@ -1914,20 +1914,55 @@ async function viewReportScreenshot(button,table){
  }finally{button.disabled=false;}
 }
 
+const WIRED_FLAG_CATEGORIES=['Harassment or Bullying','Hate Speech','Sexual Harassment/Misconduct','Inappropriate Content','Threats or Violence','Spam or Scams','Impersonation','Privacy Violation','Other Violation'];
+function flagReasonMarkup(){
+ return '<fieldset class="wired-flag-reasons"><legend>Why are you flagging this?</legend>'+WIRED_FLAG_CATEGORIES.map(category=>'<label><input type="radio" name="category" value="'+escapeHTML(category)+'" required><span>'+escapeHTML(category)+'</span></label>').join('')+'</fieldset><label class="field">Additional details (optional)<textarea name="details" maxlength="1400" rows="3" placeholder="Tell the reviewing team what happened…"></textarea></label>';
+}
+function flagReasonValue(form){
+ const category=form.elements.category.value;
+ const details=form.elements.details.value.trim();
+ if(!WIRED_FLAG_CATEGORIES.includes(category))return '';
+ return [category,details].filter(Boolean).join('\n\n');
+}
+function bindFlagForm(dialog){
+ dialog.classList.add('wired-flag-dialog');
+ const form=dialog.querySelector('form');
+ const input=form.elements.screenshot;
+ const preview=document.createElement('div');
+ preview.className='wired-flag-preview';preview.hidden=true;
+ const image=document.createElement('img');image.alt='Screenshot preview';
+ const remove=document.createElement('button');remove.type='button';remove.className='ghost';remove.textContent='Remove screenshot';
+ preview.append(image,remove);input.closest('label').after(preview);
+ let sequence=0;
+ const clear=()=>{sequence++;image.removeAttribute('src');preview.hidden=true;};
+ remove.onclick=()=>{input.value='';clear();};
+ input.addEventListener('change',async()=>{
+  clear();const request=sequence;
+  if(!input.files.length)return;
+  try{const data=await readReportScreenshot(form);if(!dialog.open||request!==sequence)return;image.src=data;preview.hidden=false;}
+  catch(error){if(dialog.open&&request===sequence){input.value='';form.querySelector('[role="status"]').textContent=errorText(error);}}
+ });
+ dialog.addEventListener('close',clear,{once:true});
+}
+function flagPrivacyMarkup(){
+ return '<p class="hint wired-flag-privacy">Reports are reviewed privately. Flags against community owners, leaders or curators go to WIRED app owners and administrators. Track your report in My Reports.</p>';
+}
 function openCommunityPostFlag(post, subject='Post'){
  const reporter=state.user?.id;
  if(!reporter||!state.activeCommunityRole||post.author_id===reporter)return;
  const dialog=openProfileReportDialog("Flag "+subject,`<p>${escapeHTML(post.title||"Community post")}</p><form>
-  <label class="field">What happened?<textarea name="reason" required maxlength="1500" rows="4"></textarea></label>
+  ${flagReasonMarkup()}
+  ${flagPrivacyMarkup()}
   ${reportScreenshotField}<p role="status"></p><button type="submit" class="primary">Send Report</button>
  </form>`);
  const form=dialog.querySelector("form");
+ bindFlagForm(dialog);
  const status=form.querySelector('[role="status"]');
  const submit=form.querySelector('[type="submit"]');
  form.onsubmit=async event=>{
   event.preventDefault();
   if(submit.disabled||state.user?.id!==reporter)return;
-  const reason=form.elements.reason.value.trim();
+  const reason=flagReasonValue(form);
   if(!reason){status.textContent="Enter a reason for your report.";return;}
   submit.disabled=true;
   try{
@@ -1950,24 +1985,26 @@ function openMemberProfileFlag(member, community) {
         <option value="app">WIRED app violation</option>
      </select></label>
      <p class="hint" data-report-destination></p>
-     <label class="field">What happened?<textarea name="reason" maxlength="1500" required rows="4"></textarea></label>
+     ${flagReasonMarkup()}
+     ${flagPrivacyMarkup()}
      ${reportScreenshotField}<p role="status"></p><button type="submit" class="primary">Send Report</button>
    </form>`);
  const form = dialog.querySelector('form');
+ bindFlagForm(dialog);
  const reporter=state.user?.id;
  const scope = form.elements.scope;
  const destination = form.querySelector('[data-report-destination]');
  const status = form.querySelector('[role="status"]');
  const updateDestination = () => {
   destination.textContent = scope.value === 'community'
-   ? 'Sent to this community’s owners and moderators.'
+   ? 'Community staff normally review these reports. Reports against owners, leaders and curators are sent to WIRED app owners and administrators instead.'
    : 'Sent to WIRED app owners and administrators.';
  };
  scope.onchange = updateDestination;
  updateDestination();
  form.onsubmit = async event => {
   event.preventDefault();
-  const reason = form.elements.reason.value.trim();
+  const reason = flagReasonValue(form);
   if (!reason) { status.textContent = 'Enter a reason for your report.'; return; }
   const button = form.querySelector('button[type="submit"]');
   button.disabled = true;
@@ -13081,28 +13118,22 @@ function openChatMessageFlag(message){
  const subject=message.image_path?'Image':'Message';
  const dialog = openProfileReportDialog('Flag '+subject, `
    <form>
-     <label class="field">Reason<select name="category" required>
-       <option value="" selected disabled>Choose a reason</option>
-       <option>Harassment or Bullying</option>
-       <option>Hate Speech</option>
-       <option>Inappropriate Content</option>
-       <option>Other Violation</option>
-       <option>Sexual Harassment/Misconduct</option>
-       <option>Spam</option>
-     </select></label>
-     <label class="field">Additional details (optional)<textarea name="details" maxlength="1400" rows="4"></textarea></label>
+     ${flagReasonMarkup()}
+     ${flagPrivacyMarkup()}
      ${message.image_path?'<p class="hint">An image preview will be included when available. You can also provide a screenshot.</p>':''}
      ${reportScreenshotField}<p role="status"></p>
      <button type="submit" class="primary">Send Report</button>
    </form>`);
  const form = dialog.querySelector('form');
+ bindFlagForm(dialog);
  const button = form.querySelector('[type="submit"]');
  const status = form.querySelector('[role="status"]');
  const reporter = state.user?.id;
  form.onsubmit = async event => {
   event.preventDefault();
   if (button.disabled || !reporter || state.user?.id !== reporter) return;
-  const reason = [form.elements.category.value, form.elements.details.value.trim()].filter(Boolean).join('\n\n');
+  const reason = flagReasonValue(form);
+  if(!reason){status.textContent='Choose a reason for your report.';return;}
   button.disabled = true;
   status.textContent = 'Sending report…';
   try {
