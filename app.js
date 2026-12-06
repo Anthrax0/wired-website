@@ -4829,6 +4829,7 @@ function yokaiPortraitUrl(name,slug,level=1){
     return base+"yanari-"+stage+".gif";
   }
   if(keys.includes("nuppeppo")){
+    if(level>=90) return base+"nuppeppo-4.gif";
     if(level>=45) return base+"nuppeppo-3.gif";
     if(!(level>=15)) return base+"nuppeppo-1.gif?v=2";
   }
@@ -5004,7 +5005,7 @@ function yokaiEvolutionForm(species, index) {
 function yokaiEvolutionStill(species, level) {
   const url = yokaiPortraitUrl(species.name, species.slug, level);
   const filename = decodeURIComponent(url.split('?')[0].split('/').pop());
-  if (/^nuppeppo-[13]\.gif$/.test(filename) || /^yanari-[234]\.gif$/.test(filename)) {
+  if (/^nuppeppo-[134]\.gif$/.test(filename) || /^yanari-[234]\.gif$/.test(filename)) {
     const stillUrl = url.replace(/\.gif(?=\?|$)/, '.webp');
     return `<img class="yokai-evolution-animated-portrait" src="${escapeHTML(stillUrl)}" alt="">`;
   }
