@@ -4,8 +4,8 @@
   "description": "Discover communities and get connected.",
   "start_url": "./",
   "display": "standalone",
-  "background_color": "#080b10",
-  "theme_color": "#080b10",
+  "background_color": "#000000",
+  "theme_color": "#000000",
   "icons": [
     {
       "src": "assets/wired-electric-icon.svg?v=electric-3",

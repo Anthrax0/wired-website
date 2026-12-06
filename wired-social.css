@@ -1109,3 +1109,76 @@ body .topbar .brand .brand-lettering small {display:none;}
  body .topbar .brand-icon {width:68px;}
  body .topbar .brand-wordmark {width:34px;}
 }
+
+/* WIRED black-spectrum identity. Only shared chrome is themed; member artwork is not. */
+:root {
+ --bg:#000; --panel:#070707; --panel2:#101010; --line:#33313b;
+ --wired-surface:#070707; --wired-divider:#29262e; --wired-row-hover:#ffffff09;
+ --social-page:#000; --social-accent:#51f4ff; --purple:#bd7aff; --bright:#d5adff;
+ --comic-panel:#070707; --comic-ink:#000; --comic-line:#39343e;
+ --text:#f7f7f8; --muted:#bfc0c7;
+ --neon-cyan:#51f4ff; --neon-pink:#ff36b5; --neon-lime:#a4ff24;
+ --neon-gold:#ffd43b; --neon-violet:#bd7aff; --neon-orange:#ff8640;
+ --section-neon:var(--neon-cyan);
+}
+body:has(#app > .tabs [data-page="chats"].active){--section-neon:var(--neon-pink);}
+body:has(#app > .tabs [data-page="pets"].active){--section-neon:var(--neon-lime);}
+body:has(#app > .tabs [data-page="store"].active){--section-neon:var(--neon-gold);}
+body:has(#app > .tabs [data-page="profile"].active){--section-neon:var(--neon-violet);}
+body:has(#app > .tabs [data-page="features"].active){--section-neon:var(--neon-orange);}
+body:has(#app > .tabs [data-page="bugs"].active){--section-neon:var(--neon-orange);}
+body.wired-inside-community {--section-neon:var(--community-accent,var(--neon-pink));}
+:root body:not(.wired-community-background) {background:#000!important;}
+body.wired-community-background {background:linear-gradient(#0008,#000c),var(--wired-community-background) center/cover no-repeat fixed #000!important;}
+:root body .topbar,:root body #app > .tabs {background:#000!important;border-color:#000!important;box-shadow:none!important;}
+:root body .topbar {border-bottom:1px solid var(--neon-pink)!important;}
+:root body #app > .tabs {border-top:1px solid var(--section-neon)!important;}
+body #app > .tabs [data-page="home"] {--tab-neon:var(--neon-cyan);}
+body #app > .tabs [data-page="chats"] {--tab-neon:var(--neon-pink);}
+body #app > .tabs [data-page="pets"] {--tab-neon:var(--neon-lime);}
+body #app > .tabs [data-page="store"] {--tab-neon:var(--neon-gold);}
+body #app > .tabs [data-page="profile"] {--tab-neon:var(--neon-violet);}
+body #app > .tabs [data-page="features"],body #app > .tabs [data-page="bugs"] {--tab-neon:var(--neon-orange);}
+:root body #app > .tabs .tab {color:var(--tab-neon,var(--neon-cyan))!important;background:#000!important;}
+:root body #app > .tabs .tab.active {color:var(--tab-neon,var(--neon-cyan))!important;background:color-mix(in srgb,var(--tab-neon,var(--neon-cyan)) 9%,black)!important;box-shadow:inset 0 2px 0 var(--tab-neon,var(--neon-cyan))!important;}
+:root body .topbar #notificationsBtn {color:var(--neon-orange)!important;}
+:root body .topbar #wiredGlobalMenuButton {color:var(--neon-pink)!important;}
+:root body .topbar #wiredBackButton {color:var(--neon-lime)!important;}
+:root body .topbar #accountBtn {color:var(--neon-violet)!important;border:1px solid var(--neon-violet)!important;background:#000!important;}
+:root body #app > .hero {background:#000!important;border:1px solid var(--neon-cyan)!important;border-top-color:var(--neon-pink)!important;border-bottom-color:var(--neon-lime)!important;}
+:root body #app > .hero .eyebrow {color:var(--neon-pink);}
+:root body #app > .hero h1 {color:var(--neon-cyan);}
+:root body #app > .hero h1 span {color:var(--neon-lime);}
+:root body #view :is(.section-head h2,.discovery-topline h2,.pet-hero h2,[data-duel-arena]>h2,.wired-community-section-heading h2,.wired-community-section-heading h3):not(:is(.equipped-profile-theme,[class*="-theme"],[class*="-background"],.store-preview-profile) *) {color:var(--section-neon)!important;-webkit-text-fill-color:currentColor;}
+:root body #view #wiredHomeFeatured h2 {color:var(--neon-pink)!important;}
+:root body #view #wiredHomeJoinedHeading {color:var(--neon-lime)!important;}
+:root body #view #wiredHomeCommunities h2 {color:var(--neon-cyan)!important;}
+:root body #view #wiredHomeMembers h2 {color:var(--neon-violet)!important;}
+:root body #view :is(#global-notifications-heading,#community-notifications-heading) {color:var(--neon-orange)!important;}
+:root body :is(#view,.topbar,dialog) button:is(.primary,.ghost):not(.link,.danger,.destructive):not([data-profile-action="block"]):not(:is(.equipped-profile-theme,[class*="-theme"],[class*="-background"],.store-preview-profile,.profile-chat-text) *) {background:#000!important;color:var(--section-neon)!important;border:1px solid var(--section-neon)!important;box-shadow:none!important;}
+:root body :is(#view,dialog) button.primary:not(.link,.danger,.destructive):not([data-profile-action="block"]):not(:is(.equipped-profile-theme,[class*="-theme"],[class*="-background"],.store-preview-profile) *):hover:not(:disabled) {background:color-mix(in srgb,var(--section-neon) 13%,black)!important;}
+:root body #view :is(#wiredHomeFeatured,#wiredHomeShortcuts,#wiredHomeCommunityResults) :is(.amino-enter,.amino-join) {color:var(--neon-lime)!important;background:#000!important;border:1px solid var(--neon-lime)!important;}
+:root body #view #openWiredHomeSearch {background:#000!important;border:1px solid var(--neon-violet)!important;color:var(--neon-violet)!important;}
+:root body #view :is(.amino-community-card,.wired-community-tile,.wired-join-tile):not([class*="-theme"]) {border:1px solid var(--section-neon)!important;background-color:#000!important;}
+:root body #view #wiredHomeFeatured .amino-community-card {border-color:var(--neon-pink)!important;}
+:root body #view #wiredHomeShortcuts .amino-community-card {border-color:var(--neon-lime)!important;}
+:root body #view :is(.global-chat-hub-panel,.manager-panel,.manager-tile,.notification-item,.store-purchase-row) {border-block-end-color:color-mix(in srgb,var(--section-neon) 55%,black)!important;}
+:root body #view .chat-window :is(.chat-window-title h2,.chat-window-actions summary) {color:var(--neon-pink)!important;}
+:root body #view .chat-window .chat-log:not(.has-room-artwork) {background:#000!important;}
+:root body #view .chat-window .message-bubble:not(.message-own):not(:has(> .profile-chat-text)) {background:#080808!important;border:1px solid var(--neon-violet)!important;}
+:root body #view .chat-window .message-bubble.message-own:not(:has(> .profile-chat-text)) {background:#0a070a!important;border:1px solid var(--neon-pink)!important;}
+:root body #view .chat-window .chat-composer textarea {background:#000!important;border-color:var(--neon-pink)!important;}
+:root body #view .chat-window .chat-composer :is(.wired-chat-send,.wired-chat-shortcut) {color:var(--neon-pink)!important;background:#000!important;border-color:var(--neon-pink)!important;}
+body :is(.pet-card,.pet-adopt-card) {background:#000!important;border:1px solid var(--neon-lime)!important;}
+body :is(.pet-card,.pet-adopt-card) h3 {color:var(--neon-lime);}
+body :is(.pet-card,.pet-adopt-card) :is(.pet-action,.yokai-skill-action) {background:#000!important;color:var(--neon-lime)!important;border-color:var(--neon-lime)!important;box-shadow:none!important;}
+body .yokai-sanctuary-choice {background:#000!important;border-color:var(--neon-lime)!important;}
+body .yokai-sanctuary-choice strong,body .yokai-sanctuary-choice .yokai-choice-symbol {color:var(--neon-lime);}
+body #view .wired-store-choice {background:#000!important;border-color:var(--neon-gold)!important;}
+body #view .wired-store-choice :is(strong,.wired-store-choice-icon),body #view .wired-store-choice > span:last-child {color:var(--neon-gold);}
+body :is(dialog,.wired-dialog,.relationship-end-dialog,.wired-points-dialog,.yokai-acquisition-box):not(:has(.profile-custom-card,.store-preview-profile)) {background:#000!important;border:1px solid var(--section-neon)!important;box-shadow:none!important;}
+body :is(input,textarea,select):not([type="checkbox"],[type="radio"],[type="range"]):not(:is(.equipped-profile-theme,[class*="-theme"],[class*="-background"],.store-preview-profile) *) {background-color:#000;border-color:var(--section-neon);}
+body :is(button,a,input,select,textarea,summary):focus-visible {outline-color:var(--section-neon);}
+:root body #view .notification-item.unread {border-inline-start:3px solid var(--neon-orange)!important;}
+body .notification-count:not([hidden]) {background:var(--neon-pink)!important;color:#000!important;}
+body :is(.danger,.destructive) {color:#ff657c!important;border-color:#ff657c!important;}
