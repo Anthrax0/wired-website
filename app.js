@@ -4828,7 +4828,7 @@ function yokaiPortraitUrl(name,slug,level=1){
     const stage=level>=90?4:level>=45?3:2;
     return base+"yanari-"+stage+".gif";
   }
-  if(keys.includes("nuppeppo") && !(level>=15)) return base+"nuppeppo-1.gif";
+  if(keys.includes("nuppeppo") && !(level>=15)) return base+"nuppeppo-1.gif?v=2";
   const gifs={
     "makuwaurinobakemono":"makuwauri no bakemono.GIF",
     "tsutsugamushi":"tsutsugamushi.GIF",
@@ -5002,7 +5002,7 @@ function yokaiEvolutionStill(species, level) {
   const url = yokaiPortraitUrl(species.name, species.slug, level);
   const filename = decodeURIComponent(url.split('?')[0].split('/').pop());
   if (filename === "nuppeppo-1.gif" || /^yanari-[234]\.gif$/.test(filename)) {
-    const stillUrl = url.replace(/\.gif$/, '.webp');
+    const stillUrl = url.replace(/\.gif(?=\?|$)/, '.webp');
     return `<img class="yokai-evolution-animated-portrait" src="${escapeHTML(stillUrl)}" alt="">`;
   }
   const index = yokaiEvolutionStillFiles.indexOf(filename);
