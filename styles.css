@@ -5,7 +5,7 @@
 .discovery-tools{display:grid;grid-template-columns:2fr 1fr 1fr;gap:12px;align-items:end;margin:14px 0 4px;padding:16px;border:1px solid var(--line);border-radius:16px;background:#14101d}.discovery-tools .field{margin:0}.discovery-tools .field input,.discovery-tools .field select{margin-top:7px}.discovery-tools+.hint{margin:8px 2px 12px;font-size:12px}@media(max-width:650px){.discovery-tools{grid-template-columns:1fr;gap:4px;padding:12px}}
 
 /* WIRED publishing tools */
-.form-card #postForm{display:grid;gap:12px}.form-card #postForm .field{margin:0}.post-media{display:block;width:100%;max-height:520px;object-fit:contain;border-radius:14px;margin:14px 0;background:#090711}.post-reactions{display:flex;flex-wrap:wrap;gap:8px;margin:14px 0}.reaction{border:1px solid var(--line);background:#100d18;color:var(--text);padding:7px 11px;border-radius:22px;cursor:pointer}.reaction.selected,.poll-option.selected{border-color:var(--purple);background:#000000}.poll-options{display:grid;gap:8px;margin:16px 0}.poll-option{position:relative;overflow:hidden;display:flex;justify-content:space-between;gap:12px;align-items:center;text-align:left;border:1px solid var(--line);background:#100d18;color:var(--text);padding:12px;border-radius:12px;cursor:pointer}.poll-option>span{position:relative;z-index:1}.poll-result{font-size:12px;color:var(--muted);white-space:nowrap}.poll-bar{position:absolute;left:0;top:0;bottom:0;background:rgba(20,20,20,0.149);pointer-events:none}.comments{border-top:1px solid var(--line);padding-top:12px;margin-top:12px}.comments h4{margin:0 0 8px}.comment{padding:8px 0;border-bottom:1px solid #ffffff0c}.comment p{margin:2px 0;color:var(--muted);white-space:pre-wrap;overflow-wrap:anywhere}.comment-form{display:flex;gap:8px;margin-top:12px}.comment-form input{flex:1;min-width:0;background:#0d0a14;border:1px solid var(--line);border-radius:10px;color:var(--text);padding:11px}.comment-form .primary.small{padding:9px 14px}
+.form-card #postForm{display:grid;gap:12px}.form-card #postForm .field{margin:0}.post-media{display:block;width:100%;max-height:520px;object-fit:contain;border-radius:14px;margin:14px 0;background:#090711}.post-reactions{display:flex;flex-wrap:wrap;gap:8px;margin:14px 0}.reaction{border:1px solid var(--line);background:#100d18;color:var(--text);padding:7px 11px;border-radius:22px;cursor:pointer}.reaction.selected,.poll-option.selected{border-color:var(--section-neon,#51f4ff);background:#000000}.poll-options{display:grid;gap:8px;margin:16px 0}.poll-option{position:relative;overflow:hidden;display:flex;justify-content:space-between;gap:12px;align-items:center;text-align:left;border:1px solid var(--line);background:#100d18;color:var(--text);padding:12px;border-radius:12px;cursor:pointer}.poll-option>span{position:relative;z-index:1}.poll-result{font-size:12px;color:var(--muted);white-space:nowrap}.poll-bar{position:absolute;left:0;top:0;bottom:0;background:rgba(20,20,20,0.149);pointer-events:none}.comments{border-top:1px solid var(--line);padding-top:12px;margin-top:12px}.comments h4{margin:0 0 8px}.comment{padding:8px 0;border-bottom:1px solid #ffffff0c}.comment p{margin:2px 0;color:var(--muted);white-space:pre-wrap;overflow-wrap:anywhere}.comment-form{display:flex;gap:8px;margin-top:12px}.comment-form input{flex:1;min-width:0;background:#0d0a14;border:1px solid var(--line);border-radius:10px;color:var(--text);padding:11px}.comment-form .primary.small{padding:9px 14px}
 
 /* WIRED Stage 3 — group and live messaging */
 .divider{height:1px;background:var(--line);margin:18px 0}
@@ -616,8 +616,8 @@ footer{border-color:#4b2864}
 .quiz-run-question>b{display:block;margin-bottom:10px;color:#f5eaff}
 .quiz-run-options{display:grid;gap:8px}
 .quiz-run-option{display:flex;align-items:center;gap:10px;padding:11px 13px;border:1px solid rgba(168,85,247,.25);border-radius:10px;background:rgba(255,255,255,.035);cursor:pointer}
-.quiz-run-option:has(input:checked){border-color:#b56cff;background:rgba(139,92,246,.16)}
-.quiz-run-option input{accent-color:#a855f7;flex:0 0 auto}
+.quiz-run-option:has(input:checked){border-color:var(--section-neon,#51f4ff);background:color-mix(in srgb,var(--section-neon,#51f4ff) 10%,black)}
+.quiz-run-option input{accent-color:var(--section-neon,#51f4ff);flex:0 0 auto}
 .quiz-run-option span{overflow-wrap:anywhere}
 .quiz-run-form>button{margin-top:10px}
 .quiz-score{display:grid;gap:4px;margin-bottom:16px;padding:16px;border-radius:12px;text-align:center;background:linear-gradient(135deg,rgba(124,58,237,.22),rgba(17,12,28,.9));border:1px solid rgba(168,85,247,.35)}
@@ -1597,7 +1597,7 @@ button.store-wallet-history:hover,button.store-wallet-history:focus-visible{bord
 .wired-gift-shop form{display:flex;flex-direction:column;gap:14px}
 .wired-gift-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(115px,1fr));gap:10px;margin:8px 0}
 .wired-gift-tile{display:flex;flex-direction:column;align-items:center;gap:5px;padding:13px 8px;border:1px solid #bd7aff;border-radius:13px;background:linear-gradient(145deg,#000000,#110d19);color:#f7f7f8;cursor:pointer}
-.wired-gift-tile:hover,.wired-gift-tile.selected{border-color:#bd7aff;box-shadow:0 0 12px rgba(0,0,0,0.333)}
+.wired-gift-tile:hover,.wired-gift-tile.selected{border-color:var(--neon-gold,#ffd43b);box-shadow:0 0 12px rgba(0,0,0,0.333)}
 .wired-gift-tile span{font-size:2rem}.wired-gift-tile strong{font-size:.87rem}.wired-gift-tile small{color:#f7f7f8}
 .wired-gift-dialog{text-align:center;max-width:390px}.wired-gift-big-emoji{font-size:4rem;margin:6px auto 15px}.wired-gift-points{color:#f7f7f8;font-weight:700}
 
@@ -2089,15 +2089,15 @@ button.post-author:hover,button.post-author:focus-visible{color:var(--bright);te
   cursor: pointer;
 }
 .yokai-companion-option:has(input:checked) {
-  border-color: var(--bright);
-  background: #a855f71c;
+  border-color: var(--neon-lime,#a4ff24);
+  background: #101807;
 }
 .yokai-companion-option input[type="radio"] {
   flex: 0 0 auto;
   width: 18px;
   height: 18px;
   margin: 0;
-  accent-color: #b66cff;
+  accent-color: var(--neon-lime,#a4ff24);
 }
 .yokai-companion-option img {
   flex: 0 0 46px;
@@ -2794,7 +2794,7 @@ button.post-author:hover,button.post-author:focus-visible{color:var(--bright);te
 .wiki-reader-nav{justify-content:space-between;border-bottom:1px solid #59387c}
 .wiki-reader-actions{justify-content:center;flex-wrap:wrap;border-top:1px solid #59387c;padding-bottom:max(10px,env(safe-area-inset-bottom))}
 .wiki-reader-actions button,.wiki-reader-nav button{min-height:40px;margin:0}
-.wiki-reader-actions [aria-pressed="true"]{background:#452465;border-color:#bd84ff}
+.wiki-reader-actions [aria-pressed="true"]{background:#000;border-color:var(--section-neon,#51f4ff)}
 .wiki-reader-content{overflow-y:auto;overscroll-behavior:contain}
 .wiki-reader-hero{display:grid;justify-items:center;gap:12px;padding:24px 16px;text-align:center;background:radial-gradient(ellipse at top,#402162,#181023 75%)}
 .wiki-reader-hero .wiki-cover{width:min(44vw,176px);border:1px solid #c291ec;border-radius:14px}

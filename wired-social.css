@@ -1414,3 +1414,31 @@ body .wired-nameplate-sample::before,body .wired-nameplate-sample::after {conten
 :root body #view .wired-shared-global-profile .profile-person .profile-nameplate-label {grid-column:1!important;justify-self:center;white-space:nowrap;}
 :root body #view .wired-shared-global-profile .profile-relationship-subtitle-row {display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:8px;max-width:100%;}
 :root body #view .wired-shared-global-profile .profile-relationship-subtitle {margin:0!important;text-align:center;}
+
+/* Black Spectrum selection states: native controls and selectable cards. */
+:root body {accent-color:var(--section-neon,var(--neon-cyan));}
+:root body :is(input[type="radio"],input[type="checkbox"],input[type="range"]) {
+ accent-color:var(--section-neon,var(--neon-cyan))!important;
+}
+:root body :is(#view,dialog) .yokai-companion-picker {--selection-accent:var(--neon-lime,#a4ff24);}
+:root body :is(#view,dialog) .yokai-companion-option {
+ background:#000!important;border:1px solid #444!important;color:var(--text);
+}
+:root body :is(#view,dialog) .yokai-companion-option:has(input:checked) {
+ background:color-mix(in srgb,var(--selection-accent) 9%,black)!important;
+ border:1px solid var(--selection-accent)!important;box-shadow:inset 0 0 0 1px var(--selection-accent)!important;
+}
+:root body :is(#view,dialog) .yokai-companion-option input[type="radio"] {accent-color:var(--selection-accent)!important;}
+:root body :is(#view,dialog) .yokai-companion-option:has(input:focus-visible) {outline:2px solid var(--selection-accent);outline-offset:2px;}
+:root body :is(#view,dialog) .quiz-run-option {
+ background:#000!important;border-color:#444!important;
+}
+:root body :is(#view,dialog) :is(.quiz-run-option:has(input:checked),.poll-option.selected,.reaction.selected) {
+ background:color-mix(in srgb,var(--section-neon,var(--neon-cyan)) 9%,black)!important;
+ border-color:var(--section-neon,var(--neon-cyan))!important;
+}
+:root body :is(#view,dialog) .wired-flag-reasons label:has(input:checked) {
+ background:color-mix(in srgb,var(--section-neon,var(--neon-pink)) 9%,black)!important;
+ border-color:var(--section-neon,var(--neon-pink))!important;
+}
+:root body #view .wired-gift-tile.selected {background:#000!important;border-color:var(--neon-gold)!important;box-shadow:inset 0 0 0 1px var(--neon-gold)!important;}

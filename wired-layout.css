@@ -456,12 +456,12 @@ body :is(dialog,input,textarea,select) {
 body dialog {box-shadow:var(--comic-gutter);}
 body dialog::backdrop {background:#121820d9;}
 body :is(input,textarea,select)::placeholder {color:var(--muted);}
-body :is(input[type="checkbox"],input[type="radio"],input[type="range"]) {accent-color:var(--comic-purple);}
+body :is(input[type="checkbox"],input[type="radio"],input[type="range"]) {accent-color:var(--section-neon,var(--neon-cyan));}
 body :is(#view,dialog) :is(button,summary):not(.link):not([class*="cosmetic"]):not([class*="preview"]):not([class*="avatar"]):not([class*="nameplate"]):not([class*="theme"]):not([class*="frame"]):not(:is(.equipped-profile-theme,.store-preview-profile) *) {
  text-shadow:none; border-radius:4px;
 }
 body :is(#view,dialog) :is(button,summary)[aria-pressed="true"]:not(:is(.equipped-profile-theme,.store-preview-profile) *) {
- outline:2px solid var(--comic-purple);outline-offset:-2px;
+ outline:2px solid var(--section-neon,var(--neon-cyan));outline-offset:-2px;
 }
 body :is(#view,dialog) :is(.danger,.destructive) {color:#ff9a9e!important;border-color:#d85b72!important;}
 body :is(#view,dialog) :is(.empty,.hint) {text-shadow:none;}
