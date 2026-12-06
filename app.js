@@ -4828,7 +4828,9 @@ function yokaiPortraitUrl(name,slug,level=1){
     const stage=level>=90?4:level>=45?3:2;
     return base+"yanari-"+stage+".gif";
   }
-  if(keys.includes("akamanto") && level>=15 && level<45) return base+"aka-manto-2.gif";
+  if(keys.includes("akamanto") && level>=15 && level<90){
+    return base+(level>=45?"aka-manto-3.gif":"aka-manto-2.gif");
+  }
   if(keys.includes("nuppeppo")){
     if(level>=90) return base+"nuppeppo-4.gif";
     if(level>=45) return base+"nuppeppo-3.gif";
@@ -5006,7 +5008,7 @@ function yokaiEvolutionForm(species, index) {
 function yokaiEvolutionStill(species, level) {
   const url = yokaiPortraitUrl(species.name, species.slug, level);
   const filename = decodeURIComponent(url.split('?')[0].split('/').pop());
-  if (/^(?:aka-manto-2|nuppeppo-[134]|yanari-[234])\.gif$/.test(filename)) {
+  if (/^(?:aka-manto-[23]|nuppeppo-[134]|yanari-[234])\.gif$/.test(filename)) {
     const stillUrl = url.replace(/\.gif(?=\?|$)/, '.webp');
     return `<img class="yokai-evolution-animated-portrait" src="${escapeHTML(stillUrl)}" alt="">`;
   }
