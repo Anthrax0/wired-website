@@ -1,57 +1,57 @@
 /* WIRED social layout, phase 1. Keep member artwork, cosmetics and community themes. */
-:root:not([data-wired-theme="goth-punk"]) {
-  --wired-surface: #202128;
+:root {
+  --wired-surface: #121820;
   --wired-divider: #ffffff1c;
   --wired-row-hover: #ffffff09;
-  --social-accent: #b69af5;
-  --social-page: #17181e;
-  --comic-paper: #eeeaf5;
-  --comic-ink: #17181e;
-  --comic-purple: #b69af5;
-  --comic-panel: #202128;
+  --social-accent: #59ddeb;
+  --social-page: #080b10;
+  --comic-paper: #f1f7fa;
+  --comic-ink: #080b10;
+  --comic-purple: #59ddeb;
+  --comic-panel: #121820;
   --comic-line: #ffffff24;
   --comic-gutter: none;
   --comic-dots: none;
   --comic-display: system-ui, -apple-system, sans-serif;
-  --bg: #17181e;
-  --panel: #202128;
+  --bg: #080b10;
+  --panel: #121820;
   --line: #ffffff24;
-  --text: #f6f4fa;
-  --muted: #bcbac7;
-  --bright: #e2d6ff;
+  --text: #f1f7fa;
+  --muted: #b3bfcb;
+  --bright: #a5eff7;
 }
-:root:not([data-wired-theme="goth-punk"]) body:not(.wired-community-background) {
+:root body:not(.wired-community-background) {
   background: var(--social-page) !important;
 }
-:root:not([data-wired-theme="goth-punk"]) body::before { opacity: 0 !important; }
-:root:not([data-wired-theme="goth-punk"]) body .topbar,
-:root:not([data-wired-theme="goth-punk"]) body #app > .tabs {
+:root body::before { opacity: 0 !important; }
+:root body .topbar,
+:root body #app > .tabs {
   background: var(--wired-surface) !important;
 }
-:root:not([data-wired-theme="goth-punk"]) body #app > .tabs .tab {
+:root body #app > .tabs .tab {
   color: var(--muted) !important;
   font-style: normal;
   text-transform: none;
   letter-spacing: 0;
   border-radius: 0;
 }
-:root:not([data-wired-theme="goth-punk"]) body #app > .tabs .tab.active {
+:root body #app > .tabs .tab.active {
   color: var(--social-accent) !important;
   background: transparent !important;
   box-shadow: inset 0 2px 0 var(--social-accent) !important;
 }
-:root:not([data-wired-theme="goth-punk"]) body #communityDock button[aria-current="page"],
-:root:not([data-wired-theme="goth-punk"]) body .wired-community-tabs button.active {
+:root body #communityDock button[aria-current="page"],
+:root body .wired-community-tabs button.active {
   color: var(--community-accent, var(--social-accent)) !important;
   background: transparent !important;
   box-shadow: inset 0 -2px 0 var(--community-accent, var(--social-accent)) !important;
 }
-:root:not([data-wired-theme="goth-punk"]) body #communityNavigation #communitySectionTabs button {
+:root body #communityNavigation #communitySectionTabs button {
   font: 600 .875rem/1.3 system-ui, sans-serif;
   letter-spacing: 0;
   text-transform: none;
 }
-:root:not([data-wired-theme="goth-punk"]) body #view :is(.section-head h2, .discovery-topline h2, #global-notifications-heading, #community-notifications-heading, .wired-community-section-heading h2, .wired-community-section-heading h3) {
+:root body #view :is(.section-head h2, .discovery-topline h2, #global-notifications-heading, #community-notifications-heading, .wired-community-section-heading h2, .wired-community-section-heading h3) {
   background: transparent !important;
   color: var(--text) !important;
   -webkit-text-fill-color: currentColor;
@@ -62,14 +62,14 @@
   text-shadow: none;
   padding: 0;
 }
-:root:not([data-wired-theme="goth-punk"]) #app > .hero {
+:root #app > .hero {
   border: 0;
   border-radius: 12px;
   box-shadow: none;
   padding: clamp(18px, 4vw, 38px);
   min-height: 0;
 }
-:root:not([data-wired-theme="goth-punk"]) #app > .hero h1 {
+:root #app > .hero h1 {
   background: transparent;
   color: #fff;
   border: 0;
@@ -79,60 +79,60 @@
   padding: 0;
   text-shadow: 0 1px 5px #000a;
 }
-:root:not([data-wired-theme="goth-punk"]) body #view :is(.amino-community-card,.wired-community-tile,.wired-join-tile) {
+:root body #view :is(.amino-community-card,.wired-community-tile,.wired-join-tile) {
   border: 1px solid var(--wired-divider) !important;
   border-radius: 12px;
   box-shadow: none !important;
 }
-:root:not([data-wired-theme="goth-punk"]) body #view :is(.amino-card-content,.wired-tile-bottom) h3 {
+:root body #view :is(.amino-card-content,.wired-tile-bottom) h3 {
   font-family: system-ui, sans-serif;
   font-style: normal;
   text-transform: none;
   letter-spacing: 0;
 }
-:root:not([data-wired-theme="goth-punk"]) body #view .wired-community-header {
+:root body #view .wired-community-header {
   border-radius: 12px;
   box-shadow: none !important;
 }
-:root:not([data-wired-theme="goth-punk"]) body #view .community-home-latest-grid {
+:root body #view .community-home-latest-grid {
   grid-template-columns: repeat(2,minmax(0,1fr));
   gap: 8px;
 }
-:root:not([data-wired-theme="goth-punk"]) body #view .community-home-post-grid .community-home-post {
+:root body #view .community-home-post-grid .community-home-post {
   border-radius: 9px;
   box-shadow: none !important;
   min-width: 0;
 }
-:root:not([data-wired-theme="goth-punk"]) body :is(#view,.topbar) button.primary:not(.link,.danger,.destructive):not(:is(.equipped-profile-theme,[class*="-theme"],[class*="-background"],.store-preview-profile,.chat-window) *) {
+:root body :is(#view,.topbar) button.primary:not(.link,.danger,.destructive):not(:is(.equipped-profile-theme,[class*="-theme"],[class*="-background"],.store-preview-profile,.chat-window) *) {
   border-radius: 20px;
-  background: #6946b0 !important;
+  background: #126674 !important;
   border-color: transparent !important;
   color: #fff !important;
   box-shadow: none !important;
   font-style: normal;
   text-transform: none;
 }
-:root:not([data-wired-theme="goth-punk"]) body :is(#wiredGlobalMenu,#communityMenu,#communitySidebar) .community-side-links button {
+:root body :is(#wiredGlobalMenu,#communityMenu,#communitySidebar) .community-side-links button {
   border-radius: 8px;
   font-family: system-ui, sans-serif;
   text-transform: none;
   font-style: normal;
   box-shadow: none !important;
 }
-:root:not([data-wired-theme="goth-punk"]) body #view .chat-window .message-bubble:not(.message-own):not(:has(> .profile-chat-text)) {
-  background: #2d2f39 !important;
+:root body #view .chat-window .message-bubble:not(.message-own):not(:has(> .profile-chat-text)) {
+  background: #1c2832 !important;
 }
-:root:not([data-wired-theme="goth-punk"]) body #view .chat-window .message-bubble.message-own:not(:has(> .profile-chat-text)) {
-  background: #493867 !important;
+:root body #view .chat-window .message-bubble.message-own:not(:has(> .profile-chat-text)) {
+  background: #183e48 !important;
 }
-:root:not([data-wired-theme="goth-punk"]) body #view .chat-window .chat-composer textarea {
-  background: #2d2f39 !important;
+:root body #view .chat-window .chat-composer textarea {
+  background: #1c2832 !important;
 }
 @media (max-width:650px) {
-  :root:not([data-wired-theme="goth-punk"]) #app > .hero {
+  :root #app > .hero {
     padding: 0 16px 16px;
   }
-  :root:not([data-wired-theme="goth-punk"]) #app > .hero::before {
+  :root #app > .hero::before {
     margin: 0 -16px 12px;
     border: 0;
     border-radius: 12px 12px 0 0;
@@ -140,14 +140,14 @@
 }
 
 /* Step 3: image-led global homepage. Scope to existing home-only IDs. */
-:root:not([data-wired-theme="goth-punk"]) body #view:has(> .wired-home-search) {
+:root body #view:has(> .wired-home-search) {
   max-width: 1000px;
   min-width: 0;
 }
-:root:not([data-wired-theme="goth-punk"]) body #view .wired-home-search:has(#openWiredHomeSearch) {
+:root body #view .wired-home-search:has(#openWiredHomeSearch) {
   margin: 6px 0 14px;
 }
-:root:not([data-wired-theme="goth-punk"]) body #view #openWiredHomeSearch {
+:root body #view #openWiredHomeSearch {
   display: flex;
   align-items: center;
   gap: 10px;
@@ -155,12 +155,12 @@
   min-height: 46px;
   padding: 10px 15px;
   border-radius: 24px;
-  background: #292a32 !important;
+  background: #1a242e !important;
   color: var(--muted);
   font: 500 .9rem/1.4 system-ui, sans-serif;
   text-align: start;
 }
-:root:not([data-wired-theme="goth-punk"]) body #view #openWiredHomeSearch::before {
+:root body #view #openWiredHomeSearch::before {
   content: "";
   width: 13px;
   height: 13px;
@@ -168,53 +168,53 @@
   border-radius: 50%;
   box-sizing: border-box;
 }
-:root:not([data-wired-theme="goth-punk"]) body #view :is(#wiredHomeFeatured,#wiredHomeShortcuts,#wiredHomeCommunities,#wiredHomeMembers) {
+:root body #view :is(#wiredHomeFeatured,#wiredHomeShortcuts,#wiredHomeCommunities,#wiredHomeMembers) {
   min-width: 0;
   padding: 12px 0;
   margin: 0;
   border-block-end: 1px solid var(--wired-divider);
 }
-:root:not([data-wired-theme="goth-punk"]) body #view #wiredHomeDiscovery {
+:root body #view #wiredHomeDiscovery {
   display: grid;
   grid-template-columns: minmax(0,1fr);
   gap: 0;
 }
-:root:not([data-wired-theme="goth-punk"]) body #view :is(#wiredHomeFeatured,#wiredHomeCommunities,#wiredHomeMembers) > .wired-community-section-heading {
+:root body #view :is(#wiredHomeFeatured,#wiredHomeCommunities,#wiredHomeMembers) > .wired-community-section-heading {
   border: 0;
   padding: 0 0 8px;
 }
-:root:not([data-wired-theme="goth-punk"]) body #view #wiredHomeJoinedHeading {
+:root body #view #wiredHomeJoinedHeading {
   font: 700 1.125rem/1.35 system-ui,sans-serif;
   color: var(--text);
   margin: 0 0 8px;
 }
-:root:not([data-wired-theme="goth-punk"]) body #view :is(#wiredHomeJoinedHeading,#wiredHomeCommunities h2) > button {
+:root body #view :is(#wiredHomeJoinedHeading,#wiredHomeCommunities h2) > button {
   min-height: 44px;
 }
-:root:not([data-wired-theme="goth-punk"]) body #view :is(#wiredHomeFeatured,#wiredHomeShortcuts,#wiredHomeCommunityResults) > .amino-community-grid {
+:root body #view :is(#wiredHomeFeatured,#wiredHomeShortcuts,#wiredHomeCommunityResults) > .amino-community-grid {
   margin: 0;
   padding: 4px 3px 10px;
   gap: 10px;
 }
-:root:not([data-wired-theme="goth-punk"]) body #view :is(#wiredHomeFeatured,#wiredHomeShortcuts,#wiredHomeCommunityResults) > .amino-community-grid > .amino-community-card {
+:root body #view :is(#wiredHomeFeatured,#wiredHomeShortcuts,#wiredHomeCommunityResults) > .amino-community-grid > .amino-community-card {
   flex: 0 0 clamp(156px,43vw,216px);
   min-height: 208px;
   padding: 10px;
   border-radius: 12px;
   transform: none;
 }
-:root:not([data-wired-theme="goth-punk"]) body #view :is(#wiredHomeFeatured,#wiredHomeShortcuts,#wiredHomeCommunityResults) .amino-community-card::before {
+:root body #view :is(#wiredHomeFeatured,#wiredHomeShortcuts,#wiredHomeCommunityResults) .amino-community-card::before {
   background: linear-gradient(180deg,#10111620 0%,#10111645 32%,#101116eb 80%,#101116 100%);
 }
-:root:not([data-wired-theme="goth-punk"]) body #view :is(#wiredHomeFeatured,#wiredHomeShortcuts,#wiredHomeCommunityResults) .amino-card-shade { background: none; }
-:root:not([data-wired-theme="goth-punk"]) body #view :is(#wiredHomeFeatured,#wiredHomeShortcuts,#wiredHomeCommunityResults) .amino-community-icon {
+:root body #view :is(#wiredHomeFeatured,#wiredHomeShortcuts,#wiredHomeCommunityResults) .amino-card-shade { background: none; }
+:root body #view :is(#wiredHomeFeatured,#wiredHomeShortcuts,#wiredHomeCommunityResults) .amino-community-icon {
   width: 40px;
   height: 40px;
   border: 2px solid #ffffffc9;
   border-radius: 50%;
   box-shadow: none;
 }
-:root:not([data-wired-theme="goth-punk"]) body #view :is(#wiredHomeFeatured,#wiredHomeShortcuts,#wiredHomeCommunityResults) .amino-category {
+:root body #view :is(#wiredHomeFeatured,#wiredHomeShortcuts,#wiredHomeCommunityResults) .amino-category {
   max-width: calc(100% - 46px);
   overflow: hidden;
   text-overflow: ellipsis;
@@ -223,107 +223,107 @@
   background: #101116c9;
   font-size: 10px;
 }
-:root:not([data-wired-theme="goth-punk"]) body #view :is(#wiredHomeFeatured,#wiredHomeShortcuts,#wiredHomeCommunityResults) .amino-card-content {
+:root body #view :is(#wiredHomeFeatured,#wiredHomeShortcuts,#wiredHomeCommunityResults) .amino-card-content {
   padding-top: 28px;
 }
-:root:not([data-wired-theme="goth-punk"]) body #view :is(#wiredHomeFeatured,#wiredHomeShortcuts,#wiredHomeCommunityResults) .amino-card-content h3 {
+:root body #view :is(#wiredHomeFeatured,#wiredHomeShortcuts,#wiredHomeCommunityResults) .amino-card-content h3 {
   font: 700 .95rem/1.25 system-ui,sans-serif;
   color: #fff;
   text-shadow: 0 1px 3px #000;
   margin-bottom: 4px;
 }
-:root:not([data-wired-theme="goth-punk"]) body #view :is(#wiredHomeFeatured,#wiredHomeShortcuts,#wiredHomeCommunityResults) .amino-card-content p {
+:root body #view :is(#wiredHomeFeatured,#wiredHomeShortcuts,#wiredHomeCommunityResults) .amino-card-content p {
   font-size: .75rem;
   color: #e0dfe6;
   margin-bottom: 8px;
 }
-:root:not([data-wired-theme="goth-punk"]) body #view :is(#wiredHomeFeatured,#wiredHomeShortcuts,#wiredHomeCommunityResults) .amino-card-actions {
+:root body #view :is(#wiredHomeFeatured,#wiredHomeShortcuts,#wiredHomeCommunityResults) .amino-card-actions {
   gap: 5px;
 }
-:root:not([data-wired-theme="goth-punk"]) body #view :is(#wiredHomeFeatured,#wiredHomeShortcuts,#wiredHomeCommunityResults) :is(.amino-enter,.amino-join) {
+:root body #view :is(#wiredHomeFeatured,#wiredHomeShortcuts,#wiredHomeCommunityResults) :is(.amino-enter,.amino-join) {
   min-height: 44px;
   width: 100%;
   font: 650 .75rem/1.15 system-ui,sans-serif;
   letter-spacing: 0;
   text-transform: none;
   border-radius: 20px;
-  background: #e7dcff;
-  color: #25183e;
+  background: #a5eff7;
+  color: #0a232b;
   box-shadow: none;
 }
-:root:not([data-wired-theme="goth-punk"]) body #view #wiredHomeShortcuts .amino-card-actions {
+:root body #view #wiredHomeShortcuts .amino-card-actions {
   padding-bottom: 40px; /* Reserve space for the existing drag handle. */
 }
-:root:not([data-wired-theme="goth-punk"]) body #view #wiredHomeShortcuts .amino-community-card:has(button[aria-label^="Hold and drag"]) {
+:root body #view #wiredHomeShortcuts .amino-community-card:has(button[aria-label^="Hold and drag"]) {
   min-height: 238px;
 }
-:root:not([data-wired-theme="goth-punk"]) body #view #wiredHomeMembers .wired-home-result-link {
+:root body #view #wiredHomeMembers .wired-home-result-link {
   min-height: 62px;
 }
-:root:not([data-wired-theme="goth-punk"]) body #view #wiredHomeMembers .wired-compact-avatar {
+:root body #view #wiredHomeMembers .wired-compact-avatar {
   width: 42px;
   height: 42px;
 }
-:root:not([data-wired-theme="goth-punk"]) body #view #wiredHomeMembers .wired-home-result > button[data-directory-follow] {
+:root body #view #wiredHomeMembers .wired-home-result > button[data-directory-follow] {
   min-height: 44px;
   min-width: 76px;
   border-radius: 22px;
 }
-:root:not([data-wired-theme="goth-punk"]) body #view :is(#viewAllCommunities,#viewAllGlobalMembers) {
+:root body #view :is(#viewAllCommunities,#viewAllGlobalMembers) {
   width: 100%;
   border-radius: 22px;
   margin-top: 8px;
 }
 
 /* Step 4: cover-led community overview. Do not alter other community tabs. */
-:root:not([data-wired-theme="goth-punk"]) body #view .wired-community-overview {
+:root body #view .wired-community-overview {
   min-width: 0;
   max-width: 920px;
   margin-inline: auto;
-  --overview-accent: var(--community-accent,#b69af5);
+  --overview-accent: var(--community-accent,#59ddeb);
 }
-:root:not([data-wired-theme="goth-punk"]) body #view .wired-community-overview .wired-community-header {
+:root body #view .wired-community-overview .wired-community-header {
   box-sizing: border-box;
   margin: 0;
   padding: 14px;
   border: 0;
   border-radius: 12px 12px 0 0;
-  background: linear-gradient(135deg,color-mix(in srgb,var(--overview-accent) 24%,#202128),#202128);
+  background: linear-gradient(135deg,color-mix(in srgb,var(--overview-accent) 24%,#121820),#121820);
 }
-:root:not([data-wired-theme="goth-punk"]) body #view .wired-community-overview .wired-community-header.has-community-cover {
+:root body #view .wired-community-overview .wired-community-header.has-community-cover {
   min-height: clamp(215px,40vw,330px);
 }
-:root:not([data-wired-theme="goth-punk"]) body #view .wired-community-overview .has-community-cover .wired-community-header-glow {
+:root body #view .wired-community-overview .has-community-cover .wired-community-header-glow {
   background: linear-gradient(0deg,#111217f5 0%,#111217a8 30%,transparent 75%);
 }
-:root:not([data-wired-theme="goth-punk"]) body #view .wired-community-overview .wired-community-header-main {
+:root body #view .wired-community-overview .wired-community-header-main {
   min-width: 0;
   padding-top: 4px;
   gap: 8px;
 }
-:root:not([data-wired-theme="goth-punk"]) body #view .wired-community-overview .wired-community-header-identity {
+:root body #view .wired-community-overview .wired-community-header-identity {
   gap: 12px;
 }
-:root:not([data-wired-theme="goth-punk"]) body #view .wired-community-overview .wired-community-header-icon {
+:root body #view .wired-community-overview .wired-community-header-icon {
   width: clamp(52px,15vw,72px);
   height: clamp(52px,15vw,72px);
   border: 2px solid #ffffffc9;
   border-radius: 50%;
   box-shadow: none;
 }
-:root:not([data-wired-theme="goth-punk"]) body #view .wired-community-overview .wired-community-header-copy h1 {
+:root body #view .wired-community-overview .wired-community-header-copy h1 {
   font: 750 clamp(1.2rem,4.8vw,1.8rem)/1.18 system-ui,sans-serif;
   text-transform: none;
   letter-spacing: 0;
   color: #fff;
   text-shadow: 0 1px 4px #0009;
 }
-:root:not([data-wired-theme="goth-punk"]) body #view .wired-community-overview .wired-community-header-copy :is(p,.wired-community-header-subtitle) {
+:root body #view .wired-community-overview .wired-community-header-copy :is(p,.wired-community-header-subtitle) {
   color: #eae7ef;
   overflow-wrap: anywhere;
   font-size: .8rem;
 }
-:root:not([data-wired-theme="goth-punk"]) body #view .wired-community-overview .wired-community-back {
+:root body #view .wired-community-overview .wired-community-back {
   min-width: 44px;
   min-height: 44px;
   color: #fff;
@@ -332,7 +332,7 @@
   border-radius: 50%;
   padding: 0;
 }
-:root:not([data-wired-theme="goth-punk"]) body #view .wired-community-overview .wired-community-overview-stats {
+:root body #view .wired-community-overview .wired-community-overview-stats {
   display: grid;
   grid-template-columns: minmax(0,1fr) minmax(0,1.3fr);
   align-items: center;
@@ -345,22 +345,22 @@
   box-shadow: none !important;
   font-size: .78rem;
 }
-:root:not([data-wired-theme="goth-punk"]) body #view .wired-community-overview-stats > div {
+:root body #view .wired-community-overview-stats > div {
   min-width: 0;
   overflow-wrap: anywhere;
 }
-:root:not([data-wired-theme="goth-punk"]) body #view .wired-community-overview-stats > div + div {
+:root body #view .wired-community-overview-stats > div + div {
   border-inline-start: 1px solid var(--wired-divider);
   padding-inline-start: 10px;
 }
-:root:not([data-wired-theme="goth-punk"]) body #view .wired-community-overview-action {
+:root body #view .wired-community-overview-action {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   gap: 8px;
   margin: 10px 0 14px;
 }
-:root:not([data-wired-theme="goth-punk"]) body #view .wired-community-overview-action button {
+:root body #view .wired-community-overview-action button {
   width: auto;
   flex: 1 1 88px;
   min-width: 0;
@@ -368,13 +368,13 @@
   border-radius: 24px;
   font-size: .82rem;
 }
-:root:not([data-wired-theme="goth-punk"]) body #view .wired-community-overview .community-home-links {
+:root body #view .wired-community-overview .community-home-links {
   display: grid;
   grid-template-columns: repeat(auto-fit,minmax(min(95px,100%),1fr));
   gap: 6px;
   padding: 10px 0 14px;
 }
-:root:not([data-wired-theme="goth-punk"]) body #view .wired-community-overview .community-home-links button {
+:root body #view .wired-community-overview .community-home-links button {
   min-width: 0;
   min-height: 52px;
   padding: 8px 5px;
@@ -385,38 +385,38 @@
   text-transform: none;
   overflow-wrap: anywhere;
 }
-:root:not([data-wired-theme="goth-punk"]) body #view .wired-community-overview .community-home-about {
+:root body #view .wired-community-overview .community-home-about {
   margin: 0;
   padding: 14px 0;
   border-block-end: 1px solid var(--wired-divider);
 }
-:root:not([data-wired-theme="goth-punk"]) body #view .wired-community-overview .community-home-about h2 {
+:root body #view .wired-community-overview .community-home-about h2 {
   font: 700 1.1rem/1.35 system-ui,sans-serif;
   color: var(--text);
   margin: 0 0 6px;
 }
-:root:not([data-wired-theme="goth-punk"]) body #view .wired-community-overview .community-home-about p {
+:root body #view .wired-community-overview .community-home-about p {
   font-size: .875rem;
   line-height: 1.55;
   margin: 6px 0;
 }
-:root:not([data-wired-theme="goth-punk"]) body #view .wired-community-overview .community-home-posts {
+:root body #view .wired-community-overview .community-home-posts {
   padding-top: 10px;
 }
-:root:not([data-wired-theme="goth-punk"]) body #view .wired-community-overview .community-home-posts > .wired-community-section-heading {
+:root body #view .wired-community-overview .community-home-posts > .wired-community-section-heading {
   padding: 0 0 6px;
   border: 0;
 }
-:root:not([data-wired-theme="goth-punk"]) body #view .wired-community-overview .community-home-posts > .wired-community-section-heading button {
+:root body #view .wired-community-overview .community-home-posts > .wired-community-section-heading button {
   min-height: 44px;
   border-radius: 20px;
 }
-:root:not([data-wired-theme="goth-punk"]) body #view .wired-community-overview .community-home-latest-grid {
+:root body #view .wired-community-overview .community-home-latest-grid {
   grid-template-columns: repeat(2,minmax(0,1fr));
   align-items: start;
   gap: 8px;
 }
-:root:not([data-wired-theme="goth-punk"]) body #view .wired-community-overview .community-home-post-grid .community-home-post {
+:root body #view .wired-community-overview .community-home-post-grid .community-home-post {
   border-radius: 9px;
   background: var(--wired-surface) !important;
   padding: 0;
@@ -424,81 +424,81 @@
   letter-spacing: 0;
   text-align: start;
 }
-:root:not([data-wired-theme="goth-punk"]) body #view .wired-community-overview .community-home-post img {
+:root body #view .wired-community-overview .community-home-post img {
   display: block;
   width: 100%;
   aspect-ratio: 4/3;
   object-fit: cover;
 }
-:root:not([data-wired-theme="goth-punk"]) body #view .wired-community-overview .community-home-post > span {
+:root body #view .wired-community-overview .community-home-post > span {
   padding: 10px;
   font: 600 .875rem/1.35 system-ui,sans-serif;
 }
-:root:not([data-wired-theme="goth-punk"]) body #view .wired-community-overview .community-home-post small {
+:root body #view .wired-community-overview .community-home-post small {
   font-weight: 400;
   font-size: .75rem;
 }
 @media (max-width:360px) {
-  :root:not([data-wired-theme="goth-punk"]) body #view .wired-community-overview .wired-community-overview-stats {
+  :root body #view .wired-community-overview .wired-community-overview-stats {
     grid-template-columns: minmax(0,1fr);
   }
-  :root:not([data-wired-theme="goth-punk"]) body #view .wired-community-overview-stats > div + div {
+  :root body #view .wired-community-overview-stats > div + div {
     padding-inline-start: 0;
     border-inline-start: 0;
   }
 }
 
 /* Step 5: navigation and drawers, without changing routes or access control. */
-:root:not([data-wired-theme="goth-punk"]) body .topbar {
+:root body .topbar {
   background: var(--wired-surface) !important;
   border-block-end: 1px solid var(--wired-divider) !important;
   box-shadow: none !important;
 }
-:root:not([data-wired-theme="goth-punk"]) body .topbar :is(#wiredGlobalMenuButton,#wiredBackButton,#notificationsBtn) {
+:root body .topbar :is(#wiredGlobalMenuButton,#wiredBackButton,#notificationsBtn) {
   border: 0 !important;
   border-radius: 50% !important;
   background: transparent !important;
   min-height: 44px;
   min-width: 44px;
 }
-:root:not([data-wired-theme="goth-punk"]) body #app > .tabs .tab {
+:root body #app > .tabs .tab {
   border: 0 !important;
   border-radius: 0 !important;
   font-family: system-ui,sans-serif !important;
   font-weight: 600 !important;
   text-transform: none;
 }
-:root:not([data-wired-theme="goth-punk"]) body #app > .tabs .tab.active {
+:root body #app > .tabs .tab.active {
   color: var(--social-accent) !important;
   background: transparent !important;
   box-shadow: inset 0 2px 0 var(--social-accent) !important;
 }
-:root:not([data-wired-theme="goth-punk"]) body #app > .tabs .notification-count:not([hidden]) {
-  background: #d8c7ff;
-  color: #241738;
+:root body #app > .tabs .notification-count:not([hidden]) {
+  background: #a5eff7;
+  color: #0a232b;
   border: 1px solid var(--wired-surface);
 }
-:root:not([data-wired-theme="goth-punk"]) body #communityNavigation:not([hidden]) {
+:root body #communityNavigation:not([hidden]) {
   min-width: 0;
   background: var(--wired-surface);
   border-radius: 10px 10px 0 0;
   margin-bottom: 12px;
   border-block-end: 1px solid var(--wired-divider);
 }
-:root:not([data-wired-theme="goth-punk"]) body #communityNavigation .community-navigation-identity {
+:root body #communityNavigation .community-navigation-identity {
   padding: 6px 8px;
   gap: 6px;
 }
-:root:not([data-wired-theme="goth-punk"]) body #communityNavigationName {
+:root body #communityNavigationName {
   font: 700 1rem/1.25 system-ui,sans-serif;
   color: var(--text);
 }
-:root:not([data-wired-theme="goth-punk"]) body #communityNavigationIcon:not([hidden]) {
+:root body #communityNavigationIcon:not([hidden]) {
   width: 36px;
   height: 36px;
   border-radius: 50%;
 }
-:root:not([data-wired-theme="goth-punk"]) body #communitySwitcher {
+:root body #communitySwitcher {
   min-width: 0;
   max-width: min(36vw,14rem);
   border-radius: 20px;
@@ -507,18 +507,18 @@
   border: 1px solid var(--wired-divider);
   font-size: .8rem;
 }
-:root:not([data-wired-theme="goth-punk"]) body #communityNavigation #communityMenuButton {
+:root body #communityNavigation #communityMenuButton {
   border: 0 !important;
   border-radius: 50% !important;
   background: transparent !important;
   color: var(--text);
 }
-:root:not([data-wired-theme="goth-punk"]) body #communitySectionTabs:not([hidden]) {
+:root body #communitySectionTabs:not([hidden]) {
   gap: 0;
   scrollbar-width: thin;
   padding-inline: 4px;
 }
-:root:not([data-wired-theme="goth-punk"]) body #communityNavigation #communitySectionTabs button {
+:root body #communityNavigation #communitySectionTabs button {
   min-height: 44px;
   padding: 0 13px;
   color: var(--muted);
@@ -527,31 +527,31 @@
   font: 600 .875rem/1.3 system-ui,sans-serif;
   box-shadow: none;
 }
-:root:not([data-wired-theme="goth-punk"]) body #communityNavigation #communitySectionTabs button[aria-current="page"] {
+:root body #communityNavigation #communitySectionTabs button[aria-current="page"] {
   color: var(--text);
   border-bottom-color: var(--community-accent,var(--social-accent));
 }
-:root:not([data-wired-theme="goth-punk"]) body :is(#wiredGlobalMenu,#communityMenu,#communitySidebar) {
+:root body :is(#wiredGlobalMenu,#communityMenu,#communitySidebar) {
   background: var(--wired-surface) !important;
   border: 1px solid var(--wired-divider) !important;
   box-shadow: none !important;
 }
-:root:not([data-wired-theme="goth-punk"]) body :is(#wiredGlobalMenu,#communityMenu) {
+:root body :is(#wiredGlobalMenu,#communityMenu) {
   box-sizing: border-box;
   padding: max(10px,env(safe-area-inset-top)) 12px max(16px,env(safe-area-inset-bottom));
   border-radius: 0 14px 14px 0;
 }
-:root:not([data-wired-theme="goth-punk"]) body :is(#wiredGlobalMenu,#communityMenu)::backdrop {
+:root body :is(#wiredGlobalMenu,#communityMenu)::backdrop {
   background: #0009;
 }
-:root:not([data-wired-theme="goth-punk"]) body :is(#wiredGlobalMenu,#communityMenu) form[method="dialog"] button {
+:root body :is(#wiredGlobalMenu,#communityMenu) form[method="dialog"] button {
   border: 0 !important;
   border-radius: 50% !important;
   background: transparent !important;
   color: var(--text);
   box-shadow: none;
 }
-:root:not([data-wired-theme="goth-punk"]) body :is(#wiredGlobalMenu,#communityMenu,#communitySidebar) :is(h2,.community-side-identity,.wired-global-menu-brand) {
+:root body :is(#wiredGlobalMenu,#communityMenu,#communitySidebar) :is(h2,.community-side-identity,.wired-global-menu-brand) {
   background: transparent;
   border: 0;
   box-shadow: none;
@@ -562,25 +562,25 @@
   margin: 5px 0 10px;
   padding: 8px 10px;
 }
-:root:not([data-wired-theme="goth-punk"]) body :is(#communityMenu,#communitySidebar) .community-side-identity :is(img,span) {
+:root body :is(#communityMenu,#communitySidebar) .community-side-identity :is(img,span) {
   width: 44px;
   height: 44px;
   border-radius: 50%;
 }
-:root:not([data-wired-theme="goth-punk"]) body :is(#wiredGlobalMenu,#communityMenu,#communitySidebar) .community-side-links {
+:root body :is(#wiredGlobalMenu,#communityMenu,#communitySidebar) .community-side-links {
   gap: 2px;
 }
-:root:not([data-wired-theme="goth-punk"]) body :is(#wiredGlobalMenu,#communityMenu,#communitySidebar) .community-side-group {
+:root body :is(#wiredGlobalMenu,#communityMenu,#communitySidebar) .community-side-group {
   gap: 2px;
   padding: 10px 0;
   border-block-start: 1px solid var(--wired-divider);
 }
-:root:not([data-wired-theme="goth-punk"]) body :is(#wiredGlobalMenu,#communityMenu,#communitySidebar) .community-side-group h3 {
+:root body :is(#wiredGlobalMenu,#communityMenu,#communitySidebar) .community-side-group h3 {
   font: 600 .75rem/1.4 system-ui,sans-serif;
   color: var(--muted);
   margin: 2px 10px 5px;
 }
-:root:not([data-wired-theme="goth-punk"]) body :is(#wiredGlobalMenu,#communityMenu,#communitySidebar) .community-side-links button {
+:root body :is(#wiredGlobalMenu,#communityMenu,#communitySidebar) .community-side-links button {
   min-height: 46px;
   padding: 9px 10px;
   background: transparent;
@@ -590,77 +590,77 @@
   box-shadow: none;
   font: 500 .9rem/1.35 system-ui,sans-serif;
 }
-:root:not([data-wired-theme="goth-punk"]) body :is(#wiredGlobalMenu,#communityMenu,#communitySidebar) .community-side-links button[aria-current="page"] {
+:root body :is(#wiredGlobalMenu,#communityMenu,#communitySidebar) .community-side-links button[aria-current="page"] {
   background: color-mix(in srgb,var(--community-accent,var(--social-accent)) 20%,var(--wired-surface));
   border-color: transparent;
   color: var(--text);
   box-shadow: inset 3px 0 0 var(--community-accent,var(--social-accent));
   font-weight: 700;
 }
-:root:not([data-wired-theme="goth-punk"]) body #communityDrawer .community-side-links button[aria-current="page"] {
+:root body #communityDrawer .community-side-links button[aria-current="page"] {
   box-shadow: inset 3px 0 0 var(--community-accent,var(--social-accent));
 }
-:root:not([data-wired-theme="goth-punk"]) body :is(#wiredGlobalMenu,#communityMenu,#communitySidebar) .community-side-links button:is(:hover,:focus-visible):not([aria-current="page"]) {
+:root body :is(#wiredGlobalMenu,#communityMenu,#communitySidebar) .community-side-links button:is(:hover,:focus-visible):not([aria-current="page"]) {
   background: var(--wired-row-hover);
 }
 @media(max-width:650px) {
-  :root:not([data-wired-theme="goth-punk"]) body:not(.wired-inside-community) #app > .tabs {
+  :root body:not(.wired-inside-community) #app > .tabs {
     padding-bottom: calc(4px + env(safe-area-inset-bottom));
     gap: 0 !important;
   }
-  :root:not([data-wired-theme="goth-punk"]) body #app > .tabs .tab {
+  :root body #app > .tabs .tab {
     min-height: 52px;
     font-size: .7rem !important;
   }
 }
 
 /* Step 6: Amino-inspired chat lists and room directory. Preserve room artwork and cosmetics. */
-:root:not([data-wired-theme="goth-punk"]) body #view .wired-inbox {
+:root body #view .wired-inbox {
   min-width: 0;
   gap: 12px;
 }
-:root:not([data-wired-theme="goth-punk"]) body #view .wired-inbox .inbox-scope-rail {
+:root body #view .wired-inbox .inbox-scope-rail {
   min-width: 0;
   padding: 4px;
   gap: 6px;
 }
-:root:not([data-wired-theme="goth-punk"]) body #view .wired-inbox .inbox-scope-button {
+:root body #view .wired-inbox .inbox-scope-button {
   border-radius: 10px !important;
   min-height: 66px;
   color: var(--muted);
   background: transparent !important;
   border: 1px solid transparent !important;
 }
-:root:not([data-wired-theme="goth-punk"]) body #view .wired-inbox .inbox-scope-button[aria-pressed="true"] {
+:root body #view .wired-inbox .inbox-scope-button[aria-pressed="true"] {
   color: var(--text);
-  background: #b69af51c !important;
+  background: #59ddeb1c !important;
   border-color: var(--social-accent) !important;
 }
-:root:not([data-wired-theme="goth-punk"]) body #view .inbox-scope-icon {
+:root body #view .inbox-scope-icon {
   width: 38px;
   height: 38px;
   border: 1px solid var(--wired-divider);
   border-radius: 50%;
-  background: #30313c;
+  background: #20313b;
 }
-:root:not([data-wired-theme="goth-punk"]) body #view .inbox-scope-label {
+:root body #view .inbox-scope-label {
   font-size: .7rem;
 }
-:root:not([data-wired-theme="goth-punk"]) body #view :is(.wired-inbox,#communityChatList) input[data-global-chat-search] {
+:root body #view :is(.wired-inbox,#communityChatList) input[data-global-chat-search] {
   min-height: 44px;
   width: 100%;
   border: 1px solid var(--wired-divider);
   border-radius: 22px;
-  background: #292a32;
+  background: #1a242e;
   padding-inline: 14px;
   font-size: 16px;
 }
-:root:not([data-wired-theme="goth-punk"]) body #view .wired-inbox .inbox-conversation {
+:root body #view .wired-inbox .inbox-conversation {
   padding: 5px 0;
   border-block-end: 1px solid var(--wired-divider);
   gap: 2px;
 }
-:root:not([data-wired-theme="goth-punk"]) body #view .wired-inbox .inbox-conversation-open {
+:root body #view .wired-inbox .inbox-conversation-open {
   min-height: 62px;
   border: 0 !important;
   border-radius: 8px !important;
@@ -668,119 +668,119 @@
   padding: 6px 4px;
   box-shadow: none !important;
 }
-:root:not([data-wired-theme="goth-punk"]) body #view .wired-inbox .inbox-conversation-open:is(:hover,:focus-visible) {
+:root body #view .wired-inbox .inbox-conversation-open:is(:hover,:focus-visible) {
   background: var(--wired-row-hover) !important;
 }
-:root:not([data-wired-theme="goth-punk"]) body #view :is(.inbox-conversation,.community-chat-row) .inbox-community-icon {
+:root body #view :is(.inbox-conversation,.community-chat-row) .inbox-community-icon {
   width: 46px;
   height: 46px;
   flex-basis: 46px;
   border-radius: 50%;
-  background: #30313c;
+  background: #20313b;
 }
-:root:not([data-wired-theme="goth-punk"]) body #view :is(.inbox-conversation-copy,.community-chat-row-copy) strong {
+:root body #view :is(.inbox-conversation-copy,.community-chat-row-copy) strong {
   font: 650 .95rem/1.35 system-ui,sans-serif;
   color: var(--text);
 }
-:root:not([data-wired-theme="goth-punk"]) body #view .inbox-conversation-copy :is(span,small) {
+:root body #view .inbox-conversation-copy :is(span,small) {
   color: var(--muted);
   font-size: .8rem;
 }
-:root:not([data-wired-theme="goth-punk"]) body #view .inbox-unread {
-  background: #d8c7ff;
-  color: #241738;
+:root body #view .inbox-unread {
+  background: #a5eff7;
+  color: #0a232b;
   font-weight: 700;
 }
-:root:not([data-wired-theme="goth-punk"]) body #view .inbox-requests-button {
+:root body #view .inbox-requests-button {
   min-height: 44px;
   border-radius: 12px !important;
 }
-:root:not([data-wired-theme="goth-punk"]) body #view .community-chat-switcher {
+:root body #view .community-chat-switcher {
   gap: 0;
   border-block-end: 1px solid var(--wired-divider);
 }
-:root:not([data-wired-theme="goth-punk"]) body #view .community-chat-switcher > button[aria-pressed="true"] {
+:root body #view .community-chat-switcher > button[aria-pressed="true"] {
   border-block-end-color: var(--community-accent,var(--social-accent)) !important;
   color: var(--text);
 }
-:root:not([data-wired-theme="goth-punk"]) body #view #communityChatList button.community-chat-row:not(.wired-room-bar) {
+:root body #view #communityChatList button.community-chat-row:not(.wired-room-bar) {
   min-height: 64px;
   padding: 8px 4px;
   border-radius: 0 !important;
 }
-:root:not([data-wired-theme="goth-punk"]) body #view .wired-room-directory {
+:root body #view .wired-room-directory {
   margin-block: 12px;
 }
-:root:not([data-wired-theme="goth-punk"]) body #view .wired-room-directory > summary {
+:root body #view .wired-room-directory > summary {
   min-height: 44px;
   padding-block: 10px;
   font: 700 1rem/1.4 system-ui,sans-serif;
 }
-:root:not([data-wired-theme="goth-punk"]) body #view .wired-room-directory-rows {
+:root body #view .wired-room-directory-rows {
   gap: 10px;
 }
-:root:not([data-wired-theme="goth-punk"]) body #view button.wired-room-bar,
-:root:not([data-wired-theme="goth-punk"]) body #view #communityChatList button.wired-existing-room-bar {
+:root body #view button.wired-room-bar,
+:root body #view #communityChatList button.wired-existing-room-bar {
   min-height: 116px;
   align-content: end;
   padding: 14px;
   border: 1px solid var(--wired-divider) !important;
   border-radius: 12px !important;
-  background: #30313c !important;
+  background: #20313b !important;
   box-shadow: none !important;
   text-align: start;
 }
-:root:not([data-wired-theme="goth-punk"]) body #view button.wired-room-bar::before {
+:root body #view button.wired-room-bar::before {
   background: linear-gradient(180deg,#11121708 10%,#111217e8 100%);
 }
-:root:not([data-wired-theme="goth-punk"]) body #view button.wired-room-bar strong {
+:root body #view button.wired-room-bar strong {
   color: #fff;
   font: 700 1rem/1.3 system-ui,sans-serif;
   text-shadow: 0 1px 3px #000b;
 }
-:root:not([data-wired-theme="goth-punk"]) body #view button.wired-room-bar small {
+:root body #view button.wired-room-bar small {
   color: #f1eef5;
 }
-:root:not([data-wired-theme="goth-punk"]) body #view #openPublicCommunityChat:not(.wired-room-bar) {
+:root body #view #openPublicCommunityChat:not(.wired-room-bar) {
   min-height: 76px;
   background: var(--wired-surface) !important;
 }
-:root:not([data-wired-theme="goth-punk"]) body #view .chat-window .chat-window-title h2 {
+:root body #view .chat-window .chat-window-title h2 {
   font: 700 1rem/1.3 system-ui,sans-serif;
   color: var(--text);
   text-transform: none;
 }
-:root:not([data-wired-theme="goth-punk"]) body #view .chat-window .chat-window-header {
+:root body #view .chat-window .chat-window-header {
   padding: 8px 10px;
 }
-:root:not([data-wired-theme="goth-punk"]) body #view .chat-window :is(.chat-back,.chat-window-actions summary) {
+:root body #view .chat-window :is(.chat-back,.chat-window-actions summary) {
   min-width: 44px;
   min-height: 44px;
 }
-:root:not([data-wired-theme="goth-punk"]) body #view .chat-window .chat-log {
+:root body #view .chat-window .chat-log {
   gap: 10px;
 }
-:root:not([data-wired-theme="goth-punk"]) body #view .chat-window .chat-log.has-room-artwork {
+:root body #view .chat-window .chat-log.has-room-artwork {
   background: linear-gradient(#100a18a8,#100a18a8),var(--room-artwork) center / cover no-repeat !important;
 }
-:root:not([data-wired-theme="goth-punk"]) body #view .chat-window .message-bubble:not(:has(> .profile-chat-text)) {
+:root body #view .chat-window .message-bubble:not(:has(> .profile-chat-text)) {
   padding: 8px 11px;
 }
-:root:not([data-wired-theme="goth-punk"]) body #view .chat-window .chat-composer textarea {
+:root body #view .chat-window .chat-composer textarea {
   font-size: 16px;
 }
-:root:not([data-wired-theme="goth-punk"]) body #view .chat-window .chat-composer .primary {
-  background: #6946b0 !important;
+:root body #view .chat-window .chat-composer .primary {
+  background: #126674 !important;
   border-radius: 22px !important;
   min-height: 44px;
 }
 
 /* Step 7: shared member identity layout. Keep all cosmetic and uploaded artwork rules intact. */
-:root:not([data-wired-theme="goth-punk"]) body :is(#view,dialog) :is(.profile-unified-card,.profile-custom-card,.community-local-profile-detail) {
+:root body :is(#view,dialog) :is(.profile-unified-card,.profile-custom-card,.community-local-profile-detail) {
   min-width: 0;
   max-width: 100%;
 }
-:root:not([data-wired-theme="goth-punk"]) body :is(#view,dialog) :is(.profile-unified-card,.profile-custom-card,.community-local-profile-detail) .profile-person {
+:root body :is(#view,dialog) :is(.profile-unified-card,.profile-custom-card,.community-local-profile-detail) .profile-person {
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -788,40 +788,40 @@
   gap: 12px;
   min-width: 0;
 }
-:root:not([data-wired-theme="goth-punk"]) body :is(#view,dialog) :is(.profile-unified-card,.profile-custom-card,.community-local-profile-detail) .profile-person > :is(.wired-member-identity,.wired-local-profile-identity,.profile-portrait + div) {
+:root body :is(#view,dialog) :is(.profile-unified-card,.profile-custom-card,.community-local-profile-detail) .profile-person > :is(.wired-member-identity,.wired-local-profile-identity,.profile-portrait + div) {
   width: 100%;
   min-width: 0;
   max-width: 100%;
   display: grid;
   justify-items: center;
 }
-:root:not([data-wired-theme="goth-punk"]) body :is(#view,dialog) :is(.profile-unified-card,.profile-custom-card,.community-local-profile-detail) .profile-person .wired-profile-member-name:not(.equipped-nameplate) {
+:root body :is(#view,dialog) :is(.profile-unified-card,.profile-custom-card,.community-local-profile-detail) .profile-person .wired-profile-member-name:not(.equipped-nameplate) {
   font: 750 clamp(1.2rem,4.8vw,1.65rem)/1.25 system-ui,sans-serif;
   text-transform: none;
   letter-spacing: 0;
   overflow-wrap: anywhere;
 }
-:root:not([data-wired-theme="goth-punk"]) body :is(#view,dialog) :is(.profile-unified-card,.profile-custom-card,.community-local-profile-detail) .profile-person .profile-relationship-subtitle {
+:root body :is(#view,dialog) :is(.profile-unified-card,.profile-custom-card,.community-local-profile-detail) .profile-person .profile-relationship-subtitle {
   font-size: .8rem;
 }
-:root:not([data-wired-theme="goth-punk"]) body :is(#view,dialog) :is(.profile-unified-card,.profile-custom-card,.community-local-profile-detail) .wired-member-quick-actions {
+:root body :is(#view,dialog) :is(.profile-unified-card,.profile-custom-card,.community-local-profile-detail) .wired-member-quick-actions {
   display: flex;
   gap: 8px;
   justify-content: center;
 }
-:root:not([data-wired-theme="goth-punk"]) body :is(#view,dialog) :is(.profile-unified-card,.profile-custom-card,.community-local-profile-detail) .wired-member-quick-actions > button.small {
+:root body :is(#view,dialog) :is(.profile-unified-card,.profile-custom-card,.community-local-profile-detail) .wired-member-quick-actions > button.small {
   min-height: 44px;
   flex: 1 1 90px;
   max-width: 220px;
   border-radius: 24px !important;
   font: 650 .875rem/1.25 system-ui,sans-serif;
 }
-:root:not([data-wired-theme="goth-punk"]) body :is(#view,dialog) :is(.profile-unified-card,.profile-custom-card,.community-local-profile-detail) :is(.wired-member-social-tabs,.wired-local-profile-stats,.wired-local-profile-tabs) {
+:root body :is(#view,dialog) :is(.profile-unified-card,.profile-custom-card,.community-local-profile-detail) :is(.wired-member-social-tabs,.wired-local-profile-stats,.wired-local-profile-tabs) {
   gap: 0;
   margin-block: 10px;
   border-radius: 0;
 }
-:root:not([data-wired-theme="goth-punk"]) body :is(#view,dialog) :is(.profile-unified-card,.profile-custom-card,.community-local-profile-detail) .wired-member-social-tabs button {
+:root body :is(#view,dialog) :is(.profile-unified-card,.profile-custom-card,.community-local-profile-detail) .wired-member-social-tabs button {
   min-height: 44px;
   flex: 1 1 0;
   min-width: 0;
@@ -829,65 +829,65 @@
   font: 600 .8rem/1.25 system-ui,sans-serif;
   text-transform: none;
 }
-:root:not([data-wired-theme="goth-punk"]) body :is(#view,dialog) :is(.profile-unified-card,.profile-custom-card,.community-local-profile-detail) .wired-local-profile-stats button {
+:root body :is(#view,dialog) :is(.profile-unified-card,.profile-custom-card,.community-local-profile-detail) .wired-local-profile-stats button {
   min-width: 0;
   min-height: 64px;
   overflow-wrap: anywhere;
 }
-:root:not([data-wired-theme="goth-punk"]) body :is(#view,dialog) :is(.profile-unified-card,.profile-custom-card,.community-local-profile-detail) .wired-local-profile-tabs button {
+:root body :is(#view,dialog) :is(.profile-unified-card,.profile-custom-card,.community-local-profile-detail) .wired-local-profile-tabs button {
   min-height: 44px;
   min-width: 0;
   border-radius: 0;
   font: 600 .8rem/1.25 system-ui,sans-serif;
 }
-:root:not([data-wired-theme="goth-punk"]) body :is(#view,dialog) :is(.profile-unified-card,.profile-custom-card,.community-local-profile-detail) .wired-local-profile-tabs button[aria-current="page"]:not(:is(.equipped-profile-theme,[class*="-theme"]) *) {
+:root body :is(#view,dialog) :is(.profile-unified-card,.profile-custom-card,.community-local-profile-detail) .wired-local-profile-tabs button[aria-current="page"]:not(:is(.equipped-profile-theme,[class*="-theme"]) *) {
   background: transparent !important;
   color: #fff !important;
   border-bottom: 3px solid var(--community-accent,var(--social-accent)) !important;
 }
-:root:not([data-wired-theme="goth-punk"]) body :is(#view,dialog) :is(.profile-unified-card,.profile-custom-card,.community-local-profile-detail) :is(.profile-about,.profile-comments) :is(h2,h3):not(.equipped-nameplate) {
+:root body :is(#view,dialog) :is(.profile-unified-card,.profile-custom-card,.community-local-profile-detail) :is(.profile-about,.profile-comments) :is(h2,h3):not(.equipped-nameplate) {
   font: 700 1.05rem/1.35 system-ui,sans-serif;
   text-transform: none;
   letter-spacing: 0;
 }
-:root:not([data-wired-theme="goth-punk"]) body :is(#view,dialog) :is(.profile-unified-card,.profile-custom-card,.community-local-profile-detail) :is(.profile-about,.profile-comments) {
+:root body :is(#view,dialog) :is(.profile-unified-card,.profile-custom-card,.community-local-profile-detail) :is(.profile-about,.profile-comments) {
   padding-block: 14px;
 }
-:root:not([data-wired-theme="goth-punk"]) body :is(#view,dialog) :is(.profile-unified-card,.profile-custom-card,.community-local-profile-detail) .profile-about p {
+:root body :is(#view,dialog) :is(.profile-unified-card,.profile-custom-card,.community-local-profile-detail) .profile-about p {
   overflow-wrap: anywhere;
   line-height: 1.55;
 }
-:root:not([data-wired-theme="goth-punk"]) body :is(#view,dialog) :is(.profile-unified-card,.profile-custom-card,.community-local-profile-detail) .wired-linked-communities {
+:root body :is(#view,dialog) :is(.profile-unified-card,.profile-custom-card,.community-local-profile-detail) .wired-linked-communities {
   border-radius: 10px;
   padding: 8px;
 }
-:root:not([data-wired-theme="goth-punk"]) body :is(#view,dialog) :is(.profile-unified-card,.profile-custom-card,.community-local-profile-detail) .wired-linked-communities > h3 {
+:root body :is(#view,dialog) :is(.profile-unified-card,.profile-custom-card,.community-local-profile-detail) .wired-linked-communities > h3 {
   font: 600 .8rem/1.3 system-ui,sans-serif;
 }
 
 /* Step 8: cascade and small-screen consistency checks. */
-:root:not([data-wired-theme="goth-punk"]) body #view :is(#wiredHomeFeatured,#wiredHomeShortcuts,#wiredHomeCommunityResults) :is(.amino-enter,.amino-join) {
+:root body #view :is(#wiredHomeFeatured,#wiredHomeShortcuts,#wiredHomeCommunityResults) :is(.amino-enter,.amino-join) {
   border-radius: 20px !important;
 }
-:root:not([data-wired-theme="goth-punk"]) body #view .wired-community-overview-action button {
+:root body #view .wired-community-overview-action button {
   border-radius: 24px !important;
 }
-:root:not([data-wired-theme="goth-punk"]) body #view .wired-community-overview .community-home-links button {
+:root body #view .wired-community-overview .community-home-links button {
   border-radius: 9px !important;
 }
-:root:not([data-wired-theme="goth-punk"]) body #view .wired-community-overview .community-home-post-grid .community-home-post {
+:root body #view .wired-community-overview .community-home-post-grid .community-home-post {
   border-radius: 9px !important;
 }
-:root:not([data-wired-theme="goth-punk"]) body #view #openWiredHomeSearch {
+:root body #view #openWiredHomeSearch {
   border-radius: 24px !important;
 }
-:root:not([data-wired-theme="goth-punk"]) body #view :is(#viewAllCommunities,#viewAllGlobalMembers) {
+:root body #view :is(#viewAllCommunities,#viewAllGlobalMembers) {
   border-radius: 22px !important;
 }
-:root:not([data-wired-theme="goth-punk"]) body #communityDrawer {
+:root body #communityDrawer {
   min-width: 0;
 }
-:root:not([data-wired-theme="goth-punk"]) body :is(#view,dialog) :is(.profile-unified-card,.profile-custom-card,.community-local-profile-detail) .profile-person > .profile-portrait {
+:root body :is(#view,dialog) :is(.profile-unified-card,.profile-custom-card,.community-local-profile-detail) .profile-person > .profile-portrait {
   flex-shrink: 0;
 }
 
@@ -918,12 +918,12 @@ body #view .chat-window .chat-composer .wired-chat-shortcut {
   color: var(--text);
 }
 body #view .chat-window .chat-composer .wired-chat-shortcut[aria-expanded="true"] {
-  background: #b69af52a !important;
-  color: var(--social-accent,#b69af5);
+  background: #59ddeb2a !important;
+  color: var(--social-accent,#59ddeb);
 }
 body #view .chat-window .chat-composer .wired-chat-shortcut:focus-visible,
 body #view .chat-window .chat-composer .wired-chat-send:focus-visible {
-  outline: 2px solid var(--bright,#b69af5);
+  outline: 2px solid var(--bright,#59ddeb);
   outline-offset: -2px;
 }
 body #view .chat-window .chat-composer:has([data-chat-shortcut]) textarea {
@@ -955,7 +955,7 @@ body dialog#messageActions.wired-message-actions {
   overflow: auto;
   padding: 14px;
   border-radius: 18px !important;
-  background: var(--wired-surface,#202128) !important;
+  background: var(--wired-surface,#121820) !important;
 }
 body #messageActions .wired-message-action-preview {
   color: var(--muted);
@@ -986,8 +986,8 @@ body #messageActions .wired-quick-reactions button {
   box-shadow: none !important;
 }
 body #messageActions .wired-quick-reactions button[aria-pressed="true"] {
-  border-color: var(--bright,#b69af5) !important;
-  background: #b69af52b !important;
+  border-color: var(--bright,#59ddeb) !important;
+  background: #59ddeb2b !important;
 }
 body #messageActions .wired-message-action-list {
   display: grid;
@@ -1026,8 +1026,8 @@ body dialog.wired-flag-dialog {width:min(94vw,440px);max-height:85dvh;overflow:a
 body .wired-flag-reasons {border:0;padding:0;margin:10px 0 16px;min-width:0;}
 body .wired-flag-reasons legend {font-weight:700;margin-bottom:8px;}
 body .wired-flag-reasons label {display:flex;align-items:center;gap:10px;min-height:44px;padding:7px 4px;border-bottom:1px solid var(--wired-divider);font-size:.9rem;cursor:pointer;}
-body .wired-flag-reasons input[type=radio] {width:20px;height:20px;flex:0 0 20px;accent-color:#a585e7;}
-body .wired-flag-reasons label:has(input:checked) {background:#a585e71c;}
+body .wired-flag-reasons input[type=radio] {width:20px;height:20px;flex:0 0 20px;accent-color:#59ddeb;}
+body .wired-flag-reasons label:has(input:checked) {background:#59ddeb1c;}
 body .wired-flag-privacy {line-height:1.45;}
 body .wired-flag-preview:not([hidden]) {display:grid;justify-items:start;gap:8px;}
 body .wired-flag-preview img {max-width:100%;max-height:180px;object-fit:contain;}
@@ -1040,3 +1040,54 @@ body .wired-flag-dialog button[type=submit] {min-height:44px;}
 [data-flag-center-list] article{margin-block:10px;overflow-wrap:anywhere;}
 body #view [data-wired-flag-kind="community"]{min-height:44px;flex:none;}
 body #view [data-wired-flag-kind$="comment"]{min-height:36px;}
+
+
+/* Neon Electric — final shared chrome; custom profile and community art stays intact. */
+:root {
+ --bg:#080b10; --panel:#121820; --panel2:#1a242e; --line:#30434d;
+ --text:#f1f7fa; --muted:#b3bfcb; --purple:#59ddeb; --bright:#a5eff7;
+ --wired-surface:#121820; --wired-divider:#30434d; --wired-row-hover:#59ddeb0c;
+ --social-accent:#59ddeb; --social-page:#080b10;
+ --comic-paper:#f1f7fa; --comic-ink:#080b10; --comic-purple:#59ddeb;
+ --comic-panel:#121820; --comic-line:#30434d; --comic-gutter:none;
+ --comic-dots:linear-gradient(transparent,transparent);
+ --comic-display:system-ui,-apple-system,sans-serif;
+ --wired-pink:#ff008c; --wired-lime:#91f52c;
+}
+body {font-family:Inter,system-ui,-apple-system,sans-serif;}
+body:not(.wired-community-background) {background:var(--bg)!important;}
+body.wired-community-background {background:linear-gradient(#080b1080,#080b10c7),var(--wired-community-background) center/cover no-repeat fixed #080b10!important;}
+body::before,body::after {opacity:0!important;}
+body .topbar,body #app > .tabs {background:#10161e!important;box-shadow:none!important;border-color:var(--line)!important;}
+body .topbar .brand-icon {filter:none;object-fit:contain;}
+body .brand .brand-lettering b {color:var(--social-accent);background:none;-webkit-text-fill-color:currentColor;text-shadow:none;letter-spacing:.08em;font-style:normal;}
+body .brand .brand-lettering small {color:var(--muted);}
+body #app > .hero {background:radial-gradient(ellipse at 95% 0%,#ff008c19,transparent 55%),radial-gradient(ellipse at 0% 100%,#59ddeb22,transparent 65%),#121820!important;border:1px solid var(--line);border-radius:16px;box-shadow:none;min-height:0;padding:clamp(22px,5vw,48px);}
+body #app > .hero::before {content:none!important;display:none!important;}
+body #app > .hero .eyebrow {color:var(--social-accent);text-shadow:none;}
+body #app > .hero h1 {background:none;border:0;box-shadow:none;color:var(--text);font:750 clamp(26px,5vw,48px)/1.15 system-ui,sans-serif;text-transform:none;padding:0;text-shadow:none;}
+body #app > .hero h1 span {color:var(--social-accent);}
+body #app > .hero p {color:var(--muted);text-shadow:none;}
+body #view :is(.section-head h2,.discovery-topline h2,.pet-hero h2,[data-duel-arena]>h2),
+body #view .wired-community-section-heading :is(h2,h3) {background:none!important;color:var(--text)!important;-webkit-text-fill-color:currentColor;clip-path:none;box-shadow:none;padding:0;font-family:system-ui,sans-serif;font-style:normal;text-transform:none;text-shadow:none;}
+body :is(#wiredGlobalMenu,#communityMenu,#communitySidebar) :is(h2,.community-side-identity,.wired-global-menu-brand),
+body :is(.wired-dialog,.relationship-end-dialog,.wired-points-dialog,.yokai-acquisition-box,dialog:not(:is(#wiredGlobalMenu,#communityMenu,.wiki-reader))) h2:not(:where(.profile-custom-card .profile-person h2,.equipped-profile-theme *)),
+body #wiredFriendGiftPopup .wired-gift-dialog h2 {background:none!important;color:var(--text)!important;border:0;box-shadow:none;padding:0;font-style:normal;text-transform:none;}
+body :is(#view,.topbar,dialog) button.primary:not(.link,.danger,.destructive):not([data-profile-action="block"]):not(:is(.equipped-profile-theme,[class*="-theme"],[class*="-background"],.store-preview-profile) *) {background:#59ddeb!important;color:#080b10!important;border:1px solid transparent!important;border-radius:12px!important;box-shadow:none!important;font-style:normal;text-transform:none;}
+body :is(#view,.topbar,dialog) button.ghost:not(.link,.danger,.destructive):not([data-profile-action="block"]):not(:is(.equipped-profile-theme,[class*="-theme"],[class*="-background"],.store-preview-profile) *) {background:#121820!important;border-color:var(--line)!important;border-radius:10px!important;box-shadow:none!important;}
+body #view .chat-window .message-bubble.message-own:not(:has(> .profile-chat-text)) {background:#183e48!important;}
+body #view .chat-window .message-bubble:not(.message-own):not(:has(> .profile-chat-text)),body #view .chat-window .chat-composer textarea {background:#1c2832!important;}
+body .notification-count:not([hidden]) {background:#ff008c!important;color:#080b10!important;border-color:#080b10!important;}
+body #view .notification-item.unread {border-inline-start:3px solid #ff008c!important;}
+body :is(button,a,input,select,textarea,summary):focus-visible {outline:2px solid #59ddeb;outline-offset:3px;}
+body :is(.pet-card,.pet-adopt-card) {background:linear-gradient(145deg,#18232b,#10161e)!important;border:1px solid var(--line)!important;border-radius:14px!important;box-shadow:none!important;}
+body :is(.pet-card,.pet-adopt-card) h3 {color:var(--text);font-style:normal;text-shadow:none;}
+body :is(.pet-xp>i span,.pet-stat-track i) {background:linear-gradient(90deg,#59ddeb,#91f52c);}
+body .yokai-sanctuary-choice {background:linear-gradient(145deg,#18232b,#10161e)!important;border:1px solid var(--line)!important;border-radius:14px!important;box-shadow:none!important;}
+body .yokai-sanctuary-choice strong,body .yokai-sanctuary-choice .yokai-choice-symbol {background:none;color:var(--social-accent);border:0;box-shadow:none;text-shadow:none;font-style:normal;text-transform:none;}
+body #view .wired-store-choice {background:var(--panel)!important;color:var(--text)!important;border:1px solid var(--line)!important;border-radius:12px;box-shadow:none;}
+body #view .wired-store-choice .wired-store-choice-icon {color:var(--social-accent);}
+body #view .wired-store-choice small {color:var(--muted);}
+@media(max-width:650px){body #app > .hero {padding:22px 16px;}}
+
+body #view .wired-store-choice > span:last-child {color:var(--social-accent);}

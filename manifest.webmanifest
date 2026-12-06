@@ -4,8 +4,8 @@
   "description": "Discover communities and get connected.",
   "start_url": "./",
   "display": "standalone",
-  "background_color": "#090711",
-  "theme_color": "#090711",
+  "background_color": "#080b10",
+  "theme_color": "#080b10",
   "icons": [
     {
       "src": "assets/wired-launch-icon-192.png?v=w-brand-4",
