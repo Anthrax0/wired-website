@@ -9154,9 +9154,11 @@ function pinnedCommunityAnnouncements(){
 }
 function communityHomePosts(posts,title,destination){
  if(!posts.length)return '';
+ const latest=destination==='latest';
+ const visible=latest?posts:posts.slice(0,3);
  return '<section class="community-home-posts"><div class="wired-community-section-heading"><h2>'+title+'</h2>'+
   '<button type="button" class="ghost small" data-community-destination="'+destination+'">View all</button></div>'+
-  '<div class="community-home-post-grid">'+posts.slice(0,3).map(post=>{
+  '<div class="community-home-post-grid'+(latest?' community-home-latest-grid':'')+'">'+visible.map(post=>{
    const image=communityPostImages(post).find(url=>typeof url==='string'&&/^https?:\/\//i.test(url));
    return '<button type="button" class="ghost community-home-post" data-community-home-post="'+escapeHTML(post.id)+'" data-home-feed="'+destination+'">'+
     (image?'<img src="'+escapeHTML(image)+'" alt="" loading="lazy" decoding="async">':'')+
@@ -9174,7 +9176,6 @@ function renderCommunityOverview(community,view,joined){
  const modules=communityModules(community);
  const featured=canEnter&&modules.includes('featured')?pinnedCommunityAnnouncements():[];
  const latest=canEnter&&!state.communityFeedLoading&&!state.communityFeedError?communityFeedPosts('latest',state.posts,state.communityPostCollections):[];
- const featuredIds=new Set(featured.map(post=>post.id));
  const links=[['chats','Chat Rooms'],['gallery','Photos'],...['members','wiki','guidelines']
   .filter(key=>modules.includes(key)).map(key=>[key,COMMUNITY_SECTIONS[key][0]])];
  view.innerHTML='<section class="wired-community-overview">'+communityHeaderMarkup(community,joined,null)+
@@ -9189,7 +9190,7 @@ function renderCommunityOverview(community,view,joined){
    (community.description?.trim()?'<p class="wired-community-description">'+escapeHTML(community.description.trim())+'</p>':'')+
    (canEnter&&community.welcome_message?'<p class="wired-community-description">'+escapeHTML(community.welcome_message)+'</p>':'')+'</section>':'')+
   communityHomePosts(featured,'Featured Posts','featured')+
-  communityHomePosts(latest.filter(post=>!featuredIds.has(post.id)),'Latest Posts','latest')+'</section>';
+  communityHomePosts(latest,'Latest Posts','latest')+'</section>';
  $('backDiscover')?.addEventListener('click',()=>wiredRouteHistory.length?wiredGoBack():nav('all-communities'));
  $('communityOverviewFeature')?.addEventListener('click',()=>openCommunitySection('latest'));
  $('communityOverviewJoin')?.addEventListener('click',event=>joinCommunity(community.id,event.currentTarget));
@@ -10172,8 +10173,24 @@ function updatePostComposer(){
  $('quizFields')?.querySelectorAll('input, textarea, select, button').forEach(control=>{control.disabled=type!=='quiz';});
 }
 async function loadCommunityFeed(communityId){
- const result=await api('/communities/'+encodeURIComponent(communityId)+'/posts');
- let posts=result.items||[];
+ const path='/communities/'+encodeURIComponent(communityId)+'/posts';
+ const {items=[]}=await api(path);
+ const posts=await enrichCommunityFeedPosts(communityId,items);
+ // The unpaged endpoint returns the first 100 posts. Continue with its 20-post pages.
+ if(items.length<100)return posts;
+ const byId=new Map(posts.map(post=>[post.id,post]));
+ let hasMore=true;
+ for(let page=100/COMMUNITY_FEED_PAGE_SIZE;hasMore;page++){
+  const result=await api(path+'?page='+page);
+  const olderPosts=await enrichCommunityFeedPosts(communityId,result.items||[]);
+  for(const post of olderPosts){
+   if(!byId.has(post.id))byId.set(post.id,post);
+  }
+  hasMore=result.has_more===true;
+ }
+ return [...byId.values()];
+}
+async function enrichCommunityFeedPosts(communityId,posts){
  if(!posts.length)return posts;
  try{
   const missingIds=posts.filter(post=>!post.author_id).map(post=>post.id);
