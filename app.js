@@ -12942,7 +12942,7 @@ function renderThreadMessages(mode){
   return '<article class="message-bubble'+(own?' message-own':'')+'" data-chat-message-id="'+escapeHTML(message.id)+'" '+(actions||' tabindex="-1"')+'><div class="meta">'+compactMemberAvatarMarkup(message.avatar_url,authorId,message.username)+author+aiBotBadge(message)+' · '+escapeHTML(new Date(message.created_at).toLocaleString())+'</div>'+quote+
    (message.unsent_at?'<p class="hint message-unsent">Message unsent</p>' :message.image_path?'<div class="chat-image" data-chat-image="'+escapeHTML(message.id)+'"><button type="button" class="ghost small">Load '+(message.body==='Custom sticker'?'sticker':chatImageLabel(message.image_path))+'</button></div>':message.voice_path?'<button type="button" class="ghost small" data-play-voice="'+escapeHTML(message.id)+'">▶ Play voice clip</button>':chatStickerMarkup(message))+
    (!message.unsent_at?'<button type="button" class="ghost small" data-open-chat-reply>Reply</button> ':'')+
-   (!own&&!message.unsent_at?'<button type="button" class="ghost small" data-open-message-options aria-haspopup="dialog" aria-label="Message options">⋯</button> ':'')+
+   (!message.unsent_at?'<button type="button" class="ghost small" data-open-message-options aria-haspopup="dialog" aria-label="Message options">⋯</button> ':'')+
    (canReact?'<button type="button" class="ghost small" data-open-message-reactions>React</button> <span data-message-reaction-counts="'+escapeHTML(message.id)+'">'+reactionCountMarkup(message.id)+'</span>':'')+'</article>';
  }).join('')||'<div class="empty chat-empty">No messages yet. Say hello to start the conversation.</div>';
  for(const [id,audio] of playing){
@@ -13059,43 +13059,71 @@ function openChatMessageFlag(message){
  };
 }
 
+function chatCopyableText(message){
+ if(!message||message.unsent_at||message.image_path||message.voice_path)return '';
+ const body=String(message.body||'');
+ if(/^\[WIRED sticker: [a-z-]+\]$/.test(body)||body===WIRED_YOUTUBE_PARTY_INVITE||body===WIRED_SHARED_BROWSER_INVITE)return '';
+ return body.trim()?body:'';
+}
 function openMessageActions(bubble){
- const id=bubble.dataset.messageActions,thread=state.activeThread;
+ const id=bubble?.dataset.messageActions,thread=state.activeThread,user=state.user?.id;
  const message=state.messages.find(item=>String(item.id)===id);
  if(!bubble?.isConnected||!message||message.unsent_at||$('messageActions'))return;
  const canReact=messageReactionsEnabled(),own=messageIsMine(message);
-
  const selected=new Set((messageReactionCounts.get(id)||[]).filter(row=>row.mine).map(row=>row.reaction));
  const dialog=document.createElement('dialog');
  dialog.id='messageActions';
+ dialog.className='wired-message-actions';
  dialog.setAttribute('aria-labelledby','messageActionsTitle');
- dialog.innerHTML='<h2 id="messageActionsTitle">Message Actions</h2><form method="dialog">'+
-  '<button type="submit" class="ghost" value="reply" autofocus>Reply</button>'+
-  (canReact?'<p>React to message</p>'+Object.entries(MESSAGE_REACTIONS).map(([reaction,emoji])=>
-   '<button type="submit" class="ghost" value="react:'+reaction+'" aria-label="'+reaction+'" aria-pressed="'+selected.has(reaction)+'">'+emoji+'</button>').join(' '):'')+
+ dialog.innerHTML='<h2 id="messageActionsTitle">Message actions</h2><p class="wired-message-action-preview">'+escapeHTML(chatReplyLabel(message))+'</p><form method="dialog">'+
+  (canReact?'<div class="wired-quick-reactions" role="group" aria-label="Quick reactions">'+Object.entries(MESSAGE_REACTIONS).map(([reaction,emoji])=>
+   '<button type="submit" class="ghost" value="react:'+reaction+'" aria-label="'+reaction+'" title="'+reaction+'" aria-pressed="'+selected.has(reaction)+'">'+emoji+'</button>').join('')+'</div>':'')+
+  '<div class="wired-message-action-list">'+
+  ($('messageBody')?'<button type="submit" class="ghost" value="reply">Reply</button>':'')+
+  (chatCopyableText(message)?'<button type="button" class="ghost" data-copy-chat-text>Copy message</button>':'')+
   (own&&!message.voice_path&&!message.image_path?'<button class="ghost" value="edit">Edit message</button>':'')+
   (own?'<button class="ghost" value="unsend">Unsend</button>':'<button class="ghost" value="flag">Flag '+(message.image_path?'Image':'Message')+'</button>')+
-  '<button class="ghost" value="cancel">Cancel</button></form>';
+  '<button class="ghost" value="cancel" autofocus>Cancel</button></div></form>';
+ const current=()=>state.activeThread===thread&&state.user?.id===user;
+ dialog.querySelector('[data-copy-chat-text]')?.addEventListener('click',async event=>{
+  if(!current())return;
+  const value=chatCopyableText(state.messages.find(item=>String(item.id)===id));
+  if(!value)return;
+  const button=event.currentTarget;button.disabled=true;
+  try{
+   await navigator.clipboard.writeText(value);
+   if(current()&&dialog.open){toast('Message copied.');dialog.close('cancel');}
+  }catch{
+   if(!current()||!dialog.open)return;
+   let field=dialog.querySelector('[data-manual-copy]');
+   if(!field){
+    field=document.createElement('textarea');field.readOnly=true;field.rows=3;field.dataset.manualCopy='';
+    field.setAttribute('aria-label','Select and copy message text');button.after(field);
+   }
+   field.value=value;field.focus();field.select();
+   toast('Select and copy the message.');
+  }finally{button.disabled=false;}
+ });
  document.body.append(dialog);
  dialog.addEventListener('click',event=>{if(event.target===dialog)dialog.close();});
  dialog.addEventListener('close',()=>{
   const action=dialog.returnValue;
   dialog.remove();
   if(bubble.isConnected)bubble.focus({preventScroll:true});
-  if(state.activeThread!==thread)return;
-  const current=state.messages.find(item=>String(item.id)===id);
-  if(action==='reply'&&current&&!current.unsent_at&&$('messageBody')){
-   chatReplyTarget=current;
+  if(!current())return;
+  const item=state.messages.find(message=>String(message.id)===id);
+  if(action==='reply'&&item&&!item.unsent_at&&$('messageBody')){
+   chatReplyTarget=item;
    renderChatReplyTarget();
    $('messageBody').focus();
   }
-  if(action.startsWith('react:')&&current&&!current.unsent_at){
+  if(action.startsWith('react:')&&item&&!item.unsent_at){
    const reaction=action.slice(6);
    void setMessageReaction(id,reaction,selected.has(reaction));
   }
-  if(action==='edit'&&current&&!current.unsent_at&&!current.voice_path&&!current.image_path)void editAuthoredText('message',id,current.body);
+  if(action==='edit'&&item&&!item.unsent_at&&messageIsMine(item)&&!item.voice_path&&!item.image_path)void editAuthoredText('message',id,item.body);
   if(action==='unsend')void unsendThreadMessage(id);
-  if(action==='flag'&&current&&!current.unsent_at&&!messageIsMine(current))openChatMessageFlag(current);
+  if(action==='flag'&&item&&!item.unsent_at&&!messageIsMine(item))openChatMessageFlag(item);
  },{once:true});
  dialog.showModal();
 }
