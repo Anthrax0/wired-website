@@ -945,3 +945,78 @@ body #view .chat-window:has([data-chat-shortcut]) .chat-attachments > summary {
   body #view .chat-window .chat-composer:has([data-chat-shortcut]) {gap: 0;padding-inline: 4px;}
   body #view .chat-window .chat-composer:has([data-chat-shortcut]) textarea {padding-inline: 7px !important;}
 }
+
+/* Chat feature 2: quick reactions and message action sheet. */
+body dialog#messageActions.wired-message-actions {
+  box-sizing: border-box;
+  width: min(92vw,380px);
+  max-width: 380px;
+  max-height: min(78dvh,580px);
+  overflow: auto;
+  padding: 14px;
+  border-radius: 18px !important;
+  background: var(--wired-surface,#202128) !important;
+}
+body #messageActions .wired-message-action-preview {
+  color: var(--muted);
+  font-size: .82rem;
+  overflow-wrap: anywhere;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  margin: 0 0 10px;
+}
+body #messageActions .wired-quick-reactions {
+  display: grid;
+  grid-template-columns: repeat(5,minmax(0,1fr));
+  gap: 3px;
+  margin-bottom: 10px;
+}
+body #messageActions .wired-quick-reactions button {
+  display: grid;
+  place-items: center;
+  min-width: 0;
+  min-height: 48px;
+  font-size: 1.4rem;
+  padding: 4px 0;
+  border-radius: 12px !important;
+  border: 1px solid transparent !important;
+  background: transparent !important;
+  box-shadow: none !important;
+}
+body #messageActions .wired-quick-reactions button[aria-pressed="true"] {
+  border-color: var(--bright,#b69af5) !important;
+  background: #b69af52b !important;
+}
+body #messageActions .wired-message-action-list {
+  display: grid;
+  gap: 0;
+  border-block-start: 1px solid var(--wired-divider);
+}
+body #messageActions .wired-message-action-list button {
+  min-height: 46px;
+  padding: 9px 12px;
+  border: 0 !important;
+  border-radius: 0 !important;
+  background: transparent !important;
+  box-shadow: none !important;
+  text-align: start;
+  font: 600 .9rem/1.4 system-ui,sans-serif;
+}
+body #messageActions .wired-message-action-list button + button {
+  border-block-start: 1px solid var(--wired-divider) !important;
+}
+body #messageActions .wired-message-action-list [value="unsend"],
+body #messageActions .wired-message-action-list [value="flag"] {color:#ff9caa;}
+body #messageActions [data-manual-copy] {width:100%;font-size:16px;}
+@media(max-width:600px) {
+  body dialog#messageActions.wired-message-actions {
+    inset: auto 0 0;
+    margin: 0 auto;
+    width: 100%;
+    max-width: 100%;
+    border-radius: 18px 18px 0 0 !important;
+    padding-bottom: max(16px,env(safe-area-inset-bottom));
+  }
+}
