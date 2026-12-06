@@ -108,21 +108,10 @@ body :is(button, a, input, select, textarea):focus-visible {
 }
 
 #view :is(.section-head h2, #global-notifications-heading, #community-notifications-heading, .pet-hero h2, [data-duel-arena] > h2) {
-  display: inline-block;
-  width: fit-content;
-  max-width: 100%;
-  padding: .2em .64em .26em .45em;
-  background: var(--comic-paper) !important;
-  color: var(--comic-ink) !important;
-  -webkit-text-fill-color: var(--comic-ink);
-  clip-path:none;
-  overflow-wrap: anywhere;
-  font-family: var(--comic-display);
-  font-weight: 900;
-  font-style:normal;
-  line-height: 1.15;
-  text-shadow: none;
-  text-transform:none;
+ display:inline-block;width:fit-content;max-width:100%;padding:0;
+ background:none!important;color:var(--section-neon,#51f4ff)!important;
+ -webkit-text-fill-color:currentColor;clip-path:none;overflow-wrap:anywhere;
+ font-family:system-ui,sans-serif;font-weight:750;font-style:normal;line-height:1.15;text-shadow:none;text-transform:none;border:0;
 }
 
 #view :is(.card, .global-chat-hub-panel, .pet-card, .pet-adopt-card, .notification-item, .manager-panel, .manager-tile):not(.equipped-profile-theme, .orange-fruit-theme, .emo-kitty-theme, .glitched-theme, .thorn-garden-theme, .black-rose-theme) {
