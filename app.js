@@ -303,7 +303,7 @@ function profileCommentsMarkup(profileId,comments,kind='profile',{profile=state.
   const id=escapeHTML(x.id),canDelete=!preview&&state.user&&(state.user.id===x.author_id||state.user.id===profileId);
   const parent=depth&&x.parent_comment_id?byId.get(String(x.parent_comment_id)):null;
   const replyLabel=depth?'<div class="profile-reply-context">↳ Reply to '+escapeHTML(parent?.author?.username||parent?.username||'comment')+'</div>':'';
-  return '<article class="profile-comment'+(depth?' profile-comment-reply-item':'')+'" style="'+(depth?'margin-left:'+Math.min(depth*12,36)+'px;':'')+'"'+(isPost?'':' id="profile-comment-'+id+'"')+commentActionAttributes(kind,x.id,!preview&&!!state.user&&state.user.id===x.author_id,canDelete)+'>'+replyLabel+commentAuthorMarkup(x.author?.username||x.username,x.created_at,x.author_id,x.author?.avatar_url)+editableTextMarkup(x)+(x.has_image?'<img class="wired-comment-image" data-comment-image="'+escapeHTML(profileCommentImagePath(kind,x.author_id,x.id))+'" alt="Comment attachment" loading="lazy">':'')+(canComment?'<button type="button" class="profile-comment-reply" data-show-reply="'+id+'">Reply</button><form class="profile-reply-form" data-reply-form="'+id+'" hidden><textarea name="body" maxlength="'+maxLength+'" rows="2" aria-label="Write a reply" placeholder="Write a reply…"></textarea>'+profileCommentImagePicker()+'<div class="profile-comment-footer"><button class="primary small" type="submit">Send reply</button></div></form>':'')+'</article>';
+  return '<article class="profile-comment'+(depth?' profile-comment-reply-item':'')+'" style="'+(depth?'margin-left:'+Math.min(depth*12,36)+'px;':'')+'"'+(isPost?'':' id="profile-comment-'+id+'"')+commentActionAttributes(kind,x.id,!preview&&!!state.user&&state.user.id===x.author_id,canDelete)+'>'+replyLabel+commentAuthorMarkup(x.author?.username||x.username,x.created_at,x.author_id,x.author?.avatar_url)+editableTextMarkup(x)+(x.has_image?'<img class="wired-comment-image" data-comment-image="'+escapeHTML(profileCommentImagePath(kind,x.author_id,x.id))+'" alt="Comment attachment" loading="lazy">':'')+(!preview&&state.user&&state.user.id!==x.author_id?'<button type="button" class="ghost small" data-wired-flag-kind="'+(kind==='post'?'post_comment':kind==='community-profile'?'community_profile_comment':'profile_comment')+'" data-wired-flag-id="'+id+'">Flag</button>':'')+(canComment?'<button type="button" class="profile-comment-reply" data-show-reply="'+id+'">Reply</button><form class="profile-reply-form" data-reply-form="'+id+'" hidden><textarea name="body" maxlength="'+maxLength+'" rows="2" aria-label="Write a reply" placeholder="Write a reply…"></textarea>'+profileCommentImagePicker()+'<div class="profile-comment-footer"><button class="primary small" type="submit">Send reply</button></div></form>':'')+'</article>';
  };
  return '<section class="profile-comments comment-section" aria-label="'+(isPost?'Post comments':'Profile comments')+'">'+commentHeading(rows.length,isPost?'h4':'h3')+(canComment?'<details class="comment-disclosure"><summary>Comment</summary><form'+composerId+' class="profile-comment-form"><label class="field"><span class="sr-only">Write a comment</span><textarea'+bodyId+' maxlength="'+maxLength+'" rows="3" placeholder="'+(isPost?'Write a comment on this post…':'Write a comment on this profile…')+'"></textarea></label>'+profileCommentImagePicker()+'<div class="profile-comment-footer"><button class="primary small" type="submit">Post comment</button></div></form></details>':'<p class="hint">'+(restricted?'This member restricts profile comments.':isPost&&state.user?'Join this community to leave a comment.':'Log in to leave a comment.')+'</p>')+'<div class="profile-comment-list">'+(ordered.length?ordered.map(({item,depth})=>renderOne(item,depth)).join(''):'<p class="empty">No comments yet.</p>')+'</div></section>';
 }
@@ -675,12 +675,12 @@ function renderNotifications(communityId=null,host=$("view")){
  const renderList=(items,empty)=>'<div class="notification-list">'+(items.length?items.map(n=>{
   const who=escapeHTML(n.actor?.username||"WIRED member"),isComment=n.notification_type==="profile_comment";
   const isChat=n.notification_type==="global_chat_request",isCommunity=!!n.isCommunity,isLeave=n.notification_type==="global_chat_leave"||(isCommunity&&n.notification_type==="community_chat"&&String(n.details||"").endsWith(" has left the chat."));
-  const isAdoption=n.notification_type==="global_yokai_adoption";
+  const isAdoption=n.notification_type==="global_yokai_adoption",isReportResolved=n.notification_type==="report_resolved";
   const isDuel=n.notification_type==="global_duel",isFollow=n.notification_type==="new_follower";
   const duelSummary=n.details==="Duel invitation"?who+" invited you to a duel":who+" · "+escapeHTML(n.details||"Duel update");
   const communityIcon=n.communityIcon?'<img loading="lazy" decoding="async" src="'+escapeHTML(n.communityIcon)+'" alt="">':'W';
   const detail=n.community_id?'<span class="notification-excerpt notification-community"><span class="notification-community-icon" aria-hidden="true">'+communityIcon+'</span><span>'+escapeHTML(n.communityName)+(n.details?' · '+escapeHTML(n.details):'')+'</span></span>':isComment&&n.comment?.body?'<span class="notification-excerpt">'+escapeHTML(n.comment.body)+'</span>':'';
-  return '<div class="notification-item '+(n.read_at?'':'unread')+'"><button type="button" class="notification-open" data-notification-key="'+escapeHTML(notificationRowKey(n))+'" data-notification-id="'+escapeHTML(n.id)+'" data-notification-actor="'+escapeHTML(n.actor_id)+'" data-notification-type="'+escapeHTML(n.notification_type)+'" data-notification-comment="'+escapeHTML(n.profile_comment_id||'')+'" data-notification-community="'+escapeHTML(n.community_id||'')+'"><span class="notification-avatar wired-presence-avatar">'+(n.actor?.avatar_url?'<img loading="lazy" decoding="async" src="'+escapeHTML(n.actor.avatar_url)+'" alt="">':'W')+accountPresenceMarkup(n.actor_id)+'</span><span class="notification-copy">'+(isAdoption?'<strong>'+escapeHTML(n.details||'Yokai adoption completed.')+'</strong>':isDuel?duelSummary:'<strong>'+who+'</strong> '+(isLeave?'has left the chat':isCommunity?({'community_chat':'sent a community chat message in ','community_reply':'replied to you in ','community_mention':'mentioned you in ','community_relationship':'sent a relationship update from ','community_moderation':'sent a moderation notice from ','event_created':'posted a new event in ','event_reminder':'has an upcoming event in ','community_broadcast':'broadcast an announcement in ','community_post':'posted in '}[n.notification_type]||'updated ')+escapeHTML(n.communityName):isChat?(n.community_id?'invited you to a chat in '+escapeHTML(n.communityName):'invited you to a global chat'):n.notification_type==="global_chat_message"?'sent you a global chat message':isComment?'commented on your profile':isFollow?'started following you':'sent you a notification'))+detail+'<time>'+escapeHTML(new Date(n.created_at).toLocaleString())+'</time></span><span class="notification-kind">'+(isAdoption?'YOKAI ADOPTION':isLeave?'CHAT DEPARTURE':isCommunity?({'community_chat':'CHAT','community_reply':'REPLY','community_mention':'MENTION','community_relationship':'RELATIONSHIP','community_moderation':'MODERATION','event_created':'NEW EVENT','event_reminder':'EVENT REMINDER','community_broadcast':'ANNOUNCEMENT','community_post':'COMMUNITY'}[n.notification_type]||'COMMUNITY'):isChat?'CHAT REQUEST':n.notification_type==="global_chat_message"?'CHAT MESSAGE':isComment?'COMMENT':isDuel?'DUEL':isFollow?'FOLLOW':'UPDATE')+'</span>'+(n.read_at?'':'<i class="notification-unread-dot"></i>')+'</button>'+(isChat&&n.request_status==='pending'?'<div class="chat-request-actions"><button type="button" class="primary" data-chat-request="'+escapeHTML(n.id)+'" data-thread="'+escapeHTML(n.thread_id)+'" data-status="accepted">Accept</button><button type="button" class="ghost" data-chat-request="'+escapeHTML(n.id)+'" data-thread="'+escapeHTML(n.thread_id)+'" data-status="declined">Decline</button></div>':isChat?'<span class="chat-request-status">'+escapeHTML(n.request_status||'closed')+'</span>':'')+'</div>';
+  return '<div class="notification-item '+(n.read_at?'':'unread')+'"><button type="button" class="notification-open" data-notification-key="'+escapeHTML(notificationRowKey(n))+'" data-notification-id="'+escapeHTML(n.id)+'" data-notification-actor="'+escapeHTML(n.actor_id)+'" data-notification-type="'+escapeHTML(n.notification_type)+'" data-notification-comment="'+escapeHTML(n.profile_comment_id||'')+'" data-notification-community="'+escapeHTML(n.community_id||'')+'"><span class="notification-avatar wired-presence-avatar">'+(n.actor?.avatar_url?'<img loading="lazy" decoding="async" src="'+escapeHTML(n.actor.avatar_url)+'" alt="">':'W')+accountPresenceMarkup(n.actor_id)+'</span><span class="notification-copy">'+(isReportResolved?'<strong>Your report has been reviewed and resolved.</strong>':isAdoption?'<strong>'+escapeHTML(n.details||'Yokai adoption completed.')+'</strong>':isDuel?duelSummary:'<strong>'+who+'</strong> '+(isLeave?'has left the chat':isCommunity?({'community_chat':'sent a community chat message in ','community_reply':'replied to you in ','community_mention':'mentioned you in ','community_relationship':'sent a relationship update from ','community_moderation':'sent a moderation notice from ','event_created':'posted a new event in ','event_reminder':'has an upcoming event in ','community_broadcast':'broadcast an announcement in ','community_post':'posted in '}[n.notification_type]||'updated ')+escapeHTML(n.communityName):isChat?(n.community_id?'invited you to a chat in '+escapeHTML(n.communityName):'invited you to a global chat'):n.notification_type==="global_chat_message"?'sent you a global chat message':isComment?'commented on your profile':isFollow?'started following you':'sent you a notification'))+detail+'<time>'+escapeHTML(new Date(n.created_at).toLocaleString())+'</time></span><span class="notification-kind">'+(isReportResolved?'REPORT UPDATE':isAdoption?'YOKAI ADOPTION':isLeave?'CHAT DEPARTURE':isCommunity?({'community_chat':'CHAT','community_reply':'REPLY','community_mention':'MENTION','community_relationship':'RELATIONSHIP','community_moderation':'MODERATION','event_created':'NEW EVENT','event_reminder':'EVENT REMINDER','community_broadcast':'ANNOUNCEMENT','community_post':'COMMUNITY'}[n.notification_type]||'COMMUNITY'):isChat?'CHAT REQUEST':n.notification_type==="global_chat_message"?'CHAT MESSAGE':isComment?'COMMENT':isDuel?'DUEL':isFollow?'FOLLOW':'UPDATE')+'</span>'+(n.read_at?'':'<i class="notification-unread-dot"></i>')+'</button>'+(isChat&&n.request_status==='pending'?'<div class="chat-request-actions"><button type="button" class="primary" data-chat-request="'+escapeHTML(n.id)+'" data-thread="'+escapeHTML(n.thread_id)+'" data-status="accepted">Accept</button><button type="button" class="ghost" data-chat-request="'+escapeHTML(n.id)+'" data-thread="'+escapeHTML(n.thread_id)+'" data-status="declined">Decline</button></div>':isChat?'<span class="chat-request-status">'+escapeHTML(n.request_status||'closed')+'</span>':'')+'</div>';
  }).join(''):'<div class="empty">'+empty+'</div>')+'</div>';
  const isCommunityNotification=n=>Boolean(n.isCommunity||n.community_id);
  v.innerHTML=heading+(communityId ? renderList(rows,'No unread notifications in this community.')+olderButton('local',local) :
@@ -984,6 +984,7 @@ async function openNotification(row){
   }
   return;
  }
+ if(type==="report_resolved"){if(state.page==="notifications")renderNotifications();openMySubmittedReports();return;}
  if(type==="global_yokai_adoption"){if(state.page==="notifications")renderNotifications();return;}
  if(type==="global_chat_message"&&row?.thread_id){nav("chats",{loadChatInbox:false});await loadThreads();if(state.threads.some(t=>String(t.id)===String(row.thread_id)))await openThread(row.thread_id);return;}
  if(type==="profile_comment"&&commentId){
@@ -1946,6 +1947,63 @@ function bindFlagForm(dialog){
 }
 function flagPrivacyMarkup(){
  return '<p class="hint wired-flag-privacy">Reports are reviewed privately. Flags against community owners, leaders or curators go to WIRED app owners and administrators. Track your report in My Reports.</p>';
+}
+function openExtendedFlag(kind,id,label){
+ const user=state.user?.id;if(!user||!id)return;
+ const dialog=openProfileReportDialog('Flag '+label,'<form>'+flagReasonMarkup()+flagPrivacyMarkup()+reportScreenshotField+'<p role="status"></p><button type="submit" class="primary">Send Report</button></form>');
+ bindFlagForm(dialog);
+ const form=dialog.querySelector('form'),status=form.querySelector('[role="status"]'),button=form.querySelector('[type="submit"]');
+ form.onsubmit=async event=>{
+  event.preventDefault();if(button.disabled||state.user?.id!==user)return;
+  const reason=flagReasonValue(form);if(!reason)return;
+  button.disabled=true;status.textContent='Sending report…';
+  try{
+   const screenshot=await readReportScreenshot(form);
+   if(!dialog.open||state.user?.id!==user)return;
+   const {error}=await sb.rpc('wired_submit_extended_flag',{p_kind:kind,p_id:id,p_reason:reason,p_screenshot:screenshot});
+   if(error)throw error;
+   if(dialog.open)dialog.close();if(state.user?.id===user)toast('Flag submitted. Track it in My Reports.');
+  }catch(e){if(dialog.open&&state.user?.id===user)status.textContent=e.code==='23505'?'You already have an open flag for this content.':errorText(e);}
+  finally{button.disabled=false;}
+ };
+}
+const WIRED_FLAG_KIND_LABELS={post_comment:'Post comment',profile_comment:'Profile comment',community_profile_comment:'Community profile comment',chat_room:'Chat room',community:'Community',chat_message:'Chat message',member_profile:'Member profile',community_post:'Community post'};
+function openFlagCenter(community=null){
+ const user=state.user?.id;if(!user||(!community&&!wiredStaffAccess))return;
+ const dialog=openProfileReportDialog(community?'Community Flag Center':'WIRED Flag Center','<div class="wired-flag-filters"><label class="field">Status<select name="status"><option value="open">Pending review</option><option value="resolved">Resolved</option></select></label><label class="field">Category<select name="category"><option value="">All categories</option>'+WIRED_FLAG_CATEGORIES.map(c=>'<option>'+escapeHTML(c)+'</option>').join('')+'</select></label><label class="field">Date<select name="days"><option value="0">All dates</option><option value="1">Last 24 hours</option><option value="7">Last 7 days</option><option value="30">Last 30 days</option></select></label></div><p role="status"></p><div data-flag-center-list></div><div class="card-actions"><button class="ghost" type="button" data-flag-prev hidden>Previous</button><button class="ghost" type="button" data-flag-next hidden>Next</button><button class="ghost" type="button" data-flag-refresh>Refresh</button></div>');
+ const status=dialog.querySelector('[role="status"]'),list=dialog.querySelector('[data-flag-center-list]'),filters=[...dialog.querySelectorAll('select')],prev=dialog.querySelector('[data-flag-prev]'),next=dialog.querySelector('[data-flag-next]'),refresh=dialog.querySelector('[data-flag-refresh]');
+ let rows=[],page=0,busy=false;
+ const current=()=>dialog.open&&state.user?.id===user&&(community||wiredStaffAccess);
+ async function load(){
+  if(!current()||busy)return;busy=true;status.textContent='Loading flags…';list.replaceChildren();[...filters,prev,next,refresh].forEach(b=>b.disabled=true);
+  try{
+   const {data,error}=await sb.rpc('wired_flag_center',{p_community:community?.id||null,p_status:filters[0].value,p_category:filters[1].value,p_days:Number(filters[2].value),p_offset:page*20});
+   if(!current())return;if(error)throw error;rows=data.slice(0,20);
+   list.innerHTML=rows.map((r,i)=>'<article class="card"><strong>'+escapeHTML(WIRED_FLAG_KIND_LABELS[r.kind]||r.kind)+'</strong><p class="hint">'+escapeHTML(new Date(r.created_at).toLocaleString())+'</p><p>'+escapeHTML(r.reason)+'</p>'+(r.excerpt?'<blockquote class="wired-profile-report-reason">'+escapeHTML(r.excerpt)+'</blockquote>':'')+'<p class="hint">Target: '+escapeHTML(r.target_id)+'</p><div class="card-actions"><button type="button" class="ghost" data-flag-profile="'+i+'">View member</button>'+(r.has_screenshot?'<button type="button" class="ghost" data-flag-evidence="'+i+'" data-report-screenshot="'+escapeHTML(r.report_id)+'">View screenshot</button>':'')+(r.report_status==='open'?'<button type="button" class="ghost" data-flag-resolve="'+i+'">Resolve</button>': '')+'</div></article>').join('');
+   status.textContent=rows.length?'Page '+(page+1):'No matching flags.';next.hidden=data.length<=20;
+  }catch(e){if(current()){status.textContent=errorText(e);next.hidden=true;}}
+  finally{busy=false;if(current()){prev.hidden=page===0;[...filters,prev,next,refresh].forEach(b=>b.disabled=false);}}
+ }
+ filters.forEach(f=>f.onchange=()=>{page=0;void load();});
+ prev.onclick=()=>{if(page>0&&!busy){page--;void load();}};next.onclick=()=>{if(!busy){page++;void load();}};refresh.onclick=()=>void load();
+ list.onclick=async event=>{
+  if(!current()||busy)return;
+  const button=event.target.closest('[data-flag-profile],[data-flag-evidence],[data-flag-resolve]');
+  if(!button||button.disabled)return;
+  const r=rows[Number(button.dataset.flagProfile??button.dataset.flagEvidence??button.dataset.flagResolve)];
+  if(!r)return;
+  if(button.hasAttribute('data-flag-evidence')){await viewReportScreenshot(button,r.source);return;}
+  if(button.hasAttribute('data-flag-profile')){dialog.close();await openMemberProfile(r.subject_id);return;}
+  if(!await wiredDialog('Resolve this flag? The reporter will receive a private status update.')||!current())return;
+  button.disabled=true;
+  try{
+   const {data,error}=await sb.from(r.source).update({status:'resolved'}).eq('id',r.report_id).eq('status','open').select('id').maybeSingle();
+   if(error)throw error;if(!data)throw new Error('Flag unavailable or already resolved.');
+   if(current()){toast('Flag resolved.');void load();}
+  }catch(e){if(current())status.textContent=errorText(e);}
+  finally{button.disabled=false;}
+ };
+ void load();
 }
 function openCommunityPostFlag(post, subject='Post'){
  const reporter=state.user?.id;
@@ -7845,7 +7903,7 @@ function communityHeaderMarkup(community,joined,fallbackCount){
   '<div class="wired-community-header-identity">'+icon+'<div class="wired-community-header-copy"><h1>'+name+'</h1>'+
   (community.tagline?'<p>'+escapeHTML(community.tagline)+'</p>':'')+
   (details?'<span class="wired-community-header-subtitle">'+details+'</span>':'')+'</div></div>'+
-  (joined?'<span class="wired-community-header-status">Joined</span>':'')+'</div></header>';
+  (joined?'<span class="wired-community-header-status">Joined</span>':'')+(state.user&&state.user.id!==community.owner_id?'<button type="button" class="ghost small" data-wired-flag-kind="community" data-wired-flag-id="'+escapeHTML(community.id)+'">Flag community</button>':'')+'</div></header>';
 }
 function joinedCommunityOptions(community){
  return (state.communities||[]).filter(c=>c.id!==community.id&&!c.is_banned&&(c.joined||c.role||c.owner_id===state.user?.id)).sort((a,b)=>String(a.name||'').localeCompare(String(b.name||'')));
@@ -7980,7 +8038,7 @@ function communitySidebarMarkup(community){
    group('Community',['chats','gallery',...['events','members','online','guidelines'].filter(key=>modules.includes(key))])+
    group('Your account',['profile','notifications','settings'])+'<div class="community-side-group"><button type="button" data-my-submitted-reports>My Reports</button></div>'+
    (manager?'<div class="community-side-group"><h3>Staff</h3><button type="button" data-community-destination="manager" '+(state.managerOpen?'aria-current="page"':'')+
-   '>Community Manager</button><button type="button" data-community-destination="moderation">Moderation Tools</button></div>':'')+
+   '>Community Manager</button><button type="button" data-community-destination="moderation">Moderation Tools</button><button type="button" data-wired-community-flag-center>Flag Center</button></div>':'')+
    (state.activeCommunityCurator?'<div class="community-side-group"><button type="button" data-community-destination="curator-tools">Curator Tools</button></div>':''):
    '<div class="community-side-group"><button type="button" data-community-destination="discover">Browse communities</button></div>')+'</nav>';
 }
@@ -11902,6 +11960,10 @@ function wiredChatMediaMenu(){
  details.append(summary,menu);actions.append(details);
  for(const id of ['openChatMessageSearch','inviteFollowersBtn','leaveChatBtn']){const button=$(id);if(button)menu.append(button);}
  mountThreadMuteButton(menu);
+ const room=state.threads.find(t=>t.id===state.activeThread);
+ if(room&&['group','community'].includes(room.kind)){
+  const flag=document.createElement('button');flag.type='button';flag.className='ghost small';flag.textContent='Flag chat room';flag.onclick=()=>openExtendedFlag('chat_room',room.id,'chat room');menu.append(flag);
+ }
  actions.style.cssText='flex:0 0 auto;min-width:0;overflow:visible;margin-left:auto';
  const header=actions.closest('.chat-window-header'),title=header?.querySelector('.chat-window-title');
  if(header){header.style.overflow='visible';header.style.alignItems='center';}
@@ -14514,7 +14576,7 @@ function installWiredGlobalDrawer(){
   const accountLinks=state.user
    ? '<div class="community-side-links"><button type="button" data-wired-my-reports>My Reports</button><button type="button" data-wired-invites="received">Staff Invitations</button><button type="button" data-wired-invites="redeem">Redeem Community Invite Code</button><button type="button" data-wired-drawer-action="headerPoints">Points History · '+Number(state.globalStoreBalance||0).toLocaleString()+' points</button></div>'
    : '';
-  drawer.innerHTML='<form method="dialog"><button class="ghost" aria-label="Close navigation">×</button></form><button class="wired-global-menu-brand" type="button" data-wired-drawer-page="home" aria-label="WIRED — Global Home">WIRED</button><nav class="community-side-links" aria-label="Global navigation">'+links.map(([key,label])=>'<button type="button" data-wired-drawer-page="'+key+'" '+(state.page===key?'aria-current="page"':'')+'>'+label+'</button>').join('')+'</nav><div class="community-side-links"><button type="button" data-wired-changelog>What’s New</button>'+(wiredMaintenance?.can_manage?'<button type="button" data-wired-maintenance>Maintenance Mode</button>':'')+'</div>'+(wiredStaffAccess?'<div class="community-side-links"><button type="button" data-wired-moderation>Moderation Dashboard</button><button type="button" data-wired-escalated-posts>Escalated Post Reports</button><button type="button" data-rune-draft-review>Rune Draft Review</button></div>':'')+accountLinks;
+  drawer.innerHTML='<form method="dialog"><button class="ghost" aria-label="Close navigation">×</button></form><button class="wired-global-menu-brand" type="button" data-wired-drawer-page="home" aria-label="WIRED — Global Home">WIRED</button><nav class="community-side-links" aria-label="Global navigation">'+links.map(([key,label])=>'<button type="button" data-wired-drawer-page="'+key+'" '+(state.page===key?'aria-current="page"':'')+'>'+label+'</button>').join('')+'</nav><div class="community-side-links"><button type="button" data-wired-changelog>What’s New</button>'+(wiredMaintenance?.can_manage?'<button type="button" data-wired-maintenance>Maintenance Mode</button>':'')+'</div>'+(wiredStaffAccess?'<div class="community-side-links"><button type="button" data-wired-flag-center>Flag Center</button><button type="button" data-wired-moderation>Moderation Dashboard</button><button type="button" data-wired-escalated-posts>Escalated Post Reports</button><button type="button" data-rune-draft-review>Rune Draft Review</button></div>':'')+accountLinks;
   updateWiredChatBadges();drawer.showModal();button.setAttribute('aria-expanded','true');
  }
  button.addEventListener('click',open);
@@ -14525,6 +14587,7 @@ function installWiredGlobalDrawer(){
   if(event.target.closest('[data-wired-maintenance]')){drawer.close();openWiredMaintenanceSettings();return;}
   if(event.target.closest('[data-wired-changelog]')){drawer.close();openWiredChangelog(button);return;}
   if(event.target.closest('[data-rune-draft-review]')){drawer.close();void openRuneDraftReview();return;}
+  if(event.target.closest('[data-wired-flag-center]')){drawer.close();openFlagCenter();return;}
   if(event.target.closest('[data-wired-moderation]')){drawer.close();openMemberProfileReports();return;}
   if(event.target.closest('[data-wired-escalated-posts]')){drawer.close();openEscalatedPostReports();return;}
   if(event.target.closest('[data-wired-my-reports]')){drawer.close();openMySubmittedReports();return;}
@@ -14926,3 +14989,10 @@ function openWiredGroupMedia(threadId){
 
 // Member report history uses a narrow authenticated database lookup.
 document.addEventListener('click',event=>{if(!event.target.closest('[data-my-submitted-reports]'))return;document.getElementById('communityMenu')?.close();openMySubmittedReports();});
+
+// Report controls are delegated so rerendered comments and community headers remain usable.
+document.addEventListener('click',event=>{
+ const flag=event.target.closest('[data-wired-flag-kind]');
+ if(flag){event.preventDefault();openExtendedFlag(flag.dataset.wiredFlagKind,flag.dataset.wiredFlagId,WIRED_FLAG_KIND_LABELS[flag.dataset.wiredFlagKind]||'content');return;}
+ if(event.target.closest('[data-wired-community-flag-center]')&&state.activeCommunity){document.getElementById('communityMenu')?.close();openFlagCenter(state.activeCommunity);}
+});
