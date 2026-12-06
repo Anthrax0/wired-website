@@ -1604,3 +1604,79 @@ body :is(#view,dialog) .wired-local-profile-identity > small {
   border-radius: 15px;
   color: #fff2f5 !important;
 }
+
+body #view .community-chat-switcher {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  border-block-end: 1px solid var(--wired-divider);
+  margin-block-end: 10px;
+}
+body #view .community-chat-switcher > button.ghost {
+  min-height: 44px;
+  background: transparent !important;
+  border: 0 !important;
+  border-block-end: 2px solid transparent !important;
+  border-radius: 0;
+  box-shadow: none !important;
+}
+body #view .community-chat-switcher > button[aria-pressed="true"] {
+  border-block-end-color: #d58ae9 !important;
+  color: var(--comic-paper);
+}
+body #view .community-chat-list-tools {
+  display: flex;
+  justify-content: flex-end;
+}
+body #view #communityMyChats button.community-chat-row {
+  grid-template-columns: auto minmax(0, 1fr) auto auto;
+}
+body #view #communityMyChats .community-chat-row > span:last-child {
+  grid-column: 4;
+}
+body #view .chat-window :is(.chat-room-info, .chat-attachments) > summary {
+  min-height: 44px;
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  padding-inline: 12px;
+  cursor: pointer;
+}
+body #view .chat-window .chat-room-info > :not(summary),
+body #view .chat-window #chatStickerPicker {
+  padding-inline: 12px;
+}
+body #view .chat-window .chat-attachments[open] {
+  max-height: min(36dvh, 280px);
+  overflow: auto;
+  flex: 0 0 auto;
+}
+body #view .chat-window-header [data-wired-media-menu] > #openChatMessageSearch {
+  border-block-end: 0 !important;
+}
+@media (max-width: 600px) {
+  body #view .wired-inbox {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  body #view .wired-inbox .inbox-scope-rail {
+    position: static;
+    display: flex;
+    max-height: none;
+    overflow-x: auto;
+    border-inline-end: 0;
+    border-block-end: 1px solid var(--wired-divider);
+  }
+  body #view .wired-inbox .inbox-scope-button {
+    flex: 0 0 64px;
+  }
+}
+@media (max-width: 600px) {
+  body #view .community-chat-window .chat-window-header {
+    grid-template-columns: auto minmax(0, 1fr) auto;
+  }
+  body #view .community-chat-window .chat-window-actions {
+    grid-column: 3;
+  }
+  body #view .chat-keyboard-open .chat-attachments {
+    display: none;
+  }
+}
