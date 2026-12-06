@@ -7844,17 +7844,17 @@ function communitySidebarMarkup(community){
  const sectionButton=key=>'<button type="button" data-community-destination="'+key+'" '+
   (state.communityTab===key&&!state.managerOpen?'aria-current="page"':'')+'>'+COMMUNITY_SECTIONS[key][0]+
   (key==='notifications'?'<span class="notification-count" data-community-unread hidden></span>':'')+'</button>';
- const group=keys=>'<div class="community-side-group">'+keys.map(sectionButton).join('')+'</div>';
+ const group=(label,keys)=>keys.length?'<div class="community-side-group"><h3>'+label+'</h3>'+keys.map(sectionButton).join('')+'</div>':'';
+ const modules=communityModules(community);
  return '<div class="community-side-identity">'+(community.icon_url?
   '<img src="'+escapeHTML(community.icon_url)+'" alt="">':'<span aria-hidden="true">W</span>')+
   '<strong>'+escapeHTML(community.name||'Community')+'</strong></div>'+
   '<nav class="community-side-links" aria-label="Community menu">'+
   (state.activeCommunityRole?
-   group((Array.isArray(community.modules)?community.modules:['members','events','wiki']).concat('settings'))+
-   group(['gallery','compose','notifications'])+
-   '<details class="community-side-more" '+(['overview','featured','activities','saved','online','guidelines'].includes(state.communityTab)?'open':'')+
-   '><summary>More</summary>'+group(Array.isArray(community.modules)?['overview','saved']:['overview','featured','activities','saved','online','guidelines'])+'</details>'+
-   (manager?'<div class="community-side-group"><button type="button" data-community-destination="manager" '+(state.managerOpen?'aria-current="page"':'')+
+   group('Feeds',['overview','featured','latest','compose','wiki','activities','saved'].filter(key=>!COMMUNITY_MODULES.includes(key)||modules.includes(key)))+
+   group('Community',['chats','gallery',...['events','members','online','guidelines'].filter(key=>modules.includes(key))])+
+   group('Your account',['profile','notifications','settings'])+
+   (manager?'<div class="community-side-group"><h3>Staff</h3><button type="button" data-community-destination="manager" '+(state.managerOpen?'aria-current="page"':'')+
    '>Community Manager</button><button type="button" data-community-destination="moderation">Moderation Tools</button></div>':'')+
    (state.activeCommunityCurator?'<div class="community-side-group"><button type="button" data-community-destination="curator-tools">Curator Tools</button></div>':''):
    '<div class="community-side-group"><button type="button" data-community-destination="discover">Browse communities</button></div>')+'</nav>';
@@ -8759,6 +8759,22 @@ async function revealCommunityPost(communityId,postId,section,userId,stillCurren
  return true;
 }
 
+async function revealCommunityHomePost(community,postId,section){
+ try{
+  await openCommunitySection(section);
+  if(!isCommunitySection(community.id,section))return;
+  const entries=communityFeedPosts(section,state.posts,state.communityPostCollections);
+  const pinned=section==='latest'?new Set(pinnedCommunityAnnouncements().map(post=>post.id)):new Set();
+  const index=entries.filter(post=>!pinned.has(post.id)).findIndex(post=>post.id===postId);
+  if(index>=0){
+   wiredFeedPage={scope:communityFeedPageScope(state.user?.id,community.id,section),page:Math.floor(index/COMMUNITY_FEED_PAGE_SIZE)};
+   renderCommunity();
+  }
+  const post=$('view').querySelector('[data-community-post="'+CSS.escape(postId)+'"]');
+  post?.scrollIntoView({block:'start'});
+ }catch(error){toast(errorText(error));}
+}
+
 function communityPostActions(post){
  if(!state.user?.id||!state.activeCommunityRole)return '';
  if(post.author_id!==state.user.id)return '<details class="community-post-options"><summary aria-label="Post options">⋯</summary><div class="community-post-option-buttons"><button type="button" class="ghost small" data-flag-post>Flag Post</button></div></details>';
@@ -8889,10 +8905,15 @@ document.addEventListener('click',event=>{
  show();
 });
 
+function communityPostImages(post){
+ const metadata=post.metadata;
+ return Array.isArray(metadata?.media_urls)?metadata.media_urls:metadata?.media_url?[metadata.media_url]:[];
+}
+
 function renderPostCard(p){
  const options=Array.isArray(p.metadata?.options)?p.metadata.options:[],votes=(p.vote_counts||[]),total=votes.reduce((a,n)=>a+n,0);
- const mediaUrls=Array.isArray(p.metadata?.media_urls)?p.metadata.media_urls:(p.metadata?.media_url?[p.metadata.media_url]:[]);
- const media=isCommunityWiki(p)?wikiTileMarkup(p):communityPostMediaMarkup(mediaUrls,p.title);
+ const wiki=isCommunityWiki(p);
+ const media=wiki?wikiTileMarkup(p):communityPostMediaMarkup(communityPostImages(p),p.title);
  let interactive='';
  if(p.kind==='poll'){
   interactive='<div class="poll-options">'+options.map((o,i)=>{const n=votes[i]||0,percent=total?Math.round(n/total*100):0;return '<button class="poll-option '+(p.my_vote===i?'selected':'')+'" data-vote-post="'+escapeHTML(p.id)+'" data-vote-option="'+i+'"><span>'+escapeHTML(o)+'</span><span class="poll-result">'+n+' · '+percent+'%</span><span class="poll-bar" style="width:'+percent+'%"></span></button>';}).join('')+'</div><p class="hint">'+(p.my_vote===null?'Vote to see community results':'Your vote is recorded · '+total+' vote(s)')+'</p>';
@@ -8922,7 +8943,7 @@ function renderPostCard(p){
  const author=p.author_id?
   '<button type="button" class="post-author" data-profile-id="'+escapeHTML(p.author_id)+'">'+identity+'</button>':
   '<span class="post-author">'+identity+'</span>';
- return '<article class="card post" data-community-post="'+escapeHTML(p.id)+'"><div class="post-author-row">'+author+(p.id_verified?'<span class="hint">✓ Verified</span>':'')+communityPostActions(p)+'</div>'+(isCommunityWiki(p)?'':'<h3 class="wired-post-title">'+escapeHTML(p.title||'Post')+'</h3>'+(p.body?'<p class="wired-post-body">'+escapeHTML(p.body)+'</p>':''))+media+interactive+'<div class="post-reactions">'+reactions+'</div>'+actions+profileCommentsMarkup(p.author_id,p.comments,'post')+'</article>';
+ return '<article class="card post" data-community-post="'+escapeHTML(p.id)+'"><div class="post-author-row">'+author+(p.id_verified?'<span class="hint">✓ Verified</span>':'')+communityPostActions(p)+'</div>'+(wiki?'':'<h3 class="wired-post-title">'+escapeHTML(p.title||'Post')+'</h3>')+media+(!wiki&&p.body?'<p class="wired-post-body">'+escapeHTML(p.body)+'</p>':'')+interactive+'<div class="post-reactions">'+reactions+'</div>'+actions+profileCommentsMarkup(p.author_id,p.comments,'post')+'</article>';
 }
 let communityDirectoryResult=null;
 let communityDirectoryRequest=null;
@@ -9113,12 +9134,10 @@ function communityActivityMarkup(){
 function communityNavigationTabs(community){
  const modules=communityModules(community);
  return [
-  ['latest','Latest'],
+  ['overview','Home'],
   ...(modules.includes('featured')?[['featured','Featured']]:[]),
-  ['chats','Chats'],
-  ...(modules.includes('events')?[['events','Calendar']]:[]),
-  ...['wiki','activities'].filter(key=>modules.includes(key)).map(key=>[key,COMMUNITY_SECTIONS[key][0]]),
-  ['gallery','Shared Folder'],['saved','Saved'],['profile','My Profile']
+  ['latest','Latest'],['chats','Chats'],['gallery','Photos'],
+  ...['wiki','activities','events'].filter(key=>modules.includes(key)).map(key=>[key,COMMUNITY_SECTIONS[key][0]])
  ];
 }
 
@@ -9127,28 +9146,51 @@ function pinnedCommunityAnnouncements(){
  if(state.communityFeedLoading||state.communityFeedError||!collections||collections.loading||collections.error)return [];
  return communityFeedPosts('featured',state.posts,collections);
 }
-function communityOverviewAnnouncements(){
- const pins=pinnedCommunityAnnouncements();
- if(!pins.length)return '';
- return '<section class="card" aria-labelledby="communityOverviewPins"><div class="section-head"><h2 id="communityOverviewPins">Pinned Announcements</h2><button type="button" class="ghost small" data-community-destination="featured">View announcements</button></div><ul>'+
-  pins.slice(0,5).map(post=>'<li>'+escapeHTML(post.title||'Untitled post')+'</li>').join('')+'</ul></section>';
+function communityHomePosts(posts,title,destination){
+ if(!posts.length)return '';
+ return '<section class="community-home-posts"><div class="wired-community-section-heading"><h2>'+title+'</h2>'+
+  '<button type="button" class="ghost small" data-community-destination="'+destination+'">View all</button></div>'+
+  '<div class="community-home-post-grid">'+posts.slice(0,3).map(post=>{
+   const image=communityPostImages(post).find(url=>typeof url==='string'&&/^https?:\/\//i.test(url));
+   return '<button type="button" class="ghost community-home-post" data-community-home-post="'+escapeHTML(post.id)+'" data-home-feed="'+destination+'">'+
+    (image?'<img src="'+escapeHTML(image)+'" alt="" loading="lazy" decoding="async">':'')+
+    '<span><strong>'+escapeHTML(post.title||'Untitled post')+'</strong>'+
+    (post.authorName||post.username?'<small>'+escapeHTML(post.authorName||post.username)+'</small>':'')+'</span></button>';
+  }).join('')+'</div></section>';
 }
 
 function renderCommunityOverview(community,view,joined){
+ const canEnter=joined&&!community.is_banned;
  const action=community.is_banned?'You are banned from this community.'
-  :joined?'<button type="button" class="primary" id="communityOverviewEnter">Enter Community</button>'
+  :joined?'<button type="button" class="primary" data-community-destination="compose">New post</button>'
   :community.join_request_status==='pending'?'Your join request is waiting for approval.'
   :'<button type="button" class="primary" id="communityOverviewJoin">'+(community.visibility==='private'?'Request to Join':'Join Community')+'</button>';
+ const modules=communityModules(community);
+ const featured=canEnter&&modules.includes('featured')?pinnedCommunityAnnouncements():[];
+ const latest=canEnter&&!state.communityFeedLoading&&!state.communityFeedError?communityFeedPosts('latest',state.posts,state.communityPostCollections):[];
+ const featuredIds=new Set(featured.map(post=>post.id));
+ const links=[['chats','Chat Rooms'],['gallery','Photos'],...['members','wiki','guidelines']
+  .filter(key=>modules.includes(key)).map(key=>[key,COMMUNITY_SECTIONS[key][0]])];
  view.innerHTML='<section class="wired-community-overview">'+communityHeaderMarkup(community,joined,null)+
   communityActivityMarkup()+
-  (joined&&!community.is_banned?communityOverviewAnnouncements():'')+
   '<div class="wired-community-overview-action">'+action+communityPinMarkup(community,state.user?.id)+
+  (canEnter?'<button type="button" class="ghost" id="communityCheckinBtn" '+(state.communityCheckinState?.checked_in_today?'disabled':'')+'>'+
+   (state.communityCheckinState?.checked_in_today?'Checked in today':'Check In')+'</button>':'')+
   (!joined&&state.canFeatureCommunityPosts?'<button type="button" class="ghost" id="communityOverviewFeature">Manage featured posts</button>':'')+'</div>'+
-  '<article class="card"><h2>Description</h2><p class="wired-community-description">'+escapeHTML(community.description?.trim()||'This community hasn’t added a description yet.')+'</p></article></section>';
+  (canEnter?'<nav class="community-home-links" aria-label="Community shortcuts">'+links.map(([key,label])=>
+   '<button type="button" class="ghost" data-community-destination="'+key+'">'+label+'</button>').join('')+'</nav>':'')+
+  (community.description?.trim()||community.welcome_message&&canEnter?'<section class="community-home-about"><h2>About</h2>'+
+   (community.description?.trim()?'<p class="wired-community-description">'+escapeHTML(community.description.trim())+'</p>':'')+
+   (canEnter&&community.welcome_message?'<p class="wired-community-description">'+escapeHTML(community.welcome_message)+'</p>':'')+'</section>':'')+
+  communityHomePosts(featured,'Featured Posts','featured')+
+  communityHomePosts(latest.filter(post=>!featuredIds.has(post.id)),'Latest Posts','latest')+'</section>';
  $('backDiscover')?.addEventListener('click',()=>wiredRouteHistory.length?wiredGoBack():nav('all-communities'));
  $('communityOverviewFeature')?.addEventListener('click',()=>openCommunitySection('latest'));
- $('communityOverviewEnter')?.addEventListener('click',()=>openCommunitySection('featured'));
  $('communityOverviewJoin')?.addEventListener('click',event=>joinCommunity(community.id,event.currentTarget));
+ $('communityCheckinBtn')?.addEventListener('click',doCommunityCheckin);
+ view.querySelectorAll('[data-community-home-post]').forEach(button=>button.onclick=()=>{
+  void revealCommunityHomePost(community,button.dataset.communityHomePost,button.dataset.homeFeed);
+ });
  updateCommunityActivityDisplay(community);
 }
 
@@ -9392,7 +9434,6 @@ function renderCommunity(){
 
  if(state.leaderboardOpen){html+='<section class="card community-leaderboard-panel"><div class="section-head"><h2>Community Leaderboard</h2><button type="button" class="ghost small" id="closeCommunityLeaderboard">Close</button></div>'+(state.communityLeaderboard.length?state.communityLeaderboard.map((m,i)=>'<div class="moderation-row"><b>#'+(i+1)+' '+escapeHTML(m.username)+'</b><span>'+communityLevelBadge({communityPoints:m.points})+' · '+Number(m.points)+' XP · '+Number(m.checkins)+' check-ins</span></div>').join(''):'<p class="hint">No check-ins yet. Be the first on the leaderboard!</p>')+'</section>';}
  if(!joined&&c.rules)html+='<article class="card"><h3>Community Rules</h3><p>'+escapeHTML(c.rules)+'</p></article>';
- if(joined&&!state.managerOpen&&activeTab==='latest'&&c.welcome_message)html+='<article class="card"><h3>Welcome</h3><p>'+escapeHTML(c.welcome_message)+'</p></article>';
  if(joined&&!state.managerOpen&&activeTab==='compose'){
   const publishing=pendingCommunityPosts.has(communityPostSubmissionKey(state.user.id,c.id));
   html+=communityPostPickerMarkup()+'<div class="card form-card" id="communityPostEditor" hidden><div class="section-head"><h3 id="communityPostEditorTitle"></h3><button type="button" class="ghost small" id="changeCommunityPostType">Post types</button></div><form id="postForm"><input type="hidden" id="postType" value="blog"><label class="field">Title<input id="postTitle" required maxlength="120" placeholder="Give your post a title"></label><label class="field">Content<textarea id="postBody" maxlength="10000" placeholder="Share with your community"></textarea></label><p class="hint" id="wikiCoverHint" hidden>The first image becomes the wiki cover. Other images appear under About.</p><div id="pollFields" hidden><label class="field">Poll options (one per line)<textarea id="pollOptions" rows="4" placeholder="Option one&#10;Option two&#10;Option three"></textarea></label></div><div id="quizFields" hidden><div class="quiz-builder-intro"><b>Build a multi-question quiz</b><p class="hint">Add up to 20 questions, each with 2–6 answers. Correct answers stay private until a member submits.</p></div><div id="quizQuestionBuilder"></div><button type="button" class="ghost small" id="addQuizQuestion">＋ Add question</button></div><div id="postImageWrap"><label class="field">Add images (optional)<input id="postImage" type="file" accept="image/jpeg,image/png,image/webp,image/gif" multiple></label><p class="hint">Attach up to 5 images · JPG, PNG, WEBP, or GIF · up to 10 MB each</p><div id="postImagePreview" class="post-image-preview"></div></div><p class="hint" role="alert" data-post-publish-error></p><button type="submit" class="primary" '+(publishing?'disabled':'')+'>'+(publishing?'Publishing…':'Publish to community')+'</button> <button type="button" class="ghost" id="saveCommunityPostDraft">Save draft</button></form></div>';}
@@ -9437,8 +9478,8 @@ function renderCommunity(){
   const size=COMMUNITY_FEED_PAGE_SIZE,last=Math.max(0,Math.ceil(posts.length/size)-1);
  
   html+='<div class="wired-feed-heading wired-community-section-heading"><h2>'+title+'</h2></div>';
+  if(joined&&activeTab==='latest')html+='<nav class="community-feed-shortcuts" aria-label="Post tools"><button type="button" class="primary small" data-community-destination="compose">New post</button><button type="button" class="ghost small" id="openCommunityTopics">Browse topics</button></nav>';
   if(pinned.length)html+='<section class="community-pinned-posts" aria-label="Pinned announcements"><div class="wired-community-section-heading"><h3>Pinned Announcements</h3></div>'+pinned.map(postCard).join('')+'</section>';
-  if(joined&&activeTab==='latest')html+='<button type="button" class="ghost" id="openCommunityTopics">Browse topics</button>';
   if(joined&&activeTab==='wiki')html+='<button type="button" class="ghost" id="openCommunityWikiCatalog">Browse wiki catalog</button>';
   const collectionFeed=['saved','featured'].includes(activeTab);
   if(state.communityFeedError||collectionFeed&&collections.error){
@@ -9467,7 +9508,7 @@ function renderCommunity(){
  const checkin=state.communityCheckinState?.checked_in_today;
  const feedActions=feedVisible&&activeTab==='latest'?'<div class="wired-community-feed-actions"><button type="button" class="ghost small" id="communityLeaderboardBtn">Leaderboard</button><button type="button" class="primary small" id="communityCheckinBtn" '+(checkin?'disabled':'')+'>'+(checkin?'Checked in today':'Check In')+'</button></div>':'';
  if(feedVisible&&activeTab==='online')html+='<section><h2>Members Online</h2>'+communityActivityMarkup()+'<button class="ghost" type="button" data-community-destination="members">View member directory</button></section>';
- if(joined&&!state.managerOpen&&activeTab==='gallery')html+='<section id="communitySharedFolder"><div class="section-head"><h2>Shared Folder</h2><button type="button" class="primary small" data-gallery-upload>Upload photo or GIF</button></div><label class="field">Album<select data-gallery-album><option value="">All photos</option></select></label><p role="status"></p><div data-gallery-items style="display:grid;grid-template-columns:repeat(auto-fill,minmax(min(145px,100%),1fr));gap:12px"></div><button type="button" class="ghost" data-gallery-more hidden>Load more</button></section>';
+ if(joined&&!state.managerOpen&&activeTab==='gallery')html+='<section id="communitySharedFolder"><div class="section-head"><h2>Photos</h2><button type="button" class="primary small" data-gallery-upload>Upload photo or GIF</button></div><label class="field">Album<select data-gallery-album><option value="">All photos</option></select></label><p role="status"></p><div data-gallery-items class="community-photo-grid"></div><button type="button" class="ghost" data-gallery-more hidden>Load more</button></section>';
  if(joined&&!state.managerOpen&&activeTab==='chats')html+='<section id="communityChatList"></section>';
  if(joined&&!state.managerOpen&&activeTab==='notifications')html+='<section id="communityNotificationList"></section>';
  v.innerHTML=(featuringOnly?toolbar+communityHeader:'')+feedActions+(featuringOnly?
@@ -9502,7 +9543,11 @@ function renderCommunity(){
  bindCommunityAppearance();
  const backgroundForm=$('communityBackgroundForm');
  if(backgroundForm){
-  bindCommunityArtworkPreview(backgroundForm.elements.background,$('communityArtworkPreview-background'));
+  const themePreview=$('managerCommunityAppearance')?.querySelector('.community-theme-preview');
+  bindCommunityArtworkPreview(backgroundForm.elements.background,$('communityArtworkPreview-background'),source=>{
+   if(source)themePreview?.style.setProperty('--theme-preview-background','url('+JSON.stringify(source)+')');
+   else themePreview?.style.removeProperty('--theme-preview-background');
+  });
   backgroundForm.addEventListener('submit',saveCommunityBackground);
  }
  $('closeCommunityLeaderboard')?.addEventListener('click',()=>{state.leaderboardOpen=false;saveWiredRoute();renderCommunity()});
@@ -9913,9 +9958,11 @@ function communityAppearanceMarkup(community){
  const color=communityAccent(community);
  const images=[['Icon','icon_url'],['Cover','cover_url']];
  return '<fieldset id="managerCommunityAppearance" class="community-appearance"><legend>Community appearance</legend>'+
-  '<div class="community-appearance-preview" style="--preview-accent:'+color+'"><img data-appearance-image="Cover" class="community-appearance-cover" alt="" '+(community.cover_url?'src="'+escapeHTML(community.cover_url)+'"':'hidden')+'>'+
-  '<div><img data-appearance-image="Icon" alt="" '+(community.icon_url?'src="'+escapeHTML(community.icon_url)+'"':'hidden')+'><strong>'+escapeHTML(community.name||'Community')+'</strong></div>'+
-  '<span class="community-appearance-preview-tab">Latest</span></div>'+
+  '<div class="community-theme-preview" aria-label="Community theme preview" style="--preview-accent:'+color+'">'+
+  '<div class="community-appearance-preview"><img data-appearance-image="Cover" class="community-appearance-cover" alt="" '+(community.cover_url?'src="'+escapeHTML(community.cover_url)+'"':'hidden')+'>'+
+  '<div><img data-appearance-image="Icon" alt="" '+(community.icon_url?'src="'+escapeHTML(community.icon_url)+'"':'hidden')+'><strong>'+escapeHTML(community.name||'Community')+'</strong></div></div>'+
+  '<div class="community-theme-preview-tabs" aria-hidden="true"><span>Home</span><span class="community-appearance-preview-tab">Latest</span><span>Photos</span></div>'+
+  '<div class="community-theme-preview-content" aria-hidden="true"><span>Latest posts</span></div></div>'+
   '<div class="community-palette" role="group" aria-label="Accent presets">'+communityAccentPresets.map(([name,value])=>
    '<button type="button" class="ghost small" data-community-accent="'+value+'" aria-pressed="'+(color.toLowerCase()===value)+'"><span style="background:'+value+'" aria-hidden="true"></span>'+name+'</button>').join('')+'</div>'+
   '<label class="field manager-color-field">Custom accent color<input id="managerThemeColor" type="color" value="'+color+'"></label>'+
@@ -9959,7 +10006,7 @@ function bindCommunityAppearance(){
  const panel=$('managerCommunityAppearance');
  if(!panel)return;
  const color=$('managerThemeColor');
- const preview=panel.querySelector('.community-appearance-preview');
+ const preview=panel.querySelector('.community-theme-preview');
  const palettes=panel.querySelectorAll('[data-community-accent]');
  $('openManagerAppearance').onclick=()=>{panel.scrollIntoView({block:'start'});color.focus({preventScroll:true});};
  $('jumpCommunityBackground').onclick=()=>{
@@ -10216,9 +10263,10 @@ function bindCommunitySharedFolder(panel,communityId){
     const url=sharedFolderImage(post);
     if(!url)continue;
     const card=document.createElement('article');
-    card.className='card';
-    card.innerHTML='<button type="button" class="ghost" data-gallery-view style="padding:0;width:100%"><img class="post-media" style="width:100%;aspect-ratio:1;object-fit:cover;margin:0" src="'+escapeHTML(url)+'" alt="'+escapeHTML(post.title)+'" loading="lazy" decoding="async"></button><p>'+escapeHTML(post.title)+'</p>'+
-     (post.author_id!==userId?'<button type="button" class="ghost small" data-gallery-flag>Flag image</button>':'<button type="button" class="ghost small" data-gallery-move>Move to album</button>');
+    card.className='community-photo-tile';
+    card.innerHTML='<button type="button" class="ghost" data-gallery-view><img src="'+escapeHTML(url)+'" alt="'+escapeHTML(post.title)+'" loading="lazy" decoding="async"></button><p>'+escapeHTML(post.title)+'</p>'+
+     '<details><summary aria-label="Photo options for '+escapeHTML(post.title)+'">⋯</summary>'+
+     (post.author_id!==userId?'<button type="button" class="ghost small" data-gallery-flag>Flag image</button>':'<button type="button" class="ghost small" data-gallery-move>Move to album</button>')+'</details>';
     card.querySelector('[data-gallery-view]').onclick=()=>openProfileReportDialog(post.title,
      '<img class="post-media" src="'+escapeHTML(url)+'" alt="'+escapeHTML(post.title)+'">');
     card.querySelector('[data-gallery-flag]')?.addEventListener('click',()=>openCommunityPostFlag(post,'Image'));
