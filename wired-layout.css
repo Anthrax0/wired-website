@@ -1326,12 +1326,12 @@ body :is(#wiredHomeShortcuts, #wiredHomeCommunityResults) > .amino-community-gri
 
 /* Issue #43: readable profile statistics and navigation over artwork. */
 body :is(#view,dialog) :is(.profile-unified-card,.profile-custom-card,.community-local-profile-detail) :is(.wired-local-profile-stats,.wired-local-profile-tabs) {
- background: rgba(18,9,25,.88) !important;
+ background:rgba(0,0,0,0.88) !important;
  color: #fff4ee !important;
 }
 body :is(#view,dialog) :is(.profile-unified-card,.profile-custom-card,.community-local-profile-detail) :is(.wired-local-profile-stats,.wired-local-profile-tabs,.profile-social-actions.wired-member-social-tabs) :is(strong,span,small,button:not([aria-current="page"]):not(.active)) {
  color: #fff4ee !important;
- text-shadow: 0 1px 3px #100619;
+ text-shadow:0 1px 3px #000000;
 }
 body :is(#view,dialog) .wired-local-profile-identity {
  display: flex !important;
@@ -1341,10 +1341,10 @@ body :is(#view,dialog) .wired-local-profile-identity {
 }
 body :is(#view,dialog) .wired-local-profile-identity > small {
  color: #fff4ee !important;
- background: rgba(18,9,25,.88);
+ background:rgba(0,0,0,0.88);
  padding: 3px 8px;
  border-radius: 4px;
- text-shadow: 0 1px 3px #100619;
+ text-shadow:0 1px 3px #000000;
 }
 
 .wired-featured-manager fieldset {

@@ -1342,3 +1342,26 @@ body .wired-shop-shelf-item .wired-nameplate-sample > span,
 body .wired-aesthetic-art .wired-nameplate-sample > span {font-size:clamp(8px,2vw,12px)!important;}
 body .store-purchase-icon .wired-nameplate-sample > span {font-size:7px!important;}
 body .wired-nameplate-sample::before,body .wired-nameplate-sample::after {content:none!important;}
+
+/* Shared controls: eliminate legacy gradient chrome. Art and personal cosmetics remain intact. */
+:root body :is(#view,.topbar,dialog,#communityNavigation,#communityDock) :is(.ghost,.primary,.close,.profile-upload,.profile-gallery-add,.chat-invite-button,.wired-profile-action-panel button,.profile-social-count,.wired-local-profile-stats button,.wired-local-profile-tabs button):not(.danger,.destructive,[data-profile-action="block"],[value="unsend"],[value="flag"],[value="delete"]):not(:is(.equipped-profile-theme,[class*="-theme"],[class*="-background"],.store-preview-profile,.profile-chat-text,.wired-aesthetic-art) *) {
+ background:#000!important;color:var(--section-neon,var(--neon-cyan))!important;
+ border:1px solid var(--section-neon,var(--neon-cyan))!important;box-shadow:none!important;text-shadow:none!important;
+}
+:root body :is(.wired-profile-action-panel,.wired-profile-report-dialog,.wired-dialog,.wired-points-dialog) {background:#000!important;border-color:var(--section-neon,var(--neon-violet))!important;box-shadow:none!important;}
+:root body .wired-profile-action-panel button {background:#000!important;color:var(--neon-violet)!important;border:0!important;border-bottom:1px solid #333!important;box-shadow:none!important;}
+:root body .wired-profile-action-panel button:hover,:root body .wired-profile-action-panel button:focus-visible {background:#141414!important;}
+:root body .wired-profile-action-panel [data-profile-action="block"] {color:#ff657c!important;}
+:root body .wired-profile-actions summary {color:var(--neon-violet)!important;background:#000!important;border:1px solid var(--neon-violet)!important;box-shadow:none!important;}
+:root body :is(.wired-profile-heading,.wired-local-profile-toolbar) :is(button,.ghost):not(.danger,.destructive) {color:var(--neon-violet)!important;background:#000!important;border:1px solid var(--neon-violet)!important;box-shadow:none!important;}
+:root body :is(.settings-form,.profile-aesthetic-upload,.wired-profile-report-dialog) :is(input:not([type="checkbox"],[type="radio"],[type="range"],[type="color"]),select,textarea) {background:#000!important;border:1px solid var(--neon-violet)!important;color:var(--text)!important;box-shadow:none!important;}
+:root body :is(.profile-upload,.profile-gallery-add) {background:#000!important;color:var(--neon-cyan)!important;border-color:var(--neon-cyan)!important;box-shadow:none!important;}
+:root body .profile-audio-switch-track {background:#080808;border-color:var(--neon-violet);}
+:root body .profile-audio-switch input:checked + .profile-audio-switch-track {background:#153b08;border-color:var(--neon-lime);}
+:root body :is(.wired-dialog-accept,.wired-dialog-cancel) {background:#000!important;box-shadow:none!important;border:1px solid var(--section-neon,var(--neon-violet))!important;color:var(--section-neon,var(--neon-violet))!important;}
+:root body .wired-dialog-danger {background:#000!important;border-color:#ff657c!important;color:#ff657c!important;box-shadow:none!important;}
+:root body :is(.pill,.adult-tag):not(:is(.equipped-profile-theme,[class*="-theme"],.store-preview-profile,.profile-nameplate-label) *) {background:#000!important;border:1px solid var(--section-neon,var(--neon-cyan))!important;color:var(--section-neon,var(--neon-cyan))!important;box-shadow:none!important;}
+:root body .topbar #notificationsBtn {color:var(--neon-orange)!important;}
+:root body .topbar #wiredGlobalMenuButton {color:var(--neon-pink)!important;}
+:root body .topbar #wiredBackButton {color:var(--neon-lime)!important;}
+:root body .topbar #accountBtn {color:var(--neon-violet)!important;}
