@@ -1020,3 +1020,16 @@ body #messageActions [data-manual-copy] {width:100%;font-size:16px;}
     padding-bottom: max(16px,env(safe-area-inset-bottom));
   }
 }
+
+/* Consistent mobile-first flagging forms. */
+body dialog.wired-flag-dialog {width:min(94vw,440px);max-height:85dvh;overflow:auto;box-sizing:border-box;border-radius:16px!important;}
+body .wired-flag-reasons {border:0;padding:0;margin:10px 0 16px;min-width:0;}
+body .wired-flag-reasons legend {font-weight:700;margin-bottom:8px;}
+body .wired-flag-reasons label {display:flex;align-items:center;gap:10px;min-height:44px;padding:7px 4px;border-bottom:1px solid var(--wired-divider);font-size:.9rem;cursor:pointer;}
+body .wired-flag-reasons input[type=radio] {width:20px;height:20px;flex:0 0 20px;accent-color:#a585e7;}
+body .wired-flag-reasons label:has(input:checked) {background:#a585e71c;}
+body .wired-flag-privacy {line-height:1.45;}
+body .wired-flag-preview:not([hidden]) {display:grid;justify-items:start;gap:8px;}
+body .wired-flag-preview img {max-width:100%;max-height:180px;object-fit:contain;}
+body .wired-flag-dialog textarea {font-size:16px;}
+body .wired-flag-dialog button[type=submit] {min-height:44px;}
