@@ -8106,12 +8106,30 @@ function openCommunityModules(community){
  });
 }
 
+function wiredDrawerGroup(scope,key,label,content,defaultOpen=false){
+ if(!content)return '';
+ let open=defaultOpen;
+ try{const saved=localStorage.getItem('wired:drawer:'+String(state.user?.id||'guest')+':'+scope+':'+key);if(saved!==null)open=saved==='1';}catch{}
+ if(content.includes('aria-current="page"'))open=true;
+ return '<details class="wired-drawer-group" data-drawer-scope="'+scope+'" data-drawer-section="'+key+'" '+(open?'open':'')+'><summary>'+label+'</summary><div class="wired-drawer-items">'+content+'</div></details>';
+}
+document.addEventListener('toggle',event=>{
+ const section=event.target;
+ if(!section.matches?.('details.wired-drawer-group')||!section.isConnected)return;
+ try{localStorage.setItem('wired:drawer:'+String(state.user?.id||'guest')+':'+section.dataset.drawerScope+':'+section.dataset.drawerSection,section.open?'1':'0');}catch{}
+ if(section.dataset.drawerScope==='community'){
+  for(const peer of document.querySelectorAll('details.wired-drawer-group[data-drawer-scope="community"]')){
+   if(peer!==section&&peer.dataset.drawerSection===section.dataset.drawerSection&&peer.open!==section.open)peer.open=section.open;
+  }
+ }
+},true);
+
 function communitySidebarMarkup(community){
  const manager=['owner','mod'].includes(state.activeCommunityRole);
  const sectionButton=key=>'<button type="button" data-community-destination="'+key+'" '+
   (state.communityTab===key&&!state.managerOpen?'aria-current="page"':'')+'>'+COMMUNITY_SECTIONS[key][0]+
   (key==='notifications'?'<span class="notification-count" data-community-unread hidden></span>':'')+'</button>';
- const group=(label,keys)=>keys.length?'<div class="community-side-group"><h3>'+label+'</h3>'+keys.map(sectionButton).join('')+'</div>':'';
+ const group=(label,keys)=>wiredDrawerGroup('community',label,label,keys.map(sectionButton).join(''),label==='Feeds');
  const modules=communityModules(community);
  return '<div class="community-side-identity">'+(community.icon_url?
   '<img src="'+escapeHTML(community.icon_url)+'" alt="">':'<span aria-hidden="true">W</span>')+
@@ -14790,13 +14808,15 @@ function installWiredGlobalDrawer(){
  document.body.append(drawer);
  function open(){
   if(drawer.open||document.querySelector('dialog[open]'))return;
-  const links=[['home','Global Home'],['discover','Discover'],['chats','My Chats'],['pets','Yokai Hollow'],['store','Store'],['profile','My Profile']];
-  if(state.user)links.push(['feature-voting','Feature Voting']);
-  if(wiredStaffAccess)links.push(['features','Add Features'],['bugs','Report a Bug']);
-  const accountLinks=state.user
-   ? '<div class="community-side-links"><button type="button" data-wired-my-reports>My Reports</button><button type="button" data-wired-invites="received">Staff Invitations</button><button type="button" data-wired-invites="redeem">Redeem Community Invite Code</button><button type="button" data-wired-drawer-action="headerPoints">Points History · '+Number(state.globalStoreBalance||0).toLocaleString()+' points</button></div>'
-   : '';
-  drawer.innerHTML='<form method="dialog"><button class="ghost" aria-label="Close navigation">×</button></form><button class="wired-global-menu-brand" type="button" data-wired-drawer-page="home" aria-label="WIRED — Global Home">WIRED</button><nav class="community-side-links" aria-label="Global navigation">'+links.map(([key,label])=>'<button type="button" data-wired-drawer-page="'+key+'" '+(state.page===key?'aria-current="page"':'')+'>'+label+'</button>').join('')+'</nav><div class="community-side-links"><button type="button" data-wired-changelog>What’s New</button>'+(wiredMaintenance?.can_manage?'<button type="button" data-wired-maintenance>Maintenance Mode</button>':'')+'</div>'+(wiredStaffAccess?'<div class="community-side-links"><button type="button" data-wired-flag-center>Flag Center</button><button type="button" data-wired-moderation>Moderation Dashboard</button><button type="button" data-wired-escalated-posts>Escalated Post Reports</button><button type="button" data-rune-draft-review>Rune Draft Review</button></div>':'')+accountLinks;
+  const pageButton=([key,label,icon])=>'<button type="button" data-wired-drawer-page="'+key+'" '+(state.page===key?'aria-current="page"':'')+'><span class="wired-drawer-icon" aria-hidden="true">'+icon+'</span>'+label+'</button>';
+  const action=(attribute,label,icon)=>'<button type="button" '+attribute+'><span class="wired-drawer-icon" aria-hidden="true">'+icon+'</span>'+label+'</button>';
+  const links=[['home','Global Home','⌂'],['discover','Discover','◈'],['chats','My Chats','▤'],['pets','Yokai Hollow','♢'],['store','Store','▣'],['profile','My Profile','◉']];
+  const feedback=(state.user?pageButton(['feature-voting','Feature Voting','✓']):'')+(wiredStaffAccess?pageButton(['features','Add Features','+'])+pageButton(['bugs','Report a Bug','!']):'')+action('data-wired-changelog','What’s New','✧')+(state.user?action('data-wired-my-reports','My Reports','▤'):'');
+  const moderation=(wiredStaffAccess?action('data-wired-flag-center','Flag Center','⚑')+action('data-wired-moderation','Moderation Dashboard','◇')+action('data-wired-escalated-posts','Escalated Post Reports','!'):'')+(state.user?action('data-wired-invites="received"','Staff Invitations','✉'):'');
+  const administration=(wiredMaintenance?.can_manage?action('data-wired-maintenance','Maintenance Mode','⚙'):'')+(wiredStaffAccess?action('data-rune-draft-review','Rune Draft Review','✧'):'');
+  const account=state.user?action('data-wired-invites="redeem"','Redeem Community Invite Code','+'):''; 
+  const points=state.user?action('data-wired-drawer-action="headerPoints"','Points History · '+Number(state.globalStoreBalance||0).toLocaleString()+' points','◈'):'';
+  drawer.innerHTML='<header class="wired-drawer-header"><button class="wired-global-menu-brand" type="button" data-wired-drawer-page="home" aria-label="WIRED — Global Home">WIRED</button><form method="dialog"><button class="ghost" aria-label="Close navigation">×</button></form></header><nav class="community-side-links wired-drawer-scroll" aria-label="Global navigation">'+wiredDrawerGroup('global','navigation','Navigation',links.map(pageButton).join(''),true)+wiredDrawerGroup('global','feedback','Feedback &amp; Updates',feedback)+wiredDrawerGroup('global','moderation','Moderation &amp; Invitations',moderation)+wiredDrawerGroup('global','administration','Administration',administration)+wiredDrawerGroup('global','account','Account',account+points)+'</nav>';
   updateWiredChatBadges();drawer.showModal();button.setAttribute('aria-expanded','true');
  }
  button.addEventListener('click',open);
