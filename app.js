@@ -2414,6 +2414,29 @@ function compactMemberAvatarMarkup(url,userId,name){
 const accountPresenceSelector='[data-account-presence]';
 let accountPresenceViewer,accountPresenceTimer,accountPresenceRequest;
 const accountPresenceStatuses=new Map();
+const profileStaffEmblemRoles=new Map();
+function paintProfileStaffEmblems(){
+ for(const badge of document.querySelectorAll('[data-wired-profile-staff-emblem]')){
+  const role=profileStaffEmblemRoles.get(badge.dataset.wiredProfileStaffEmblem);
+  const label=role==='owner'?'WIRED Owner':role==='admin'?'WIRED Administrator':'';
+  badge.hidden=!label;
+  if(label){badge.setAttribute('aria-label',label);badge.title=label;}else{badge.removeAttribute('aria-label');badge.removeAttribute('title');}
+ }
+}
+async function refreshProfileStaffEmblems(batches,viewer){
+ const results=await Promise.allSettled(batches.map(async batch=>{
+  const {data,error}=await sb.rpc('wired_profile_staff_emblems',{p_members:batch});
+  if(error)throw error;
+  return {batch,data:data||{}};
+ }));
+ if(state.user?.id!==viewer||accountPresenceViewer!==viewer)return;
+ profileStaffEmblemRoles.clear();
+ for(const result of results)if(result.status==='fulfilled'){
+  const {batch,data}=result.value;
+  for(const id of batch)profileStaffEmblemRoles.set(id,['owner','admin'].includes(data[id])?data[id]:null);
+ }
+ paintProfileStaffEmblems();
+}
 
 function paintAccountPresence(){
  for(const badge of document.querySelectorAll(accountPresenceSelector)){
@@ -2432,7 +2455,9 @@ async function refreshAccountPresence(){
  if(accountPresenceViewer!==viewer){
   accountPresenceViewer=viewer;
   accountPresenceStatuses.clear();
+  profileStaffEmblemRoles.clear();
   paintAccountPresence();
+  paintProfileStaffEmblems();
  }
  if(!viewer||document.hidden||accountPresenceRequest)return;
  const request={};
@@ -2458,7 +2483,7 @@ async function refreshAccountPresence(){
    }
   }
   paintAccountPresence();
-  await refreshBondedChallenges(viewer);
+  await Promise.all([refreshProfileStaffEmblems(batches,viewer),refreshBondedChallenges(viewer)]);
  }finally{
   accountPresenceRequest=null;
  }
@@ -2480,8 +2505,10 @@ new MutationObserver(records=>{
     const viewer=state.user?.id;
     if(accountPresenceViewer===viewer){
      paintAccountPresence();
+     paintProfileStaffEmblems();
      const ids=[...document.querySelectorAll(accountPresenceSelector)];
-     if(ids.every(badge=>accountPresenceStatuses.has(badge.dataset.accountPresence)))return;
+     const emblems=[...document.querySelectorAll('[data-wired-profile-staff-emblem]')];
+     if(ids.every(badge=>accountPresenceStatuses.has(badge.dataset.accountPresence))&&emblems.every(badge=>profileStaffEmblemRoles.has(badge.dataset.wiredProfileStaffEmblem)))return;
     }
     queueAccountPresenceRefresh();
     return;
@@ -4181,7 +4208,7 @@ function profilePortraitMarkup(avatarUrl, frameItemId, alt = '', userId){
  const photo=avatarUrl
   ? '<img class="profile-portrait-photo" src="'+escapeHTML(avatarUrl)+'" alt="'+escapeHTML(alt)+'">'
   : '<span class="profile-portrait-photo" aria-hidden="true">W</span>';
- return '<span class="profile-portrait '+frame+'">'+photo+accountPresenceMarkup(userId)+'</span>';
+ return '<span class="profile-portrait '+frame+'">'+photo+accountPresenceMarkup(userId)+(userId?'<span class="wired-profile-staff-emblem" data-wired-profile-staff-emblem="'+escapeHTML(userId)+'" role="img" hidden></span>':'')+'</span>';
 }
 function storeCosmeticArt(type){
  if(type==='citrus-frame')return '<div class="store-preview-avatar citrus-frame" role="img" aria-label="Citrus profile frame"></div>';
