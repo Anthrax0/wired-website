@@ -4154,7 +4154,7 @@ function profileCosmeticFitsSlot(item,slot){
 function storeCosmeticType(item){
  const key=String([item?.sku,item?.name].filter(Boolean).join(' ')).toLowerCase();
  const families=[
- ['red-tech',/red[ -]tech/],['citrus',/\bcitrus\b/],['emo-kitty',/emo[ -]kitty/],['glitched',/\bglitched\b/],['thorn-garden',/thorn[ -]garden/],['black-rose',/black[ -]?rose/],['orange',/orange[ -]?fruit/],
+ ['fluffy-dog',/fluffy[ -]dog/],['red-tech',/red[ -]tech/],['citrus',/\bcitrus\b/],['emo-kitty',/emo[ -]kitty/],['glitched',/\bglitched\b/],['thorn-garden',/thorn[ -]garden/],['black-rose',/black[ -]?rose/],['orange',/orange[ -]?fruit/],
  ['frostbound',/frostbound/],['inferno',/inferno/],
  ['moonlit',/moonlit/],['shinobi',/shinobi|shadow[ -]?ninja/],
  ['kitsune',/kitsune/],['violet',/violet/],['cyberpunk',/cyberpunk/],['neon',/neon/]
@@ -4178,6 +4178,7 @@ function storeItemArt(item){
   return '<span class="wired-nameplate-sample wired-nameplate-'+family+'"><img src="assets/profile/'+family+'/nameplate.webp" alt="" loading="lazy"><span>Username</span></span>';
  }
  const banner=profileArtworkUrl(item,'banner');
+ if(type==='fluffy-dog-frame')return '<img class="store-cosmetic-image" src="assets/profile/fluffy-dog/frame.webp" alt="" loading="lazy">';
  if(type==='red-tech-frame')return '<img class="store-cosmetic-image" src="assets/profile/red-tech/frame.webp" alt="" loading="lazy">';
  const citrus=type==='citrus-frame'||type==='citrus-nameplate';
  if(citrus)return '<img class="store-cosmetic-image" src="assets/profile/citrus/'+type.slice('citrus-'.length)+'.webp'+(type==='citrus-frame'?'?v=slim-1':'')+'" alt="" loading="lazy">';
@@ -4198,6 +4199,7 @@ function equippedCosmeticClass(itemId,kind){
  const item=(state.globalStoreItems||[]).find(x=>String(x.id)===String(itemId));
  const type=item?storeCosmeticType(item):'';
  if(type==='moonlit-'+kind||type==='shinobi-'+kind||type==='shadow-ninja-'+kind||type==='frostbound-'+kind||type==='inferno-'+kind||type==='kitsune-'+kind)return 'equipped-'+type;
+ if(type==='fluffy-dog-frame'&&kind==='frame')return type;
  if(type==='red-tech-'+kind||type==='citrus-'+kind||type==='thorn-garden-'+kind||type==='glitched-'+kind||type==='emo-kitty-'+kind)return type;
  if(type==='black-rose-'+kind)return 'black-rose-'+kind;
  if((kind==='theme'&&type==='orange-fruit')||type==='orange-'+kind)return 'orange-fruit-'+kind;
@@ -4206,7 +4208,7 @@ function equippedCosmeticClass(itemId,kind){
 function profileAvatarFrameClass(itemId){
  if(!itemId)return '';
  const frame=equippedCosmeticClass(itemId,'frame');
- if(frame==='red-tech-frame'||frame==='citrus-frame'||frame==='thorn-garden-frame'||frame==='glitched-frame'||frame==='emo-kitty-frame')return frame;
+ if(frame==='fluffy-dog-frame'||frame==='red-tech-frame'||frame==='citrus-frame'||frame==='thorn-garden-frame'||frame==='glitched-frame'||frame==='emo-kitty-frame')return frame;
  if(frame==='black-rose-frame'||itemId==='22c45a25-ffa2-4757-8ab7-501e0eec90c4')return 'black-rose-frame';
  if(itemId==='1a48d530-1e6b-4bde-9c99-c242bda3990c')return 'equipped-neon-frame orange-fruit-frame';
  return frame?'equipped-neon-frame '+frame:'equipped-neon-frame';
