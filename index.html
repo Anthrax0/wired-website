@@ -23,9 +23,9 @@
   <link rel="manifest" href="manifest.webmanifest?v=electric-3">
   <link rel="icon" type="image/svg+xml" sizes="any" href="assets/wired-electric-icon.svg?v=electric-3">
   <link rel="apple-touch-icon" href="assets/wired-electric-icon.svg?v=electric-3">
-  <link rel="stylesheet" href="styles.css?v=black-spectrum-shared-5">
-  <link rel="stylesheet" href="wired-layout.css?v=black-spectrum-shared-5">
-  <link rel="stylesheet" href="wired-social.css?v=black-spectrum-shared-5">
+  <link rel="stylesheet" href="styles.css?v=black-spectrum-controls-6">
+  <link rel="stylesheet" href="wired-layout.css?v=black-spectrum-controls-6">
+  <link rel="stylesheet" href="wired-social.css?v=black-spectrum-controls-6">
   <style>
     .wired-presence-avatar {
       position: relative;
@@ -204,7 +204,7 @@
       font: inherit;
       cursor: pointer;
     }
-    #communitySectionTabs button[aria-current="page"] { border-bottom-color:var(--community-accent, #bd7aff); }
+    #communitySectionTabs button[aria-current="page"] { border-bottom-color:var(--community-accent, #ff36b5); }
   </style>
   <style>
     .home-community-group { margin-bottom: 18px; }
@@ -385,9 +385,9 @@
     .community-palette button { display:inline-flex; align-items:center; gap:5px; }
     .community-palette button span { width:14px; height:14px; border-radius:50%; }
     .community-palette button[aria-pressed="true"] { outline:2px solid var(--bright,var(--section-neon,#51f4ff)); outline-offset:-2px; }
-    body.wired-inside-community #communityNavigation { border-bottom-color:color-mix(in srgb,var(--community-accent,#bd7aff) 50%,transparent); }
+    body.wired-inside-community #communityNavigation { border-bottom-color:color-mix(in srgb,var(--community-accent,#ff36b5) 50%,transparent); }
     body.wired-inside-community .community-navigation-identity { background:linear-gradient(90deg,color-mix(in srgb,var(--community-accent,#141414) 14%,transparent),transparent); border-radius:8px; padding-inline:8px; }
-    .community-workspace-active #view .community-feed-posts > .post { border-inline-start:3px solid color-mix(in srgb,var(--community-accent,#bd7aff) 65%,transparent); }
+    .community-workspace-active #view .community-feed-posts > .post { border-inline-start:3px solid color-mix(in srgb,var(--community-accent,#ff36b5) 65%,transparent); }
   </style>
   <style>
     .community-artwork-preview:not([hidden]) { display:grid; gap:6px; margin:8px 0 14px; min-width:0; }
@@ -497,7 +497,7 @@
         script.src = sources[index];
         script.onload = function () {
           const app = document.createElement("script");
-          app.src = "app.js?v=black-spectrum-shared-5";
+          app.src = "app.js?v=black-spectrum-controls-6";
           app.onerror = function () {
             document.getElementById("view").innerHTML =
               '<div class="card"><h2>WIRED could not start</h2><p>The app script did not load. Please reload the page.</p><button class="primary" onclick="location.reload()">Reload WIRED</button></div>';
