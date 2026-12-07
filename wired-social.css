@@ -1487,3 +1487,22 @@ body .wired-nameplate-sample::before,body .wired-nameplate-sample::after {conten
 :root body .topbar #wiredGlobalMenuButton {color:var(--neon-pink)!important;}
 :root body .topbar #wiredBackButton {color:var(--neon-lime)!important;}
 :root body .topbar #accountBtn {color:var(--neon-violet)!important;}
+
+/* Shared profile chrome, independent of member-selected artwork. */
+:root body :is(#view,dialog) :is(.profile-unified-card,.profile-custom-card,.community-local-profile-detail):not(.equipped-profile-theme,[class*="-theme"],[class*="-profile-background"],[data-profile-background]:not([data-profile-background=""])) {
+ background:#000!important;border-color:var(--section-neon)!important;box-shadow:none!important;
+}
+:root body :is(#view,dialog) :is(.profile-unified-card,.profile-custom-card,.community-local-profile-detail) :is(.profile-about,.profile-comments,.profile-yokai-card,.wired-linked-communities) {
+ --wired-profile-copy:#f7f7f8;--wired-profile-muted:#c8c8cf;--wired-profile-link:var(--neon-cyan);
+ background:rgba(0,0,0,.84)!important;border:1px solid var(--profile-section-accent,var(--neon-cyan))!important;border-radius:10px!important;box-shadow:none!important;color:#f7f7f8!important;padding:clamp(10px,3vw,16px);
+}
+:root body :is(#view,dialog) .profile-yokai-card {--profile-section-accent:var(--neon-lime);}
+:root body :is(#view,dialog) .profile-comments {--profile-section-accent:var(--neon-pink);}
+:root body :is(#view,dialog) .profile-about {--profile-section-accent:var(--neon-cyan);}
+:root body :is(#view,dialog) .wired-linked-communities {--profile-section-accent:var(--neon-gold);}
+:root body :is(#view,dialog) :is(.profile-about,.profile-comments,.profile-yokai-card,.wired-linked-communities) :is(h2,h3,.profile-yokai-kicker,.comment-heading) {color:var(--profile-section-accent,var(--neon-cyan))!important;text-shadow:none!important;}
+:root body :is(#view,dialog) :is(.profile-about,.profile-comments,.profile-yokai-card) :is(p,.hint,.profile-yokai-info p) {color:#e8e8eb!important;text-shadow:none!important;}
+:root body :is(#view,dialog) :is(.profile-comment,.profile-comment-form,.profile-reply-form) {background:#000!important;border-color:var(--neon-pink)!important;box-shadow:none!important;}
+:root body :is(#view,dialog) :is(.profile-about,.profile-comments) :is(textarea,button.primary,button.ghost,.profile-comment-reply):not(.danger,.destructive) {background:#000!important;border-color:var(--profile-section-accent,var(--neon-pink))!important;color:var(--profile-section-accent,var(--neon-pink))!important;box-shadow:none!important;}
+:root body :is(#view,dialog) :is(.profile-about,.profile-comments) textarea {color:#f7f7f8!important;}
+:root body :is(#view,dialog) .profile-yokai-rarity {background:#000;border-color:currentColor;color:var(--neon-gold);text-shadow:none!important;}

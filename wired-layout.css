@@ -1299,9 +1299,9 @@ body :is(#wiredHomeShortcuts, #wiredHomeCommunityResults) > .amino-community-gri
   .equipped-profile-theme:not(.orange-fruit-theme)
 ) :is(.profile-about, .profile-yokai-card, .profile-comments) {
   --wired-profile-copy: #fff4ee;
-  --wired-profile-muted: #efd8ed;
-  --wired-profile-link: #f2ccff;
-  background: linear-gradient(90deg, #170c20e8 0%, #170c20dc 86%, #170c20c9 100%) !important;
+  --wired-profile-muted: #c8c8cf;
+  --wired-profile-link: #51f4ff;
+  background: linear-gradient(90deg, #000000e8 0%, #000000dc 86%, #000000c9 100%) !important;
   color: var(--wired-profile-copy) !important;
   padding-inline: clamp(.75rem, 3vw, 1.125rem);
 }
@@ -1310,7 +1310,7 @@ body :is(#wiredHomeShortcuts, #wiredHomeCommunityResults) > .amino-community-gri
   .equipped-profile-theme:not(.orange-fruit-theme)
 ) :is(.profile-about h3, .profile-about p, .profile-yokai-info h3, .profile-yokai-info p, .profile-yokai-info span) {
   color: var(--wired-profile-copy) !important;
-  text-shadow: 0 1px 2px #100619;
+  text-shadow: 0 1px 2px #000;
 }
 
 /* Issue #43: readable profile statistics and navigation over artwork. */

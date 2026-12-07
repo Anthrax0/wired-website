@@ -410,8 +410,8 @@ footer{border-color:var(--section-neon,#51f4ff)}
 .cosmetic-preview-theme i:nth-child(2){width:75%;background:linear-gradient(90deg,#8d52ff,#2b1550)}
 .cosmetic-preview-theme i:nth-child(3){width:55%;background:linear-gradient(90deg,#e18cff,#58238d)}
 .profile-summary-avatar.equipped-neon-frame{border:5px solid #f05cff!important;outline:3px solid #9d36ff;box-shadow:0 0 12px #f05cff,0 0 28px #a32bff!important}
-.equipped-profile-theme{background:radial-gradient(ellipse at 15% 0%,rgba(133,43,190,.42),transparent 52%),linear-gradient(145deg,#160b27,#080610 75%)!important;border:1px solid #a855e8!important;box-shadow:inset 0 0 35px rgba(143,54,211,.2),0 0 22px rgba(143,54,211,.2)!important}
-.equipped-profile-theme .profile-cover{background-image:linear-gradient(110deg,rgba(120,40,180,.8),rgba(7,5,15,.3),rgba(70,20,110,.7))!important}
+.equipped-profile-theme{background:#000!important;border:1px solid var(--section-neon,#51f4ff)!important;box-shadow:none!important}
+.equipped-profile-theme .profile-cover{background-image:linear-gradient(110deg,#111,#000,#111)!important}
 .equipped-profile-theme .profile-about{border-color:#a855e8}
 .purchase-frame .store-purchase-icon{border:2px solid var(--neon-gold,#51f4ff);box-shadow:0 0 12px #000000}
 .purchase-nameplate .store-purchase-icon{border-radius:6px;border:1px solid #53d8ff;background:#102a3c;color:#e8fbff}
@@ -2676,7 +2676,7 @@ button.post-author:hover,button.post-author:focus-visible{color:var(--bright);te
 
 /* Thorn Garden profile cosmetics */
 :is(.profile-unified-card,.profile-custom-card,.store-preview-profile,.community-local-profile-detail).thorn-garden-theme {
-  background: #100817 url("assets/profile/thorn-garden/background.webp") center top / 100% auto no-repeat !important;
+  background: #000 url("assets/profile/thorn-garden/background.webp") center top / 100% auto no-repeat !important;
 }
 :is(.profile-cover,.store-preview-cover).thorn-garden-cover {
   background: #180b23 url("assets/profile/thorn-garden/banner.webp") center / cover no-repeat !important;
@@ -2717,7 +2717,7 @@ button.post-author:hover,button.post-author:focus-visible{color:var(--bright);te
 
 /* Glitched profile cosmetics */
 :is(.profile-unified-card,.profile-custom-card,.store-preview-profile,.community-local-profile-detail).glitched-theme {
-  background: #0b0512 url("assets/profile/glitched/background.webp") center top / 100% auto no-repeat !important;
+  background: #000 url("assets/profile/glitched/background.webp") center top / 100% auto no-repeat !important;
 }
 :is(.profile-cover,.store-preview-cover).glitched-cover {
   background: #10071b url("assets/profile/glitched/banner.webp") center / cover no-repeat !important;
@@ -2745,7 +2745,7 @@ button.post-author:hover,button.post-author:focus-visible{color:var(--bright);te
 
 /* Emo Kitty profile cosmetics */
 :is(.profile-unified-card,.profile-custom-card,.store-preview-profile,.community-local-profile-detail).emo-kitty-theme {
-  background: #110f10 url("assets/profile/emo-kitty/background.webp") center top / 100% auto no-repeat !important;
+  background: #000 url("assets/profile/emo-kitty/background.webp") center top / 100% auto no-repeat !important;
 }
 :is(.profile-cover,.store-preview-cover).emo-kitty-cover {
   background: #110f10 url("assets/profile/emo-kitty/banner.webp") center / 100% 100% no-repeat !important;
@@ -3010,7 +3010,7 @@ img.profile-portrait-photo {
   padding:7px 8px;
   border:1px solid color-mix(in srgb,var(--section-neon,#51f4ff) 33%,transparent);
   border-radius:8px;
-  background:rgb(23 14 34 / 58%);
+  background:rgb(0 0 0 / 78%);
   color:#f7f7f8;
   font-size:.75rem;
 }

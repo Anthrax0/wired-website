@@ -1,5 +1,5 @@
-const CACHE = "wired-pwa-black-spectrum-audit-3";
-const FILES = ["./","./assets/profile/thorn-garden/chat-bubble.webp","./assets/profile/glitched/chat-bubble.webp","./assets/profile/emo-kitty/chat-bubble.webp","./index.html","./styles.css?v=black-spectrum-audit-2","./app.js?v=black-spectrum-audit-2","./wired-layout.css?v=black-spectrum-audit-3","./wired-social.css?v=black-spectrum-audit-2","./manifest.webmanifest?v=electric-3","./assets/wired-electric-w.webp?v=electric-3","./assets/wired-electric-ired.webp?v=electric-3","./assets/wired-electric-icon.svg?v=electric-3"];
+const CACHE = "wired-pwa-black-spectrum-profile-4";
+const FILES = ["./","./assets/profile/thorn-garden/chat-bubble.webp","./assets/profile/glitched/chat-bubble.webp","./assets/profile/emo-kitty/chat-bubble.webp","./index.html","./styles.css?v=black-spectrum-profile-4","./app.js?v=black-spectrum-profile-4","./wired-layout.css?v=black-spectrum-profile-4","./wired-social.css?v=black-spectrum-profile-4","./manifest.webmanifest?v=electric-3","./assets/wired-electric-w.webp?v=electric-3","./assets/wired-electric-ired.webp?v=electric-3","./assets/wired-electric-icon.svg?v=electric-3"];
 
 self.addEventListener("install", event => {
   event.waitUntil(caches.open(CACHE).then(cache => cache.addAll(FILES)).then(() => self.skipWaiting()));

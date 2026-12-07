@@ -3026,7 +3026,7 @@ async function paintProfileBackground(card,path){
  if(!path)return;
  const {data,error}=await sb.storage.from(profileBackgroundBucket).createSignedUrl(path,3600);
  if(error||card.dataset.profileBackground!==path)return;
- const background='linear-gradient(#10091970,#100919a6),url('+JSON.stringify(data.signedUrl)+') center top / cover no-repeat #100919';
+ const background='linear-gradient(#00000070,#000000a6),url('+JSON.stringify(data.signedUrl)+') center top / cover no-repeat #000000';
  card.style.setProperty("background",background,"important");
 }
 
