@@ -8215,7 +8215,7 @@ function communityContentPermissionEnabled(key){
 function openCommunityStaffPermissions(community){
  if(state.user?.id!==community.owner_id)return;
  const uid=state.user.id,cid=community.id;
- const choices=[['feature','Feature and unfeature posts'],['categories','Manage topics and categories'],['wiki','Review wiki submissions'],['curator_flags','Resolve curator post flags'],['warnings','Issue warnings'],['strikes','Issue strikes'],['bans','Ban and unban members'],['content_moderation','Hide, restore and remove posts'],['profile_moderation','Hide and restore member profiles'],['slow_mode','Manage chat slow mode'],['chat_rooms','Manage public chatrooms']];
+ const choices=[['feature','Feature and unfeature posts'],['categories','Manage topics and categories'],['wiki','Review wiki submissions'],['curator_flags','Resolve curator post flags'],['warnings','Issue warnings'],['strikes','Issue strikes'],['bans','Ban and unban members'],['content_moderation','Hide, restore and remove posts'],['profile_moderation','Hide and restore member profiles'],['slow_mode','Manage chat slow mode'],['chat_rooms','Manage public chatrooms'],['mutes','Issue and lift temporary mutes']];
  const section=(role,label)=>'<fieldset><legend>'+label+'</legend>'+choices.filter(([key])=>role==='curator'?['feature','categories','wiki','curator_flags'].includes(key):key!=='curator_flags').map(([key,title])=>'<label class="manager-check"><input type="checkbox" name="'+role+'" value="'+key+'"> '+escapeHTML(title)+'</label>').join('')+'</fieldset>';
  const dialog=openProfileReportDialog('Staff Permissions','<p class="hint">Choose which existing content and moderation permissions each staff role may use. Curators cannot be granted leader-only powers. Staff appointments and ownership transfers remain owner-controlled. Report escalation and app-wide safeguards are unchanged.</p><form><fieldset disabled>'+section('leader','Leaders')+section('curator','Curators')+'<button class="primary" type="submit">Save permissions</button></fieldset><p role="status">Loading permissions…</p></form>');
  const form=dialog.querySelector('form'),fieldset=form.querySelector('fieldset'),status=form.querySelector('[role="status"]');
@@ -8284,13 +8284,60 @@ function openCommunityPublicRoomManager(community){
  });
  void load();
 }
+function openCommunityTemporaryMutes(community){
+ const cid=community?.id,uid=state.user?.id;
+ if(!cid||!uid)return;
+ if(!communityContentPermissionEnabled('mutes')){toast('Temporary mute management is disabled for your role.');return;}
+ const dialog=openProfileReportDialog('Temporary Mutes','<p class="hint">Restrict public community chats, new posts, or community comments independently. Restrictions expire automatically and do not affect global activity or private messages. Staff cannot be muted here.</p><label class="field">View<select data-mute-mode><option value="list">Active restrictions</option><option value="members">Issue a mute</option></select></label><label class="field">Search members<input type="search" data-mute-search maxlength="100"></label><button type="button" class="ghost" data-mute-find>Search</button><p role="status">Loading…</p><div data-mute-list></div><div class="card-actions"><button type="button" class="ghost" data-mute-prev hidden>Previous</button><button type="button" class="ghost" data-mute-next hidden>Next</button></div>');
+ const current=()=>dialog.open&&state.user?.id===uid&&state.activeCommunity?.id===cid;
+ const mode=dialog.querySelector('[data-mute-mode]'),search=dialog.querySelector('[data-mute-search]'),host=dialog.querySelector('[data-mute-list]'),status=dialog.querySelector('[role="status"]'),prev=dialog.querySelector('[data-mute-prev]'),next=dialog.querySelector('[data-mute-next]');
+ let busy=false,offset=0,rows=[],hasMore=false,loadedMode='list';
+ const names={chat:'Public chat',post:'Posting',comment:'Commenting'};
+ async function load(){
+  if(busy||!current())return;
+  busy=true;prev.disabled=next.disabled=true;status.textContent='Loading…';host.innerHTML='';
+  try{
+   loadedMode=mode.value;
+   const {data,error}=await sb.rpc('wired_community_mutes',{p_community:cid,p_action:loadedMode,p_offset:offset,p_search:search.value});
+   if(error)throw error;if(!current())return;
+   rows=(data||[]).slice(0,20);hasMore=(data||[]).length>20;
+   host.innerHTML=rows.map((r,i)=>'<article class="card"><h3>'+escapeHTML(r.member_name)+'</h3>'+(loadedMode==='list'?'<p><b>'+escapeHTML(names[r.scope]||r.scope)+'</b></p><p>'+escapeHTML(r.reason)+'</p><p class="hint">Expires '+escapeHTML(new Date(r.expires_at).toLocaleString())+'</p><button class="ghost" type="button" data-mute-lift="'+i+'">Lift restriction</button>':'<p class="hint">'+escapeHTML(r.username||'')+'</p><form data-mute-form="'+i+'"><fieldset><legend>Restrictions</legend>'+Object.entries(names).map(([key,label])=>'<label class="manager-check"><input type="checkbox" name="scope" value="'+key+'"> '+label+'</label>').join('')+'</fieldset><label class="field">Duration<select name="minutes"><option value="5">5 minutes</option><option value="15">15 minutes</option><option value="30">30 minutes</option><option value="60">1 hour</option><option value="360">6 hours</option><option value="1440">24 hours</option><option value="4320">3 days</option><option value="10080">7 days</option><option value="43200">30 days</option></select></label><label class="field">Reason<textarea name="reason" maxlength="500" required></textarea></label><button type="submit" class="ghost">Issue mute</button></form>')+'</article>').join('')||'<p class="empty">No matching members or restrictions.</p>';
+   prev.hidden=offset===0;next.hidden=!hasMore;status.textContent='Page '+(offset/20+1);
+  }catch(error){if(current())status.textContent=errorText(error);}
+  finally{busy=false;prev.disabled=next.disabled=false;}
+ }
+ function reset(){if(!busy){offset=0;void load();}}
+ mode.onchange=reset;dialog.querySelector('[data-mute-find]').onclick=reset;
+ search.onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();reset();}};
+ prev.onclick=()=>{if(!busy&&offset>0){offset-=20;void load();}};
+ next.onclick=()=>{if(!busy&&hasMore){offset+=20;void load();}};
+ async function save(params){
+  if(busy||!current())return;busy=true;
+  try{const {error}=await sb.rpc('wired_community_mutes',{p_community:cid,...params});if(error)throw error;if(current()){toast(params.p_action==='mute'?'Temporary mute issued.':'Restriction lifted.');mode.value='list';offset=0;}}
+  catch(error){if(current())toast(errorText(error));}
+  finally{busy=false;if(current())void load();}
+ }
+ host.addEventListener('submit',e=>{
+  const form=e.target.closest('[data-mute-form]');if(!form)return;e.preventDefault();if(busy||!current())return;
+  const row=rows[Number(form.dataset.muteForm)],scope=[...form.querySelectorAll('input[name="scope"]:checked')].map(el=>el.value),reason=form.elements.reason.value.trim();
+  if(!row||!scope.length||!reason){toast('Select at least one restriction and enter a reason.');return;}
+  void save({p_action:'mute',p_user:row.user_id,p_scope:scope,p_minutes:Number(form.elements.minutes.value),p_reason:reason});
+ });
+ host.addEventListener('click',async e=>{
+  const b=e.target.closest('[data-mute-lift]');if(!b||busy||!current())return;
+  const row=rows[Number(b.dataset.muteLift)];if(!row)return;
+  const reason=await wiredDialog('Enter the reason for lifting this restriction.',{input:true,multiline:true,maxLength:500,danger:false});
+  if(current()&&reason?.trim())void save({p_action:'lift',p_user:row.user_id,p_scope:[row.scope],p_reason:reason.trim()});
+ });
+ void load();
+}
 function openWiredDisciplinaryCenter(community=null){
  const uid=state.user?.id,cid=community?.id||null,self=!cid;
  if(!uid)return;
- const dialog=openProfileReportDialog(self?'My Disciplinary Records':'Disciplinary Center','<p class="hint">'+(self?'Review your community warnings, strikes and bans. You can appeal an eligible record directly to WIRED owners and administrators, even if you are banned from the community.':'Search community disciplinary records. Community appeals are independently reviewed by WIRED owners and administrators.')+'</p><label class="field">Record type<select data-discipline-kind><option value="all">All records</option><option value="warning">Warnings</option><option value="strike">Strikes</option><option value="ban">Ban history</option><option value="active_ban">Active bans</option></select></label><label class="field">Search<input type="search" data-discipline-search maxlength="100" placeholder="Member, staff, community or reason"></label><button type="button" class="ghost" data-discipline-find>Search</button><p role="status">Loading records…</p><div data-discipline-list></div><div class="card-actions"><button type="button" class="ghost" data-discipline-prev hidden>Previous</button><button type="button" class="ghost" data-discipline-next hidden>Next</button></div>');
+ const dialog=openProfileReportDialog(self?'My Disciplinary Records':'Disciplinary Center','<p class="hint">'+(self?'Review your community warnings, strikes, bans and mutes. You can appeal an eligible record directly to WIRED owners and administrators, even if you are banned from the community.':'Search community disciplinary records. Community appeals are independently reviewed by WIRED owners and administrators.')+'</p><label class="field">Record type<select data-discipline-kind><option value="all">All records</option><option value="warning">Warnings</option><option value="strike">Strikes</option><option value="ban">Ban history</option><option value="active_ban">Active bans</option><option value="mute">Mute history</option><option value="active_mute">Active mutes</option></select></label><label class="field">Search<input type="search" data-discipline-search maxlength="100" placeholder="Member, staff, community or reason"></label><button type="button" class="ghost" data-discipline-find>Search</button><p role="status">Loading records…</p><div data-discipline-list></div><div class="card-actions"><button type="button" class="ghost" data-discipline-prev hidden>Previous</button><button type="button" class="ghost" data-discipline-next hidden>Next</button></div>');
  const host=dialog.querySelector('[data-discipline-list]'),status=dialog.querySelector('[role="status"]'),kind=dialog.querySelector('[data-discipline-kind]'),search=dialog.querySelector('[data-discipline-search]'),prev=dialog.querySelector('[data-discipline-prev]'),next=dialog.querySelector('[data-discipline-next]');
  const current=()=>dialog.open&&state.user?.id===uid&&(self||state.activeCommunity?.id===cid);
- const labels={warning:'Warning',strike:'Strike',ban:'Ban issued',unban:'Ban lifted',active_ban:'Active ban'};
+ const labels={warning:'Warning',strike:'Strike',ban:'Ban issued',unban:'Ban lifted',active_ban:'Active ban',mute:'Mute issued',unmute:'Mute lifted',active_mute:'Active mute'};
  let offset=0,rows=[],hasMore=false,busy=false;
  const fmt=value=>value?new Date(value).toLocaleString():'';
  async function load(){
@@ -8301,7 +8348,7 @@ function openWiredDisciplinaryCenter(community=null){
    if(error)throw error;
    if(!current())return;
    rows=(data||[]).slice(0,20);hasMore=(data||[]).length>20;
-   host.innerHTML=rows.map((r,i)=>'<article class="card"><h3>'+escapeHTML(labels[r.kind]||r.kind)+'</h3><p><strong>'+escapeHTML(self?r.community_name:r.member_name)+'</strong></p>'+(r.issuer?'<p class="hint">Issued by '+escapeHTML(r.issuer_name)+'</p>':'')+(r.created_at?'<p class="hint">'+escapeHTML(fmt(r.created_at))+'</p>':'')+(r.kind==='active_ban'?'<p>'+escapeHTML(r.expires_at?'Expires '+fmt(r.expires_at):'Permanent ban')+'</p>':'')+'<p>'+escapeHTML(r.details||'No reason recorded')+'</p>'+(self&&r.appeal_id?'<p><b>Appeal: '+escapeHTML(r.appeal_status)+'</b></p>'+(r.decision_reason?'<p>'+escapeHTML(r.decision_reason)+'</p>':''):'')+(self&&r.id&&!r.appeal_id&&['warning','strike','ban'].includes(r.kind)?'<button type="button" class="ghost" data-appeal-row="'+i+'">Appeal this action</button>':'')+(!self&&r.target?'<button type="button" class="ghost" data-discipline-profile="'+i+'">View member profile</button>':'')+'</article>').join('')||'<p class="empty">No matching disciplinary records.</p>';
+   host.innerHTML=rows.map((r,i)=>'<article class="card"><h3>'+escapeHTML(labels[r.kind]||r.kind)+'</h3><p><strong>'+escapeHTML(self?r.community_name:r.member_name)+'</strong></p>'+(r.issuer?'<p class="hint">Issued by '+escapeHTML(r.issuer_name)+'</p>':'')+(r.created_at?'<p class="hint">'+escapeHTML(fmt(r.created_at))+'</p>':'')+(['active_ban','active_mute'].includes(r.kind)?'<p>'+escapeHTML(r.expires_at?'Expires '+fmt(r.expires_at):'Permanent ban')+'</p>':'')+'<p>'+escapeHTML(r.details||'No reason recorded')+'</p>'+(self&&r.appeal_id?'<p><b>Appeal: '+escapeHTML(r.appeal_status)+'</b></p>'+(r.decision_reason?'<p>'+escapeHTML(r.decision_reason)+'</p>':''):'')+(self&&r.id&&!r.appeal_id&&['warning','strike','ban','mute'].includes(r.kind)?'<button type="button" class="ghost" data-appeal-row="'+i+'">Appeal this action</button>':'')+(!self&&r.target?'<button type="button" class="ghost" data-discipline-profile="'+i+'">View member profile</button>':'')+'</article>').join('')||'<p class="empty">No matching disciplinary records.</p>';
    prev.hidden=offset===0;next.hidden=!hasMore;status.textContent='Page '+(offset/20+1);
   }catch(error){if(current())status.textContent=errorText(error);}
   finally{busy=false;prev.disabled=next.disabled=false;}
@@ -8366,7 +8413,7 @@ function communityManagerGroups(community,role=state.activeCommunityRole,curator
    ['Customize',[...(owner?[['identity','Name & Tagline']]:[]),['appearance','Appearance'],['details','Description & Welcome'],['rules','Guidelines'],['privacy','Privacy & Discovery'],...(owner?[['navigation','Features & Navigation'],['post-types','Post Type Controls']]:[]),['ranks','Rank Titles']]],
    ['Members & staff',[['members','Members & Leaders'],['requests','Join Requests'],...(owner?[['curators','Manage Curators'],['staff-permissions','Staff Permissions'],['staff-invites','Staff Invitations'],['invite-codes','Invite Codes'],['ownership','Transfer Ownership']]:[])]]);
  }
- groups.push(['Content & moderation',[['topics','Topics'],['wiki-categories','Wiki Categories'],['wiki-review','Wiki Submissions'],...(manager?[['moderation','Moderation Tools'],['disciplinary','Disciplinary Center'],['flags','Flag Center'],['reports','Community Reports'],['bans','Banned Members'],['hidden','Hidden Posts'],['slow','Slow Mode'],['public-rooms','Public Chatroom Manager'],['posts','Content Moderation'],['log','Moderator Activity Log']]:[['curator','Curator Tools']])]]);
+ groups.push(['Content & moderation',[['topics','Topics'],['wiki-categories','Wiki Categories'],['wiki-review','Wiki Submissions'],...(manager?[['moderation','Moderation Tools'],['disciplinary','Disciplinary Center'],['mutes','Temporary Mutes'],['flags','Flag Center'],['reports','Community Reports'],['bans','Banned Members'],['hidden','Hidden Posts'],['slow','Slow Mode'],['public-rooms','Public Chatroom Manager'],['posts','Content Moderation'],['log','Moderator Activity Log']]:[['curator','Curator Tools']])]]);
  return groups;
 }
 function communityManagerLinks(community,dashboard=false){
@@ -8379,7 +8426,7 @@ document.addEventListener('click',async event=>{
  if(!c||!uid||state.page!=='community'||!communityManagerGroups(c).some(([,items])=>items.some(([id])=>id===key)))return;
  $('communityMenu')?.close();
  try{
-  const direct={statistics:()=>openCommunityStaffStatistics(c),activity:()=>openCommunityMemberActivity(c),identity:()=>openCommunityIdentity(c),navigation:()=>openCommunityModules(c),'post-types':()=>openCommunityPostTypes(c),curators:()=>openCommunityCurators(c),'staff-permissions':()=>openCommunityStaffPermissions(c),'staff-invites':()=>openCommunityInvitations('staff-list',c),'invite-codes':()=>openCommunityInvitations('code-list',c),ownership:()=>openCommunityOwnershipHandoff(c),topics:()=>openCommunityCategories(c,'topic'),'wiki-categories':()=>openCommunityCategories(c,'wiki'),'wiki-review':()=>openCommunityWikiCatalog(c),moderation:null,disciplinary:()=>openWiredDisciplinaryCenter(c),flags:()=>openFlagCenter(c),reports:()=>openMemberProfileReports(c),hidden:()=>openHiddenCommunityPosts(c),slow:()=>openCommunitySlowMode(c),'public-rooms':()=>openCommunityPublicRoomManager(c),curator:()=>openCuratorTools(c)};
+  const direct={statistics:()=>openCommunityStaffStatistics(c),activity:()=>openCommunityMemberActivity(c),identity:()=>openCommunityIdentity(c),navigation:()=>openCommunityModules(c),'post-types':()=>openCommunityPostTypes(c),curators:()=>openCommunityCurators(c),'staff-permissions':()=>openCommunityStaffPermissions(c),'staff-invites':()=>openCommunityInvitations('staff-list',c),'invite-codes':()=>openCommunityInvitations('code-list',c),ownership:()=>openCommunityOwnershipHandoff(c),topics:()=>openCommunityCategories(c,'topic'),'wiki-categories':()=>openCommunityCategories(c,'wiki'),'wiki-review':()=>openCommunityWikiCatalog(c),moderation:null,disciplinary:()=>openWiredDisciplinaryCenter(c),mutes:()=>openCommunityTemporaryMutes(c),flags:()=>openFlagCenter(c),reports:()=>openMemberProfileReports(c),hidden:()=>openHiddenCommunityPosts(c),slow:()=>openCommunitySlowMode(c),'public-rooms':()=>openCommunityPublicRoomManager(c),curator:()=>openCuratorTools(c)};
   if(typeof direct[key]==='function'){direct[key]();return;}
   if(!state.managerOpen)await openCommunitySection('manager');
   if(state.activeCommunity?.id!==c.id||state.user?.id!==uid||!state.managerOpen)return;
