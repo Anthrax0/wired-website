@@ -8180,6 +8180,11 @@ function openCommunityPostTypes(community){
   finally{if(current())fieldset.disabled=false;}
  };
 }
+function communityContentPermissionEnabled(key){
+ if(wiredStaffAccess||state.activeCommunity?.owner_id===state.user?.id)return true;
+ const role=['owner','mod'].includes(state.activeCommunityRole)?'leader':state.activeCommunityCurator?'curator':null;
+ return !!role&&!(state.communityStaffPermissionSettings?.[role+'_disabled']||[]).includes(key);
+}
 function openCommunityStaffPermissions(community){
  if(state.user?.id!==community.owner_id)return;
  const uid=state.user.id,cid=community.id;
@@ -8697,7 +8702,7 @@ async function openCommunity(id,section='latest',{restoreThreadId}={}){
   if(state.realtimeChannel){void sb.removeChannel(state.realtimeChannel);state.realtimeChannel=null;}
   state.activeThread=null;
   state.communityProfileId=null;
-  const c=state.communities.find(x=>x.id===id)||{id,name:'Community'};state.activeCommunity=c;state.page='community';try{sessionStorage.setItem('wired:lastPage','community');sessionStorage.setItem('wired:lastCommunity',id);}catch(e){}state.activeCommunityRole=null;state.canFeatureCommunityPosts=false;state.activeCommunityCurator=false;state.joinRequests=[];state.managerOpen=false;
+  const c=state.communities.find(x=>x.id===id)||{id,name:'Community'};state.activeCommunity=c;state.page='community';try{sessionStorage.setItem('wired:lastPage','community');sessionStorage.setItem('wired:lastCommunity',id);}catch(e){}state.activeCommunityRole=null;state.canFeatureCommunityPosts=false;state.activeCommunityCurator=false;state.communityStaffPermissionSettings=null;state.joinRequests=[];state.managerOpen=false;
   state.communityTab=section!=='profile'&&Object.hasOwn(COMMUNITY_SECTIONS,section)?section:'latest';
   updateCommunityNavigation();
   saveWiredRoute();
@@ -8713,14 +8718,16 @@ async function openCommunity(id,section='latest',{restoreThreadId}={}){
   document.querySelectorAll('.tab').forEach(b=>b.classList.remove('active'));
   const collections=state.communityPostCollections;
   const isCurrent=()=>state.page==='community'&&state.activeCommunity===c&&state.communityPostCollections===collections;
-  const [role,featureAccess,navigation,curator]=await Promise.all([
+  const [role,featureAccess,navigation,curator,staffSettings]=await Promise.all([
    api('/communities/'+encodeURIComponent(id)+'/role'),
    sb.rpc('can_feature_community_posts',{p_community_id:id}),
    sb.rpc('community_navigation',{p_community_id:id}),
-   sb.rpc('is_community_curator',{p_community_id:id})
+   sb.rpc('is_community_curator',{p_community_id:id}),
+   sb.from('community_staff_permission_settings').select('leader_disabled,curator_disabled').eq('community_id',id).maybeSingle()
   ]);
   if(!isCurrent())return;
   state.activeCommunityCurator=curator.data===true;
+  state.communityStaffPermissionSettings=staffSettings.error?null:staffSettings.data;
   if(!navigation.error)c.modules=navigation.data;
   if(featureAccess.error)console.warn('Community post featuring permission unavailable',featureAccess.error);
   state.canFeatureCommunityPosts=featureAccess.data===true;
@@ -8842,6 +8849,7 @@ function openCommunityCurators(community){
  void update();
 }
 function openCuratorTools(community){
+ if(!communityContentPermissionEnabled('curator_flags')){if(communityContentPermissionEnabled('wiki'))openCommunityWikiCatalog(community);else toast('Curator flag review is disabled by the community owner.');return;}
  const dialog=openProfileReportDialog('Curator Tools',
   '<button class="ghost" type="button" data-curator-wiki>Review wiki submissions</button>'+
   '<h3>Flagged posts</h3><p role="status">Loading flags…</p><div data-curator-flags></div>');
@@ -8871,7 +8879,7 @@ function openCuratorTools(community){
  void load().catch(error=>{status.textContent=errorText(error);});
 }
 function openCommunityCategories(community,kind){
- const staff=['owner','mod'].includes(state.activeCommunityRole)||state.activeCommunityCurator;
+ const staff=(['owner','mod'].includes(state.activeCommunityRole)||state.activeCommunityCurator)&&communityContentPermissionEnabled('categories');
  const dialog=openProfileReportDialog(kind==='wiki'?'Wiki categories':'Community topics',
   '<p role="status">Loading categories…</p><div data-category-content></div>');
  const status=dialog.querySelector('[role="status"]'),host=dialog.querySelector('[data-category-content]');
@@ -8930,7 +8938,7 @@ function openCommunityWikiCatalog(community){
  const status=dialog.querySelector('[role="status"]'),host=dialog.querySelector('[data-catalog-entries]');
  const communityId=community.id,userId=state.user.id;
  const current=()=>dialog.open&&state.activeCommunity?.id===communityId&&state.user?.id===userId;
- const staff=['owner','mod'].includes(state.activeCommunityRole)||state.activeCommunityCurator;
+ const staff=(['owner','mod'].includes(state.activeCommunityRole)||state.activeCommunityCurator)&&communityContentPermissionEnabled('wiki');
  const request=(action,postId=null,category=null)=>sb.rpc('community_wiki_catalog',{
   p_community_id:communityId,p_action:action,p_post_id:postId,p_category:category
  });
@@ -8949,7 +8957,7 @@ function openCommunityWikiCatalog(community){
   const own=Array.from(posts.values()).filter(post=>post.author_id===userId&&!rows.some(row=>row.post_id===post.id));
   const categories=Array.from(new Set(approved.map(row=>row.category))).sort((a,b)=>a.localeCompare(b));
   status.textContent='';
-  host.innerHTML=(staff?'<button type="button" class="ghost" data-manage-wiki-categories>Manage wiki categories</button>':'')+
+  host.innerHTML=((['owner','mod'].includes(state.activeCommunityRole)||state.activeCommunityCurator)&&communityContentPermissionEnabled('categories')?'<button type="button" class="ghost" data-manage-wiki-categories>Manage wiki categories</button>':'')+
    (categories.length?categories.map(category=>'<section><h3>'+escapeHTML(category)+'</h3>'+
    approved.filter(row=>row.category===category).map(row=>'<div class="moderation-row">'+wikiTileMarkup(posts.get(row.post_id))+
    (staff?'<button type="button" class="ghost small" data-catalog-action="remove" data-post="'+escapeHTML(row.post_id)+'">Remove from catalog</button>':'')+'</div>').join('')+'</section>').join(''):'<p>No approved wiki entries yet.</p>')+
