@@ -8180,6 +8180,36 @@ function openCommunityPostTypes(community){
   finally{if(current())fieldset.disabled=false;}
  };
 }
+function openCommunityStaffPermissions(community){
+ if(state.user?.id!==community.owner_id)return;
+ const uid=state.user.id,cid=community.id;
+ const choices=[['feature','Feature and unfeature posts'],['categories','Manage topics and categories'],['wiki','Review wiki submissions'],['curator_flags','Resolve curator post flags']];
+ const section=(role,label)=>'<fieldset><legend>'+label+'</legend>'+choices.filter(([key])=>role==='curator'||key!=='curator_flags').map(([key,title])=>'<label class="manager-check"><input type="checkbox" name="'+role+'" value="'+key+'"> '+escapeHTML(title)+'</label>').join('')+'</fieldset>';
+ const dialog=openProfileReportDialog('Staff Permissions','<p class="hint">Choose which existing content-management permissions each staff role may use. These controls never grant additional authority. Ban, strike, promotion, report escalation, and app-wide administrator safeguards are unchanged.</p><form><fieldset disabled>'+section('leader','Leaders')+section('curator','Curators')+'<button class="primary" type="submit">Save permissions</button></fieldset><p role="status">Loading permissions…</p></form>');
+ const form=dialog.querySelector('form'),fieldset=form.querySelector('fieldset'),status=form.querySelector('[role="status"]');
+ const current=()=>dialog.open&&state.user?.id===uid&&state.activeCommunity?.id===cid&&state.activeCommunity?.owner_id===uid;
+ void (async()=>{
+  try{
+   const {data,error}=await sb.from('community_staff_permission_settings').select('leader_disabled,curator_disabled').eq('community_id',cid).maybeSingle();
+   if(error)throw error;
+   if(!current())return;
+   for(const input of form.querySelectorAll('input'))input.checked=!(data?.[input.name+'_disabled']||[]).includes(input.value);
+   fieldset.disabled=false;status.textContent='';
+  }catch(error){if(current())status.textContent=errorText(error);}
+ })();
+ form.onsubmit=async event=>{
+  event.preventDefault();if(!current()||fieldset.disabled)return;
+  const disabled=role=>[...form.querySelectorAll('input[name="'+role+'"]:not(:checked)')].map(input=>input.value);
+  const payload={community_id:cid,leader_disabled:disabled('leader'),curator_disabled:disabled('curator')};
+  fieldset.disabled=true;status.textContent='Saving permissions…';
+  try{
+   const {error}=await sb.from('community_staff_permission_settings').upsert(payload,{onConflict:'community_id'});
+   if(error)throw error;
+   if(current()){toast('Staff permissions saved.');dialog.close();}
+  }catch(error){if(current())status.textContent=errorText(error);}
+  finally{if(current())fieldset.disabled=false;}
+ };
+}
 function communityManagerGroups(community,role=state.activeCommunityRole,curator=state.activeCommunityCurator,userId=state.user?.id){
  const manager=['owner','mod'].includes(role),owner=manager&&!!userId&&community.owner_id===userId;
  if(!manager&&!curator)return [];
@@ -8187,7 +8217,7 @@ function communityManagerGroups(community,role=state.activeCommunityRole,curator
  if(manager){
   groups.push(['Overview',[['overview','Manager Dashboard'],['statistics','Community Statistics'],['activity','Member Activity']]],
    ['Customize',[...(owner?[['identity','Name & Tagline']]:[]),['appearance','Appearance'],['details','Description & Welcome'],['rules','Guidelines'],['privacy','Privacy & Discovery'],...(owner?[['navigation','Features & Navigation'],['post-types','Post Type Controls']]:[]),['ranks','Rank Titles']]],
-   ['Members & staff',[['members','Members & Leaders'],['requests','Join Requests'],...(owner?[['curators','Manage Curators'],['staff-invites','Staff Invitations'],['invite-codes','Invite Codes'],['ownership','Transfer Ownership']]:[])]]);
+   ['Members & staff',[['members','Members & Leaders'],['requests','Join Requests'],...(owner?[['curators','Manage Curators'],['staff-permissions','Staff Permissions'],['staff-invites','Staff Invitations'],['invite-codes','Invite Codes'],['ownership','Transfer Ownership']]:[])]]);
  }
  groups.push(['Content & moderation',[['topics','Topics'],['wiki-categories','Wiki Categories'],['wiki-review','Wiki Submissions'],...(manager?[['moderation','Moderation Tools'],['flags','Flag Center'],['reports','Community Reports'],['bans','Banned Members'],['hidden','Hidden Posts'],['slow','Slow Mode'],['posts','Content Moderation'],['log','Moderator Activity Log']]:[['curator','Curator Tools']])]]);
  return groups;
@@ -8202,7 +8232,7 @@ document.addEventListener('click',async event=>{
  if(!c||!uid||state.page!=='community'||!communityManagerGroups(c).some(([,items])=>items.some(([id])=>id===key)))return;
  $('communityMenu')?.close();
  try{
-  const direct={statistics:()=>openCommunityStaffStatistics(c),activity:()=>openCommunityMemberActivity(c),identity:()=>openCommunityIdentity(c),navigation:()=>openCommunityModules(c),'post-types':()=>openCommunityPostTypes(c),curators:()=>openCommunityCurators(c),'staff-invites':()=>openCommunityInvitations('staff-list',c),'invite-codes':()=>openCommunityInvitations('code-list',c),ownership:()=>openCommunityOwnershipHandoff(c),topics:()=>openCommunityCategories(c,'topic'),'wiki-categories':()=>openCommunityCategories(c,'wiki'),'wiki-review':()=>openCommunityWikiCatalog(c),moderation:null,flags:()=>openFlagCenter(c),reports:()=>openMemberProfileReports(c),hidden:()=>openHiddenCommunityPosts(c),slow:()=>openCommunitySlowMode(c),curator:()=>openCuratorTools(c)};
+  const direct={statistics:()=>openCommunityStaffStatistics(c),activity:()=>openCommunityMemberActivity(c),identity:()=>openCommunityIdentity(c),navigation:()=>openCommunityModules(c),'post-types':()=>openCommunityPostTypes(c),curators:()=>openCommunityCurators(c),'staff-permissions':()=>openCommunityStaffPermissions(c),'staff-invites':()=>openCommunityInvitations('staff-list',c),'invite-codes':()=>openCommunityInvitations('code-list',c),ownership:()=>openCommunityOwnershipHandoff(c),topics:()=>openCommunityCategories(c,'topic'),'wiki-categories':()=>openCommunityCategories(c,'wiki'),'wiki-review':()=>openCommunityWikiCatalog(c),moderation:null,flags:()=>openFlagCenter(c),reports:()=>openMemberProfileReports(c),hidden:()=>openHiddenCommunityPosts(c),slow:()=>openCommunitySlowMode(c),curator:()=>openCuratorTools(c)};
   if(typeof direct[key]==='function'){direct[key]();return;}
   if(!state.managerOpen)await openCommunitySection('manager');
   if(state.activeCommunity?.id!==c.id||state.user?.id!==uid||!state.managerOpen)return;
