@@ -8284,6 +8284,32 @@ function openCommunityPublicRoomManager(community){
  });
  void load();
 }
+function openCommunityAutoModeration(community){
+ const cid=community?.id,uid=state.user?.id;
+ if(!cid||!uid||community.owner_id!==uid&&!wiredStaffAccess)return;
+ const dialog=openProfileReportDialog('Automatic Moderation','<p class="hint">Optional community-wide text filters and spam limits. Applies to public chats, posts, and community comments, including bots. Private messages and global activity are unaffected. Blocked submissions are rejected, not automatically punished.</p><form><fieldset disabled><label class="manager-check"><input type="checkbox" name="enabled"> Enable automatic moderation</label><label class="field">Prohibited words and phrases<textarea name="phrases" rows="6" placeholder="One word or phrase per line"></textarea></label><p class="hint">Up to 100 phrases, 80 characters each. Case-insensitive matching of complete words and phrases; punctuation is treated as a separator.</p><label class="manager-check"><input type="checkbox" name="blockLinks"> Block common web link formats in text</label><h3>Community spam protection</h3><p class="hint">Limits per member, per minute. Enter 0 to disable an additional limit; existing WIRED-wide safety limits still apply.</p><label class="field">Public chat messages<input type="number" name="chat" min="0" max="60" step="1" required></label><label class="field">Posts<input type="number" name="posts" min="0" max="20" step="1" required></label><label class="field">Comments<input type="number" name="comments" min="0" max="60" step="1" required></label><button type="submit" class="primary">Save moderation settings</button></fieldset><p role="status">Loading settings…</p></form>');
+ const form=dialog.querySelector('form'),fieldset=form.querySelector('fieldset'),status=form.querySelector('[role="status"]');
+ const current=()=>dialog.open&&state.user?.id===uid&&state.activeCommunity?.id===cid;
+ void (async()=>{
+  try{
+   const {data,error}=await sb.rpc('wired_community_auto_moderation',{p_community:cid});if(error)throw error;if(!current())return;
+   form.elements.enabled.checked=!!data.enabled;form.elements.blockLinks.checked=!!data.block_links;
+   form.elements.phrases.value=(data.prohibited_phrases||[]).join('\n');
+   form.elements.chat.value=Number(data.chat_per_minute||0);form.elements.posts.value=Number(data.posts_per_minute||0);form.elements.comments.value=Number(data.comments_per_minute||0);
+   fieldset.disabled=false;status.textContent='';
+  }catch(error){if(current())status.textContent=errorText(error);}
+ })();
+ form.onsubmit=async event=>{
+  event.preventDefault();if(!current()||fieldset.disabled)return;
+  const phrases=form.elements.phrases.value.split(/\r?\n/).map(x=>x.trim()).filter(Boolean);
+  if(phrases.length>100||phrases.some(x=>x.length>80)){status.textContent='Enter at most 100 phrases of 80 characters each.';return;}
+  const settings={enabled:form.elements.enabled.checked,block_links:form.elements.blockLinks.checked,prohibited_phrases:phrases,chat_per_minute:Number(form.elements.chat.value),posts_per_minute:Number(form.elements.posts.value),comments_per_minute:Number(form.elements.comments.value)};
+  fieldset.disabled=true;status.textContent='Saving…';
+  try{const {error}=await sb.rpc('wired_community_auto_moderation',{p_community:cid,p_settings:settings});if(error)throw error;if(current()){toast('Automatic moderation settings saved.');dialog.close();}}
+  catch(error){if(current())status.textContent=errorText(error);}
+  finally{if(current())fieldset.disabled=false;}
+ };
+}
 function openCommunityTemporaryMutes(community){
  const cid=community?.id,uid=state.user?.id;
  if(!cid||!uid)return;
@@ -8413,7 +8439,7 @@ function communityManagerGroups(community,role=state.activeCommunityRole,curator
    ['Customize',[...(owner?[['identity','Name & Tagline']]:[]),['appearance','Appearance'],['details','Description & Welcome'],['rules','Guidelines'],['privacy','Privacy & Discovery'],...(owner?[['navigation','Features & Navigation'],['post-types','Post Type Controls']]:[]),['ranks','Rank Titles']]],
    ['Members & staff',[['members','Members & Leaders'],['requests','Join Requests'],...(owner?[['curators','Manage Curators'],['staff-permissions','Staff Permissions'],['staff-invites','Staff Invitations'],['invite-codes','Invite Codes'],['ownership','Transfer Ownership']]:[])]]);
  }
- groups.push(['Content & moderation',[['topics','Topics'],['wiki-categories','Wiki Categories'],['wiki-review','Wiki Submissions'],...(manager?[['moderation','Moderation Tools'],['disciplinary','Disciplinary Center'],['mutes','Temporary Mutes'],['flags','Flag Center'],['reports','Community Reports'],['bans','Banned Members'],['hidden','Hidden Posts'],['slow','Slow Mode'],['public-rooms','Public Chatroom Manager'],['posts','Content Moderation'],['log','Moderator Activity Log']]:[['curator','Curator Tools']])]]);
+ groups.push(['Content & moderation',[['topics','Topics'],['wiki-categories','Wiki Categories'],['wiki-review','Wiki Submissions'],...(manager?[['moderation','Moderation Tools'],['disciplinary','Disciplinary Center'],['mutes','Temporary Mutes'],...(owner?[['auto-moderation','Automatic Moderation']]:[]),['flags','Flag Center'],['reports','Community Reports'],['bans','Banned Members'],['hidden','Hidden Posts'],['slow','Slow Mode'],['public-rooms','Public Chatroom Manager'],['posts','Content Moderation'],['log','Moderator Activity Log']]:[['curator','Curator Tools']])]]);
  return groups;
 }
 function communityManagerLinks(community,dashboard=false){
@@ -8426,7 +8452,7 @@ document.addEventListener('click',async event=>{
  if(!c||!uid||state.page!=='community'||!communityManagerGroups(c).some(([,items])=>items.some(([id])=>id===key)))return;
  $('communityMenu')?.close();
  try{
-  const direct={statistics:()=>openCommunityStaffStatistics(c),activity:()=>openCommunityMemberActivity(c),identity:()=>openCommunityIdentity(c),navigation:()=>openCommunityModules(c),'post-types':()=>openCommunityPostTypes(c),curators:()=>openCommunityCurators(c),'staff-permissions':()=>openCommunityStaffPermissions(c),'staff-invites':()=>openCommunityInvitations('staff-list',c),'invite-codes':()=>openCommunityInvitations('code-list',c),ownership:()=>openCommunityOwnershipHandoff(c),topics:()=>openCommunityCategories(c,'topic'),'wiki-categories':()=>openCommunityCategories(c,'wiki'),'wiki-review':()=>openCommunityWikiCatalog(c),moderation:null,disciplinary:()=>openWiredDisciplinaryCenter(c),mutes:()=>openCommunityTemporaryMutes(c),flags:()=>openFlagCenter(c),reports:()=>openMemberProfileReports(c),hidden:()=>openHiddenCommunityPosts(c),slow:()=>openCommunitySlowMode(c),'public-rooms':()=>openCommunityPublicRoomManager(c),curator:()=>openCuratorTools(c)};
+  const direct={statistics:()=>openCommunityStaffStatistics(c),activity:()=>openCommunityMemberActivity(c),identity:()=>openCommunityIdentity(c),navigation:()=>openCommunityModules(c),'post-types':()=>openCommunityPostTypes(c),curators:()=>openCommunityCurators(c),'staff-permissions':()=>openCommunityStaffPermissions(c),'staff-invites':()=>openCommunityInvitations('staff-list',c),'invite-codes':()=>openCommunityInvitations('code-list',c),ownership:()=>openCommunityOwnershipHandoff(c),topics:()=>openCommunityCategories(c,'topic'),'wiki-categories':()=>openCommunityCategories(c,'wiki'),'wiki-review':()=>openCommunityWikiCatalog(c),moderation:null,disciplinary:()=>openWiredDisciplinaryCenter(c),mutes:()=>openCommunityTemporaryMutes(c),'auto-moderation':()=>openCommunityAutoModeration(c),flags:()=>openFlagCenter(c),reports:()=>openMemberProfileReports(c),hidden:()=>openHiddenCommunityPosts(c),slow:()=>openCommunitySlowMode(c),'public-rooms':()=>openCommunityPublicRoomManager(c),curator:()=>openCuratorTools(c)};
   if(typeof direct[key]==='function'){direct[key]();return;}
   if(!state.managerOpen)await openCommunitySection('manager');
   if(state.activeCommunity?.id!==c.id||state.user?.id!==uid||!state.managerOpen)return;
