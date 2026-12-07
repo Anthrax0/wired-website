@@ -1095,13 +1095,13 @@ body #view .wired-store-choice > span:last-child {color:var(--social-accent);}
 /* Owner artwork: dominant W, smaller IRED aligned near the lower edge, like the source. */
 body .topbar .brand {gap:0;min-width:0;align-items:flex-end;justify-content:flex-start;flex:1 1 auto;}
 body .topbar .brand-icon {width:104px;height:78px;object-fit:contain;border-radius:0;filter:none;flex:0 0 auto;max-width:none;}
-body .topbar .brand-lettering {display:flex;flex-direction:column;align-items:flex-start;justify-content:flex-end;gap:2px;min-height:0;min-width:0;flex:0 0 auto;margin-left:-5px;margin-bottom:7px;}
+body .topbar .brand-lettering {display:flex;flex-direction:column;align-items:flex-start;justify-content:flex-end;gap:2px;min-height:0;min-width:0;flex:0 0 auto;margin-left:-13px;margin-bottom:7px;}
 body .topbar .brand .brand-lettering b {display:block;line-height:1;letter-spacing:0;background:none;filter:none;text-shadow:none;}
 body .topbar .brand-wordmark {display:block;width:52px;height:auto;max-width:none;object-fit:contain;filter:none;}
 body .topbar .brand .brand-lettering small {display:none;}
 @media(max-width:650px){
  body .topbar .brand-icon {width:clamp(65px,22vw,88px);height:auto;aspect-ratio:120/91;}
- body .topbar .brand-lettering {margin-left:-4px;margin-bottom:5px;}
+ body .topbar .brand-lettering {margin-left:-12px;margin-bottom:5px;}
  body .topbar .brand-wordmark {width:clamp(32px,11vw,44px);height:auto;}
  body .topbar {min-height:76px!important;}
 }
