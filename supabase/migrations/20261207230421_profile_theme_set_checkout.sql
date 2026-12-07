@@ -38,7 +38,6 @@ end case;
 if out_result is null then raise exception 'Missing transaction result'; end if;
 update wired_internal.transaction_requests set result=out_result where user_id=u and request_id=p_request_id;
 return out_result;
-end $function$
-
+end $function$;
 revoke execute on function public.wired_purchase_once(uuid,text,jsonb) from public,anon;
 grant execute on function public.wired_purchase_once(uuid,text,jsonb) to authenticated,service_role;
