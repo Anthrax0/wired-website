@@ -1650,3 +1650,35 @@ body .wired-nameplate-sample::before,body .wired-nameplate-sample::after {conten
     padding-bottom: 36px;
   }
 }
+
+/* Red Tech individual illustrated cosmetics. */
+body :is(.profile-unified-card,.profile-custom-card,.community-local-profile-detail).red-tech-profile-background {
+ background:#120404 url("assets/profile/red-tech/background.webp") center top / 100% auto no-repeat!important;
+}
+body .profile-portrait.red-tech-frame {
+ --portrait-rim:#ff2525;
+ --frame-overlay-content:"";
+ --frame-art:url("assets/profile/red-tech/frame.webp");
+ --frame-inset:-24%;
+ --frame-clearance:23px;
+}
+body :is(h2,h3,.store-preview-nameplate).red-tech-nameplate {
+ --nameplate-art:url("assets/profile/red-tech/nameplate.webp");
+ background:var(--nameplate-art) center / contain no-repeat!important;
+ color:#fff!important;
+ text-shadow:0 1px 3px #000!important;
+ border:0!important;box-shadow:none!important;
+}
+body .profile-person :is(h2,h3).equipped-nameplate.red-tech-nameplate,
+:root body #view .wired-shared-global-profile .profile-person .equipped-nameplate.red-tech-nameplate {
+ display:grid!important;place-items:center!important;width:min(100%,17rem)!important;max-width:100%!important;
+ aspect-ratio:3/1;padding:0!important;min-height:0!important;height:auto!important;
+}
+body .red-tech-nameplate::after,body .red-tech-nameplate::before {content:none!important;}
+body .profile-chat-text.red-tech-chat-text {
+ border:1px solid transparent;
+ border-image: url("assets/profile/red-tech/chat-bubble.webp") 100 220 110 fill / 22px 36px 24px / 0 stretch;
+ padding:20px 28px 24px;
+ color:#fff!important;overflow-wrap:anywhere;min-height:64px;
+}
+body .red-tech-chat-text p {color:inherit!important;}
