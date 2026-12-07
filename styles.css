@@ -3258,3 +3258,6 @@ body .wired-member-quick-actions > button.small:enabled:hover{
   background: url("assets/profile/wired-staff-emblem.svg") center / contain no-repeat;
 }
 .profile-portrait > .wired-profile-staff-emblem[hidden] { display: none !important; }
+
+/* Approved Kappa GIFs already animate; avoid double motion. */
+.yokai-motion .yokai-portrait-image[src*="/kappa-stage-"]{animation:none!important;}

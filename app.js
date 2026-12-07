@@ -5113,6 +5113,10 @@ async function releasePet(id,button){
 function yokaiPortraitUrl(name,slug,level=1){
   const keys=[slug,name].filter(Boolean).map(value=>String(value).toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g,"").replace(/[^a-z0-9]/g,""));
   const base="./assets/yokai/";
+  if(keys.includes("kappa") || keys.includes("emberpup")){
+    const stage=level>=90?4:level>=45?3:level>=15?2:1;
+    return base+["kappa-stage-1.gif","kappa-stage-2-snarl.gif","kappa-stage-3-transparent.gif","kappa-stage-4-fixed-tongue.gif"][stage-1];
+  }
   if(keys.includes("jinmenken")){
     const stage=level>=90?4:level>=45?3:level>=15?2:1;
     return base+["jinmenken-1.gif","jinmenken-2.gif","jinmenken-3.gif","jinmenken-4.jpg"][stage-1];
@@ -5306,7 +5310,7 @@ function yokaiEvolutionForm(species, index) {
 function yokaiEvolutionStill(species, level) {
   const url = yokaiPortraitUrl(species.name, species.slug, level);
   const filename = decodeURIComponent(url.split('?')[0].split('/').pop());
-  if (/^(?:aka-manto-[234]|nuppeppo-[134]|yanari-[234])\.gif$/.test(filename)) {
+  if (/^(?:aka-manto-[234]|nuppeppo-[134]|yanari-[234]|kappa-stage-(?:1|2-snarl|3-transparent|4-fixed-tongue))\.gif$/.test(filename)) {
     const stillUrl = url.replace(/\.gif(?=\?|$)/, '.webp');
     return `<img class="yokai-evolution-animated-portrait" src="${escapeHTML(stillUrl)}" alt="">`;
   }
