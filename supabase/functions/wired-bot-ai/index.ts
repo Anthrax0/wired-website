@@ -190,8 +190,15 @@ async function runTechMythos(projectUrl: string, headers: Record<string, string>
   if (!turn.setup && (!replyTo || replyTo.speaker === turn.speaker)) {
     return Response.json({status: "no_reply_target"});
   }
+  // Route explicit Rune moderation commands without allowing the model to choose or execute an action.
+  if (!turn.setup && turn.speaker === "Rune" && replyTo?.speaker === "member" &&
+      /^(?:@rune[,:]?\s+|\/rune\s+)(?:ban|confirm-ban)\b/i.test(replyTo.text.trim())) {
+    const published = await rpc({p_lease:turn.lease,p_text:"Moderation request."});
+    if (!published.ok) return Response.json({error:"moderation_command_failed"}, {status:502});
+    return Response.json(await published.json());
+  }
   const setupPrompt = "As Rune, invent a distinctive public TechMythos room name (max 65 characters), a description (max 180), and a brief welcome based on your interests. Return JSON with name, description, and text.";
-  const replyPrompt = "Write one chat reply as the named WIRED character to reply_to. React to a specific detail, answer their question, or continue their joke. Use earlier messages only for context. Sound like casual texting: one or two short sentences, at most 25 words and 160 characters. Keep the same topic. Skip introductions, group greetings, scripted catchphrases, lore dumps, and engagement questions. Let personality come through subtly. If you have nothing relevant to add, return an empty text. Return JSON with text.";
+  const replyPrompt = "Write one chat reply as the named WIRED character to reply_to. React to a specific detail, answer their question, or continue their joke. Use earlier messages only for context. Sound like casual texting: one or two short sentences, at most 25 words and 160 characters. Keep the same topic. Skip introductions, group greetings, scripted catchphrases, lore dumps, and engagement questions. Let personality come through subtly. Be direct and literal when someone asks a serious question or requests a practical action. Do not turn a moderation request into a joke, a challenge, or an invented excuse. If an action is not available, clearly say it has not been performed. If you have nothing relevant to add, return an empty text. Return JSON with text.";
   const openaiHeaders = {Authorization: "Bearer " + apiKey, "Content-Type": "application/json"};
   const generated = await fetch("https://api.openai.com/v1/chat/completions", {
     method: "POST", headers: openaiHeaders, signal: AbortSignal.timeout(20000),
