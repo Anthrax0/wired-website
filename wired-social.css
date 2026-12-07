@@ -1752,3 +1752,37 @@ body .profile-chat-text.crimson-bloom-chat-text :is(p,a,span,strong,em,li,code) 
 
 
 :root body .profile-chat-text.crimson-bloom-chat-text,:root body .profile-chat-text.crimson-bloom-chat-text :is(p,a,span,strong,em,li,code){color:#ff3333!important;}
+
+/* Neon Splatter illustrated profile cosmetics. */
+body :is(.profile-unified-card,.profile-custom-card,.community-local-profile-detail).neon-splatter-profile-background {
+ background:#080408 url("assets/profile/neon-splatter/background.webp") center top / 100% auto no-repeat!important;
+}
+body .profile-portrait.neon-splatter-frame {
+ --portrait-rim:#ffff00;
+ --frame-overlay-content:"";
+ --frame-art:url("assets/profile/neon-splatter/frame.webp");
+ --frame-inset:-20%;
+ --frame-clearance:25px;
+}
+body :is(h2,h3,.store-preview-nameplate).neon-splatter-nameplate {
+ --nameplate-art:url("assets/profile/neon-splatter/nameplate.webp");
+ background:var(--nameplate-art) center / contain no-repeat!important;
+ color:#ffff00!important;text-shadow:0 1px 2px #000!important;
+ border:0!important;box-shadow:none!important;
+}
+body .profile-person :is(h2,h3).equipped-nameplate.neon-splatter-nameplate,
+:root body #view .wired-shared-global-profile .profile-person .equipped-nameplate.neon-splatter-nameplate {
+ display:grid!important;place-items:center!important;width:min(100%,17rem)!important;max-width:100%!important;
+ aspect-ratio:3/1;padding:0!important;min-height:0!important;height:auto!important;
+}
+body .neon-splatter-nameplate::after,body .neon-splatter-nameplate::before {content:none!important;}
+body .wired-nameplate-neon-splatter > span {color:#ffff00!important;}
+body .profile-chat-text.neon-splatter-chat-text {
+ border:1px solid transparent;
+ border-image:url("assets/profile/neon-splatter/chat-bubble.webp") 105 170 112 200 fill / 24px 34px 26px 40px / 0 stretch;
+ padding:20px 30px 24px 36px;color:#ffff00!important;overflow-wrap:anywhere;min-height:64px;
+}
+body .profile-chat-text.neon-splatter-chat-text :is(p,a,span,strong,em,li,code) {color:#ffff00!important;}
+
+
+:root body .profile-chat-text.neon-splatter-chat-text,:root body .profile-chat-text.neon-splatter-chat-text :is(p,a,span,strong,em,li,code){color:#ffff00!important;}
