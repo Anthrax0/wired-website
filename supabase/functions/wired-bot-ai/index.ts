@@ -190,6 +190,12 @@ async function runTechMythos(projectUrl: string, headers: Record<string, string>
   if (!turn.setup && (!replyTo || replyTo.speaker === turn.speaker)) {
     return Response.json({status: "no_reply_target"});
   }
+  // Current moderation state is authoritative and is rechecked at publish time.
+  if (!turn.setup && typeof turn.verified_moderation_reply === "string") {
+    const published = await rpc({p_lease:turn.lease,p_text:"Moderation status check."});
+    if (!published.ok) return Response.json({error:"moderation_status_failed"},{status:502});
+    return Response.json(await published.json());
+  }
   // Route explicit Rune moderation commands without allowing the model to choose or execute an action.
   if (!turn.setup && turn.speaker === "Rune" && replyTo?.speaker === "member" &&
       /^(?:@rune[,:]?\s+|\/rune\s+)(?:ban|confirm-ban)\b/i.test(replyTo.text.trim())) {
