@@ -12175,12 +12175,13 @@ async function openCommunityChat(id){try{const d=await api("/communities/"+encod
 async function deleteThread(id){const thread=state.threads.find(t=>String(t.id)===String(id));const name=thread?.title||"this chat";if(!await wiredDialog("Delete "+name+" from your chat list? This only removes it from your inbox; other participants keep their copies."))return;const btn=[...document.querySelectorAll("[data-delete-thread]")].find(b=>b.dataset.deleteThread===String(id));if(btn){btn.disabled=true;btn.textContent="Deleting…";}try{const result=await api("/threads/"+encodeURIComponent(id)+"/delete","POST",{});if(result.ok!==true)throw new Error("The server did not confirm chat deletion.");
   state.deletedThreadIds??=new Set();state.deletedThreadIds.add(String(id));
   ++inboxRefreshSequence;if(state.activeThread===id){if(state.realtimeChannel){await sb.removeChannel(state.realtimeChannel);state.realtimeChannel=null;}state.activeThread=null;}state.threads=state.threads.filter(t=>String(t.id)!==String(id));if(state.page==="chats")render();const {data:membership,error:membershipError}=await sb.from("thread_members").select("hidden_at").eq("thread_id",id).eq("user_id",state.user.id).maybeSingle();if(membershipError)throw membershipError;if(!membership?.hidden_at)throw new Error("The server did not persist the chat removal. Please try again.");await loadThreads();if(state.page==="chats")render();toast("Chat removed from your inbox.");}catch(e){state.deletedThreadIds?.delete(String(id));toast(errorText(e));if(btn&&btn.isConnected){btn.disabled=false;btn.textContent="Delete";}}}
-async function loadThreadMessages(thread,after,before){
+async function loadThreadMessages(thread,after,before,messageId=null){
  let query=sb.from('messages')
   .select('id,thread_id,author_id,body,created_at,unsent_at,edited_at,voice_path,image_path,reply_to_id,profiles!messages_author_id_fkey(username,avatar_url,is_test_bot,equipped_chat_bubble_item_id)')
   .eq('thread_id',thread).order('id',{ascending:after!=null}).limit(100);
  if(after!=null)query=query.gt('id',after);
  if(before!=null)query=query.lt('id',before);
+ if(messageId!=null)query=query.eq('id',messageId);
  const {data,error}=await query;
  if(error)throw error;
  if(after==null)data.reverse();
@@ -12476,7 +12477,7 @@ function mergeThreadMessages(messages){
  for(const message of messages){
   const key=String(message.id);
   const previous=byId.get(key);
-  if(!previous?.unsent_at&&(!previous?.edited_at||message.unsent_at||Date.parse(message.edited_at)>=Date.parse(previous.edited_at)))byId.set(key,message);
+  if(!previous?.unsent_at&&(!previous?.edited_at||message.unsent_at||Date.parse(message.edited_at)>=Date.parse(previous.edited_at)))byId.set(key,{...previous,...message});
  }
  state.messages=[...byId.values()].sort((a,b)=>Number(a.id)-Number(b.id));
 }
@@ -14703,8 +14704,19 @@ async function sendChatBody(body,button,afterSend,reply=null){
    if(error)throw error;
    sent={...data,reply};
   }else sent=await api(`/threads/${encodeURIComponent(thread)}/messages`,'POST',{body});
+  // Use the same scoped cosmetics loader for newly sent messages, including replies.
+  // The send already succeeded, so a lookup failure must not trigger a duplicate send.
+  let hydrated;
+  if(sent?.id!=null&&state.activeThread===thread&&state.user?.id===userId){
+   try{[hydrated]=await loadThreadMessages(thread,null,null,sent.id);}
+   catch(error){console.warn('Sent message hydration failed',error);}
+  }
   if(state.activeThread===thread&&state.user?.id===userId){
-   mergeThreadMessages([{...sent,username:state.profile?.username||'Member'}]);
+   const previousOwn=state.messages.slice().reverse().find(m=>String(m.thread_id)===String(thread)&&messageIsMine(m)&&Object.hasOwn(m,'chatBubbleItemId'));
+   const knownThread=state.threads.find(t=>String(t.id)===String(thread));
+   const fallback=previousOwn?{chatBubbleItemId:previousOwn.chatBubbleItemId}:knownThread&&Object.hasOwn(knownThread,'community_id')&&!knownThread.community_id?{chatBubbleItemId:state.profile?.equipped_chat_bubble_item_id||null}:{};
+   const existing=state.messages.find(m=>String(m.id)===String(sent?.id));
+   mergeThreadMessages([{...fallback,...sent,username:state.profile?.username||'Member',avatar_url:state.profile?.avatar_url,...hydrated,...existing}]);
     chatSlowModeMessageSent(thread);
    afterSend?.();
    renderThreadMessages();
