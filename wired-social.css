@@ -1681,4 +1681,37 @@ body .profile-chat-text.red-tech-chat-text {
  padding:20px 28px 24px;
  color:#fff!important;overflow-wrap:anywhere;min-height:64px;
 }
-body .red-tech-chat-text p {color:inherit!important;}
+/* Red Tech messages and previews retain white text in every chat. */
+:root body .profile-chat-text.red-tech-chat-text,
+:root body .profile-chat-text.red-tech-chat-text :is(p,a,span,strong,em,li,code) {color:#ffffff!important;}
+
+/* Neon Punk illustrated profile cosmetics. */
+body :is(.profile-unified-card,.profile-custom-card,.community-local-profile-detail).neon-punk-profile-background {
+ background:#080408 url("assets/profile/neon-punk/background.webp") center top / 100% auto no-repeat!important;
+}
+body .profile-portrait.neon-punk-frame {
+ --portrait-rim:#ff0080;
+ --frame-overlay-content:"";
+ --frame-art:url("assets/profile/neon-punk/frame.webp");
+ --frame-inset:-20%;
+ --frame-clearance:25px;
+}
+body :is(h2,h3,.store-preview-nameplate).neon-punk-nameplate {
+ --nameplate-art:url("assets/profile/neon-punk/nameplate.webp");
+ background:var(--nameplate-art) center / contain no-repeat!important;
+ color:#ff0080!important;text-shadow:0 1px 2px #000!important;
+ border:0!important;box-shadow:none!important;
+}
+body .profile-person :is(h2,h3).equipped-nameplate.neon-punk-nameplate,
+:root body #view .wired-shared-global-profile .profile-person .equipped-nameplate.neon-punk-nameplate {
+ display:grid!important;place-items:center!important;width:min(100%,17rem)!important;max-width:100%!important;
+ aspect-ratio:3/1;padding:0!important;min-height:0!important;height:auto!important;
+}
+body .neon-punk-nameplate::after,body .neon-punk-nameplate::before {content:none!important;}
+body .wired-nameplate-neon-punk > span {color:#ff0080!important;}
+body .profile-chat-text.neon-punk-chat-text {
+ border:1px solid transparent;
+ border-image:url("assets/profile/neon-punk/chat-bubble.webp") 105 170 112 200 fill / 24px 34px 26px 40px / 0 stretch;
+ padding:20px 30px 24px 36px;color:#ff0080!important;overflow-wrap:anywhere;min-height:64px;
+}
+body .profile-chat-text.neon-punk-chat-text :is(p,a,span) {color:#ff0080!important;}
