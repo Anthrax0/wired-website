@@ -274,12 +274,30 @@ async function submitProfileComment(form,profileId,communityId=null,postId=null)
 function commentHeading(count,level){
  return '<'+level+' class="comment-heading">Comments <span class="hint">'+count+'</span></'+level+'>';
 }
-function commentAuthorMarkup(name,createdAt,userId,avatarUrl){
+function commentAuthorMarkup(name,createdAt,userId,avatarUrl,kind='profile',preview=false){
  const date=createdAt?new Date(createdAt):null;
  const time=date&&!Number.isNaN(date.getTime())?
   '<time datetime="'+date.toISOString()+'" title="'+escapeHTML(date.toLocaleString())+'">'+escapeHTML(date.toLocaleDateString(undefined,{month:'short',day:'numeric',year:'numeric'}))+'</time>':'';
- return '<div class="profile-comment-top"><strong>'+compactMemberAvatarMarkup(avatarUrl,userId,name)+escapeHTML(name||'WIRED member')+'</strong>'+time+'</div>';
+ const label=name||'WIRED member';
+ const identity=compactMemberAvatarMarkup(avatarUrl,userId,label)+'<strong>'+escapeHTML(label)+'</strong>';
+ const communityId=kind==='profile'?'':state.activeCommunity?.id||'';
+ const author=userId&&!preview?'<button type="button" class="wired-comment-author" data-comment-profile="'+escapeHTML(userId)+'" data-comment-community="'+escapeHTML(communityId)+'" aria-label="View profile of '+escapeHTML(label)+'" style="display:inline-flex;align-items:center;gap:6px;min-height:44px;max-width:100%;background:transparent;border:0;padding:0;color:inherit;font:inherit;text-align:left;cursor:pointer">'+identity+'</button>':'<span style="display:inline-flex;align-items:center;gap:6px">'+identity+'</span>';
+ return '<div class="profile-comment-top">'+author+time+'</div>';
 }
+document.addEventListener('click',event=>{
+ const button=event.target.closest?.('[data-comment-profile]');
+ if(!button)return;
+ const userId=button.dataset.commentProfile,cid=button.dataset.commentCommunity;
+ if(!userId)return;
+ if(cid){
+  if(state.page!=='community'||state.activeCommunity?.id!==cid)return;
+  const dialog=button.closest('dialog');
+  if(dialog?.open)dialog.close();
+  void openCommunityMemberProfile(userId,cid);
+ }else{
+  void openMemberProfile(userId);
+ }
+});
 function profileCommentsMarkup(profileId,comments,kind='profile',{profile=state.viewingProfile,preview=false}={}){
  const p=profile;
  const restricted=kind==="profile"&&state.user&&(preview||state.user.id!==profileId)&&p?.id===profileId&&(p.comment_permission==="nobody"||(p.comment_permission==="friends"&&!(p.isFollowing&&p.followsMe)));
@@ -303,7 +321,7 @@ function profileCommentsMarkup(profileId,comments,kind='profile',{profile=state.
   const id=escapeHTML(x.id),canDelete=!preview&&state.user&&(state.user.id===x.author_id||state.user.id===profileId);
   const parent=depth&&x.parent_comment_id?byId.get(String(x.parent_comment_id)):null;
   const replyLabel=depth?'<div class="profile-reply-context">↳ Reply to '+escapeHTML(parent?.author?.username||parent?.username||'comment')+'</div>':'';
-  return '<article class="profile-comment'+(depth?' profile-comment-reply-item':'')+'" style="'+(depth?'margin-left:'+Math.min(depth*12,36)+'px;':'')+'"'+(isPost?'':' id="profile-comment-'+id+'"')+commentActionAttributes(kind,x.id,!preview&&!!state.user&&state.user.id===x.author_id,canDelete)+'>'+replyLabel+commentAuthorMarkup(x.author?.username||x.username,x.created_at,x.author_id,x.author?.avatar_url)+editableTextMarkup(x)+(x.has_image?'<img class="wired-comment-image" data-comment-image="'+escapeHTML(profileCommentImagePath(kind,x.author_id,x.id))+'" alt="Comment attachment" loading="lazy">':'')+(!preview&&state.user&&state.user.id!==x.author_id?'<button type="button" class="ghost small" data-wired-flag-kind="'+(kind==='post'?'post_comment':kind==='community-profile'?'community_profile_comment':'profile_comment')+'" data-wired-flag-id="'+id+'">Flag</button>':'')+(canComment?'<button type="button" class="profile-comment-reply" data-show-reply="'+id+'">Reply</button><form class="profile-reply-form" data-reply-form="'+id+'" hidden><textarea name="body" maxlength="'+maxLength+'" rows="2" aria-label="Write a reply" placeholder="Write a reply…"></textarea>'+profileCommentImagePicker()+'<div class="profile-comment-footer"><button class="primary small" type="submit">Send reply</button></div></form>':'')+'</article>';
+  return '<article class="profile-comment'+(depth?' profile-comment-reply-item':'')+'" style="'+(depth?'margin-left:'+Math.min(depth*12,36)+'px;':'')+'"'+(isPost?'':' id="profile-comment-'+id+'"')+commentActionAttributes(kind,x.id,!preview&&!!state.user&&state.user.id===x.author_id,canDelete)+'>'+replyLabel+commentAuthorMarkup(x.author?.username||x.username,x.created_at,x.author_id,x.author?.avatar_url||x.avatar_url,kind,preview)+editableTextMarkup(x)+(x.has_image?'<img class="wired-comment-image" data-comment-image="'+escapeHTML(profileCommentImagePath(kind,x.author_id,x.id))+'" alt="Comment attachment" loading="lazy">':'')+(!preview&&state.user&&state.user.id!==x.author_id?'<button type="button" class="ghost small" data-wired-flag-kind="'+(kind==='post'?'post_comment':kind==='community-profile'?'community_profile_comment':'profile_comment')+'" data-wired-flag-id="'+id+'">Flag</button>':'')+(canComment?'<button type="button" class="profile-comment-reply" data-show-reply="'+id+'">Reply</button><form class="profile-reply-form" data-reply-form="'+id+'" hidden><textarea name="body" maxlength="'+maxLength+'" rows="2" aria-label="Write a reply" placeholder="Write a reply…"></textarea>'+profileCommentImagePicker()+'<div class="profile-comment-footer"><button class="primary small" type="submit">Send reply</button></div></form>':'')+'</article>';
  };
  return '<section class="profile-comments comment-section" aria-label="'+(isPost?'Post comments':'Profile comments')+'">'+commentHeading(rows.length,isPost?'h4':'h3')+(canComment?'<details class="comment-disclosure"><summary>Comment</summary><form'+composerId+' class="profile-comment-form"><label class="field"><span class="sr-only">Write a comment</span><textarea'+bodyId+' maxlength="'+maxLength+'" rows="3" placeholder="'+(isPost?'Write a comment on this post…':'Write a comment on this profile…')+'"></textarea></label>'+profileCommentImagePicker()+'<div class="profile-comment-footer"><button class="primary small" type="submit">Post comment</button></div></form></details>':'<p class="hint">'+(restricted?'This member restricts profile comments.':isPost&&state.user?'Join this community to leave a comment.':'Log in to leave a comment.')+'</p>')+'<div class="profile-comment-list">'+(ordered.length?ordered.map(({item,depth})=>renderOne(item,depth)).join(''):'<p class="empty">No comments yet.</p>')+'</div></section>';
 }
@@ -338,10 +356,18 @@ async function loadCommunityProfileComments(cid,profileId){
  const {data,error}=await sb.from('community_profile_comments').select('id,community_id,profile_id,author_id,body,created_at,parent_comment_id,edited_at,has_image').eq('community_id',cid).eq('profile_id',profileId).order('created_at',{ascending:true}).limit(300);
  if(error)throw error;
  const ids=[...new Set((data||[]).map(x=>x.author_id))];
- const {data:authors,error:authorError}=ids.length?await sb.from('profiles').select('id,username,avatar_url').in('id',ids):{data:[],error:null};
- if(authorError)throw authorError;
- const byId=new Map((authors||[]).map(x=>[x.id,x]));
- return (data||[]).map(x=>({...x,author:byId.get(x.author_id)||{username:'WIRED member'}}));
+ const [global,local]=await Promise.all([
+  ids.length?sb.from('profiles').select('id,username,avatar_url').in('id',ids):{data:[],error:null},
+  ids.length?sb.from('community_profiles').select('user_id,nickname,avatar_url').eq('community_id',cid).in('user_id',ids):{data:[],error:null}
+ ]);
+ if(global.error)throw global.error;
+ if(local.error)console.warn('Community comment identities unavailable',local.error);
+ const byId=new Map((global.data||[]).map(x=>[x.id,x]));
+ const localById=new Map((local.data||[]).map(x=>[x.user_id,x]));
+ return (data||[]).map(x=>{
+  const g=byId.get(x.author_id),c=localById.get(x.author_id);
+  return {...x,author:{username:c?.nickname||g?.username||'WIRED member',avatar_url:c?.avatar_url||g?.avatar_url||null}};
+ });
 }
 async function renderCommunityProfileComments(panel,cid,profileId,preview=false){
  const slot=panel.querySelector('#communityProfileComments');
@@ -10492,7 +10518,15 @@ async function enrichCommunityFeedPosts(communityId,posts){
    const authorsByPost=new Map(data.map(post=>[post.id,post.author_id]));
    posts=posts.map(post=>post.author_id?post:{...post,author_id:authorsByPost.get(post.id)});
   }
-  const ids=[...new Set(posts.map(post=>post.author_id).filter(Boolean))];
+  const comments=posts.flatMap(post=>post.comments||[]);
+  const missingCommentIds=[...new Set(comments.filter(c=>!c.author_id&&c.id).map(c=>c.id))];
+  const commentAuthors=new Map();
+  for(let i=0;i<missingCommentIds.length;i+=150){
+   const {data,error}=await sb.from('post_comments').select('id,author_id').in('id',missingCommentIds.slice(i,i+150));
+   if(error){console.warn('Comment author lookup unavailable',error);continue;}
+   for(const c of data||[])commentAuthors.set(c.id,c.author_id);
+  }
+  const ids=[...new Set([...posts.map(post=>post.author_id),...comments.map(c=>c.author_id||commentAuthors.get(c.id))].filter(Boolean))];
   if(!ids.length)return posts;
   const [local,global,attachments]=await Promise.all([
    sb.from('community_profiles').select('user_id,nickname,avatar_url').eq('community_id',communityId).in('user_id',ids),
@@ -10506,7 +10540,11 @@ async function enrichCommunityFeedPosts(communityId,posts){
   return posts.map(post=>{
    const communityProfile=localById.get(post.author_id);
    const globalProfile=globalById.get(post.author_id);
-   return {...post,comments:(post.comments||[]).map(comment=>({...comment,has_image:attachedIds.has(comment.id)})),
+   return {...post,comments:(post.comments||[]).map(comment=>{
+    const authorId=comment.author_id||commentAuthors.get(comment.id);
+    const c=localById.get(authorId),g=globalById.get(authorId);
+    return {...comment,author_id:authorId,has_image:attachedIds.has(comment.id),author:{...comment.author,username:c?.nickname||g?.username||comment.author?.username||comment.username||'WIRED member',avatar_url:c?.avatar_url||g?.avatar_url||comment.author?.avatar_url||comment.avatar_url||null}};
+   }),
     authorName:communityProfile?.nickname||globalProfile?.username||post.username,
     authorAvatar:communityProfile?.avatar_url||globalProfile?.avatar_url||post.avatar_url};
   });
