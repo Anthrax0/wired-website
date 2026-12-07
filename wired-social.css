@@ -1681,7 +1681,9 @@ body .profile-chat-text.red-tech-chat-text {
  padding:20px 28px 24px;
  color:#fff!important;overflow-wrap:anywhere;min-height:64px;
 }
-body .red-tech-chat-text p {color:inherit!important;}
+/* Red Tech messages and previews retain white text in every chat. */
+:root body .profile-chat-text.red-tech-chat-text,
+:root body .profile-chat-text.red-tech-chat-text :is(p,a,span,strong,em,li,code) {color:#ffffff!important;}
 
 /* Neon Punk illustrated profile cosmetics. */
 body :is(.profile-unified-card,.profile-custom-card,.community-local-profile-detail).neon-punk-profile-background {
