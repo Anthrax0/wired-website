@@ -1599,3 +1599,19 @@ body #view .community-feed .post .comment-section .empty {
   text-align: start;
   font-size: .85rem;
 }
+
+/* Watch Party: keep the video prominent and the queue compact (#91). */
+#wiredWatchParty [data-watch-queue][hidden] {display:none!important;}
+#wiredWatchParty [data-watch-queue] > summary {
+  cursor:pointer; min-height:44px; display:list-item; align-content:center;
+  padding:8px 0; font-weight:700; color:inherit;
+}
+#wiredWatchParty [data-watch-queue] > summary:focus-visible {
+  outline:2px solid currentColor; outline-offset:2px;
+}
+#wiredWatchParty [data-watch-queue-count] {font-weight:400; opacity:.8;}
+#wiredWatchParty [data-watch-youtube] > [data-watch-player-shell]:not(.wired-watch-floating) {
+  margin-block:4px 8px;
+}
+#wiredWatchParty [data-watch-youtube] > [data-watch-player-shell]:not(.wired-watch-floating):has([data-watch-video]:empty) {display:none;}
+#wiredWatchParty .watch-party-header {gap:6px;}
