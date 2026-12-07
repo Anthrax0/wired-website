@@ -4106,12 +4106,34 @@ async function wiredPurchaseOnce(operation,payload){
  localStorage.removeItem(key);
  return data;
 }
+function wiredThemeSets(){
+ const owned=new Set((state.globalStorePurchases||[]).map(p=>String(p.item_id)));
+ const items=(state.globalStoreItems||[]).filter(i=>String(i.category||'').toLowerCase()==='profile cosmetics'&&i.active!==false&&!i.retired);
+ const bySku=new Map(items.map(i=>[i.sku,i]));
+ const suffixes=['profile-frame','nameplate','profile-banner','profile-background','chat-bubble'];
+ return items.filter(i=>/^[a-z0-9]+(?:-[a-z0-9]+)*-profile-frame$/.test(i.sku||'')).flatMap(frame=>{
+  const family=frame.sku.slice(0,-'-profile-frame'.length),pieces=suffixes.map(suffix=>bySku.get(family+'-'+suffix));
+  if(pieces.some(p=>!p))return [];
+  const missing=pieces.filter(p=>!owned.has(String(p.id))),price=missing.reduce((n,p)=>n+Math.max(1,Math.floor(Number(p.price_points)*8/10)),0);
+  const full=pieces.reduce((n,p)=>n+Number(p.price_points),0),fullDiscount=pieces.reduce((n,p)=>n+Math.max(1,Math.floor(Number(p.price_points)*8/10)),0);
+  return [{id:'theme-set:'+family,sku:family+'-theme-set',family,name:frame.name.replace(/\s+(?:profile\s+)?frame$/i,'')+' Theme Set',category:'Theme Sets',description:'Frame, nameplate, banner, background and chat bubble. Save 20% on the pieces you need. '+(5-missing.length)+'/5 owned.',price_points:price,full_price:full,full_discount:fullDiscount,pieces,theme_set:true,owned:missing.length===0}];
+ });
+}
 async function purchaseGlobalStoreItem(id){
  return wiredRunTransaction('purchaseGlobalStoreItem',()=>wiredTransaction_purchaseGlobalStoreItem(id));
 }
 async function wiredTransaction_purchaseGlobalStoreItem(id){
  const userId=state.user?.id;
  try{
+  if(String(id).startsWith('theme-set:')){
+   const set=wiredThemeSets().find(x=>x.id===id);
+   if(!set||set.owned)throw new Error('This theme set is unavailable or already owned.');
+   if(!await wiredDialog('Complete '+set.name+' for '+set.price_points.toLocaleString()+' WIRED points? Only missing pieces will be purchased.'))return;
+   if(state.user?.id!==userId)return;
+   await wiredPurchaseOnce('theme_set',{family:set.family,max_price:set.price_points});
+   await refreshAfterStoreTransaction(userId,'Theme Set purchase complete. Your cosmetics are in My inventory.',[loadGlobalStore]);
+   return;
+  }
   const item=(state.globalStoreItems||[]).find(x=>String(x.id)===String(id));
   if(!item)throw new Error('Store item not found. Refresh the store and try again.');
   if(item.category==='Yokai Backgrounds'){
@@ -4170,6 +4192,7 @@ function storeCosmeticType(item){
  return family+'-'+kind;
 }
 function storeItemArt(item){
+ if(item?.theme_set)return '<div class="wired-theme-set-art" aria-label="Five matching cosmetic previews">'+item.pieces.map((piece,i)=>'<div class="wired-theme-set-piece piece-'+i+'">'+storeItemArt(piece)+'</div>').join('')+'</div>';
  const bubble=chatBubbleStyles.find(style=>style.sku===item?.sku);
  if(bubble)return '<img class="store-cosmetic-image store-cosmetic-bubble" src="assets/profile/'+bubble.family+'/chat-bubble.webp" alt="" loading="lazy">';
  const type=storeCosmeticType(item);
@@ -4688,14 +4711,15 @@ function renderGlobalStore(){
  const v=$('view');
  if(!state.user){v.innerHTML='<div class="section-head"><h2>Global Store</h2></div><div class="card"><p>Log in to browse the WIRED-wide store and use your points.</p><button class="primary" id="storeLoginBtn">Log in</button></div>';v.querySelector('#storeLoginBtn')?.addEventListener('click',openAuth);return;}
  const showProfile=wiredStoreSection==='profile';
- const cosmeticKinds=[['all','All'],['frame','Frames'],['chat-bubble','Chat bubbles'],['nameplate','Nameplates'],['banner','Banners'],['background','Backgrounds'],['theme','Themes'],['other','Other']];
+ const cosmeticKinds=[['all','All'],['frame','Frames'],['chat-bubble','Chat bubbles'],['nameplate','Nameplates'],['banner','Banners'],['background','Backgrounds'],['theme-set','Theme Sets'],['theme','Themes'],['other','Other']];
  const cosmeticKind=item=>{
+  if(item?.theme_set)return 'theme-set';
   const key=String((item?.sku||'')+' '+(item?.name||'')+' '+(item?.category||'')).toLowerCase();
   if(/chat[-_ ]?bubble/.test(key))return 'chat-bubble';
   for(const kind of ['frame','nameplate','banner','background','theme'])if(key.includes(kind))return kind;
   return 'other';
  };
- const allCosmetics=state.globalStoreItems.filter(x=>!String(x.category||"").startsWith("Yokai "));
+ const allCosmetics=[...wiredThemeSets(),...state.globalStoreItems.filter(x=>!String(x.category||"").startsWith("Yokai "))];
  const sectionTab=(id,label)=>'<button type="button" data-store-section="'+id+'" aria-pressed="'+String(wiredStoreSection===id)+'">'+label+'</button>';
  const storeTabs='<nav class="wired-shop-tabs" aria-label="Store categories">'+sectionTab('home','Explore')+sectionTab('profile','Cosmetics')+sectionTab('yokai','Yokai')+sectionTab('gifts','Gifts')+'</nav>';
  const showYokai=wiredStoreSection==='yokai';
@@ -4704,18 +4728,18 @@ function renderGlobalStore(){
   .sort((a,b)=>Number(a.price_points)-Number(b.price_points)||Number(a.sort_order||0)-Number(b.sort_order||0)):[];
  const profileItems=showProfile?allCosmetics:[];
  const purchases=state.globalStorePurchases||[];
- const ownedItemIds=new Set(purchases.map(p=>String(p.item_id)));
+ const ownedItemIds=new Set([...purchases.map(p=>String(p.item_id)),...allCosmetics.filter(item=>item.theme_set&&item.owned).map(item=>item.id)]);
  const petPurchases=showYokai?purchases.filter(p=>String(p.global_store_items?.category||"").startsWith("Yokai ")&&p.global_store_items.category!=="Yokai Backgrounds"):[];
  const backgroundPurchases=showYokai?purchases.filter(p=>p.global_store_items?.category==="Yokai Backgrounds"):[];
  const profilePurchases=showProfile?purchases.filter(p=>!String(p.global_store_items?.category||"").startsWith("Yokai ")):[];
  const petShop=petItems.length?'<section class="store-category-section"><div class="section-head"><h2>Yokai Backgrounds</h2><button type="button" class="ghost" data-open-yokai-backgrounds>My Backgrounds ↓</button></div><div class="store-grid">'+petItems.map(item=>yokaiBackgroundCard(item,ownedItemIds.has(String(item.id)))).join('')+'</div></section>':'';
- const profileShop=profileItems.length?'<section class="store-category-section"><div class="section-head"><div><h2>✨ Profile Cosmetics</h2><p class="hint">Customize your global profile.</p></div></div><div class="store-grid">'+profileItems.map(item=>'<article class="card store-item" data-shop-kind="'+cosmeticKind(item)+'" data-shop-search="'+escapeHTML([item.name,item.category,item.description,item.sku].filter(Boolean).join(' ').toLowerCase())+'" data-shop-owned="'+String(ownedItemIds.has(String(item.id)))+'"><div class="store-item-art store-art-'+storeCosmeticType(item)+'">'+storeItemArt(item)+'<span class="store-preview-caption">PROFILE PREVIEW</span></div><span class="pill">'+escapeHTML(item.category||'Digital item')+'</span><h3>'+escapeHTML(item.name)+'</h3><p>'+escapeHTML(item.description||'')+'</p><div class="store-item-buy"><b>◉ '+Number(item.price_points)+' points</b><button class="primary" data-store-buy="'+escapeHTML(item.id)+'" '+(ownedItemIds.has(String(item.id))||Number(state.globalStoreBalance)<Number(item.price_points)?'disabled':'')+'>'+(ownedItemIds.has(String(item.id))?'Owned':'Purchase')+'</button></div></article>').join('')+'</div></section>':'';
+ const profileShop=profileItems.length?'<section class="store-category-section"><div class="section-head"><div><h2>✨ Profile Cosmetics</h2><p class="hint">Customize your global profile.</p></div></div><div class="store-grid">'+profileItems.map(item=>'<article class="card store-item" data-shop-kind="'+cosmeticKind(item)+'" data-shop-search="'+escapeHTML([item.name,item.category,item.description,item.sku].filter(Boolean).join(' ').toLowerCase())+'" data-shop-owned="'+String(ownedItemIds.has(String(item.id)))+'"><div class="store-item-art store-art-'+storeCosmeticType(item)+'">'+storeItemArt(item)+'<span class="store-preview-caption">PROFILE PREVIEW</span></div><span class="pill">'+escapeHTML(item.category||'Digital item')+'</span><h3>'+escapeHTML(item.name)+'</h3><p>'+escapeHTML(item.description||'')+'</p><div class="store-item-buy"><b>◉ '+Number(item.price_points)+' points'+(item.theme_set?'<small class="hint" style="display:block">Full set '+item.full_discount+' · individually '+item.full_price+'</small>':'')+'</b><button class="primary" data-store-buy="'+escapeHTML(item.id)+'" '+(ownedItemIds.has(String(item.id))||Number(state.globalStoreBalance)<Number(item.price_points)?'disabled':'')+'>'+(ownedItemIds.has(String(item.id))?'Owned':'Purchase')+'</button></div></article>').join('')+'</div></section>':'';
  const isYokaiItemEquipped=(itemId,petId)=>{const sku=(state.globalStoreItems||[]).find(i=>String(i.id)===String(itemId))?.sku;return (state.petEquipment||[]).some(e=>String(e.pet_id)===String(petId)&&(String(e.item_id||'')===String(itemId)||!!sku&&String(e.global_store_items?.sku||e.sku||'')===String(sku)));};
  const petInventory=showYokai?(petPurchases.length?petPurchases.map(p=>'<article class="store-purchase-row pet-merch-inventory"><span class="store-purchase-icon pet-inventory-emoji">'+petStoreEmoji({sku:p.global_store_items?.sku})+'</span><div><b>'+escapeHTML(p.global_store_items?.name||'Yokai merchandise')+'</b><small>'+escapeHTML(p.global_store_items?.description||'')+'</small>'+yokaiCompanionPicker(state.userPets||[],{name:'equip-'+p.item_id,label:'Equip to',selected:state.userPets?.[0]?.id,attributes:'data-yokai-target="'+escapeHTML(p.item_id)+'"'})+'</div><div class="yokai-wardrobe-actions"><button class="ghost" data-pet-equip-item="'+escapeHTML(p.item_id)+'" '+(!(state.userPets||[]).length||isYokaiItemEquipped(p.item_id,state.userPets[0]?.id)?'disabled':'')+'>'+(isYokaiItemEquipped(p.item_id,state.userPets[0]?.id)?'Equipped':'Equip to yokai')+'</button>'+('<button class="ghost" data-store-recycle="'+escapeHTML(p.id)+'">Recycle · +'+Math.floor(Math.max(0,Number(p.price_points)||0)*.25)+' points</button>')+'</div></article>').join(''):'<div class="empty">Your yokai wardrobe is empty. Choose a charm or relic above!</div>'):'';
  const equippedProfileIds=new Set([state.profile?.equipped_frame_item_id,state.profile?.equipped_nameplate_item_id,state.profile?.equipped_theme_item_id,state.profile?.equipped_banner_item_id,state.profile?.equipped_background_item_id,state.profile?.equipped_chat_bubble_item_id].filter(Boolean).map(String));
  const profileInventory=showProfile?(profilePurchases.length?profilePurchases.map(p=>'<article class="store-purchase-row profile-purchase-row purchase-'+storeCosmeticType(p.global_store_items||p)+'"><span class="store-purchase-icon">'+storeItemArt(p.global_store_items||p)+'</span><div><b>'+escapeHTML(p.global_store_items?.name||'WIRED store item')+'</b><small>'+escapeHTML(p.global_store_items?.description||'')+'</small></div><button class="ghost" data-store-equip="'+escapeHTML(p.item_id)+'" '+(equippedProfileIds.has(String(p.item_id))?'aria-label="Unequip item"':'')+'>'+(equippedProfileIds.has(String(p.item_id))?'Unequip':'Equip')+'</button>'+('<button class="ghost" data-store-recycle="'+escapeHTML(p.id)+'">Recycle · +'+Math.floor(Math.max(0,Number(p.price_points)||0)*.25)+' points</button>')+'</article>').join(''):'<div class="empty">No profile cosmetics purchased yet.</div>'):'';
- const shopColors={frame:'pink','chat-bubble':'cyan',nameplate:'lime',banner:'violet',background:'gold',theme:'orange',other:'cyan'};
- const shopSymbols={frame:'◎','chat-bubble':'▱',nameplate:'◇',banner:'▰',background:'▧',theme:'✦',other:'✧'};
+ const shopColors={frame:'pink','chat-bubble':'cyan',nameplate:'lime',banner:'violet',background:'gold','theme-set':'pink',theme:'orange',other:'cyan'};
+ const shopSymbols={frame:'◎','chat-bubble':'▱',nameplate:'◇',banner:'▰',background:'▧','theme-set':'✦',theme:'✦',other:'✧'};
  const shopCategoryCards=cosmeticKinds.filter(([kind])=>kind!=='all'&&kind!=='other').map(([kind,label])=>'<button type="button" class="wired-shop-category shop-'+shopColors[kind]+'" data-store-section="profile" data-shop-open-kind="'+kind+'"><span aria-hidden="true">'+shopSymbols[kind]+'</span><strong>'+label+'</strong></button>').join('');
  const shelves=cosmeticKinds.filter(([kind])=>kind!=='all').map(([kind,label])=>{
   const items=allCosmetics.filter(item=>cosmeticKind(item)===kind);
