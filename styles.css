@@ -5,7 +5,7 @@
 .discovery-tools{display:grid;grid-template-columns:2fr 1fr 1fr;gap:12px;align-items:end;margin:14px 0 4px;padding:16px;border:1px solid var(--line);border-radius:16px;background:#000000}.discovery-tools .field{margin:0}.discovery-tools .field input,.discovery-tools .field select{margin-top:7px}.discovery-tools+.hint{margin:8px 2px 12px;font-size:12px}@media(max-width:650px){.discovery-tools{grid-template-columns:1fr;gap:4px;padding:12px}}
 
 /* WIRED publishing tools */
-.form-card #postForm{display:grid;gap:12px}.form-card #postForm .field{margin:0}.post-media{display:block;width:100%;max-height:520px;object-fit:contain;border-radius:14px;margin:14px 0;background:#090711}.post-reactions{display:flex;flex-wrap:wrap;gap:8px;margin:14px 0}.reaction{border:1px solid var(--line);background:#100d18;color:var(--text);padding:7px 11px;border-radius:22px;cursor:pointer}.reaction.selected,.poll-option.selected{border-color:var(--section-neon,#51f4ff);background:#000000}.poll-options{display:grid;gap:8px;margin:16px 0}.poll-option{position:relative;overflow:hidden;display:flex;justify-content:space-between;gap:12px;align-items:center;text-align:left;border:1px solid var(--line);background:#100d18;color:var(--text);padding:12px;border-radius:12px;cursor:pointer}.poll-option>span{position:relative;z-index:1}.poll-result{font-size:12px;color:var(--muted);white-space:nowrap}.poll-bar{position:absolute;left:0;top:0;bottom:0;background:rgba(20,20,20,0.149);pointer-events:none}.comments{border-top:1px solid var(--line);padding-top:12px;margin-top:12px}.comments h4{margin:0 0 8px}.comment{padding:8px 0;border-bottom:1px solid #ffffff0c}.comment p{margin:2px 0;color:var(--muted);white-space:pre-wrap;overflow-wrap:anywhere}.comment-form{display:flex;gap:8px;margin-top:12px}.comment-form input{flex:1;min-width:0;background:#0d0a14;border:1px solid var(--line);border-radius:10px;color:var(--text);padding:11px}.comment-form .primary.small{padding:9px 14px}
+.form-card #postForm{display:grid;gap:12px}.form-card #postForm .field{margin:0}.post-media{display:block;width:100%;max-height:520px;object-fit:contain;border-radius:14px;margin:14px 0;background:#070707}.post-reactions{display:flex;flex-wrap:wrap;gap:8px;margin:14px 0}.reaction{border:1px solid var(--line);background:#070707;color:var(--text);padding:7px 11px;border-radius:22px;cursor:pointer}.reaction.selected,.poll-option.selected{border-color:var(--section-neon,#51f4ff);background:#000000}.poll-options{display:grid;gap:8px;margin:16px 0}.poll-option{position:relative;overflow:hidden;display:flex;justify-content:space-between;gap:12px;align-items:center;text-align:left;border:1px solid var(--line);background:#070707;color:var(--text);padding:12px;border-radius:12px;cursor:pointer}.poll-option>span{position:relative;z-index:1}.poll-result{font-size:12px;color:var(--muted);white-space:nowrap}.poll-bar{position:absolute;left:0;top:0;bottom:0;background:rgba(20,20,20,0.149);pointer-events:none}.comments{border-top:1px solid var(--line);padding-top:12px;margin-top:12px}.comments h4{margin:0 0 8px}.comment{padding:8px 0;border-bottom:1px solid #ffffff0c}.comment p{margin:2px 0;color:var(--muted);white-space:pre-wrap;overflow-wrap:anywhere}.comment-form{display:flex;gap:8px;margin-top:12px}.comment-form input{flex:1;min-width:0;background:#0d0a14;border:1px solid var(--line);border-radius:10px;color:var(--text);padding:11px}.comment-form .primary.small{padding:9px 14px}
 
 /* WIRED Stage 3 — group and live messaging */
 .divider{height:1px;background:var(--line);margin:18px 0}
@@ -19,9 +19,9 @@
 
 
 /* WIRED Community Manager — ACM-inspired management workspace */
-.manager-launch{margin:18px 0 10px;text-align:left}.manager-panel{margin:16px 0 24px;padding:20px;border:1px solid var(--section-neon,#51f4ff);border-radius:20px;background:linear-gradient(145deg,#000000,#100d18);box-shadow:0 16px 45px #0004}.manager-heading{display:flex;justify-content:space-between;align-items:flex-start;gap:14px;flex-wrap:wrap}.manager-heading h2{margin:5px 0}.manager-heading p{margin:0}.manager-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(145px,1fr));gap:10px;margin:20px 0}.manager-tile{display:grid;gap:5px;padding:15px;border:1px solid var(--line);border-radius:14px;background:#0e0b15}.manager-tile b{font-size:14px}.manager-tile small{font-size:11px;color:var(--muted)}.manager-icon{font-size:22px;color:#f7f7f8}.manager-settings{max-width:700px;border-top:1px solid var(--line);padding-top:8px}.manager-settings .field{margin:12px 0}.manager-color-field input{height:48px;padding:5px;max-width:110px;cursor:pointer}.manager-check{display:flex;align-items:center;gap:10px;color:#f7f7f8;font-size:13px;margin:18px 0}.manager-check input{accent-color:var(--purple);width:18px;height:18px}.manager-settings .hint{font-size:12px}
+.manager-launch{margin:18px 0 10px;text-align:left}.manager-panel{margin:16px 0 24px;padding:20px;border:1px solid var(--section-neon,#51f4ff);border-radius:20px;background:linear-gradient(145deg,#000000,#070707);box-shadow:0 16px 45px #0004}.manager-heading{display:flex;justify-content:space-between;align-items:flex-start;gap:14px;flex-wrap:wrap}.manager-heading h2{margin:5px 0}.manager-heading p{margin:0}.manager-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(145px,1fr));gap:10px;margin:20px 0}.manager-tile{display:grid;gap:5px;padding:15px;border:1px solid var(--line);border-radius:14px;background:#070707}.manager-tile b{font-size:14px}.manager-tile small{font-size:11px;color:var(--muted)}.manager-icon{font-size:22px;color:#f7f7f8}.manager-settings{max-width:700px;border-top:1px solid var(--line);padding-top:8px}.manager-settings .field{margin:12px 0}.manager-color-field input{height:48px;padding:5px;max-width:110px;cursor:pointer}.manager-check{display:flex;align-items:center;gap:10px;color:#f7f7f8;font-size:13px;margin:18px 0}.manager-check input{accent-color:var(--purple);width:18px;height:18px}.manager-settings .hint{font-size:12px}
 
-.moderation-panel{margin-top:18px}.moderation-row{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;padding:12px 14px;margin:8px 0;border:1px solid var(--line);border-radius:13px;background:#0e0b15}.moderation-row b{overflow-wrap:anywhere}.moderation-row .hint{margin:3px 0 0;font-size:12px}.moderation-row .small{padding:7px 10px;font-size:12px}
+.moderation-panel{margin-top:18px}.moderation-row{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;padding:12px 14px;margin:8px 0;border:1px solid var(--line);border-radius:13px;background:#070707}.moderation-row b{overflow-wrap:anywhere}.moderation-row .hint{margin:3px 0 0;font-size:12px}.moderation-row .small{padding:7px 10px;font-size:12px}
 
 /* WIRED profile image customization */
 .profile-cover{height:155px;border-radius:17px 17px 0 0;background:linear-gradient(120deg,#0f0f0f,#000000 60%,#000000);background-size:cover;background-position:center;border:1px solid var(--line);margin-top:14px}
@@ -34,9 +34,9 @@
 .profile-upload input,.profile-gallery-add input{position:absolute;width:1px;height:1px;opacity:0;pointer-events:none}
 .profile-gallery-add{margin:8px 0 14px}
 .profile-gallery{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:9px;margin:12px 0 20px}
-.profile-gallery-item{position:relative;aspect-ratio:1;overflow:hidden;border-radius:12px;background:#100d18;border:1px solid var(--line)}
+.profile-gallery-item{position:relative;aspect-ratio:1;overflow:hidden;border-radius:12px;background:#070707;border:1px solid var(--line)}
 .profile-gallery-item img{width:100%;height:100%;object-fit:cover;display:block}
-.profile-gallery-item button{position:absolute;top:5px;right:5px;width:27px;height:27px;border:1px solid #ffffff55;border-radius:50%;background:#100d18dd;color:white;font-size:19px;cursor:pointer}
+.profile-gallery-item button{position:absolute;top:5px;right:5px;width:27px;height:27px;border:1px solid #ffffff55;border-radius:50%;background:#070707;color:white;font-size:19px;cursor:pointer}
 @media(max-width:520px){.profile-cover{height:120px}.profile-gallery{gap:6px}.profile-gallery-item{border-radius:8px}}
 
 /* Click-through member profiles */
@@ -64,7 +64,7 @@
 .community-layout{display:grid;grid-template-columns:minmax(0,1fr) 260px;gap:20px;align-items:start}
 .community-main{min-width:0}
 .community-sidebar{position:sticky;top:96px;max-height:calc(100vh - 116px);overflow:auto}
-.member-sidebar-card{padding:15px;border:1px solid var(--section-neon,#51f4ff);border-radius:17px;background:linear-gradient(155deg,#000000,#100d18);box-shadow:0 12px 34px #0003}
+.member-sidebar-card{padding:15px;border:1px solid var(--section-neon,#51f4ff);border-radius:17px;background:linear-gradient(155deg,#000000,#070707);box-shadow:0 12px 34px #0003}
 .member-sidebar-heading{display:flex;align-items:center;justify-content:space-between;gap:8px;padding-bottom:12px;border-bottom:1px solid var(--line)}
 .member-sidebar-heading h3{margin:0;font-size:16px}
 .member-sidebar-list{display:grid;gap:4px;padding-top:9px}
@@ -371,7 +371,7 @@ body:after{
 .brand-icon{filter:drop-shadow(0 0 10px rgba(0,0,0,0.4))}
 .hero h1 span{background-image:linear-gradient(90deg,#141414,#141414,#141414)}
 .primary{background:linear-gradient(110deg,#141414,#141414 58%,#0f0f0f)!important;border:1px solid var(--section-neon,#51f4ff);box-shadow:0 0 18px rgba(0,0,0,0.333),inset 0 0 12px #ffffff12!important}
-.ghost,.close{border-color:var(--section-neon,#51f4ff);background:linear-gradient(145deg,#000000,#090611)}
+.ghost,.close{border-color:var(--section-neon,#51f4ff);background:linear-gradient(145deg,#000000,#070707)}
 .card,.manager-panel,.manager-tile{background:linear-gradient(145deg,rgba(0,0,0,0.96),rgba(8,5,15,.97))!important;border-color:var(--section-neon,#51f4ff)!important}
 .tabs{border-color:var(--section-neon,#51f4ff)!important}
 .tab.active{color:#fff;border-color:var(--section-neon,#51f4ff)!important;box-shadow:inset 0 -9px 22px rgba(0,0,0,0.133)!important}
@@ -548,7 +548,7 @@ footer{border-color:var(--section-neon,#51f4ff)}
 
 /* Persistent relationship-ended acknowledgement modal */
 .relationship-end-overlay{position:fixed;inset:0;z-index:10000;display:grid;place-items:center;padding:22px;background:rgba(3,2,9,.88);backdrop-filter:blur(10px)}
-.relationship-end-dialog{width:min(100%,480px);padding:34px 28px 28px;text-align:center;border:1px solid color-mix(in srgb,var(--neon-violet,#51f4ff) 62%,transparent);border-radius:24px;background:radial-gradient(ellipse at 50% 0%,rgba(20,20,20,0.32),transparent 65%),linear-gradient(160deg,#000000,#090711 78%);box-shadow:0 0 0 1px rgba(0,0,0,0.18),0 24px 90px rgba(0,0,0,.8),0 0 55px rgba(0,0,0,0.25);color:#f7f7f8;animation:relationshipEndIn .28s ease-out}
+.relationship-end-dialog{width:min(100%,480px);padding:34px 28px 28px;text-align:center;border:1px solid color-mix(in srgb,var(--neon-violet,#51f4ff) 62%,transparent);border-radius:24px;background:radial-gradient(ellipse at 50% 0%,rgba(20,20,20,0.32),transparent 65%),linear-gradient(160deg,#000000,#070707 78%);box-shadow:0 0 0 1px rgba(0,0,0,0.18),0 24px 90px rgba(0,0,0,.8),0 0 55px rgba(0,0,0,0.25);color:#f7f7f8;animation:relationshipEndIn .28s ease-out}
 .relationship-end-icon{font-size:52px;line-height:1.2;margin-bottom:12px;filter:drop-shadow(0 0 18px rgba(244,114,182,.45))}
 .relationship-end-kicker{margin:0 0 9px;color:var(--neon-violet,#51f4ff);font-size:10px;font-weight:900;letter-spacing:.22em}
 .relationship-end-dialog h2{margin:0 0 14px;font-size:clamp(25px,6vw,34px);font-weight:900}
@@ -629,12 +629,12 @@ footer{border-color:var(--section-neon,#51f4ff)}
 
 
 /* WIRED Pet Paradise */
-.pet-hero{display:flex;justify-content:space-between;align-items:center;gap:18px;margin:22px 0 28px;padding:clamp(22px,4vw,36px);border:1px solid var(--neon-lime,#51f4ff);border-radius:22px;background:radial-gradient(circle at 85% 20%,rgba(0,0,0,0.333),transparent 36%),linear-gradient(135deg,#000000,#100d18 70%);box-shadow:0 18px 55px #0004}
+.pet-hero{display:flex;justify-content:space-between;align-items:center;gap:18px;margin:22px 0 28px;padding:clamp(22px,4vw,36px);border:1px solid var(--neon-lime,#51f4ff);border-radius:22px;background:radial-gradient(circle at 85% 20%,rgba(0,0,0,0.333),transparent 36%),linear-gradient(135deg,#000000,#070707 70%);box-shadow:0 18px 55px #0004}
 .pet-hero h2{font-size:clamp(28px,5vw,42px);margin:7px 0;background:linear-gradient(90deg,#151515,#151515);background-clip:text;color:transparent}
 .pet-hero p{color:var(--muted);margin:0}.pet-kicker{font-size:10px;letter-spacing:2px;font-weight:850;color:var(--neon-lime,#51f4ff)}
 .pet-hero-count{width:82px;height:82px;flex:0 0 82px;border-radius:50%;display:grid;align-content:center;text-align:center;background:#000!important;border:1px solid var(--neon-lime,#a4ff24)!important}.pet-hero-count b{font-size:27px;line-height:1.1}.pet-hero-count span{font-size:10px;color:var(--muted)}
 .pet-section{margin:28px 0}.pet-collection,.pet-adoption-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,260px),1fr));gap:15px}
-.pet-card,.pet-adopt-card{position:relative;overflow:hidden;padding:19px;border:1px solid var(--line);border-radius:19px;background:linear-gradient(150deg,#000000,#100d17)}
+.pet-card,.pet-adopt-card{position:relative;overflow:hidden;padding:19px;border:1px solid var(--line);border-radius:19px;background:linear-gradient(150deg,#000000,#070707)}
 .pet-card:before,.pet-adopt-card:before{content:"";position:absolute;inset:0 0 auto;height:3px;background:linear-gradient(90deg,#151515,#151515)}
 .pet-rarity-rare:before{background:linear-gradient(90deg,#46b8ff,#a5e8ff)}.pet-rarity-epic:before{background:linear-gradient(90deg,#b45cff,#ff9be8)}.pet-rarity-legendary:before{background:linear-gradient(90deg,#ffbd4b,#fff0a0)}
 .pet-card-top{display:flex;justify-content:space-between;align-items:center}.pet-rarity{font-size:10px;letter-spacing:1.2px;text-transform:uppercase;color:#d7baff;font-weight:850}.pet-level{font-size:11px;border:1px solid var(--neon-lime,#51f4ff);border-radius:30px;padding:4px 9px;color:#f7f7f8}
@@ -679,7 +679,7 @@ footer{border-color:var(--section-neon,#51f4ff)}
 
 
 /* Japanese yokai sanctuary visual refresh */
-.pet-hero{border-color:#8a6b45;background:radial-gradient(circle at 82% 18%,rgba(231,183,94,.2),transparent 34%),radial-gradient(circle at 12% 100%,rgba(85,131,116,.2),transparent 42%),linear-gradient(135deg,#1d2926,#100d18 72%)}
+.pet-hero{border-color:#8a6b45;background:radial-gradient(circle at 82% 18%,rgba(231,183,94,.2),transparent 34%),radial-gradient(circle at 12% 100%,rgba(85,131,116,.2),transparent 42%),linear-gradient(135deg,#1d2926,#070707 72%)}
 .pet-hero h2{background:linear-gradient(90deg,#fff0c8,#d6aa65,#b7d7c4);background-clip:text}
 .pet-kicker{color:#e5c58b}
 .pet-card:before,.pet-adopt-card:before{background:linear-gradient(90deg,#668c78,#d6b477,#b77d55)}
@@ -727,7 +727,7 @@ footer{border-color:var(--section-neon,#51f4ff)}
 .pet-hero{border-color:#63313f;background:radial-gradient(circle at 80% 18%,rgba(133,30,54,.3),transparent 36%),radial-gradient(circle at 10% 100%,rgba(0,0,0,0.28),transparent 42%),linear-gradient(135deg,#1b1119,#09070c 76%)}
 .pet-hero h2{background:linear-gradient(90deg,#f2d7df,#c47b91,#151515);background-clip:text}
 .pet-kicker{color:#d99aaa}
-.pet-card,.pet-adopt-card{background:linear-gradient(150deg,#21131b,#0c090f 72%);border-color:#482634;box-shadow:0 14px 35px #0006}
+.pet-card,.pet-adopt-card{background:linear-gradient(150deg,#070707,#070707 72%);border-color:#482634;box-shadow:0 14px 35px #0006}
 .pet-card:before,.pet-adopt-card:before{background:linear-gradient(90deg,#5b2638,#c47b91,#000000)}
 .pet-creature{height:174px;filter:drop-shadow(0 14px 22px rgba(117,35,66,.42))}
 .pet-adopt-art{height:176px;background:radial-gradient(circle,rgba(124,47,76,.28),rgba(12,8,15,.92) 72%);border:1px solid #4b2938;overflow:hidden}
@@ -746,7 +746,7 @@ footer{border-color:var(--section-neon,#51f4ff)}
 @keyframes yokai-portrait-pulse{0%,100%{filter:drop-shadow(0 0 8px rgba(181,75,102,.25))}50%{filter:drop-shadow(0 0 18px rgba(181,75,102,.65))}}
 .pet-action{border-color:#633244;background:#24131d;color:#f3dce3}.pet-action:hover{background:#3a1b2b}
 .pet-xp>i span,.pet-stat-track i{background:linear-gradient(90deg,#752d48,#c47b91,#151515)}
-.pet-empty{border-color:#633244;background:linear-gradient(145deg,#21131b,#0c090f)}
+.pet-empty{border-color:#633244;background:linear-gradient(145deg,#070707,#070707)}
 .pet-kindness{color:#f7f7f8}
 @media(prefers-reduced-motion:reduce){.yokai-motion .yokai-portrait-image{animation:none!important}}
 
@@ -1338,7 +1338,7 @@ footer{border-color:var(--section-neon,#51f4ff)}
 .pet-release-action:disabled{opacity:.55;box-shadow:none!important;}
 
 /* Yokai Sanctuary: haunted midnight palette, spectral moonlight and blood-red undertones. */
-.pet-hero{position:relative;isolation:isolate;overflow:hidden;border:1px solid #63304f!important;border-radius:26px!important;background:radial-gradient(ellipse at 84% 14%,rgba(115,17,44,.28),transparent 45%),radial-gradient(ellipse at 12% 92%,rgba(0,0,0,0.3),transparent 52%),linear-gradient(130deg,#000000 0%,#000000 50%,#080811 100%)!important;box-shadow:0 18px 60px rgba(0,0,0,.6),inset 0 0 45px rgba(93,20,57,.12)!important;}
+.pet-hero{position:relative;isolation:isolate;overflow:hidden;border:1px solid #63304f!important;border-radius:26px!important;background:radial-gradient(ellipse at 84% 14%,rgba(0,0,0,.28),transparent 45%),radial-gradient(ellipse at 12% 92%,rgba(0,0,0,0.3),transparent 52%),linear-gradient(130deg,#000000 0%,#000000 50%,#070707 100%)!important;box-shadow:0 18px 60px rgba(0,0,0,.6),inset 0 0 45px rgba(93,20,57,.12)!important;}
 .pet-hero:before{content:"";position:absolute;inset:0;z-index:-1;pointer-events:none;opacity:.36;background:radial-gradient(ellipse at 72% 80%,rgba(0,0,0,0.18),transparent 46%),repeating-linear-gradient(118deg,transparent 0 42px,rgba(183,97,151,.018) 43px 44px,transparent 45px 90px);}
 .pet-hero h2{background:linear-gradient(95deg,#151515 0%,#151515 58%,#151515 100%)!important;background-clip:text!important;-webkit-background-clip:text!important;color:transparent!important;text-shadow:0 0 25px rgba(0,0,0,0.12);}
 .pet-hero h2 span{color:#f7f7f8;-webkit-text-fill-color:var(--neon-lime,#51f4ff);}
@@ -1356,7 +1356,7 @@ footer{border-color:var(--section-neon,#51f4ff)}
 
 /* Two sanctuary portals: collection and summoning chamber. */
 .yokai-sanctuary-choices{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px;margin:24px 0 30px;}
-.yokai-sanctuary-choice{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;min-height:230px;padding:24px 16px;border:1px solid var(--neon-lime,#51f4ff);border-radius:22px;background:radial-gradient(circle at 50% 0%,rgba(112,43,95,.2),transparent 65%),linear-gradient(145deg,#000000,#0b0914 85%);color:#f7f7f8;text-align:center;cursor:pointer;box-shadow:inset 0 1px 0 rgba(0,0,0,0.1),0 14px 32px rgba(0,0,0,.24);transition:transform .18s,border-color .18s,box-shadow .18s;}
+.yokai-sanctuary-choice{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;min-height:230px;padding:24px 16px;border:1px solid var(--neon-lime,#51f4ff);border-radius:22px;background:radial-gradient(circle at 50% 0%,rgba(0,0,0,.2),transparent 65%),linear-gradient(145deg,#000000,#070707 85%);color:#f7f7f8;text-align:center;cursor:pointer;box-shadow:inset 0 1px 0 rgba(0,0,0,0.1),0 14px 32px rgba(0,0,0,.24);transition:transform .18s,border-color .18s,box-shadow .18s;}
 .yokai-sanctuary-choice:hover,.yokai-sanctuary-choice:focus-visible{transform:translateY(-3px);border-color:var(--neon-lime,#51f4ff);box-shadow:0 0 22px rgba(145,64,116,.24),0 16px 36px rgba(0,0,0,.3);outline-offset:3px;}
 .yokai-sanctuary-choice strong{font-size:clamp(20px,3.5vw,28px);line-height:1.2;}
 .yokai-sanctuary-choice>span:not(.yokai-choice-symbol){color:#f7f7f8;font-size:14px;line-height:1.45;}
@@ -1368,8 +1368,8 @@ footer{border-color:var(--section-neon,#51f4ff)}
 /* Clickable balance and accessible point transaction ledger. */
 button.header-points{appearance:none;background:none;border:0;padding:4px 6px;cursor:pointer;font:inherit;font-size:12px;font-weight:800;color:var(--neon-gold,#51f4ff);line-height:1.4;border-radius:8px;}
 button.header-points:hover,button.header-points:focus-visible{color:#fff1c7;background:rgba(20,20,20,0.13);outline:1px solid var(--neon-gold,#51f4ff);}
-.wired-points-overlay{position:fixed;inset:0;z-index:99999;display:flex;align-items:center;justify-content:center;padding:18px;background:rgba(5,3,12,.86);backdrop-filter:blur(8px);}
-.wired-points-dialog{width:min(100%,650px);max-height:min(88dvh,850px);overflow:auto;border:1px solid var(--neon-gold,#51f4ff);border-radius:22px;padding:clamp(18px,4vw,28px);background:linear-gradient(145deg,#000000,#0b0914 80%);box-shadow:0 18px 80px #000b,0 0 32px rgba(0,0,0,0.18);color:#f7f7f8;}
+.wired-points-overlay{position:fixed;inset:0;z-index:99999;display:flex;align-items:center;justify-content:center;padding:18px;background:rgba(0,0,0,.86);backdrop-filter:blur(8px);}
+.wired-points-dialog{width:min(100%,650px);max-height:min(88dvh,850px);overflow:auto;border:1px solid var(--neon-gold,#51f4ff);border-radius:22px;padding:clamp(18px,4vw,28px);background:linear-gradient(145deg,#000000,#070707 80%);box-shadow:0 18px 80px #000b,0 0 32px rgba(0,0,0,0.18);color:#f7f7f8;}
 .wired-points-dialog-head{display:flex;justify-content:space-between;align-items:flex-start;gap:12px;}
 .wired-points-dialog-head h2{margin:6px 0 12px;}
 .wired-points-current{color:#f7f7f8;}
@@ -1541,7 +1541,7 @@ button.store-wallet-history:hover,button.store-wallet-history:focus-visible{bord
 /* Community rank crests: attached to the left edge of each avatar. */
 .community-avatar-wrap,.community-local-avatar-wrap{position:relative;display:inline-flex;align-items:center;justify-content:center;flex-shrink:0;overflow:visible}
 .community-avatar-wrap .member-avatar{display:block}
-.community-avatar-level{--crest:#8d829e;position:absolute;left:-13px;top:50%;transform:translateY(-50%);z-index:2;min-width:24px;height:29px;padding:2px 3px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:0;border:2px solid var(--crest);color:#fff;background:linear-gradient(145deg,#000000,#0b0912);box-shadow:0 1px 9px #000b,0 0 7px var(--crest);font-size:10px;font-weight:900;line-height:1;border-radius:7px 7px 10px 10px;pointer-events:none}
+.community-avatar-level{--crest:#8d829e;position:absolute;left:-13px;top:50%;transform:translateY(-50%);z-index:2;min-width:24px;height:29px;padding:2px 3px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:0;border:2px solid var(--crest);color:#fff;background:linear-gradient(145deg,#000000,#070707);box-shadow:0 1px 9px #000b,0 0 7px var(--crest);font-size:10px;font-weight:900;line-height:1;border-radius:7px 7px 10px 10px;pointer-events:none}
 .community-avatar-level-symbol{font-size:11px;line-height:1}.community-avatar-level-number{font-size:10px;line-height:1.15;font-variant-numeric:tabular-nums}
 .community-avatar-level-newblood{--crest:#8d829e;border-radius:50%}
 .community-avatar-level-initiate{--crest:#8998dc;border-radius:7px}
@@ -1599,7 +1599,7 @@ button.store-wallet-history:hover,button.store-wallet-history:focus-visible{bord
 
 /* WIRED gift arrival modal — black and violet cyberpunk, matching the global UI. */
 #wiredFriendGiftPopup{background:rgba(3,1,10,.89);backdrop-filter:blur(11px)}
-#wiredFriendGiftPopup .wired-gift-dialog{position:relative;isolation:isolate;width:min(100%,390px);padding:30px 24px 26px;border:1px solid var(--neon-gold,#51f4ff);border-radius:22px;background:radial-gradient(ellipse at 50% 0%,#000000 0%,#000000 48%,#090610 100%);box-shadow:0 0 0 1px rgba(0,0,0,0.188),0 0 35px rgba(0,0,0,0.42),0 24px 75px #000;color:#f7f7f8}
+#wiredFriendGiftPopup .wired-gift-dialog{position:relative;isolation:isolate;width:min(100%,390px);padding:30px 24px 26px;border:1px solid var(--neon-gold,#51f4ff);border-radius:22px;background:radial-gradient(ellipse at 50% 0%,#000000 0%,#000000 48%,#070707 100%);box-shadow:0 0 0 1px rgba(0,0,0,0.188),0 0 35px rgba(0,0,0,0.42),0 24px 75px #000;color:#f7f7f8}
 #wiredFriendGiftPopup .wired-gift-dialog:before{content:"";position:absolute;inset:7px;border:1px solid color-mix(in srgb,var(--neon-gold,#51f4ff) 16%,transparent);border-radius:16px;pointer-events:none}
 #wiredFriendGiftPopup .wired-gift-big-emoji{display:grid;place-items:center;width:104px;height:104px;margin:0 auto 22px;border:1px solid var(--neon-gold,#51f4ff);border-radius:23px;background:linear-gradient(145deg,#000000,#000000);box-shadow:0 0 23px rgba(0,0,0,0.333),inset 0 0 17px rgba(0,0,0,0.133);font-size:3.5rem}
 #wiredFriendGiftPopup .wired-gift-dialog h2{margin:0 0 14px;color:#f7f7f8;font-size:1.5rem;letter-spacing:.04em;text-shadow:0 0 13px rgba(0,0,0,0.439)}

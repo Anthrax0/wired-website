@@ -1,20 +1,20 @@
 /* WIRED social layout, phase 1. Keep member artwork, cosmetics and community themes. */
 :root {
-  --wired-surface: #121820;
+  --wired-surface: #0a0a0a;
   --wired-divider: #ffffff1c;
   --wired-row-hover: #ffffff09;
   --social-accent: #59ddeb;
-  --social-page: #080b10;
+  --social-page: #000000;
   --comic-paper: #f1f7fa;
-  --comic-ink: #080b10;
+  --comic-ink: #000000;
   --comic-purple: #59ddeb;
-  --comic-panel: #121820;
+  --comic-panel: #0a0a0a;
   --comic-line: #ffffff24;
   --comic-gutter: none;
   --comic-dots: none;
   --comic-display: system-ui, -apple-system, sans-serif;
-  --bg: #080b10;
-  --panel: #121820;
+  --bg: #000000;
+  --panel: #0a0a0a;
   --line: #ffffff24;
   --text: #f1f7fa;
   --muted: #b3bfcb;
@@ -155,7 +155,7 @@
   min-height: 46px;
   padding: 10px 15px;
   border-radius: 24px;
-  background: #1a242e !important;
+  background: #101010 !important;
   color: var(--muted);
   font: 500 .9rem/1.4 system-ui, sans-serif;
   text-align: start;
@@ -288,7 +288,7 @@
   padding: 14px;
   border: 0;
   border-radius: 12px 12px 0 0;
-  background: linear-gradient(135deg,color-mix(in srgb,var(--overview-accent) 24%,#121820),#121820);
+  background: linear-gradient(135deg,color-mix(in srgb,var(--overview-accent) 24%,#0a0a0a),#0a0a0a);
 }
 :root body #view .wired-community-overview .wired-community-header.has-community-cover {
   min-height: clamp(215px,40vw,330px);
@@ -651,7 +651,7 @@
   width: 100%;
   border: 1px solid var(--wired-divider);
   border-radius: 22px;
-  background: #1a242e;
+  background: #101010;
   padding-inline: 14px;
   font-size: 16px;
 }
@@ -955,7 +955,7 @@ body dialog#messageActions.wired-message-actions {
   overflow: auto;
   padding: 14px;
   border-radius: 18px !important;
-  background: var(--wired-surface,#121820) !important;
+  background: var(--wired-surface,#0a0a0a) !important;
 }
 body #messageActions .wired-message-action-preview {
   color: var(--muted);
@@ -1044,25 +1044,25 @@ body #view [data-wired-flag-kind$="comment"]{min-height:36px;}
 
 /* Neon Electric — final shared chrome; custom profile and community art stays intact. */
 :root {
- --bg:#080b10; --panel:#121820; --panel2:#1a242e; --line:#30434d;
+ --bg:#000000; --panel:#0a0a0a; --panel2:#101010; --line:#333333;
  --text:#f1f7fa; --muted:#b3bfcb; --purple:#59ddeb; --bright:#a5eff7;
- --wired-surface:#121820; --wired-divider:#30434d; --wired-row-hover:#59ddeb0c;
- --social-accent:#59ddeb; --social-page:#080b10;
- --comic-paper:#f1f7fa; --comic-ink:#080b10; --comic-purple:#59ddeb;
- --comic-panel:#121820; --comic-line:#30434d; --comic-gutter:none;
+ --wired-surface:#0a0a0a; --wired-divider:#333333; --wired-row-hover:#59ddeb0c;
+ --social-accent:#59ddeb; --social-page:#000000;
+ --comic-paper:#f1f7fa; --comic-ink:#000000; --comic-purple:#59ddeb;
+ --comic-panel:#0a0a0a; --comic-line:#333333; --comic-gutter:none;
  --comic-dots:linear-gradient(transparent,transparent);
  --comic-display:system-ui,-apple-system,sans-serif;
  --wired-pink:#ff008c; --wired-lime:#91f52c;
 }
 body {font-family:Inter,system-ui,-apple-system,sans-serif;}
 body:not(.wired-community-background) {background:var(--bg)!important;}
-body.wired-community-background {background:linear-gradient(#080b1080,#080b10c7),var(--wired-community-background) center/cover no-repeat fixed #080b10!important;}
+body.wired-community-background {background:linear-gradient(#00000080,#000000c7),var(--wired-community-background) center/cover no-repeat fixed #000000!important;}
 body::before,body::after {opacity:0!important;}
-body .topbar,body #app > .tabs {background:#10161e!important;box-shadow:none!important;border-color:var(--line)!important;}
+body .topbar,body #app > .tabs {background:#070707!important;box-shadow:none!important;border-color:var(--line)!important;}
 body .topbar .brand-icon {filter:none;object-fit:contain;}
 body .brand .brand-lettering b {color:var(--social-accent);background:none;-webkit-text-fill-color:currentColor;text-shadow:none;letter-spacing:.08em;font-style:normal;}
 body .brand .brand-lettering small {color:var(--muted);}
-body #app > .hero {background:radial-gradient(ellipse at 95% 0%,#ff008c19,transparent 55%),radial-gradient(ellipse at 0% 100%,#59ddeb22,transparent 65%),#121820!important;border:1px solid var(--line);border-radius:16px;box-shadow:none;min-height:0;padding:clamp(22px,5vw,48px);}
+body #app > .hero {background:radial-gradient(ellipse at 95% 0%,#ff008c19,transparent 55%),radial-gradient(ellipse at 0% 100%,#59ddeb22,transparent 65%),#0a0a0a!important;border:1px solid var(--line);border-radius:16px;box-shadow:none;min-height:0;padding:clamp(22px,5vw,48px);}
 body #app > .hero::before {content:none!important;display:none!important;}
 body #app > .hero .eyebrow {color:var(--social-accent);text-shadow:none;}
 body #app > .hero h1 {background:none;border:0;box-shadow:none;color:var(--text);font:750 clamp(26px,5vw,48px)/1.15 system-ui,sans-serif;text-transform:none;padding:0;text-shadow:none;}
@@ -1073,17 +1073,17 @@ body #view .wired-community-section-heading :is(h2,h3) {background:none!importan
 body :is(#wiredGlobalMenu,#communityMenu,#communitySidebar) :is(h2,.community-side-identity,.wired-global-menu-brand),
 body :is(.wired-dialog,.relationship-end-dialog,.wired-points-dialog,.yokai-acquisition-box,dialog:not(:is(#wiredGlobalMenu,#communityMenu,.wiki-reader))) h2:not(:where(.profile-custom-card .profile-person h2,.equipped-profile-theme *)),
 body #wiredFriendGiftPopup .wired-gift-dialog h2 {background:none!important;color:var(--text)!important;border:0;box-shadow:none;padding:0;font-style:normal;text-transform:none;}
-body :is(#view,.topbar,dialog) button.primary:not(.link,.danger,.destructive):not([data-profile-action="block"]):not(:is(.equipped-profile-theme,[class*="-theme"],[class*="-background"],.store-preview-profile) *) {background:#59ddeb!important;color:#080b10!important;border:1px solid transparent!important;border-radius:12px!important;box-shadow:none!important;font-style:normal;text-transform:none;}
-body :is(#view,.topbar,dialog) button.ghost:not(.link,.danger,.destructive):not([data-profile-action="block"]):not(:is(.equipped-profile-theme,[class*="-theme"],[class*="-background"],.store-preview-profile) *) {background:#121820!important;border-color:var(--line)!important;border-radius:10px!important;box-shadow:none!important;}
+body :is(#view,.topbar,dialog) button.primary:not(.link,.danger,.destructive):not([data-profile-action="block"]):not(:is(.equipped-profile-theme,[class*="-theme"],[class*="-background"],.store-preview-profile) *) {background:#59ddeb!important;color:#000000!important;border:1px solid transparent!important;border-radius:12px!important;box-shadow:none!important;font-style:normal;text-transform:none;}
+body :is(#view,.topbar,dialog) button.ghost:not(.link,.danger,.destructive):not([data-profile-action="block"]):not(:is(.equipped-profile-theme,[class*="-theme"],[class*="-background"],.store-preview-profile) *) {background:#0a0a0a!important;border-color:var(--line)!important;border-radius:10px!important;box-shadow:none!important;}
 body #view .chat-window .message-bubble.message-own:not(:has(> .profile-chat-text)) {background:#183e48!important;}
 body #view .chat-window .message-bubble:not(.message-own):not(:has(> .profile-chat-text)),body #view .chat-window .chat-composer textarea {background:#1c2832!important;}
-body .notification-count:not([hidden]) {background:#ff008c!important;color:#080b10!important;border-color:#080b10!important;}
+body .notification-count:not([hidden]) {background:#ff008c!important;color:#000000!important;border-color:#000000!important;}
 body #view .notification-item.unread {border-inline-start:3px solid #ff008c!important;}
 body :is(button,a,input,select,textarea,summary):focus-visible {outline:2px solid #59ddeb;outline-offset:3px;}
-body :is(.pet-card,.pet-adopt-card) {background:linear-gradient(145deg,#18232b,#10161e)!important;border:1px solid var(--line)!important;border-radius:14px!important;box-shadow:none!important;}
+body :is(.pet-card,.pet-adopt-card) {background:linear-gradient(145deg,#18232b,#070707)!important;border:1px solid var(--line)!important;border-radius:14px!important;box-shadow:none!important;}
 body :is(.pet-card,.pet-adopt-card) h3 {color:var(--text);font-style:normal;text-shadow:none;}
 body :is(.pet-xp>i span,.pet-stat-track i) {background:linear-gradient(90deg,#59ddeb,#91f52c);}
-body .yokai-sanctuary-choice {background:linear-gradient(145deg,#18232b,#10161e)!important;border:1px solid var(--line)!important;border-radius:14px!important;box-shadow:none!important;}
+body .yokai-sanctuary-choice {background:linear-gradient(145deg,#18232b,#070707)!important;border:1px solid var(--line)!important;border-radius:14px!important;box-shadow:none!important;}
 body .yokai-sanctuary-choice strong,body .yokai-sanctuary-choice .yokai-choice-symbol {background:none;color:var(--social-accent);border:0;box-shadow:none;text-shadow:none;font-style:normal;text-transform:none;}
 body #view .wired-store-choice {background:var(--panel)!important;color:var(--text)!important;border:1px solid var(--line)!important;border-radius:12px;box-shadow:none;}
 body #view .wired-store-choice .wired-store-choice-icon {color:var(--social-accent);}
