@@ -8284,6 +8284,79 @@ function openCommunityPublicRoomManager(community){
  });
  void load();
 }
+function openWiredDisciplinaryCenter(community=null){
+ const uid=state.user?.id,cid=community?.id||null,self=!cid;
+ if(!uid)return;
+ const dialog=openProfileReportDialog(self?'My Disciplinary Records':'Disciplinary Center','<p class="hint">'+(self?'Review your community warnings, strikes and bans. You can appeal an eligible record directly to WIRED owners and administrators, even if you are banned from the community.':'Search community disciplinary records. Community appeals are independently reviewed by WIRED owners and administrators.')+'</p><label class="field">Record type<select data-discipline-kind><option value="all">All records</option><option value="warning">Warnings</option><option value="strike">Strikes</option><option value="ban">Ban history</option><option value="active_ban">Active bans</option></select></label><label class="field">Search<input type="search" data-discipline-search maxlength="100" placeholder="Member, staff, community or reason"></label><button type="button" class="ghost" data-discipline-find>Search</button><p role="status">Loading records…</p><div data-discipline-list></div><div class="card-actions"><button type="button" class="ghost" data-discipline-prev hidden>Previous</button><button type="button" class="ghost" data-discipline-next hidden>Next</button></div>');
+ const host=dialog.querySelector('[data-discipline-list]'),status=dialog.querySelector('[role="status"]'),kind=dialog.querySelector('[data-discipline-kind]'),search=dialog.querySelector('[data-discipline-search]'),prev=dialog.querySelector('[data-discipline-prev]'),next=dialog.querySelector('[data-discipline-next]');
+ const current=()=>dialog.open&&state.user?.id===uid&&(self||state.activeCommunity?.id===cid);
+ const labels={warning:'Warning',strike:'Strike',ban:'Ban issued',unban:'Ban lifted',active_ban:'Active ban'};
+ let offset=0,rows=[],hasMore=false,busy=false;
+ const fmt=value=>value?new Date(value).toLocaleString():'';
+ async function load(){
+  if(busy||!current())return;
+  busy=true;status.textContent='Loading records…';prev.disabled=next.disabled=true;
+  try{
+   const {data,error}=await sb.rpc('wired_disciplinary_records',{p_community:cid,p_kind:kind.value,p_search:search.value,p_offset:offset,p_self:self});
+   if(error)throw error;
+   if(!current())return;
+   rows=(data||[]).slice(0,20);hasMore=(data||[]).length>20;
+   host.innerHTML=rows.map((r,i)=>'<article class="card"><h3>'+escapeHTML(labels[r.kind]||r.kind)+'</h3><p><strong>'+escapeHTML(self?r.community_name:r.member_name)+'</strong></p>'+(r.issuer?'<p class="hint">Issued by '+escapeHTML(r.issuer_name)+'</p>':'')+(r.created_at?'<p class="hint">'+escapeHTML(fmt(r.created_at))+'</p>':'')+(r.kind==='active_ban'?'<p>'+escapeHTML(r.expires_at?'Expires '+fmt(r.expires_at):'Permanent ban')+'</p>':'')+'<p>'+escapeHTML(r.details||'No reason recorded')+'</p>'+(self&&r.appeal_id?'<p><b>Appeal: '+escapeHTML(r.appeal_status)+'</b></p>'+(r.decision_reason?'<p>'+escapeHTML(r.decision_reason)+'</p>':''):'')+(self&&r.id&&!r.appeal_id&&['warning','strike','ban'].includes(r.kind)?'<button type="button" class="ghost" data-appeal-row="'+i+'">Appeal this action</button>':'')+(!self&&r.target?'<button type="button" class="ghost" data-discipline-profile="'+i+'">View member profile</button>':'')+'</article>').join('')||'<p class="empty">No matching disciplinary records.</p>';
+   prev.hidden=offset===0;next.hidden=!hasMore;status.textContent='Page '+(offset/20+1);
+  }catch(error){if(current())status.textContent=errorText(error);}
+  finally{busy=false;prev.disabled=next.disabled=false;}
+ }
+ function reset(){if(!busy){offset=0;void load();}}
+ kind.onchange=reset;dialog.querySelector('[data-discipline-find]').onclick=reset;
+ search.onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();reset();}};
+ prev.onclick=()=>{if(!busy&&offset>0){offset-=20;void load();}};
+ next.onclick=()=>{if(!busy&&hasMore){offset+=20;void load();}};
+ host.addEventListener('click',async e=>{
+  const profile=e.target.closest('[data-discipline-profile]');
+  if(profile&&!self&&current()){const row=rows[Number(profile.dataset.disciplineProfile)];if(row?.target){dialog.close();void openCommunityMemberProfile(row.target,cid).catch(error=>toast(errorText(error)));}return;}
+  const b=e.target.closest('[data-appeal-row]');
+  if(!b||busy||!current()||!self)return;
+  const row=rows[Number(b.dataset.appealRow)];
+  if(!row?.id)return;
+  const reason=await wiredDialog('Explain why this disciplinary action should be reconsidered.',{input:true,multiline:true,maxLength:1000,danger:false});
+  if(!current()||busy||!reason?.trim())return;
+  busy=true;b.disabled=true;
+  try{const {error}=await sb.rpc('wired_disciplinary_appeal',{p_action:'submit',p_kind:row.kind,p_record:row.id,p_reason:reason.trim()});if(error)throw error;if(current())toast('Appeal submitted for independent WIRED review.');}
+  catch(error){if(current())toast(errorText(error));}
+  finally{busy=false;b.disabled=false;if(current())void load();}
+ });
+ void load();
+}
+function openWiredDisciplinaryAppeals(){
+ if(!wiredStaffAccess||!state.user?.id)return;
+ const uid=state.user.id;
+ const dialog=openProfileReportDialog('Community Disciplinary Appeals','<p class="hint">Independent WIRED review. You cannot decide an appeal against a sanction you issued or your own appeal. Accepting an appeal records the decision; any ban reversal must be performed separately.</p><label class="field">Status<select data-appeal-filter><option value="pending">Pending</option><option value="accepted">Accepted</option><option value="upheld">Upheld</option><option value="all">All appeals</option></select></label><p role="status">Loading appeals…</p><div data-appeal-list></div><div class="card-actions"><button class="ghost" type="button" data-appeal-prev hidden>Previous</button><button class="ghost" type="button" data-appeal-next hidden>Next</button></div>');
+ const host=dialog.querySelector('[data-appeal-list]'),status=dialog.querySelector('[role="status"]'),filter=dialog.querySelector('[data-appeal-filter]'),prev=dialog.querySelector('[data-appeal-prev]'),next=dialog.querySelector('[data-appeal-next]');
+ const current=()=>dialog.open&&state.user?.id===uid&&wiredStaffAccess;
+ let offset=0,rows=[],hasMore=false,busy=false;
+ async function load(){
+  if(!current()||busy)return;busy=true;prev.disabled=next.disabled=true;status.textContent='Loading appeals…';
+  try{
+   const {data,error}=await sb.rpc('wired_disciplinary_appeal',{p_action:'list',p_status:filter.value,p_offset:offset});
+   if(error)throw error;if(!current())return;
+   rows=(data||[]).slice(0,20);hasMore=(data||[]).length>20;
+   host.innerHTML=rows.map((r,i)=>'<article class="card"><h3>'+escapeHTML(r.appellant_name||'Member')+' · '+escapeHTML(r.source_kind)+'</h3><p class="hint">'+escapeHTML(r.community_name)+' · Issued by '+escapeHTML(r.issuer_name||'Unknown staff')+'</p><p><b>Original reason:</b> '+escapeHTML(r.sanction_reason||'Unavailable')+'</p><p><b>Appeal:</b> '+escapeHTML(r.reason)+'</p><p class="hint">'+escapeHTML(r.status)+'</p>'+(r.decision_reason?'<p>'+escapeHTML(r.decision_reason)+'</p>':'')+(r.status==='pending'?'<div class="card-actions"><button class="ghost" type="button" data-appeal-decision="accepted" data-appeal-index="'+i+'">Accept appeal</button><button class="ghost" type="button" data-appeal-decision="upheld" data-appeal-index="'+i+'">Uphold action</button></div>':'')+'</article>').join('')||'<p class="empty">No appeals available for review.</p>';
+   prev.hidden=offset===0;next.hidden=!hasMore;status.textContent='Page '+(offset/20+1);
+  }catch(error){if(current())status.textContent=errorText(error);}
+  finally{busy=false;prev.disabled=next.disabled=false;}
+ }
+ filter.onchange=()=>{if(!busy){offset=0;void load();}};prev.onclick=()=>{if(!busy&&offset>0){offset-=20;void load();}};next.onclick=()=>{if(!busy&&hasMore){offset+=20;void load();}};
+ host.addEventListener('click',async e=>{
+  const b=e.target.closest('[data-appeal-decision]');if(!b||busy||!current())return;
+  const row=rows[Number(b.dataset.appealIndex)];if(!row)return;
+  const reason=await wiredDialog('Enter the reason for this appeal decision.',{input:true,multiline:true,maxLength:1000,danger:false});
+  if(!current()||busy||!reason?.trim())return;busy=true;b.disabled=true;
+  try{const {error}=await sb.rpc('wired_disciplinary_appeal',{p_action:'review',p_record:row.id,p_reason:reason.trim(),p_status:b.dataset.appealDecision});if(error)throw error;if(current())toast('Appeal decision recorded.');}
+  catch(error){if(current())toast(errorText(error));}
+  finally{busy=false;b.disabled=false;if(current())void load();}
+ });
+ void load();
+}
 function communityManagerGroups(community,role=state.activeCommunityRole,curator=state.activeCommunityCurator,userId=state.user?.id){
  const manager=['owner','mod'].includes(role),owner=manager&&!!userId&&community.owner_id===userId;
  if(!manager&&!curator)return [];
@@ -8293,7 +8366,7 @@ function communityManagerGroups(community,role=state.activeCommunityRole,curator
    ['Customize',[...(owner?[['identity','Name & Tagline']]:[]),['appearance','Appearance'],['details','Description & Welcome'],['rules','Guidelines'],['privacy','Privacy & Discovery'],...(owner?[['navigation','Features & Navigation'],['post-types','Post Type Controls']]:[]),['ranks','Rank Titles']]],
    ['Members & staff',[['members','Members & Leaders'],['requests','Join Requests'],...(owner?[['curators','Manage Curators'],['staff-permissions','Staff Permissions'],['staff-invites','Staff Invitations'],['invite-codes','Invite Codes'],['ownership','Transfer Ownership']]:[])]]);
  }
- groups.push(['Content & moderation',[['topics','Topics'],['wiki-categories','Wiki Categories'],['wiki-review','Wiki Submissions'],...(manager?[['moderation','Moderation Tools'],['flags','Flag Center'],['reports','Community Reports'],['bans','Banned Members'],['hidden','Hidden Posts'],['slow','Slow Mode'],['public-rooms','Public Chatroom Manager'],['posts','Content Moderation'],['log','Moderator Activity Log']]:[['curator','Curator Tools']])]]);
+ groups.push(['Content & moderation',[['topics','Topics'],['wiki-categories','Wiki Categories'],['wiki-review','Wiki Submissions'],...(manager?[['moderation','Moderation Tools'],['disciplinary','Disciplinary Center'],['flags','Flag Center'],['reports','Community Reports'],['bans','Banned Members'],['hidden','Hidden Posts'],['slow','Slow Mode'],['public-rooms','Public Chatroom Manager'],['posts','Content Moderation'],['log','Moderator Activity Log']]:[['curator','Curator Tools']])]]);
  return groups;
 }
 function communityManagerLinks(community,dashboard=false){
@@ -8306,7 +8379,7 @@ document.addEventListener('click',async event=>{
  if(!c||!uid||state.page!=='community'||!communityManagerGroups(c).some(([,items])=>items.some(([id])=>id===key)))return;
  $('communityMenu')?.close();
  try{
-  const direct={statistics:()=>openCommunityStaffStatistics(c),activity:()=>openCommunityMemberActivity(c),identity:()=>openCommunityIdentity(c),navigation:()=>openCommunityModules(c),'post-types':()=>openCommunityPostTypes(c),curators:()=>openCommunityCurators(c),'staff-permissions':()=>openCommunityStaffPermissions(c),'staff-invites':()=>openCommunityInvitations('staff-list',c),'invite-codes':()=>openCommunityInvitations('code-list',c),ownership:()=>openCommunityOwnershipHandoff(c),topics:()=>openCommunityCategories(c,'topic'),'wiki-categories':()=>openCommunityCategories(c,'wiki'),'wiki-review':()=>openCommunityWikiCatalog(c),moderation:null,flags:()=>openFlagCenter(c),reports:()=>openMemberProfileReports(c),hidden:()=>openHiddenCommunityPosts(c),slow:()=>openCommunitySlowMode(c),'public-rooms':()=>openCommunityPublicRoomManager(c),curator:()=>openCuratorTools(c)};
+  const direct={statistics:()=>openCommunityStaffStatistics(c),activity:()=>openCommunityMemberActivity(c),identity:()=>openCommunityIdentity(c),navigation:()=>openCommunityModules(c),'post-types':()=>openCommunityPostTypes(c),curators:()=>openCommunityCurators(c),'staff-permissions':()=>openCommunityStaffPermissions(c),'staff-invites':()=>openCommunityInvitations('staff-list',c),'invite-codes':()=>openCommunityInvitations('code-list',c),ownership:()=>openCommunityOwnershipHandoff(c),topics:()=>openCommunityCategories(c,'topic'),'wiki-categories':()=>openCommunityCategories(c,'wiki'),'wiki-review':()=>openCommunityWikiCatalog(c),moderation:null,disciplinary:()=>openWiredDisciplinaryCenter(c),flags:()=>openFlagCenter(c),reports:()=>openMemberProfileReports(c),hidden:()=>openHiddenCommunityPosts(c),slow:()=>openCommunitySlowMode(c),'public-rooms':()=>openCommunityPublicRoomManager(c),curator:()=>openCuratorTools(c)};
   if(typeof direct[key]==='function'){direct[key]();return;}
   if(!state.managerOpen)await openCommunitySection('manager');
   if(state.activeCommunity?.id!==c.id||state.user?.id!==uid||!state.managerOpen)return;
@@ -15031,9 +15104,9 @@ function installWiredGlobalDrawer(){
   const action=(attribute,label,icon)=>'<button type="button" '+attribute+'><span class="wired-drawer-icon" aria-hidden="true">'+icon+'</span>'+label+'</button>';
   const links=[['home','Global Home','⌂'],['discover','Discover','◈'],['chats','My Chats','▤'],['pets','Yokai Hollow','♢'],['store','Store','▣'],['profile','My Profile','◉']];
   const feedback=(state.user?pageButton(['feature-voting','Feature Voting','✓']):'')+(wiredStaffAccess?pageButton(['features','Add Features','+'])+pageButton(['bugs','Report a Bug','!']):'')+action('data-wired-changelog','What’s New','✧')+(state.user?action('data-wired-my-reports','My Reports','▤'):'');
-  const moderation=(wiredStaffAccess?action('data-wired-flag-center','Flag Center','⚑')+action('data-wired-moderation','Moderation Dashboard','◇')+action('data-wired-escalated-posts','Escalated Post Reports','!'):'');
+  const moderation=(wiredStaffAccess?action('data-wired-flag-center','Flag Center','⚑')+action('data-wired-moderation','Moderation Dashboard','◇')+action('data-wired-escalated-posts','Escalated Post Reports','!')+action('data-wired-disciplinary-appeals','Disciplinary Appeals','◇'):'');
   const administration=(wiredMaintenance?.can_manage?action('data-wired-maintenance','Maintenance Mode','⚙'):'')+(wiredStaffAccess?action('data-rune-draft-review','Rune Draft Review','✧'):'');
-  const account=state.user?action('data-wired-invites="received"','Staff Invitations','✉')+action('data-wired-invites="redeem"','Redeem Community Invite Code','+'):''; 
+  const account=state.user?action('data-wired-invites="received"','Staff Invitations','✉')+action('data-wired-invites="redeem"','Redeem Community Invite Code','+')+action('data-wired-my-discipline','My Disciplinary Records','▤'):''; 
   const points=state.user?action('data-wired-drawer-action="headerPoints"','Points History · '+Number(state.globalStoreBalance||0).toLocaleString()+' points','◈'):'';
   drawer.innerHTML='<header class="wired-drawer-header"><button class="wired-global-menu-brand" type="button" data-wired-drawer-page="home" aria-label="WIRED — Global Home">WIRED</button><form method="dialog"><button class="ghost" aria-label="Close navigation">×</button></form></header><nav class="community-side-links wired-drawer-scroll" aria-label="Global navigation">'+wiredDrawerGroup('global','navigation','Navigation',links.map(pageButton).join(''),true)+wiredDrawerGroup('global','feedback','Feedback &amp; Updates',feedback)+wiredDrawerGroup('global','moderation','Moderation',moderation)+wiredDrawerGroup('global','administration','Administration',administration)+wiredDrawerGroup('global','account','Account',account+points)+'</nav>';
   updateWiredChatBadges();drawer.showModal();button.setAttribute('aria-expanded','true');
@@ -15050,6 +15123,8 @@ function installWiredGlobalDrawer(){
   if(event.target.closest('[data-wired-moderation]')){drawer.close();openMemberProfileReports();return;}
   if(event.target.closest('[data-wired-escalated-posts]')){drawer.close();openEscalatedPostReports();return;}
   if(event.target.closest('[data-wired-my-reports]')){drawer.close();openMySubmittedReports();return;}
+  if(event.target.closest('[data-wired-my-discipline]')){drawer.close();openWiredDisciplinaryCenter();return;}
+  if(event.target.closest('[data-wired-disciplinary-appeals]')){drawer.close();openWiredDisciplinaryAppeals();return;}
   const invites=event.target.closest('[data-wired-invites]');
   if(invites){drawer.close();openCommunityInvitations(invites.dataset.wiredInvites);return;}
   const action=event.target.closest('[data-wired-drawer-action]');
