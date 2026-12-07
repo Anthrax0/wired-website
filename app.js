@@ -7972,7 +7972,7 @@ function isCommunitySection(id,section){
 }
 function communityAccent(community){
  const color=community?.theme_color;
- return /^#[a-f0-9]{6}$/i.test(color||'')?color:'#a85be5';
+ return /^#[a-f0-9]{6}$/i.test(color||'')?color:'#ff36b5';
 }
 function communityHeaderMarkup(community,joined,fallbackCount){
  const name=escapeHTML(community.name||'Community');
@@ -10229,8 +10229,8 @@ function updateCommunityBackground(community){
 }
 
 const communityAccentPresets=[
- ['Violet','#a85be5'],['Crimson','#dc496b'],['Amber','#e8a43c'],
- ['Emerald','#3fae81'],['Teal','#36b6c5'],['Slate','#8594b7']
+ ['Neon Pink','#ff36b5'],['Neon Cyan','#51f4ff'],['Neon Lime','#a4ff24'],
+ ['Neon Gold','#ffd43b'],['Neon Orange','#ff8640'],['Neon Violet','#bd7aff']
 ];
 function communityAppearanceMarkup(community){
  const color=communityAccent(community);
