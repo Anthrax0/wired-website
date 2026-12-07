@@ -1506,3 +1506,90 @@ body .wired-nameplate-sample::before,body .wired-nameplate-sample::after {conten
 :root body :is(#view,dialog) :is(.profile-about,.profile-comments) :is(textarea,button.primary,button.ghost,.profile-comment-reply):not(.danger,.destructive) {background:#000!important;border-color:var(--profile-section-accent,var(--neon-pink))!important;color:var(--profile-section-accent,var(--neon-pink))!important;box-shadow:none!important;}
 :root body :is(#view,dialog) :is(.profile-about,.profile-comments) textarea {color:#f7f7f8!important;}
 :root body :is(#view,dialog) .profile-yokai-rarity {background:#000;border-color:currentColor;color:var(--neon-gold);text-shadow:none!important;}
+
+/* Community-owned appearance: keep global WIRED chrome separate from the community workspace. */
+:root body.wired-community-space {
+ --section-neon:var(--community-accent,#ff36b5);
+ --community-readable-accent:color-mix(in srgb,var(--community-accent,#ff36b5) 65%,white);
+ --community-surface:#121212;
+ --community-rule:color-mix(in srgb,var(--community-accent,#ff36b5) 42%,#333);
+}
+:root body.wired-community-space.wired-community-background {
+ background:linear-gradient(#0002,#0005),var(--wired-community-background) center/cover no-repeat fixed #000!important;
+}
+:root body.wired-community-space #communityNavigation:not([hidden]) {
+ background:var(--community-surface)!important;border-block-end:0!important;border-radius:12px 12px 0 0;
+}
+:root body.wired-community-space #communityNavigation .community-navigation-identity {
+ background:var(--community-accent)!important;color:var(--community-accent-ink,#000)!important;
+ border-radius:10px 10px 0 0;padding:8px;
+}
+:root body.wired-community-space #communityNavigation :is(#communityNavigationName,#communityMenuButton) {
+ color:var(--community-accent-ink,#000)!important;
+}
+:root body.wired-community-space #communityNavigation #communityMenuButton {
+ background:transparent!important;border:0!important;
+}
+:root body.wired-community-space #communityNavigationIcon:not([hidden]) {border-radius:20%!important;aspect-ratio:1;}
+:root body.wired-community-space #communitySwitcher {
+ background:var(--community-surface)!important;color:#fff!important;border-color:var(--community-rule)!important;
+}
+:root body.wired-community-space #communitySectionTabs {
+ background:var(--community-surface)!important;
+}
+:root body.wired-community-space #communityNavigation #communitySectionTabs button[aria-current="page"] {
+ color:var(--community-readable-accent)!important;border-bottom:3px solid var(--community-accent)!important;
+}
+:root body.wired-community-space #view .wired-community-overview .wired-community-header {
+ background:var(--community-accent)!important;border-radius:12px 12px 0 0!important;overflow:hidden;
+}
+:root body.wired-community-space #view .wired-community-overview .wired-community-header.has-community-cover {
+ min-height:clamp(200px,43vw,340px);
+}
+:root body.wired-community-space #view .wired-community-overview .wired-community-cover-art {
+ opacity:1!important;object-fit:cover;object-position:center;mask-image:none!important;
+}
+:root body.wired-community-space #view .wired-community-overview .has-community-cover .wired-community-header-glow {
+ opacity:1!important;background:linear-gradient(0deg,#000d 0%,#0007 30%,transparent 68%)!important;
+}
+:root body.wired-community-space #view .wired-community-overview .wired-community-header:not(.has-community-cover) :is(h1,p,.wired-community-header-subtitle) {
+ color:var(--community-accent-ink,#000)!important;text-shadow:none!important;
+}
+:root body.wired-community-space #view .wired-community-overview :is(.wired-community-overview-stats,.community-home-about,.community-home-posts,.community-home-links) {
+ background:rgba(12,12,12,.87)!important;color:#f7f7f8;border-color:var(--community-rule)!important;
+}
+:root body.wired-community-space #view .wired-community-overview :is(.community-home-about,.community-home-posts,.community-home-links) {
+ padding:12px;border-radius:10px;margin-block:10px;
+}
+:root body.wired-community-space #view .wired-community-overview :is(.community-home-about h2,.wired-community-section-heading h2) {
+ color:var(--community-readable-accent)!important;
+}
+:root body.wired-community-space #view .wired-community-overview .community-home-post-grid .community-home-post {
+ background:var(--community-surface)!important;border:1px solid var(--community-rule)!important;color:#fff!important;
+}
+:root body.wired-community-space #view .wired-community-overview .community-home-latest-grid {grid-template-columns:repeat(2,minmax(0,1fr));}
+:root body.wired-community-space #view :is(.community-feed,.community-appearance) {
+ background:rgba(12,12,12,.90)!important;border-color:var(--community-rule)!important;
+}
+:root body.wired-community-space :is(#view,#communitySidebar,#communityDrawer) button.primary:not(.danger,.destructive,.link,[data-profile-action="block"]):not(:is(.profile-unified-card,.profile-custom-card,.community-local-profile-detail,.store-preview-profile,.equipped-profile-theme,.profile-chat-text) *) {
+ background:var(--community-accent)!important;border-color:var(--community-accent)!important;color:var(--community-accent-ink,#000)!important;text-shadow:none!important;
+}
+:root body.wired-community-space :is(#view,#communitySidebar,#communityDrawer) button.ghost:not(.danger,.destructive,.community-home-post,[data-profile-action="block"]):not(:is(.profile-unified-card,.profile-custom-card,.community-local-profile-detail,.store-preview-profile,.equipped-profile-theme,.profile-chat-text) *) {
+ background:var(--community-surface)!important;border-color:var(--community-rule)!important;color:var(--community-readable-accent)!important;
+}
+:root body.wired-community-space #view .chat-window :is(.chat-window-title h2,.chat-window-actions summary) {
+ color:var(--community-readable-accent)!important;
+}
+:root body.wired-community-space #view .chat-window .message-bubble:not(:has(> .profile-chat-text)) {
+ border-color:var(--community-rule)!important;background:#161616!important;
+}
+:root body.wired-community-space #view .chat-window .message-bubble.message-own:not(:has(> .profile-chat-text)) {
+ background:color-mix(in srgb,var(--community-accent) 16%,#121212)!important;border-color:var(--community-accent)!important;
+}
+:root body.wired-community-space #view .chat-window .chat-composer textarea {
+ border-color:var(--community-rule)!important;
+}
+:root body.wired-community-space #view .chat-window .chat-composer :is(.wired-chat-send,.wired-chat-shortcut) {
+ color:var(--community-readable-accent)!important;border-color:var(--community-rule)!important;
+}
+:root body.wired-community-space #view .chat-window .chat-log:not(.has-room-artwork) {background:rgba(12,12,12,.83)!important;}

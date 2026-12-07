@@ -8132,6 +8132,17 @@ function updateCommunitySidebar(){
  const community=state.page==='community'?state.activeCommunity:null;
  const inside=!!(community&&state.activeCommunityRole);
  document.body.classList.toggle('wired-inside-community',inside);
+ document.body.classList.toggle('wired-community-space',!!community);
+ if(community){
+  const accent=communityAccent(community);
+  const rgb=accent.slice(1).match(/../g).map(x=>parseInt(x,16)/255).map(x=>x<=.04045?x/12.92:Math.pow((x+.055)/1.055,2.4));
+  const luminance=.2126*rgb[0]+.7152*rgb[1]+.0722*rgb[2];
+  document.body.style.setProperty('--community-accent',accent);
+  document.body.style.setProperty('--community-accent-ink',luminance>.179?'#000':'#fff');
+ }else{
+  document.body.style.removeProperty('--community-accent');
+  document.body.style.removeProperty('--community-accent-ink');
+ }
  updateCommunityBackground(community);
  $('communityNavigation').hidden=!community;
  const tabs=$('communitySectionTabs');
