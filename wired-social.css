@@ -1682,3 +1682,13 @@ body .profile-chat-text.red-tech-chat-text {
  color:#fff!important;overflow-wrap:anywhere;min-height:64px;
 }
 body .red-tech-chat-text p {color:inherit!important;}
+
+/* Fluffy Dog: align open center over the circular member photo. */
+body .profile-portrait.fluffy-dog-frame {
+ --portrait-rim:#b17743;
+ --frame-overlay-content:"";
+ --frame-art:url("assets/profile/fluffy-dog/frame.webp");
+ --frame-inset:-23%;
+ --frame-offset-y:6%;
+ --frame-clearance:28px;
+}
