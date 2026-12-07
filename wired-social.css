@@ -197,8 +197,8 @@
   gap: 10px;
 }
 :root body #view :is(#wiredHomeFeatured,#wiredHomeShortcuts,#wiredHomeCommunityResults) > .amino-community-grid > .amino-community-card {
-  flex: 0 0 clamp(156px,43vw,216px);
-  min-height: 208px;
+  flex: 0 0 clamp(130px,23vw,170px);
+  min-height: 190px;
   padding: 10px;
   border-radius: 12px;
   transform: none;
@@ -1593,3 +1593,60 @@ body .wired-nameplate-sample::before,body .wired-nameplate-sample::after {conten
  color:var(--community-readable-accent)!important;border-color:var(--community-rule)!important;
 }
 :root body.wired-community-space #view .chat-window .chat-log:not(.has-room-artwork) {background:rgba(12,12,12,.83)!important;}
+
+
+/* Compact home community shelves: three complete cards on phones. */
+@media (max-width: 600px) {
+  :root body #view :is(#wiredHomeFeatured,#wiredHomeShortcuts,#wiredHomeCommunityResults) > .amino-community-grid {
+    gap: 8px;
+  }
+  :root body #view :is(#wiredHomeFeatured,#wiredHomeShortcuts,#wiredHomeCommunityResults) > .amino-community-grid > .amino-community-card {
+    box-sizing: border-box;
+    flex: 0 0 min(160px,calc((100% - 16px) / 3));
+    min-width: 0;
+    min-height: 174px;
+    aspect-ratio: auto;
+    padding: 6px;
+    border-radius: 10px;
+  }
+  :root body #view :is(#wiredHomeFeatured,#wiredHomeShortcuts,#wiredHomeCommunityResults) .amino-community-icon {
+    width: 34px;
+  }
+  :root body #view :is(#wiredHomeFeatured,#wiredHomeShortcuts,#wiredHomeCommunityResults) .amino-category {
+    max-width: calc(100% - 45px);
+    font-size: 9px;
+    padding: 3px 4px;
+  }
+  :root body #view :is(#wiredHomeFeatured,#wiredHomeShortcuts,#wiredHomeCommunityResults) .amino-card-content {
+    padding-top: 40px;
+    min-width: 0;
+  }
+  :root body #view :is(#wiredHomeFeatured,#wiredHomeShortcuts,#wiredHomeCommunityResults) .amino-card-content h3 {
+    font-size: .82rem;
+    margin-bottom: 3px;
+  }
+  :root body #view :is(#wiredHomeFeatured,#wiredHomeShortcuts,#wiredHomeCommunityResults) .amino-card-content p {
+    font-size: .69rem;
+    margin-bottom: 4px;
+  }
+  :root body #view :is(#wiredHomeFeatured,#wiredHomeShortcuts,#wiredHomeCommunityResults) .amino-card-actions {
+    gap: 3px;
+  }
+  :root body #view :is(#wiredHomeFeatured,#wiredHomeShortcuts,#wiredHomeCommunityResults) :is(.amino-enter,.amino-join) {
+    flex: 0 0 100%;
+    min-width: 0;
+    min-height: 44px;
+    padding: 4px;
+    font-size: .68rem;
+    white-space: normal;
+  }
+  :root body #view :is(#wiredHomeFeatured,#wiredHomeShortcuts,#wiredHomeCommunityResults) .amino-status {
+    font-size: .65rem;
+  }
+  :root body #view :is(#wiredHomeShortcuts,#wiredHomeCommunityResults) .amino-community-card:has(button[aria-label^="Hold and drag"]) {
+    min-height: 190px;
+  }
+  :root body #view :is(#wiredHomeShortcuts,#wiredHomeCommunityResults) .amino-community-card:has(button[aria-label^="Hold and drag"]) .amino-card-actions {
+    padding-bottom: 36px;
+  }
+}
