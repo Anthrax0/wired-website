@@ -1682,3 +1682,36 @@ body .profile-chat-text.red-tech-chat-text {
  color:#fff!important;overflow-wrap:anywhere;min-height:64px;
 }
 body .red-tech-chat-text p {color:inherit!important;}
+
+/* Aged Bone illustrated cosmetics. */
+body :is(.profile-unified-card,.profile-custom-card,.community-local-profile-detail).aged-bone-profile-background {
+ background:#17110b url("assets/profile/aged-bone/background.webp") center top / 100% auto no-repeat!important;
+}
+body .profile-portrait.aged-bone-frame {
+ --portrait-rim:#bfa581;
+ --frame-overlay-content:"";
+ --frame-art:url("assets/profile/aged-bone/frame.webp");
+ --frame-inset:-24%;
+ --frame-offset-y:-6%;
+ --frame-clearance:26px;
+}
+body :is(h2,h3,.store-preview-nameplate).aged-bone-nameplate {
+ --nameplate-art:url("assets/profile/aged-bone/nameplate.webp");
+ background:var(--nameplate-art) center / contain no-repeat!important;
+ color:#24180c!important;text-shadow:0 1px 2px #f0d9af!important;
+ border:0!important;box-shadow:none!important;
+}
+body .profile-person :is(h2,h3).equipped-nameplate.aged-bone-nameplate,
+:root body #view .wired-shared-global-profile .profile-person .equipped-nameplate.aged-bone-nameplate {
+ display:grid!important;place-items:center!important;width:min(100%,17rem)!important;max-width:100%!important;
+ aspect-ratio:3/1;padding:12% 12% 0!important;min-height:0!important;height:auto!important;
+}
+body .aged-bone-nameplate .profile-nameplate-label > span:first-child {color:#24180c!important;}
+body .aged-bone-nameplate::after,body .aged-bone-nameplate::before {content:none!important;}
+body .profile-chat-text.aged-bone-chat-text {
+ border:1px solid transparent;
+ border-image:url("assets/profile/aged-bone/chat-bubble.webp") 95 255 100 285 fill / 20px 38px 24px 45px / 0 stretch;
+ padding:20px 32px 24px 40px;color:#21170e!important;overflow-wrap:anywhere;min-height:64px;
+}
+body .aged-bone-chat-text p {color:inherit!important;}
+body .wired-nameplate-aged-bone > span {color:#21170e!important;text-shadow:0 1px 2px #f0d9af!important;}
