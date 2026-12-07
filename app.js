@@ -3076,6 +3076,13 @@ async function paintProfileBackground(card,path){
  if(!card)return;
  card.dataset.profileBackground=path||"";
  card.style.removeProperty("background");
+ // Equipped artwork takes precedence over uploaded artwork and generic card fills.
+ const equippedFamily=Array.from(card.classList).map(name=>/^(emo-kitty|glitched|thorn-garden|citrus|red-tech|aged-bone)-profile-background$/.exec(name)?.[1]).find(Boolean);
+ if(equippedFamily){
+  card.dataset.profileBackground='equipped:'+equippedFamily;
+  card.style.setProperty("background",'#080404 url("assets/profile/'+equippedFamily+'/background.webp") center top / 100% auto no-repeat',"important");
+  return;
+ }
  if(!path)return;
  const {data,error}=await sb.storage.from(profileBackgroundBucket).createSignedUrl(path,3600);
  if(error||card.dataset.profileBackground!==path)return;
