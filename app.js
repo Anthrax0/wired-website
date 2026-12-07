@@ -8215,7 +8215,7 @@ function communityContentPermissionEnabled(key){
 function openCommunityStaffPermissions(community){
  if(state.user?.id!==community.owner_id)return;
  const uid=state.user.id,cid=community.id;
- const choices=[['feature','Feature and unfeature posts'],['categories','Manage topics and categories'],['wiki','Review wiki submissions'],['curator_flags','Resolve curator post flags'],['warnings','Issue warnings'],['strikes','Issue strikes'],['bans','Ban and unban members'],['content_moderation','Hide, restore and remove posts'],['profile_moderation','Hide and restore member profiles'],['slow_mode','Manage chat slow mode']];
+ const choices=[['feature','Feature and unfeature posts'],['categories','Manage topics and categories'],['wiki','Review wiki submissions'],['curator_flags','Resolve curator post flags'],['warnings','Issue warnings'],['strikes','Issue strikes'],['bans','Ban and unban members'],['content_moderation','Hide, restore and remove posts'],['profile_moderation','Hide and restore member profiles'],['slow_mode','Manage chat slow mode'],['chat_rooms','Manage public chatrooms']];
  const section=(role,label)=>'<fieldset><legend>'+label+'</legend>'+choices.filter(([key])=>role==='curator'?['feature','categories','wiki','curator_flags'].includes(key):key!=='curator_flags').map(([key,title])=>'<label class="manager-check"><input type="checkbox" name="'+role+'" value="'+key+'"> '+escapeHTML(title)+'</label>').join('')+'</fieldset>';
  const dialog=openProfileReportDialog('Staff Permissions','<p class="hint">Choose which existing content and moderation permissions each staff role may use. Curators cannot be granted leader-only powers. Staff appointments and ownership transfers remain owner-controlled. Report escalation and app-wide safeguards are unchanged.</p><form><fieldset disabled>'+section('leader','Leaders')+section('curator','Curators')+'<button class="primary" type="submit">Save permissions</button></fieldset><p role="status">Loading permissions…</p></form>');
  const form=dialog.querySelector('form'),fieldset=form.querySelector('fieldset'),status=form.querySelector('[role="status"]');
@@ -8242,6 +8242,48 @@ function openCommunityStaffPermissions(community){
   finally{if(current())fieldset.disabled=false;}
  };
 }
+function openCommunityPublicRoomManager(community){
+ if(!communityContentPermissionEnabled('chat_rooms')){toast('Public chatroom management is disabled for your role.');return;}
+ const cid=community.id,uid=state.user?.id;
+ const dialog=openProfileReportDialog('Public Chatroom Manager','<p class="hint">Manage community public rooms. Pausing stops new messages, including bot messages. Hiding a member-created room removes it from public discovery and blocks public-directory joins; existing members retain access. Private chats are excluded.</p><label class="field">Search this page<input type="search" data-room-search placeholder="Room name"></label><p role="status">Loading public rooms…</p><div data-managed-public-rooms></div><div class="card-actions"><button type="button" class="ghost" data-room-prev hidden>Previous</button><button type="button" class="ghost" data-room-next hidden>Next</button></div>');
+ const host=dialog.querySelector('[data-managed-public-rooms]'),status=dialog.querySelector('[role="status"]'),search=dialog.querySelector('[data-room-search]'),prev=dialog.querySelector('[data-room-prev]'),next=dialog.querySelector('[data-room-next]');
+ const current=()=>dialog.open&&state.user?.id===uid&&state.activeCommunity?.id===cid;
+ let offset=0,rows=[],busy=false,hasMore=false;
+ function draw(){
+  const q=search.value.trim().toLowerCase();
+  host.innerHTML=rows.filter(r=>String(r.name||'').toLowerCase().includes(q)).map(r=>'<article class="card"><h3>'+escapeHTML(r.name||'Public chat')+'</h3><p class="hint">'+(r.kind==='community'?'Main public chat':'Member-created public room')+' · '+Number(r.members||0)+' members</p><p>'+ (r.paused?'Messages paused':'Messages enabled')+(r.kind!=='community'?' · '+(r.hidden?'Hidden by staff':r.room_listed?'Listed':'Unlisted by creator'):'')+'</p><div class="card-actions"><button type="button" class="ghost small" data-room-action="'+(r.paused?'resume':'pause')+'" data-room-id="'+escapeHTML(r.id)+'">'+(r.paused?'Resume messages':'Pause messages')+'</button>'+(r.kind!=='community'?'<button type="button" class="ghost small" data-room-action="'+(r.hidden?'restore':'hide')+'" data-room-id="'+escapeHTML(r.id)+'">'+(r.hidden?'Remove staff restriction':'Hide from discovery')+'</button>':'')+'</div></article>').join('')||'<p class="empty">No matching public rooms.</p>';
+  prev.hidden=offset===0;next.hidden=!hasMore;
+ }
+ async function load(){
+  if(!current()||busy)return;
+  busy=true;status.textContent='Loading public rooms…';prev.disabled=next.disabled=true;
+  try{
+   const {data,error}=await sb.rpc('manage_community_public_rooms',{p_community:cid,p_offset:offset});
+   if(error)throw error;
+   if(!current())return;
+   rows=(data||[]).slice(0,20);hasMore=(data||[]).length>20;draw();status.textContent='Page '+(offset/20+1);
+  }catch(error){if(current())status.textContent=errorText(error);}
+  finally{busy=false;prev.disabled=next.disabled=false;}
+ }
+ search.oninput=draw;
+ prev.onclick=()=>{if(!busy&&offset>0){offset-=20;void load();}};
+ next.onclick=()=>{if(!busy&&hasMore){offset+=20;void load();}};
+ host.addEventListener('click',async event=>{
+  const b=event.target.closest('[data-room-action]');
+  if(!b||busy||!current())return;
+  const action=b.dataset.roomAction,id=b.dataset.roomId;
+  const reason=await wiredDialog(b.textContent+' — enter a moderation reason.',{input:true,multiline:true,maxLength:500,danger:['hide','pause'].includes(action)});
+  if(!current()||busy||!reason?.trim())return;
+  busy=true;b.disabled=true;
+  try{
+   const {error}=await sb.rpc('manage_community_public_rooms',{p_community:cid,p_action:action,p_thread:id,p_reason:reason.trim()});
+   if(error)throw error;
+   if(current())toast('Public chatroom updated.');
+  }catch(error){if(current())toast(errorText(error));}
+  finally{busy=false;b.disabled=false;if(current())void load();}
+ });
+ void load();
+}
 function communityManagerGroups(community,role=state.activeCommunityRole,curator=state.activeCommunityCurator,userId=state.user?.id){
  const manager=['owner','mod'].includes(role),owner=manager&&!!userId&&community.owner_id===userId;
  if(!manager&&!curator)return [];
@@ -8251,7 +8293,7 @@ function communityManagerGroups(community,role=state.activeCommunityRole,curator
    ['Customize',[...(owner?[['identity','Name & Tagline']]:[]),['appearance','Appearance'],['details','Description & Welcome'],['rules','Guidelines'],['privacy','Privacy & Discovery'],...(owner?[['navigation','Features & Navigation'],['post-types','Post Type Controls']]:[]),['ranks','Rank Titles']]],
    ['Members & staff',[['members','Members & Leaders'],['requests','Join Requests'],...(owner?[['curators','Manage Curators'],['staff-permissions','Staff Permissions'],['staff-invites','Staff Invitations'],['invite-codes','Invite Codes'],['ownership','Transfer Ownership']]:[])]]);
  }
- groups.push(['Content & moderation',[['topics','Topics'],['wiki-categories','Wiki Categories'],['wiki-review','Wiki Submissions'],...(manager?[['moderation','Moderation Tools'],['flags','Flag Center'],['reports','Community Reports'],['bans','Banned Members'],['hidden','Hidden Posts'],['slow','Slow Mode'],['posts','Content Moderation'],['log','Moderator Activity Log']]:[['curator','Curator Tools']])]]);
+ groups.push(['Content & moderation',[['topics','Topics'],['wiki-categories','Wiki Categories'],['wiki-review','Wiki Submissions'],...(manager?[['moderation','Moderation Tools'],['flags','Flag Center'],['reports','Community Reports'],['bans','Banned Members'],['hidden','Hidden Posts'],['slow','Slow Mode'],['public-rooms','Public Chatroom Manager'],['posts','Content Moderation'],['log','Moderator Activity Log']]:[['curator','Curator Tools']])]]);
  return groups;
 }
 function communityManagerLinks(community,dashboard=false){
@@ -8264,7 +8306,7 @@ document.addEventListener('click',async event=>{
  if(!c||!uid||state.page!=='community'||!communityManagerGroups(c).some(([,items])=>items.some(([id])=>id===key)))return;
  $('communityMenu')?.close();
  try{
-  const direct={statistics:()=>openCommunityStaffStatistics(c),activity:()=>openCommunityMemberActivity(c),identity:()=>openCommunityIdentity(c),navigation:()=>openCommunityModules(c),'post-types':()=>openCommunityPostTypes(c),curators:()=>openCommunityCurators(c),'staff-permissions':()=>openCommunityStaffPermissions(c),'staff-invites':()=>openCommunityInvitations('staff-list',c),'invite-codes':()=>openCommunityInvitations('code-list',c),ownership:()=>openCommunityOwnershipHandoff(c),topics:()=>openCommunityCategories(c,'topic'),'wiki-categories':()=>openCommunityCategories(c,'wiki'),'wiki-review':()=>openCommunityWikiCatalog(c),moderation:null,flags:()=>openFlagCenter(c),reports:()=>openMemberProfileReports(c),hidden:()=>openHiddenCommunityPosts(c),slow:()=>openCommunitySlowMode(c),curator:()=>openCuratorTools(c)};
+  const direct={statistics:()=>openCommunityStaffStatistics(c),activity:()=>openCommunityMemberActivity(c),identity:()=>openCommunityIdentity(c),navigation:()=>openCommunityModules(c),'post-types':()=>openCommunityPostTypes(c),curators:()=>openCommunityCurators(c),'staff-permissions':()=>openCommunityStaffPermissions(c),'staff-invites':()=>openCommunityInvitations('staff-list',c),'invite-codes':()=>openCommunityInvitations('code-list',c),ownership:()=>openCommunityOwnershipHandoff(c),topics:()=>openCommunityCategories(c,'topic'),'wiki-categories':()=>openCommunityCategories(c,'wiki'),'wiki-review':()=>openCommunityWikiCatalog(c),moderation:null,flags:()=>openFlagCenter(c),reports:()=>openMemberProfileReports(c),hidden:()=>openHiddenCommunityPosts(c),slow:()=>openCommunitySlowMode(c),'public-rooms':()=>openCommunityPublicRoomManager(c),curator:()=>openCuratorTools(c)};
   if(typeof direct[key]==='function'){direct[key]();return;}
   if(!state.managerOpen)await openCommunitySection('manager');
   if(state.activeCommunity?.id!==c.id||state.user?.id!==uid||!state.managerOpen)return;
