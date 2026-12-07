@@ -3241,3 +3241,20 @@ body .wired-member-quick-actions > button.small:enabled:hover{
   padding: 5%;
   box-sizing: border-box;
 }
+
+
+/* Global staff role emblem: independent of owned/equipped cosmetics. */
+.profile-portrait:has(> .wired-profile-staff-emblem:not([hidden])) { overflow: visible; }
+.profile-portrait > .wired-profile-staff-emblem {
+  position: absolute;
+  display: block;
+  width: 48%;
+  height: 48%;
+  left: 50%;
+  bottom: -20%;
+  transform: translateX(-50%);
+  z-index: 30;
+  pointer-events: none;
+  background: url("assets/profile/wired-staff-emblem.svg") center / contain no-repeat;
+}
+.profile-portrait > .wired-profile-staff-emblem[hidden] { display: none !important; }
