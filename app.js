@@ -12148,7 +12148,7 @@ function mountWiredWatchParty(){
   <button type="button" class="primary" aria-pressed="true" data-watch-source-youtube>YouTube</button>
   <button type="button" class="ghost" aria-pressed="false" data-watch-source-hyperbeam>Hyperbeam</button>
   </div>
-  <button type="button" class="ghost small" data-watch-options aria-expanded="true">Hide options ▴</button>
+  <button type="button" class="ghost small" data-watch-options aria-expanded="true" aria-label="Watch Party options">Options ▴</button>
   <button type="button" class="ghost small" data-watch-chat-view aria-pressed="false">Chat view</button>
   <button type="button" data-watch-leave aria-label="Close Watch Party" title="Close Watch Party">×</button>
   </div>
@@ -12197,6 +12197,13 @@ function mountWiredWatchParty(){
   </div>
   </div>
   <div data-watch-youtube>
+  <div data-watch-player-shell>
+  <button type="button" data-watch-drag hidden aria-label="Move floating player; use arrow keys or drag" style="touch-action:none;cursor:grab;user-select:none;margin-right:6px">⠿ Drag to move</button>
+  <button type="button" class="ghost small" data-watch-pop hidden aria-pressed="false">↗ Pop out</button>
+  <div data-watch-video>
+  </div>
+  <button type="button" class="ghost small" data-watch-resume hidden>Tap to resume playback</button>
+  </div>
   <p role="status" data-watch-status></p>
   <p data-watch-roles></p>
   <details data-watch-manage hidden><summary>Manage Co-hosts</summary>
@@ -12209,20 +12216,13 @@ function mountWiredWatchParty(){
   <button type="button" data-watch-add disabled>Add to Up Next</button>
   <button type="button" data-watch-start>Start party</button> <button type="button" data-watch-join>Join party</button> <button type="button" class="ghost small" data-watch-share hidden>Invite this chat</button>
   </div>
-  <div data-watch-player-shell>
-  <button type="button" data-watch-drag hidden aria-label="Move floating player; use arrow keys or drag" style="touch-action:none;cursor:grab;user-select:none;margin-right:6px">⠿ Drag to move</button>
-  <button type="button" class="ghost small" data-watch-pop hidden aria-pressed="false">↗ Pop out</button>
-  <div data-watch-video>
-  </div>
-  <button type="button" class="ghost small" data-watch-resume hidden>Tap to resume playback</button>
-  </div>
   <div data-watch-controls hidden>
   <button type="button" data-watch-play>Play</button> <button type="button" data-watch-pause>Pause</button> <span class="watch-party-seek"><input type="number" min="0" max="86400" placeholder="Seconds" aria-label="Seek seconds" data-watch-seconds>
   <button type="button" data-watch-seek>Seek</button></span> <button type="button" data-watch-skip>Skip</button> <button type="button" data-watch-end>End party</button>
   </div>
-  <section data-watch-queue hidden><h3>Up Next</h3><ol data-watch-list style="padding-inline-start:1.6rem"></ol>
+  <details data-watch-queue hidden><summary>Up Next <span data-watch-queue-count aria-hidden="true"></span></summary><ol data-watch-list style="padding-inline-start:1.6rem"></ol>
   <p data-watch-empty>No videos queued.</p>
-  </section>
+  </details>
   </div>
   </div>
  `;
@@ -12238,7 +12238,7 @@ function mountWiredWatchParty(){
  optionsButton.onclick=()=>{
   const collapsed=panel.toggleAttribute('data-options-collapsed');
   optionsButton.setAttribute('aria-expanded',String(!collapsed));
-  optionsButton.textContent=collapsed?'Watch Party options ▾':'Hide options ▴';
+  optionsButton.textContent=collapsed?'Options ▾':'Options ▴';
  };
  const valid=()=>panel.isConnected&&state.activeThread===thread&&state.user?.id===user;
  const restoreKey=`wired:watch-party:${user}:${thread}`;
@@ -12491,6 +12491,7 @@ function mountWiredWatchParty(){
    q('list').append(entry);
   });
   q('empty').hidden=queue.length>0;
+  q('queue-count').textContent=`(${queue.length})`;
  }
  function position(snapshot){
   const elapsed=snapshot.playing?Math.max(0,(performance.now()-snapshot.playbackAnchor)/1000):0;
