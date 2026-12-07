@@ -8188,9 +8188,9 @@ function communityContentPermissionEnabled(key){
 function openCommunityStaffPermissions(community){
  if(state.user?.id!==community.owner_id)return;
  const uid=state.user.id,cid=community.id;
- const choices=[['feature','Feature and unfeature posts'],['categories','Manage topics and categories'],['wiki','Review wiki submissions'],['curator_flags','Resolve curator post flags']];
- const section=(role,label)=>'<fieldset><legend>'+label+'</legend>'+choices.filter(([key])=>role==='curator'||key!=='curator_flags').map(([key,title])=>'<label class="manager-check"><input type="checkbox" name="'+role+'" value="'+key+'"> '+escapeHTML(title)+'</label>').join('')+'</fieldset>';
- const dialog=openProfileReportDialog('Staff Permissions','<p class="hint">Choose which existing content-management permissions each staff role may use. These controls never grant additional authority. Ban, strike, promotion, report escalation, and app-wide administrator safeguards are unchanged.</p><form><fieldset disabled>'+section('leader','Leaders')+section('curator','Curators')+'<button class="primary" type="submit">Save permissions</button></fieldset><p role="status">Loading permissions…</p></form>');
+ const choices=[['feature','Feature and unfeature posts'],['categories','Manage topics and categories'],['wiki','Review wiki submissions'],['curator_flags','Resolve curator post flags'],['warnings','Issue warnings'],['strikes','Issue strikes'],['bans','Ban and unban members'],['content_moderation','Hide, restore and remove posts'],['profile_moderation','Hide and restore member profiles'],['slow_mode','Manage chat slow mode']];
+ const section=(role,label)=>'<fieldset><legend>'+label+'</legend>'+choices.filter(([key])=>role==='curator'?['feature','categories','wiki','curator_flags'].includes(key):key!=='curator_flags').map(([key,title])=>'<label class="manager-check"><input type="checkbox" name="'+role+'" value="'+key+'"> '+escapeHTML(title)+'</label>').join('')+'</fieldset>';
+ const dialog=openProfileReportDialog('Staff Permissions','<p class="hint">Choose which existing content and moderation permissions each staff role may use. Curators cannot be granted leader-only powers. Staff appointments and ownership transfers remain owner-controlled. Report escalation and app-wide safeguards are unchanged.</p><form><fieldset disabled>'+section('leader','Leaders')+section('curator','Curators')+'<button class="primary" type="submit">Save permissions</button></fieldset><p role="status">Loading permissions…</p></form>');
  const form=dialog.querySelector('form'),fieldset=form.querySelector('fieldset'),status=form.querySelector('[role="status"]');
  const current=()=>dialog.open&&state.user?.id===uid&&state.activeCommunity?.id===cid&&state.activeCommunity?.owner_id===uid;
  void (async()=>{
@@ -8210,7 +8210,7 @@ function openCommunityStaffPermissions(community){
   try{
    const {error}=await sb.from('community_staff_permission_settings').upsert(payload,{onConflict:'community_id'});
    if(error)throw error;
-   if(current()){toast('Staff permissions saved.');dialog.close();}
+   if(current()){state.communityStaffPermissionSettings=payload;toast('Staff permissions saved.');dialog.close();if(state.managerOpen)renderCommunity();}
   }catch(error){if(current())status.textContent=errorText(error);}
   finally{if(current())fieldset.disabled=false;}
  };
@@ -10015,6 +10015,8 @@ function renderCommunity(){
  });
  v.querySelector('#openMyCommunityProfile')?.addEventListener('click',()=>openCommunityMemberProfile(state.user.id));
  v.querySelectorAll('[data-profile-id]').forEach(b=>b.addEventListener('click',()=>openCommunityMemberProfile(b.dataset.profileId)));
+ if(c.owner_id!==state.user?.id&&!wiredStaffAccess)v.querySelectorAll('[data-member-role]').forEach(b=>b.remove());
+ for(const [key,selector] of [['warnings','[data-member-warning]'],['bans','[data-member-ban]'],['content_moderation','[data-hide-community-post],[data-moderate-remove-post],[data-report-remove],#communityHiddenPosts'],['slow_mode','#communitySlowMode']])if(!communityContentPermissionEnabled(key))v.querySelectorAll(selector).forEach(b=>b.remove());
  v.querySelectorAll('[data-member-role]').forEach(b=>b.addEventListener('click',()=>setMemberRole(b.dataset.memberRole,b.dataset.nextRole)));
  if(state.activeCommunityAppOwner&&state.managerOpen){
  const host=v.querySelector('.manager-panel');
@@ -10222,6 +10224,7 @@ async function loadModerationData(communityId,isCurrent=()=>state.activeCommunit
  if(isCurrent())state.moderationReports=reports||[];
 }
 async function logModerationAction(action,targetUserId=null,details=''){const {error}=await sb.from('moderation_actions').insert({community_id:state.activeCommunity.id,actor_id:state.user.id,target_user_id:targetUserId,action,details});if(error)throw error;}async function issueMemberWarning(userId,reason){const {error}=await sb.from('moderation_warnings').insert({community_id:state.activeCommunity.id,user_id:userId,moderator_id:state.user.id,reason});if(error)throw error;await logModerationAction('issue_warning',userId,reason);toast('Warning issued.');await openCommunity(state.activeCommunity.id);}async function setMemberRole(userId,role){
+ if(state.activeCommunity?.owner_id!==state.user?.id&&!wiredStaffAccess){toast('Only the community owner may appoint or remove leaders.');return;}
  const cid=state.activeCommunity?.id;
  const button=Array.from(document.querySelectorAll('[data-member-role]')).find(b=>b.dataset.memberRole===userId);
  if(button)button.disabled=true;
@@ -11153,9 +11156,9 @@ function openMemberModeration(panel,community,userId,name){
    if(!dialog.open||!current()||!role||role==='owner'||userId===community.owner_id||
       role==='mod'&&state.user?.id!==community.owner_id)return;
    const actions=dialog.querySelector('.member-moderation-actions');
-   actions.insertAdjacentHTML('beforeend',(banned?'':'<button class="ghost" type="button" data-member-sanction="strike">Issue strike</button>')+
-    '<button class="ghost" type="button" data-member-sanction="'+(banned?'unban':'ban')+'">'+(banned?'Lift ban':'Ban member')+'</button>');
-   if(!banned)actions.insertAdjacentHTML('beforeend',visibility.data
+   actions.insertAdjacentHTML('beforeend',(!banned&&communityContentPermissionEnabled('strikes')?'<button class="ghost" type="button" data-member-sanction="strike">Issue strike</button>':'')+
+    (communityContentPermissionEnabled('bans')?'<button class="ghost" type="button" data-member-sanction="'+(banned?'unban':'ban')+'">'+(banned?'Lift ban':'Ban member')+'</button>':''));
+   if(!banned&&communityContentPermissionEnabled('profile_moderation'))actions.insertAdjacentHTML('beforeend',visibility.data
     ? '<button type="button" class="ghost" data-member-sanction="restore-profile">Restore Profile</button>'
     : '<button type="button" class="ghost" data-member-sanction="hide-profile">Hide Profile</button>');
    actions.querySelectorAll('[data-member-sanction]').forEach(button=>button.addEventListener('click',()=>{
