@@ -114,7 +114,7 @@ body :is(button, a, input, select, textarea):focus-visible {
  font-family:system-ui,sans-serif;font-weight:750;font-style:normal;line-height:1.15;text-shadow:none;text-transform:none;border:0;
 }
 
-#view :is(.card, .global-chat-hub-panel, .pet-card, .pet-adopt-card, .notification-item, .manager-panel, .manager-tile):not(.equipped-profile-theme, .orange-fruit-theme, .emo-kitty-theme, .glitched-theme, .thorn-garden-theme, .black-rose-theme) {
+#view :is(.card, .global-chat-hub-panel, .pet-card, .pet-adopt-card, .notification-item, .manager-panel, .manager-tile):not(.equipped-profile-theme, .orange-fruit-theme, .emo-kitty-theme, .glitched-theme, .thorn-garden-theme, .black-rose-theme, [class*="-profile-background"], [data-profile-background]:not([data-profile-background=""])) {
   background: var(--comic-panel) !important;
   border-color: var(--comic-line) !important;
   border-radius: 8px;
