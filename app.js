@@ -8151,13 +8151,42 @@ document.addEventListener('toggle',event=>{
 },true);
 
 // ACM-style shortcuts reuse the existing role-checked manager actions.
+const MANAGED_COMMUNITY_POST_TYPES=['blog','image','quiz','question','poll','wiki','story'];
+async function loadCommunityPostTypes(cid){
+ const {data,error}=await sb.from('community_post_type_settings').select('disabled_types').eq('community_id',cid).maybeSingle();
+ if(error)throw error;
+ return new Set(data?.disabled_types||[]);
+}
+function openCommunityPostTypes(community){
+ if(state.user?.id!==community.owner_id)return;
+ const uid=state.user.id,cid=community.id;
+ const dialog=openProfileReportDialog('Post Type Controls','<p class="hint">Choose which types members and bots may publish. Existing posts remain visible. Chatrooms and saved drafts are unaffected.</p><form><fieldset disabled><legend>Allowed post types</legend>'+MANAGED_COMMUNITY_POST_TYPES.map(kind=>'<label class="manager-check"><input type="checkbox" name="enabled" value="'+kind+'"> '+escapeHTML(COMMUNITY_POST_CHOICES.find(x=>x[0]===kind)?.[1]||kind)+'</label>').join('')+'<button type="submit" class="primary">Save post types</button></fieldset><p role="status">Loading settings…</p></form>');
+ const form=dialog.querySelector('form'),fieldset=form.querySelector('fieldset'),status=form.querySelector('[role="status"]');
+ const current=()=>dialog.open&&state.user?.id===uid&&state.activeCommunity?.id===cid;
+ void loadCommunityPostTypes(cid).then(disabled=>{
+  if(!current())return;
+  for(const box of form.querySelectorAll('input'))box.checked=!disabled.has(box.value);
+  fieldset.disabled=false;status.textContent='';
+ }).catch(e=>{if(current())status.textContent=errorText(e);});
+ form.onsubmit=async e=>{
+  e.preventDefault();if(!current()||fieldset.disabled)return;
+  const disabled_types=[...form.querySelectorAll('input:not(:checked)')].map(b=>b.value);
+  fieldset.disabled=true;status.textContent='Saving…';
+  try{
+   const {error}=await sb.from('community_post_type_settings').upsert({community_id:cid,disabled_types},{onConflict:'community_id'});
+   if(error)throw error;
+   if(current()){toast('Post type controls saved.');dialog.close();}
+  }catch(e){if(current())status.textContent=errorText(e);}
+  finally{if(current())fieldset.disabled=false;}
+ };
+}
 function communityManagerGroups(community,role=state.activeCommunityRole,curator=state.activeCommunityCurator,userId=state.user?.id){
  const manager=['owner','mod'].includes(role),owner=manager&&!!userId&&community.owner_id===userId;
  if(!manager&&!curator)return [];
  const groups=[];
  if(manager){
   groups.push(['Overview',[['overview','Manager Dashboard'],['statistics','Community Statistics'],['activity','Member Activity']]],
-   ['Customize',[...(owner?[['identity','Name & Tagline']]:[]),['appearance','Appearance'],['details','Description & Welcome'],['rules','Guidelines'],['privacy','Privacy & Discovery'],...(owner?[['navigation','Features & Navigation']]:[]),['ranks','Rank Titles']]],
+   ['Customize',[...(owner?[['identity','Name & Tagline']]:[]),['appearance','Appearance'],['details','Description & Welcome'],['rules','Guidelines'],['privacy','Privacy & Discovery'],...(owner?[['navigation','Features & Navigation'],['post-types','Post Type Controls']]:[]),['ranks','Rank Titles']]],
    ['Members & staff',[['members','Members & Leaders'],['requests','Join Requests'],...(owner?[['curators','Manage Curators'],['staff-invites','Staff Invitations'],['invite-codes','Invite Codes'],['ownership','Transfer Ownership']]:[])]]);
  }
  groups.push(['Content & moderation',[['topics','Topics'],['wiki-categories','Wiki Categories'],['wiki-review','Wiki Submissions'],...(manager?[['moderation','Moderation Tools'],['flags','Flag Center'],['reports','Community Reports'],['bans','Banned Members'],['hidden','Hidden Posts'],['slow','Slow Mode'],['posts','Content Moderation'],['log','Moderator Activity Log']]:[['curator','Curator Tools']])]]);
@@ -8173,7 +8202,7 @@ document.addEventListener('click',async event=>{
  if(!c||!uid||state.page!=='community'||!communityManagerGroups(c).some(([,items])=>items.some(([id])=>id===key)))return;
  $('communityMenu')?.close();
  try{
-  const direct={statistics:()=>openCommunityStaffStatistics(c),activity:()=>openCommunityMemberActivity(c),identity:()=>openCommunityIdentity(c),navigation:()=>openCommunityModules(c),curators:()=>openCommunityCurators(c),'staff-invites':()=>openCommunityInvitations('staff-list',c),'invite-codes':()=>openCommunityInvitations('code-list',c),ownership:()=>openCommunityOwnershipHandoff(c),topics:()=>openCommunityCategories(c,'topic'),'wiki-categories':()=>openCommunityCategories(c,'wiki'),'wiki-review':()=>openCommunityWikiCatalog(c),moderation:null,flags:()=>openFlagCenter(c),reports:()=>openMemberProfileReports(c),hidden:()=>openHiddenCommunityPosts(c),slow:()=>openCommunitySlowMode(c),curator:()=>openCuratorTools(c)};
+  const direct={statistics:()=>openCommunityStaffStatistics(c),activity:()=>openCommunityMemberActivity(c),identity:()=>openCommunityIdentity(c),navigation:()=>openCommunityModules(c),'post-types':()=>openCommunityPostTypes(c),curators:()=>openCommunityCurators(c),'staff-invites':()=>openCommunityInvitations('staff-list',c),'invite-codes':()=>openCommunityInvitations('code-list',c),ownership:()=>openCommunityOwnershipHandoff(c),topics:()=>openCommunityCategories(c,'topic'),'wiki-categories':()=>openCommunityCategories(c,'wiki'),'wiki-review':()=>openCommunityWikiCatalog(c),moderation:null,flags:()=>openFlagCenter(c),reports:()=>openMemberProfileReports(c),hidden:()=>openHiddenCommunityPosts(c),slow:()=>openCommunitySlowMode(c),curator:()=>openCuratorTools(c)};
   if(typeof direct[key]==='function'){direct[key]();return;}
   if(!state.managerOpen)await openCommunitySection('manager');
   if(state.activeCommunity?.id!==c.id||state.user?.id!==uid||!state.managerOpen)return;
@@ -9614,6 +9643,16 @@ function bindCommunityPostPicker(community){
  const quizFields=['[data-quiz-prompt]','[data-quiz-options]','[data-quiz-correct]'];
  const builder=$('quizQuestionBuilder'),draftList=$('communityDraftList');
  let activeDraft=null,mediaSequence=0;
+ let disabledTypes=new Set();
+ const settingsStatus=document.createElement('p');settingsStatus.className='hint';settingsStatus.setAttribute('role','status');picker.append(settingsStatus);
+ void loadCommunityPostTypes(community.id).then(disabled=>{
+  if(!picker.isConnected)return;
+  disabledTypes=disabled;
+  for(const b of picker.querySelectorAll('[data-post-choice]')){
+   if(disabled.has(b.dataset.postChoice)){b.disabled=true;b.title='Disabled by the community owner';}
+  }
+  settingsStatus.textContent=disabled.size?'Some post types are disabled by the community owner.':'';
+ }).catch(()=>{if(picker.isConnected)settingsStatus.textContent='Could not load post type settings. Publishing restrictions are still enforced.';});
  const mediaKey=kind=>key+':'+kind;
  function readDrafts(){
   try{return JSON.parse(localStorage.getItem(key)||'{}')||{};}
@@ -9630,6 +9669,7 @@ function bindCommunityPostPicker(community){
  }
  updateDraftCount();
  async function showEditor(kind,draft){
+  if(disabledTypes.has(kind)){toast('This post type is disabled in this community. Your draft is preserved.');return;}
   const sequence=++mediaSequence;
   if(editor.querySelector('[type="submit"]').disabled)return;
   draft=draft||readDrafts()[kind];
@@ -10785,6 +10825,7 @@ async function createPost(e){
  try{
   const title=$('postTitle').value.trim(),body=$('postBody').value.trim();
   const kind=$('postType').value,metadata={},files=Array.from($('postImage')?.files||[]);
+  if((await loadCommunityPostTypes(communityId)).has(kind))throw new Error('This post type is disabled in this community.');
   if(!title)throw new Error('Enter a title.');
   if(files.length>5)throw new Error('You can attach up to 5 images to one post.');
   if(kind==='image'&&!files.length)throw new Error('Choose at least one image for an image post.');
