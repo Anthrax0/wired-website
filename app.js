@@ -16586,7 +16586,7 @@ async function pollWiredIncomingCalls(){
 setInterval(()=>void pollWiredIncomingCalls(),2500);
 
 function wiredConnectMedia(call,uid,dialog,status,buttons,end){
- let stopped=false,pc=null,stream=null,timer=null,deadline=null,polling=false,cursor=0,queued=[],facing='user',switching=false,micButton=null;
+ let stopped=false,pc=null,stream=null,timer=null,deadline=null,polling=false,cursor=0,queued=[],facing='user',switching=false,micButton=null,recoveryTimer=null,recoveryAttempts=0,connectedOnce=false,signalErrors=0,restarting=false;
  const panel=document.createElement('section');panel.style.cssText='display:grid;gap:8px;margin:12px 0';
  const remote=document.createElement(call.mode==='video'?'video':'audio'),local=document.createElement('video');
  for(const el of [remote,local]){el.autoplay=true;el.playsInline=true;el.style.cssText='width:100%;max-height:220px;background:#000;border-radius:8px';}
@@ -16594,18 +16594,51 @@ function wiredConnectMedia(call,uid,dialog,status,buttons,end){
  const controls=document.createElement('div');controls.style.cssText='display:flex;gap:8px;flex-wrap:wrap';panel.append(controls);
  function button(label,fn){const b=document.createElement('button');b.type='button';b.className='ghost small';b.textContent=label;b.onclick=fn;controls.append(b);return b;}
  function alive(){return !stopped&&dialog.open&&state.user?.id===uid;}
- function stop(){if(stopped)return;stopped=true;clearInterval(timer);clearTimeout(deadline);pc?.close();stream?.getTracks().forEach(t=>t.stop());remote.srcObject=null;local.srcObject=null;controls.replaceChildren();}
+ function stop(){if(stopped)return;stopped=true;clearInterval(timer);clearTimeout(deadline);clearTimeout(recoveryTimer);window.removeEventListener('online',recoverOnline);pc?.close();stream?.getTracks().forEach(t=>t.stop());remote.srcObject=null;local.srcObject=null;controls.replaceChildren();}
  function fail(e){if(!alive())return;status.textContent=String(e?.message||e);stop();}
  async function send(kind,payload){if(!alive())return;const {error}=await sb.from('wired_call_signals').insert({call_id:call.id,sender_id:uid,kind,payload});if(error)throw error;}
+ function scheduleRecovery(delay=2500){
+  if(!alive()||!pc||recoveryTimer!==null)return;
+  recoveryTimer=setTimeout(async()=>{
+   recoveryTimer=null;
+   if(!alive()||!pc||pc.connectionState==='connected')return;
+   if(call.caller_id!==uid){
+    status.textContent='Reconnecting — waiting for the caller…';
+    deadline??=setTimeout(()=>{if(alive()&&pc?.connectionState!=='connected')fail(Error('Unable to reconnect. End the call and call again.'));},45000);
+    return;
+   }
+   if(restarting||pc.signalingState!=='stable'){
+    deadline??=setTimeout(()=>{if(alive()&&pc?.connectionState!=='connected')fail(Error('Unable to reconnect. End the call and call again.'));},45000);
+    return;
+   }
+   if(recoveryAttempts>=2){fail(Error('Unable to reconnect. Try another network or call again.'));return;}
+   recoveryAttempts++;restarting=true;
+   status.textContent='Reconnecting ('+recoveryAttempts+'/2)…';
+   try{
+    const offer=await pc.createOffer({iceRestart:true});
+    if(!alive())return;
+    await pc.setLocalDescription(offer);
+    await send('offer',pc.localDescription.toJSON());
+   }catch(error){if(alive())status.textContent='Reconnection interrupted. Waiting for the network…';}
+   finally{restarting=false;}
+   if(alive()&&pc?.connectionState!=='connected'){
+    clearTimeout(deadline);
+    deadline=setTimeout(()=>{deadline=null;if(alive()&&pc?.connectionState!=='connected')scheduleRecovery(0);},20000);
+   }
+  },delay);
+ }
+ function recoverOnline(){if(alive()&&pc&&pc.connectionState!=='connected'){void poll();scheduleRecovery(0);}}
+ window.addEventListener('online',recoverOnline);
  async function poll(){if(!alive()){stop();return;}if(polling)return;polling=true;try{
  const {data,error}=await sb.from('wired_call_signals').select('id,kind,payload').eq('call_id',call.id).neq('sender_id',uid).gt('id',cursor).order('id').limit(100);
  if(error)throw error;
+ signalErrors=0;
  for(const sig of data||[]){if(!alive())return;
- if(sig.kind==='ice'){if(pc.remoteDescription)await pc.addIceCandidate(sig.payload);else queued.push(sig.payload);}
- else if((sig.kind==='offer'&&call.callee_id===uid)||(sig.kind==='answer'&&call.caller_id===uid)){await pc.setRemoteDescription(sig.payload);for(const c of queued)await pc.addIceCandidate(c);queued=[];if(sig.kind==='offer'){await pc.setLocalDescription(await pc.createAnswer());await send('answer',pc.localDescription.toJSON());}}
+ if(sig.kind==='ice'){if(pc.remoteDescription){try{await pc.addIceCandidate(sig.payload);}catch(error){if(error.name!=='OperationError')throw error;/* candidate for superseded ICE generation */}}else queued.push(sig.payload);}
+ else if((sig.kind==='offer'&&call.callee_id===uid)||(sig.kind==='answer'&&call.caller_id===uid)){await pc.setRemoteDescription(sig.payload);for(const c of queued){try{await pc.addIceCandidate(c);}catch(error){if(error.name!=='OperationError')throw error;}}queued=[];if(sig.kind==='offer'){await pc.setLocalDescription(await pc.createAnswer());await send('answer',pc.localDescription.toJSON());}}
  cursor=sig.id;
  }
- }catch(e){fail(e);}finally{polling=false;}}
+ }catch(e){if(alive()&&++signalErrors>=3){status.textContent='Signaling interrupted — retrying…';if(connectedOnce&&pc?.connectionState!=='connected')scheduleRecovery();}}finally{polling=false;}}
  button('Connect media',async function(){this.disabled=true;try{
  if(!navigator.mediaDevices?.getUserMedia||!window.RTCPeerConnection)throw Error('This browser does not support secure live calls.');
  status.textContent='Requesting media permission…';
@@ -16614,8 +16647,16 @@ function wiredConnectMedia(call,uid,dialog,status,buttons,end){
  pc=new RTCPeerConnection({iceServers:[{urls:'stun:stun.cloudflare.com:3478'}]});
  stream.getTracks().forEach(t=>pc.addTrack(t,stream));
  pc.ontrack=e=>{if(!alive())return;remote.srcObject=e.streams[0]||new MediaStream([e.track]);remote.play().catch(()=>{});};
- pc.onicecandidate=e=>{if(e.candidate)send('ice',e.candidate.toJSON()).catch(fail);};
- pc.onconnectionstatechange=()=>{if(!alive())return;if(pc.connectionState==='connected'){clearTimeout(deadline);status.textContent='Connected';}else if(pc.connectionState==='failed')fail(Error('Direct connection failed. This network may require a TURN relay.'));else if(pc.connectionState==='disconnected')status.textContent='Connection interrupted…';};
+ pc.onicecandidate=e=>{if(e.candidate)send('ice',e.candidate.toJSON()).catch(()=>{if(alive()&&pc?.connectionState!=='connected')scheduleRecovery();});};
+ pc.onconnectionstatechange=()=>{
+  if(!alive())return;
+  if(pc.connectionState==='connected'){
+   connectedOnce=true;recoveryAttempts=0;clearTimeout(deadline);deadline=null;clearTimeout(recoveryTimer);recoveryTimer=null;status.textContent='Connected';
+  }else if(pc.connectionState==='failed'||pc.connectionState==='disconnected'){
+   status.textContent='Connection interrupted — reconnecting…';
+   if(connectedOnce)scheduleRecovery(pc.connectionState==='failed'?0:3000);
+  }
+ };
  controls.replaceChildren();
  function updateMic(){const t=stream?.getAudioTracks()[0];if(t&&micButton)micButton.textContent=t.enabled?'Mute':'Unmute';}
  micButton=button('Mute',()=>{const t=stream?.getAudioTracks()[0];if(t){t.enabled=!t.enabled;updateMic();}});
@@ -16624,7 +16665,7 @@ function wiredConnectMedia(call,uid,dialog,status,buttons,end){
  button('Switch camera',async function(){if(switching||!alive())return;switching=true;this.disabled=true;let next;try{const target=facing==='user'?'environment':'user';const old=stream.getVideoTracks()[0];next=await navigator.mediaDevices.getUserMedia({video:{facingMode:{exact:target}},audio:false});if(!alive())return;const track=next.getVideoTracks()[0];track.enabled=old.enabled;await pc.getSenders().find(x=>x.track===old).replaceTrack(track);if(!alive())return;stream.removeTrack(old);old.stop();stream.addTrack(track);local.srcObject=stream;facing=target;next=null;}catch(e){if(alive())status.textContent='Camera switch unavailable';}finally{next?.getTracks().forEach(t=>t.stop());switching=false;this.disabled=false;}});
  }
  button('Enable playback',()=>remote.play().catch(()=>{status.textContent='Playback unavailable';}));
- status.textContent='Connecting directly…';deadline=setTimeout(()=>{if(pc?.connectionState!=='connected')fail(Error('Connection timed out. Try another network.'));},45000);
+ status.textContent='Connecting directly…';deadline=setTimeout(()=>{deadline=null;if(pc?.connectionState!=='connected')scheduleRecovery(0);},45000);
  timer=setInterval(()=>void poll(),1000);
  if(call.caller_id===uid){await pc.setLocalDescription(await pc.createOffer());await send('offer',pc.localDescription.toJSON());}
  await poll();
