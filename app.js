@@ -432,7 +432,7 @@ let notificationAppliedSequence=0;
 const notificationPageSize=40;
 const notificationSources={
  global:{table:"global_notifications",columns:"id,recipient_id,actor_id,notification_type,profile_comment_id,thread_id,community_id,request_status,details,created_at,read_at"},
- community:{table:"community_notifications",columns:"id,community_id,recipient_id,actor_id,post_id,thread_id,comment_id,details,notification_type,created_at,read_at"}
+ community:{table:"community_notifications",columns:"id,community_id,recipient_id,actor_id,post_id,thread_id,comment_id,event_id,details,notification_type,created_at,read_at"}
 };
 let notificationPages=null;
 function filterNotificationScope(query,source,scope,communityId){
@@ -997,11 +997,19 @@ async function openNotification(row){
    await revealCommunityPost(communityId,row.post_id,'latest',state.user?.id);
    return;
   }
-  await openCommunity(communityId,row?.thread_id?'chats':'latest');
-  if(state.activeCommunity?.id!==communityId||!state.activeCommunityRole)return;
-  if(type==="event_created"||type==="event_reminder"){
+  const eventNotice=type==="event_created"||type==="event_reminder";
+  const noticeUser=state.user?.id;
+  await openCommunity(communityId,eventNotice?'events':row?.thread_id?'chats':'latest');
+  if(state.activeCommunity?.id!==communityId||!state.activeCommunityRole||state.user?.id!==noticeUser)return;
+  if(eventNotice){
    const panel=$("communityEventsPanel");
-   if(panel){panel.open=true;panel.scrollIntoView({block:"start"});}
+   if(panel&&row.event_id){
+    const {data,error}=await sb.from('community_events').select('id,starts_at').eq('id',row.event_id).eq('community_id',communityId).maybeSingle();
+    if(!panel.isConnected||state.user?.id!==noticeUser||state.activeCommunity?.id!==communityId)return;
+    if(data&&!error)panel.dispatchEvent(new CustomEvent('wired-reveal-event',{detail:data}));
+    else toast(error?'Could not locate the event.':'This event is no longer available.');
+   }
+   panel?.scrollIntoView({block:"start"});
   }else if(row?.thread_id){
    await loadThreads();
    if(state.page==='community'&&state.activeCommunity?.id===communityId)await openThread(row.thread_id);
@@ -15922,44 +15930,66 @@ async function bindCommunityEvents(cid){
  if(!panel||!uid)return;
  const list=panel.querySelector('[data-event-list]'),form=panel.querySelector('[data-event-form]');
  const current=()=>panel.isConnected&&state.activeCommunity?.id===cid&&state.user?.id===uid;
- let month=new Date();month=new Date(month.getFullYear(),month.getMonth(),1);
- let generation=0;
+ const monthOf=date=>new Date(date.getFullYear(),date.getMonth(),1);
+ let month=monthOf(new Date()),selectedDay=null,filter='upcoming',events=[],attending=new Set(),rsvpError=false,generation=0;
  const calendar=document.createElement('div');calendar.className='community-event-calendar';list.before(calendar);
+ const controls=document.createElement('div');controls.className='card';controls.style.margin='10px 0';controls.innerHTML='<label class="field">Show events<select data-event-filter><option value="upcoming">Upcoming this month</option><option value="all">All this month</option><option value="rsvp">My RSVPs this month</option></select></label><button type="button" class="ghost small" data-event-clear>Show all days</button><p class="hint" data-event-selection></p>';calendar.after(controls);
+ const selector=controls.querySelector('[data-event-filter]'),clear=controls.querySelector('[data-event-clear]'),selection=controls.querySelector('[data-event-selection]');
+ function renderCalendar(){
+  const days=new Map();for(const event of events){const d=new Date(event.starts_at).getDate();days.set(d,(days.get(d)||0)+1);}
+  const count=new Date(month.getFullYear(),month.getMonth()+1,0).getDate(),today=new Date(),sameMonth=month.getMonth()===today.getMonth()&&month.getFullYear()===today.getFullYear();
+  calendar.innerHTML='<div style="display:flex;align-items:center;justify-content:space-between;gap:6px;flex-wrap:wrap"><button type="button" class="ghost small" data-month="-1" aria-label="Previous month">‹</button><b>'+escapeHTML(month.toLocaleDateString(undefined,{month:'long',year:'numeric'}))+'</b><button type="button" class="ghost small" data-month="1" aria-label="Next month">›</button><button type="button" class="ghost small" data-event-today>Today</button></div><div style="display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:3px;text-align:center">'+['Su','Mo','Tu','We','Th','Fr','Sa'].map(d=>'<small>'+d+'</small>').join('')+'<span></span>'.repeat(month.getDay())+Array.from({length:count},(_,i)=>{const day=i+1,n=days.get(day)||0,chosen=selectedDay===day,isToday=sameMonth&&day===today.getDate();return '<button type="button" class="'+(chosen?'primary':'ghost')+' small" style="padding:6px 0;min-width:0;'+(n?'font-weight:bold;border:1px solid currentColor;':'')+'" data-event-day="'+day+'" aria-pressed="'+chosen+'" aria-label="'+escapeHTML(new Date(month.getFullYear(),month.getMonth(),day).toLocaleDateString())+', '+n+' events"'+(isToday?' aria-current="date"':'')+'>'+day+(n?' •':'')+'</button>';}).join('')+'</div>';
+  clear.hidden=selectedDay===null;selection.textContent=selectedDay===null?'Choose a day to filter the calendar.':new Date(month.getFullYear(),month.getMonth(),selectedDay).toLocaleDateString(undefined,{weekday:'long',month:'long',day:'numeric'});
+ }
+ function renderList(){
+  const now=Date.now();
+  const visible=events.filter(e=>(selectedDay===null||new Date(e.starts_at).getDate()===selectedDay)&&(filter==='all'||(filter==='rsvp'?attending.has(e.id):Date.parse(e.starts_at)>now)));
+  const warning=rsvpError?'<p class="hint" role="alert">Could not load your RSVPs. Refresh events to try again.</p>':'';
+  list.innerHTML=warning+visible.map(e=>{const upcoming=Date.parse(e.starts_at)>now,joined=attending.has(e.id);return '<article class="card" style="margin:10px 0;padding:12px" tabindex="-1" data-calendar-event="'+escapeHTML(e.id)+'"><div><small class="hint">'+(upcoming?(joined?'Going · Reminder 15 minutes before':'Upcoming event'):'Past event')+'</small><h3>'+escapeHTML(e.title)+'</h3><p class="hint">'+escapeHTML(new Date(e.starts_at).toLocaleString())+' · Local time</p><p style="white-space:pre-wrap;overflow-wrap:anywhere">'+escapeHTML(e.description||'')+'</p></div>'+(!rsvpError&&upcoming?'<button type="button" class="'+(joined?'ghost':'primary')+' small" data-rsvp="'+escapeHTML(e.id)+'" data-attending="'+(joined?'yes':'no')+'">'+(joined?'Withdraw RSVP':'RSVP · Going')+'</button>':'')+(form&&upcoming?' <button type="button" class="ghost small" data-cancel-event="'+escapeHTML(e.id)+'">Cancel event</button>':'')+'</article>';}).join('')+(visible.length?'':'<p class="hint">'+(filter==='rsvp'?'No RSVPs in this selection.':'No events in this selection.')+'</p>');
+ }
  async function load(){
   const seq=++generation,from=new Date(month),until=new Date(month.getFullYear(),month.getMonth()+1,1);
-  const {data,error}=await sb.from('community_events').select('id,title,description,starts_at').eq('community_id',cid).gte('starts_at',from.toISOString()).lt('starts_at',until.toISOString()).order('starts_at').limit(200);
-  if(!current()||seq!==generation)return;
-  if(error){list.textContent='Could not load events.';return;}
-  const days=new Set((data||[]).map(e=>new Date(e.starts_at).getDate()));
-  const count=new Date(from.getFullYear(),from.getMonth()+1,0).getDate();
-  calendar.innerHTML='<div style="display:flex;align-items:center;justify-content:space-between"><button class="ghost small" data-month="-1" aria-label="Previous month">‹</button><b>'+escapeHTML(from.toLocaleDateString(undefined,{month:'long',year:'numeric'}))+'</b><button class="ghost small" data-month="1" aria-label="Next month">›</button></div><div style="display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:3px;text-align:center">'+['Su','Mo','Tu','We','Th','Fr','Sa'].map(d=>'<small>'+d+'</small>').join('')+'<span></span>'.repeat(from.getDay())+Array.from({length:count},(_,i)=>'<span style="padding:6px 0;'+(days.has(i+1)?'border:1px solid currentColor;border-radius:5px;font-weight:bold;':'opacity:.7;')+'">'+(i+1)+(days.has(i+1)?' •':'')+'</span>').join('')+'</div>';
-  const ids=(data||[]).map(e=>e.id);
-  const response=ids.length?await sb.from('community_event_rsvps').select('event_id').eq('user_id',uid).in('event_id',ids):{data:[],error:null};
-  if(!current()||seq!==generation)return;
-  const attending=new Set((response.data||[]).map(r=>r.event_id));
-  list.innerHTML=(data||[]).map(e=>'<article class="moderation-row" tabindex="-1" data-calendar-event="'+escapeHTML(e.id)+'"><div><b>'+escapeHTML(e.title)+'</b><p class="hint">'+escapeHTML(new Date(e.starts_at).toLocaleString())+'</p><p>'+escapeHTML(e.description)+'</p></div>'+(!response.error&&new Date(e.starts_at)>new Date()?'<button type="button" class="ghost small" data-rsvp="'+escapeHTML(e.id)+'" data-attending="'+(attending.has(e.id)?'yes':'no')+'">'+(attending.has(e.id)?'Withdraw RSVP':'RSVP')+'</button>':'')+(form?'<button type="button" class="ghost small" data-cancel-event="'+escapeHTML(e.id)+'">Cancel event</button>':'')+'</article>').join('')||'<p class="hint">No events this month.</p>';
+  list.textContent='Loading events…';events=[];attending=new Set();renderCalendar();
+  try{
+   const {data,error}=await sb.from('community_events').select('id,title,description,starts_at').eq('community_id',cid).gte('starts_at',from.toISOString()).lt('starts_at',until.toISOString()).order('starts_at').limit(200);
+   if(!current()||seq!==generation)return;if(error)throw error;
+   const ids=(data||[]).map(e=>e.id),response=ids.length?await sb.from('community_event_rsvps').select('event_id').eq('user_id',uid).in('event_id',ids):{data:[],error:null};
+   if(!current()||seq!==generation)return;
+   events=data||[];attending=new Set((response.data||[]).map(r=>r.event_id));rsvpError=!!response.error;
+   renderCalendar();renderList();
+   if(events.length===200){const note=document.createElement('p');note.className='hint';note.textContent='Showing the first 200 events this month.';list.append(note);}
+  }catch(error){if(current()&&seq===generation){list.textContent='Could not load events. ';const retry=document.createElement('button');retry.type='button';retry.className='ghost small';retry.textContent='Retry';retry.addEventListener('click',()=>void load());list.append(retry);}}
  }
  panel.addEventListener('wired-reveal-event',async event=>{
-  const date=new Date(event.detail.starts_at);
-  month=new Date(date.getFullYear(),date.getMonth(),1);
+  const date=new Date(event.detail.starts_at);if(!Number.isFinite(date.getTime()))return;
+  month=monthOf(date);selectedDay=date.getDate();filter='all';selector.value=filter;
   await load();
   if(!current())return;
   const row=list.querySelector('[data-calendar-event="'+CSS.escape(event.detail.id)+'"]');
   if(row){row.focus({preventScroll:true});row.scrollIntoView({block:'center'});}
+  else toast('This event is no longer available.');
  });
  form?.addEventListener('submit',async e=>{
   e.preventDefault();const b=form.querySelector('button');if(b.disabled||!current())return;b.disabled=true;
   try{const f=new FormData(form),date=new Date(f.get('starts'));if(!Number.isFinite(date.getTime())||date<=new Date())throw new Error('Choose a future date.');
-   const {error}=await sb.from('community_events').insert({community_id:cid,title:String(f.get('title')).trim(),description:String(f.get('description')),starts_at:date.toISOString()});if(error)throw error;
-   if(current()){form.reset();await load();toast('Event created.');}
+   const title=String(f.get('title')).trim();if(!title)throw new Error('Enter an event title.');
+   const {error}=await sb.from('community_events').insert({community_id:cid,title,description:String(f.get('description')),starts_at:date.toISOString()});if(error)throw error;
+   if(current()){form.reset();month=monthOf(date);selectedDay=date.getDate();filter='upcoming';selector.value=filter;await load();toast('Event created.');}
   }catch(e){if(current())toast(errorText(e));}finally{b.disabled=false;}
  });
- list.addEventListener('click',async e=>{const b=e.target.closest('[data-cancel-event]');if(!b||b.disabled||!current())return;b.disabled=true;try{if(!await wiredDialog('Cancel this event?')||!current())return;const {data,error}=await sb.from('community_events').delete().eq('community_id',cid).eq('id',b.dataset.cancelEvent).select('id');if(error||!data?.length)throw error||new Error('Event not removed.');if(current())await load();}catch(e){if(current())toast(errorText(e));}finally{b.disabled=false;}});
+ const pending=new Set();
  list.addEventListener('click',async e=>{
-  const b=e.target.closest('[data-rsvp]');if(!b||b.disabled||!current())return;b.disabled=true;
-  try{const id=b.dataset.rsvp;const result=b.dataset.attending==='yes'?await sb.from('community_event_rsvps').delete().eq('event_id',id).eq('user_id',uid):await sb.from('community_event_rsvps').insert({event_id:id,user_id:uid});if(result.error)throw result.error;if(current())await load();}catch(err){if(current())toast(errorText(err));}finally{b.disabled=false;}
+  const b=e.target.closest('[data-cancel-event],[data-rsvp]');if(!b||b.disabled||!current())return;
+  const id=b.dataset.cancelEvent||b.dataset.rsvp;if(pending.has(id))return;pending.add(id);b.disabled=true;
+  try{
+   if(b.dataset.cancelEvent){if(!await wiredDialog('Cancel this event?')||!current())return;const {data,error}=await sb.from('community_events').delete().eq('community_id',cid).eq('id',id).select('id');if(error||!data?.length)throw error||new Error('Event not removed.');if(current())toast('Event canceled.');}
+   else {const withdraw=b.dataset.attending==='yes';const result=withdraw?await sb.from('community_event_rsvps').delete().eq('event_id',id).eq('user_id',uid).select('event_id'):await sb.from('community_event_rsvps').insert({event_id:id,user_id:uid}).select('event_id');if(result.error)throw result.error;if(!result.data?.length)throw new Error('RSVP was not updated.');if(current())toast(withdraw?'RSVP withdrawn.':'RSVP confirmed. Reminder 15 minutes before the event.');}
+   if(current())await load();
+  }catch(error){if(current())toast(errorText(error));}finally{pending.delete(id);b.disabled=false;}
  });
- calendar.addEventListener('click',e=>{const b=e.target.closest('[data-month]');if(!b||!current())return;month=new Date(month.getFullYear(),month.getMonth()+Number(b.dataset.month),1);void load();});
+ calendar.addEventListener('click',e=>{if(!current())return;const day=e.target.closest('[data-event-day]'),nav=e.target.closest('[data-month]');if(day){const d=Number(day.dataset.eventDay);selectedDay=selectedDay===d?null:d;renderCalendar();renderList();return;}if(nav){month=new Date(month.getFullYear(),month.getMonth()+Number(nav.dataset.month),1);selectedDay=null;void load();return;}if(e.target.closest('[data-event-today]')){const today=new Date();month=monthOf(today);selectedDay=today.getDate();void load();}});
+ selector.addEventListener('change',()=>{filter=selector.value;renderList();});
+ clear.addEventListener('click',()=>{selectedDay=null;renderCalendar();renderList();});
  await load();
 }
 
