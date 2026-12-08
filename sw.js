@@ -1,5 +1,5 @@
-const CACHE = "wired-pwa-public-user-id-2";
-const FILES = ["./","./assets/profile/thorn-garden/chat-bubble.webp","./assets/profile/glitched/chat-bubble.webp","./assets/profile/emo-kitty/chat-bubble.webp","./index.html","./profile-frame-fit.js?v=1","./styles.css?v=staff-emblem-shadow-2","./app.js?v=public-user-id-2","./wired-layout.css?v=drawer-sections-1","./wired-social.css?v=shop-preview-2","./manifest.webmanifest?v=electric-3","./assets/wired-electric-w.webp?v=electric-3","./assets/wired-electric-ired.webp?v=electric-3","./assets/wired-electric-icon.svg?v=electric-3"];
+const CACHE = "wired-pwa-bubble-slices-1";
+const FILES = ["./","./assets/profile/thorn-garden/chat-bubble.webp","./assets/profile/glitched/chat-bubble.webp","./assets/profile/emo-kitty/chat-bubble.webp","./index.html","./profile-frame-fit.js?v=1","./styles.css?v=staff-emblem-shadow-2","./app.js?v=public-user-id-2","./wired-layout.css?v=drawer-sections-1","./wired-social.css?v=bubble-slices-1","./manifest.webmanifest?v=electric-3","./assets/wired-electric-w.webp?v=electric-3","./assets/wired-electric-ired.webp?v=electric-3","./assets/wired-electric-icon.svg?v=electric-3"];
 
 self.addEventListener("install", event => {
   event.waitUntil(caches.open(CACHE).then(cache => cache.addAll(FILES)).then(() => self.skipWaiting()));
