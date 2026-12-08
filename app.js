@@ -3068,7 +3068,7 @@ async function loadDiscoverPeopleSearch(search, more=false){
  try{
   const query=sb.from("profiles").select("id,username,display_name,bio,avatar_url,id_verified,is_test_bot")
     .neq("id",search.userId).order("created_at",{ascending:false,nullsFirst:false}).order("id");
-  if(search.term){const term=search.term.replace(/^@/,'');const literal='"%'+term.replace(/[\\"]/g,'\\if(search.term)query.ilike("username","%"+search.term+"%");')+'%"';query.or('username.ilike.'+literal+',display_name.ilike.'+literal);}
+  if(search.term){const term=search.term.replace(/^@/,'');const literal='"%'+term.replace(/[\\"]/g,ch=>'\\'+ch)+'%"';query.or('username.ilike.'+literal+',display_name.ilike.'+literal);}
   const pageSize=search.term?24:5;
   const [{data,error}]=await Promise.all([
    query.range(offset,offset+pageSize),
