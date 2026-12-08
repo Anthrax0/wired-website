@@ -15526,7 +15526,7 @@ function mountWiredMentionSuggestions(view,thread){
   const person=matches[index];if(!person||!token)return;
   const end=input.selectionStart;
   if(end!==token.end||input.value.slice(token.start,end)!==token.raw){close();return;}
-  const mention='@'+person.name+' ';
+  const mention= /^[\p{L}\p{N}_-]+(?:\.[\p{L}\p{N}_-]+)*$/u.test(person.name)?'@'+person.name+' ':'@"'+person.name+'" ';
   input.setRangeText(mention,token.start,end,'end');
   close();input.focus({preventScroll:true});input.dispatchEvent(new Event('input',{bubbles:true}));
  };
@@ -15541,10 +15541,10 @@ function mountWiredMentionSuggestions(view,thread){
   const byId=new Map();
   const add=(id,name)=>{
    if(!id||String(id)===String(state.user?.id)||!name||byId.has(String(id)))return;
-   name=String(name).trim();if(!name||name.includes('@')||/[\r\n]/.test(name))return;
+   name=String(name).trim();if(!name||name.includes('@')||name.includes('"')||/[\r\n]/.test(name))return;
    byId.set(String(id),{id:String(id),name});
   };
-  add(thread.directPeer?.id,thread.directPeer?.username);
+  if(!thread.community_id&&!thread.communityId)add(thread.directPeer?.id,thread.directPeer?.username);
   for(const message of [...state.messages].reverse()){
    if(!message.unsent_at)add(message.author_id||message.user_id||message.sender_id,message.username);
   }
