@@ -11555,7 +11555,7 @@ async function openProfileAesthetic(cid=null){
  if(!userId||document.querySelector('dialog[data-profile-aesthetic]'))return;
  const current=()=>state.user?.id===userId&&state.page===page&&
   (!cid||(state.activeCommunity?.id===cid&&state.communityProfileId===userId));
- const slots={...profileCosmeticSlots,chat_bubble:'Chat Bubble'};
+ const slots={...profileCosmeticSlots,theme:'Theme Sets',chat_bubble:'Chat Bubble'};
  const slotNames=Object.keys(slots);
  const field=slot=>'equipped_'+slot+'_item_id';
  try{
@@ -11575,10 +11575,18 @@ async function openProfileAesthetic(cid=null){
    Object.fromEntries(slotNames.map(slot=>[slot,profile.data[field(slot)]]));
   const slotPurchases=slot=>purchases.filter(p=>profileCosmeticFitsSlot(p.global_store_items,slot));
   const isEquipped=(slot,p)=>String(equipped[slot]||'')===String(cid?p.id:p.global_store_items?.id);
+  const setSlots={frame:'profile-frame',nameplate:'nameplate',banner:'profile-banner',background:'profile-background',chat_bubble:'chat-bubble'};
+  const ownedBySku=new Map(purchases.filter(p=>p.global_store_items?.category?.toLowerCase()==='profile cosmetics').map(p=>[p.global_store_items.sku,p]));
+  const ownedSets=[...ownedBySku.values()].filter(p=>/^[a-z0-9]+(?:-[a-z0-9]+)*-profile-frame$/.test(p.global_store_items.sku)).flatMap(p=>{
+   const family=p.global_store_items.sku.slice(0,-'-profile-frame'.length);
+   const pieces=Object.fromEntries(Object.entries(setSlots).map(([slot,suffix])=>[slot,ownedBySku.get(family+'-'+suffix)]));
+   if(Object.values(pieces).some(piece=>!piece))return [];
+   return [{family,name:p.global_store_items.name.replace(/\s+(?:profile\s+)?frame$/i,'')+' Theme Set',pieces}];
+  });
   const dialog=openProfileReportDialog('Customize Profile',`<p class="hint">Only this ${cid?'community':'global'} profile will change.</p><form class="wired-aesthetic-form">
    <div class="wired-aesthetic-tabs" role="group" aria-label="Customization source"><button type="button" data-aesthetic-tab="cosmetics" aria-pressed="true">My cosmetics</button><button type="button" data-aesthetic-tab="uploads" aria-pressed="false">My uploads</button></div>
    <div data-aesthetic-pane="cosmetics"><div class="wired-aesthetic-slots" role="group" aria-label="Cosmetic type">${slotNames.map((slot,index)=>`<button type="button" data-aesthetic-slot="${slot}" aria-pressed="${index===0}">${slots[slot]}</button>`).join('')}</div>
-   ${slotNames.map((slot,index)=>`<section data-aesthetic-category="${slot}" ${index?'hidden':''}><h3>${slots[slot]}</h3><select name="${slot}" hidden aria-label="${slots[slot]}"><option value="">None</option>${slotPurchases(slot).map(p=>`<option value="${escapeHTML(p.id)}" ${isEquipped(slot,p)?'selected':''}>${escapeHTML(p.global_store_items.name)}</option>`).join('')}</select><div class="wired-aesthetic-grid">
+   ${slotNames.map((slot,index)=>slot==='theme'?`<section data-aesthetic-category="theme"><h3>Theme Sets</h3><p class="hint">Select an owned set to equip all five matching pieces together. Save Aesthetic applies your selection.</p><select name="theme" hidden aria-label="Legacy theme"><option value="">None</option>${slotPurchases(slot).map(p=>`<option value="${escapeHTML(p.id)}" ${isEquipped(slot,p)?'selected':''}>${escapeHTML(p.global_store_items.name)}</option>`).join('')}</select><div class="wired-aesthetic-grid">${ownedSets.map(set=>`<button type="button" class="wired-aesthetic-tile" data-aesthetic-set="${escapeHTML(set.family)}"><span class="wired-aesthetic-art">${storeItemArt({theme_set:true,pieces:Object.values(set.pieces).map(p=>p.global_store_items)})}</span><strong>${escapeHTML(set.name)}</strong><small data-aesthetic-set-state></small></button>`).join('')}</div>${ownedSets.length?'':'<p class="hint">No complete Theme Sets owned yet. Collect all five matching cosmetics or purchase a Theme Set in the WIRED Store.</p>'}</section>`:`<section data-aesthetic-category="${slot}" ${index?'hidden':''}><h3>${slots[slot]}</h3><select name="${slot}" hidden aria-label="${slots[slot]}"><option value="">None</option>${slotPurchases(slot).map(p=>`<option value="${escapeHTML(p.id)}" ${isEquipped(slot,p)?'selected':''}>${escapeHTML(p.global_store_items.name)}</option>`).join('')}</select><div class="wired-aesthetic-grid">
    <button type="button" class="wired-aesthetic-tile" data-aesthetic-choice="" data-choice-slot="${slot}"><span class="wired-aesthetic-art wired-aesthetic-none" aria-hidden="true">⊘</span><strong>None</strong><small data-aesthetic-choice-state></small></button>
    ${slotPurchases(slot).map(p=>`<button type="button" class="wired-aesthetic-tile" data-aesthetic-choice="${escapeHTML(p.id)}" data-choice-slot="${slot}"><span class="wired-aesthetic-art">${storeItemArt(p.global_store_items)}</span><strong>${escapeHTML(p.global_store_items.name)}</strong><small data-aesthetic-choice-state></small></button>`).join('')}</div>${slotPurchases(slot).length?'':'<p class="hint">No owned cosmetics in this category yet. Browse the WIRED Store to find more.</p>'}</section>`).join('')}</div>
    <div data-aesthetic-pane="uploads" hidden><p class="hint">Choose your own artwork. Uploads save separately when you press their Save button. Equipped cosmetics take precedence.</p><section class="wired-aesthetic-upload-section"><h3>Profile banner</h3><div class="profile-aesthetic-upload" data-aesthetic-upload="banner"></div></section><section class="wired-aesthetic-upload-section"><h3>Profile background</h3><div class="profile-aesthetic-upload" data-aesthetic-upload="background"></div></section></div>
@@ -11587,6 +11595,13 @@ async function openProfileAesthetic(cid=null){
   dialog.style.width='min(100%, 720px)';
   const form=dialog.querySelector('form');
   const syncChoices=()=>{
+   for(const tile of form.querySelectorAll('[data-aesthetic-set]')){
+    const set=ownedSets.find(s=>s.family===tile.dataset.aestheticSet);
+    const selected=Object.entries(set.pieces).every(([slot,p])=>form.elements[slot].value===String(p.id))&&!form.elements.theme.value;
+    const saved=Object.entries(set.pieces).every(([slot,p])=>isEquipped(slot,p))&&!equipped.theme;
+    tile.setAttribute('aria-pressed',String(selected));
+    tile.querySelector('[data-aesthetic-set-state]').textContent=saved?'Equipped':selected?'Selected · unsaved':'Owned · 5/5';
+   }
    for(const tile of form.querySelectorAll('[data-aesthetic-choice]')){
     const slot=tile.dataset.choiceSlot,value=tile.dataset.aestheticChoice;
     const selected=form.elements[slot].value===value;
@@ -11606,6 +11621,14 @@ async function openProfileAesthetic(cid=null){
   form.querySelectorAll('[data-aesthetic-choice]').forEach(tile=>tile.onclick=()=>{
    if(form.querySelector('[type="submit"]').disabled)return;
    form.elements[tile.dataset.choiceSlot].value=tile.dataset.aestheticChoice;
+   syncChoices();
+  });
+  form.querySelectorAll('[data-aesthetic-set]').forEach(tile=>tile.onclick=()=>{
+   if(form.querySelector('[type="submit"]').disabled)return;
+   const set=ownedSets.find(s=>s.family===tile.dataset.aestheticSet);
+   if(!set)return;
+   form.elements.theme.value='';
+   for(const [slot,purchase] of Object.entries(set.pieces))form.elements[slot].value=String(purchase.id);
    syncChoices();
   });
   syncChoices();
