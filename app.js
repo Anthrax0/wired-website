@@ -8253,17 +8253,19 @@ function openCommunityPostTypes(community){
   finally{if(current())fieldset.disabled=false;}
  };
 }
+const curatorOptionalPermissions=['content_moderation','profile_moderation','slow_mode','chat_rooms'];
 function communityContentPermissionEnabled(key){
  if(wiredStaffAccess||state.activeCommunity?.owner_id===state.user?.id)return true;
  const role=['owner','mod'].includes(state.activeCommunityRole)?'leader':state.activeCommunityCurator?'curator':null;
- return !!role&&!(state.communityStaffPermissionSettings?.[role+'_disabled']||[]).includes(key);
+ if(role==='curator'&&!['feature','categories','wiki','curator_flags',...curatorOptionalPermissions].includes(key))return false;
+ return !!role&&!(state.communityStaffPermissionSettings?.[role+'_disabled']||(role==='curator'?curatorOptionalPermissions:[])).includes(key);
 }
 function openCommunityStaffPermissions(community){
  if(state.user?.id!==community.owner_id)return;
  const uid=state.user.id,cid=community.id;
  const choices=[['feature','Feature and unfeature posts'],['categories','Manage topics and categories'],['wiki','Review wiki submissions'],['curator_flags','Resolve curator post flags'],['warnings','Issue warnings'],['strikes','Issue strikes'],['bans','Ban and unban members'],['content_moderation','Hide, restore and remove posts'],['profile_moderation','Hide and restore member profiles'],['slow_mode','Manage chat slow mode'],['chat_rooms','Manage public chatrooms'],['mutes','Issue and lift temporary mutes'],['lockdown','Activate and lift emergency lockdown']];
- const section=(role,label)=>'<fieldset><legend>'+label+'</legend>'+choices.filter(([key])=>role==='curator'?['feature','categories','wiki','curator_flags'].includes(key):key!=='curator_flags').map(([key,title])=>'<label class="manager-check"><input type="checkbox" name="'+role+'" value="'+key+'"> '+escapeHTML(title)+'</label>').join('')+'</fieldset>';
- const dialog=openProfileReportDialog('Staff Permissions','<p class="hint">Choose which existing content and moderation permissions each staff role may use. Curators cannot be granted leader-only powers. Staff appointments and ownership transfers remain owner-controlled. Report escalation and app-wide safeguards are unchanged.</p><form><fieldset disabled>'+section('leader','Leaders')+section('curator','Curators')+'<button class="primary" type="submit">Save permissions</button></fieldset><p role="status">Loading permissions…</p></form>');
+ const section=(role,label)=>'<fieldset><legend>'+label+'</legend>'+choices.filter(([key])=>role==='curator'?['feature','categories','wiki','curator_flags',...curatorOptionalPermissions].includes(key):key!=='curator_flags').map(([key,title])=>'<label class="manager-check"><input type="checkbox" name="'+role+'" value="'+key+'"> '+escapeHTML(title)+'</label>').join('')+'</fieldset>';
+ const dialog=openProfileReportDialog('Staff Permissions','<p class="hint">Choose which existing content and moderation permissions each staff role may use. The four additional curator content and chat permissions are opt-in. Leader-only sanctions remain unavailable to curators. Staff appointments and ownership transfers remain owner-controlled. Report escalation and app-wide safeguards are unchanged.</p><form><fieldset disabled>'+section('leader','Leaders')+section('curator','Curators')+'<button class="primary" type="submit">Save permissions</button></fieldset><p role="status">Loading permissions…</p></form>');
  const form=dialog.querySelector('form'),fieldset=form.querySelector('fieldset'),status=form.querySelector('[role="status"]');
  const current=()=>dialog.open&&state.user?.id===uid&&state.activeCommunity?.id===cid&&state.activeCommunity?.owner_id===uid;
  void (async()=>{
@@ -8271,7 +8273,7 @@ function openCommunityStaffPermissions(community){
    const {data,error}=await sb.from('community_staff_permission_settings').select('leader_disabled,curator_disabled').eq('community_id',cid).maybeSingle();
    if(error)throw error;
    if(!current())return;
-   for(const input of form.querySelectorAll('input'))input.checked=!(data?.[input.name+'_disabled']||[]).includes(input.value);
+   for(const input of form.querySelectorAll('input'))input.checked=!(data?.[input.name+'_disabled']||(input.name==='curator'?curatorOptionalPermissions:[])).includes(input.value);
    fieldset.disabled=false;status.textContent='';
   }catch(error){if(current())status.textContent=errorText(error);}
  })();
@@ -8519,7 +8521,7 @@ function communityManagerGroups(community,role=state.activeCommunityRole,curator
    ['Customize',[...(owner?[['identity','Name & Tagline']]:[]),['appearance','Appearance'],['details','Description & Welcome'],['rules','Guidelines'],['privacy','Privacy & Discovery'],...(owner?[['navigation','Features & Navigation'],['post-types','Post Type Controls']]:[]),['ranks','Rank Titles']]],
    ['Members & staff',[['members','Members & Leaders'],['requests','Join Requests'],...(owner?[['curators','Manage Curators'],['staff-permissions','Staff Permissions'],['staff-invites','Staff Invitations'],['invite-codes','Invite Codes'],['ownership','Transfer Ownership']]:[])]]);
  }
- groups.push(['Content & moderation',[['topics','Topics'],['wiki-categories','Wiki Categories'],['wiki-review','Wiki Submissions'],...(manager?[['moderation','Moderation Tools'],['disciplinary','Disciplinary Center'],['mutes','Temporary Mutes'],['lockdown','Emergency Lockdown'],...(owner?[['auto-moderation','Automatic Moderation']]:[]),['flags','Flag Center'],['reports','Community Reports'],['bans','Banned Members'],['hidden','Hidden Posts'],['slow','Slow Mode'],['public-rooms','Public Chatroom Manager'],['posts','Content Moderation'],['log','Moderator Activity Log']]:[['curator','Curator Tools']])]]);
+ groups.push(['Content & moderation',[['topics','Topics'],['wiki-categories','Wiki Categories'],['wiki-review','Wiki Submissions'],...(manager?[['moderation','Moderation Tools'],['disciplinary','Disciplinary Center'],['mutes','Temporary Mutes'],['lockdown','Emergency Lockdown'],...(owner?[['auto-moderation','Automatic Moderation']]:[]),['flags','Flag Center'],['reports','Community Reports'],['bans','Banned Members'],['hidden','Hidden Posts'],['slow','Slow Mode'],['public-rooms','Public Chatroom Manager'],['posts','Content Moderation'],['log','Moderator Activity Log']]: [['curator','Curator Tools'],...(communityContentPermissionEnabled('content_moderation')?[['curator-posts','Content Moderation'],['hidden','Hidden Posts']]:[]),...(communityContentPermissionEnabled('slow_mode')?[['slow','Slow Mode']]:[]),...(communityContentPermissionEnabled('chat_rooms')?[['public-rooms','Public Chatroom Manager']]:[])])]]);
  return groups;
 }
 function communityManagerLinks(community,dashboard=false){
@@ -8532,7 +8534,7 @@ document.addEventListener('click',async event=>{
  if(!c||!uid||state.page!=='community'||!communityManagerGroups(c).some(([,items])=>items.some(([id])=>id===key)))return;
  $('communityMenu')?.close();
  try{
-  const direct={statistics:()=>openCommunityStaffStatistics(c),activity:()=>openCommunityMemberActivity(c),identity:()=>openCommunityIdentity(c),navigation:()=>openCommunityModules(c),'post-types':()=>openCommunityPostTypes(c),curators:()=>openCommunityCurators(c),'staff-permissions':()=>openCommunityStaffPermissions(c),'staff-invites':()=>openCommunityInvitations('staff-list',c),'invite-codes':()=>openCommunityInvitations('code-list',c),ownership:()=>openCommunityOwnershipHandoff(c),topics:()=>openCommunityCategories(c,'topic'),'wiki-categories':()=>openCommunityCategories(c,'wiki'),'wiki-review':()=>openCommunityWikiCatalog(c),moderation:null,disciplinary:()=>openWiredDisciplinaryCenter(c),mutes:()=>openCommunityTemporaryMutes(c),lockdown:()=>openCommunityLockdown(c),'auto-moderation':()=>openCommunityAutoModeration(c),flags:()=>openFlagCenter(c),reports:()=>openMemberProfileReports(c),hidden:()=>openHiddenCommunityPosts(c),slow:()=>openCommunitySlowMode(c),'public-rooms':()=>openCommunityPublicRoomManager(c),curator:()=>openCuratorTools(c)};
+  const direct={statistics:()=>openCommunityStaffStatistics(c),activity:()=>openCommunityMemberActivity(c),identity:()=>openCommunityIdentity(c),navigation:()=>openCommunityModules(c),'post-types':()=>openCommunityPostTypes(c),curators:()=>openCommunityCurators(c),'staff-permissions':()=>openCommunityStaffPermissions(c),'staff-invites':()=>openCommunityInvitations('staff-list',c),'invite-codes':()=>openCommunityInvitations('code-list',c),ownership:()=>openCommunityOwnershipHandoff(c),topics:()=>openCommunityCategories(c,'topic'),'wiki-categories':()=>openCommunityCategories(c,'wiki'),'wiki-review':()=>openCommunityWikiCatalog(c),moderation:null,disciplinary:()=>openWiredDisciplinaryCenter(c),mutes:()=>openCommunityTemporaryMutes(c),lockdown:()=>openCommunityLockdown(c),'auto-moderation':()=>openCommunityAutoModeration(c),flags:()=>openFlagCenter(c),reports:()=>openMemberProfileReports(c),hidden:()=>openHiddenCommunityPosts(c),slow:()=>openCommunitySlowMode(c),'public-rooms':()=>openCommunityPublicRoomManager(c),curator:()=>openCuratorTools(c),'curator-posts':()=>openCuratorPostModeration(c)};
   if(typeof direct[key]==='function'){direct[key]();return;}
   if(!state.managerOpen)await openCommunitySection('manager');
   if(state.activeCommunity?.id!==c.id||state.user?.id!==uid||!state.managerOpen)return;
@@ -9160,6 +9162,35 @@ function openCommunityCurators(community){
   finally{busy=false;button.disabled=false;}
  });
  void update();
+}
+function openCuratorPostModeration(community){
+ if(!communityContentPermissionEnabled('content_moderation'))return;
+ const uid=state.user?.id,cid=community.id;
+ const dialog=openProfileReportDialog('Content Moderation','<p class="hint">Hide or remove community posts. Restore hidden posts from the Hidden Posts tool.</p><button type="button" class="ghost" data-curator-hidden>Hidden Posts</button><p role="status">Loading posts…</p><div data-curator-posts></div><div class="card-actions"><button type="button" class="ghost" data-curator-prev hidden>Previous</button><button type="button" class="ghost" data-curator-next hidden>Next</button></div>');
+ const host=dialog.querySelector('[data-curator-posts]'),status=dialog.querySelector('[role="status"]'),prev=dialog.querySelector('[data-curator-prev]'),next=dialog.querySelector('[data-curator-next]');
+ const current=()=>dialog.open&&state.user?.id===uid&&state.activeCommunity?.id===cid;
+ let page=0,busy=false;
+ async function load(){
+  if(!current()||busy)return;busy=true;status.textContent='Loading posts…';
+  try{
+   const data=await api('/communities/'+encodeURIComponent(cid)+'/posts?page='+page);
+   if(!current())return;
+   const rows=data.items||[];
+   host.innerHTML=rows.map(p=>'<article class="moderation-row"><strong>'+escapeHTML(p.title||'Post')+'</strong><div class="card-actions"><button type="button" class="ghost small" data-curator-hide="'+escapeHTML(p.id)+'">Hide Post</button><button type="button" class="ghost small" data-curator-remove="'+escapeHTML(p.id)+'">Remove Post</button></div></article>').join('')||'<p>No posts on this page.</p>';
+   prev.hidden=page===0;next.hidden=!(data.has_more??data.hasMore??rows.length===20);status.textContent='Page '+(page+1);
+  }catch(error){if(current())status.textContent=errorText(error);}
+  finally{busy=false;}
+ }
+ dialog.querySelector('[data-curator-hidden]').onclick=()=>{dialog.close();openHiddenCommunityPosts(community);};
+ prev.onclick=()=>{if(!busy&&page){page--;void load();}};
+ next.onclick=()=>{if(!busy){page++;void load();}};
+ host.onclick=async event=>{
+  const b=event.target.closest('[data-curator-hide],[data-curator-remove]');if(!b||busy||!current())return;
+  busy=true;b.disabled=true;
+  try{if(b.dataset.curatorHide)await changeCommunityPostVisibility(community,b.dataset.curatorHide,'hide');else await moderateRemovePost(b.dataset.curatorRemove);}
+  finally{busy=false;b.disabled=false;if(current())void load();}
+ };
+ void load();
 }
 function openCuratorTools(community){
  if(!communityContentPermissionEnabled('curator_flags')){if(communityContentPermissionEnabled('wiki'))openCommunityWikiCatalog(community);else toast('Curator flag review is disabled by the community owner.');return;}
@@ -11738,12 +11769,13 @@ async function openCommunityMemberProfile(userId,cid=state.activeCommunity?.id,s
  }
  try{
   const staff=!community.is_banned&&['owner','mod'].includes(state.activeCommunityRole);
+  const curatorProfileStaff=!community.is_banned&&state.activeCommunityCurator&&communityContentPermissionEnabled('profile_moderation');
   const {data:profileHidden,error:visibilityError}=await sb.rpc('community_profile_is_hidden',{
    p_community_id:cid,p_user_id:userId
   });
   if(!isCurrent())return;
   if(visibilityError)throw visibilityError;
-  if(profileHidden&&(preview||(!staff&&userId!==uid))){
+  if(profileHidden&&(preview||(!staff&&!curatorProfileStaff&&userId!==uid))){
    const host=draft?.host||$('view');
    host.innerHTML='<section class="card"><button type="button" class="ghost small" id="backHiddenCommunityProfile">← Back</button><h2>Community Profile Hidden</h2><p>This profile is hidden by community staff.</p></section>';
    host.querySelector('#backHiddenCommunityProfile').onclick=()=>draft?host.closest('dialog')?.close():preview?openCommunityMemberProfile(userId,cid):openCommunity(cid);
@@ -11802,7 +11834,7 @@ async function openCommunityMemberProfile(userId,cid=state.activeCommunity?.id,s
   const theme=profileThemeClass(cosmetics.theme);
   const panel=document.createElement('section');panel.className='card profile-unified-card community-local-profile-detail '+(cosmetics.theme?'equipped-profile-theme ':'')+theme+' '+profileBackgroundClass(cosmetics.background);
   const own=userId===uid&&!preview;
-  const canModerate=!preview&&!own&&['owner','mod'].includes(state.activeCommunityRole);
+  const canModerate=!preview&&!own&&(['owner','mod'].includes(state.activeCommunityRole)||curatorProfileStaff);
   const target=membership.data;
   const canManageTitles=staff&&!titleRows.error&&!!target&&!target.banned&&(!target.banned_until||Date.parse(target.banned_until)<=Date.now());
   const titles=(titleRows.data||[]).map(row=>row.title);
@@ -14458,7 +14490,7 @@ function bindChatDraft(input,user,thread){
 }
 function openCommunitySlowMode(community){
  const userId=state.user?.id;
- if(!userId)return;
+ if(!userId||!communityContentPermissionEnabled('slow_mode'))return;
  const dialog=openProfileReportDialog("Community Slow Mode",`<form class="settings-form">
   <p class="hint">Sets how often each member can send a message in each of this community’s chats.</p>
   <label class="field">Time between messages<select name="interval">
