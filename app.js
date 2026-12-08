@@ -1324,7 +1324,7 @@ async function mountCommunityChatSettings(host){
 }
 
 function profileAccountForms(){
- return `<form id="usernameForm" class="settings-form"><label class="field">Username<input id="settingsUsername" required minlength="3" maxlength="20" pattern="[A-Za-z0-9_]{3,20}" value="${escapeHTML(state.profile?.username||"")}" autocomplete="username"></label><button class="primary">Save username</button></form><form id="emailForm" class="settings-form"><label class="field">Email address<input id="settingsEmail" type="email" required value="${escapeHTML(state.user.email||"")}" autocomplete="email"></label><button class="primary">Update email</button><p class="hint">Supabase will send a confirmation email before the new address takes effect.</p></form><form id="passwordForm" class="settings-form"><label class="field">New password<input id="settingsPassword" type="password" required minlength="8" autocomplete="new-password" placeholder="At least 8 characters"></label><label class="field">Confirm new password<input id="settingsPasswordConfirm" type="password" required minlength="8" autocomplete="new-password" placeholder="Re-enter new password"></label><button class="primary">Change password</button></form><p class="status" id="settingsStatus" aria-live="polite"></p>`;
+ return `<form id="usernameForm" class="settings-form"><label class="field">User ID<input id="settingsUsername" required minlength="3" maxlength="20" pattern="[A-Za-z0-9_]{3,20}" value="${escapeHTML(state.profile?.username||"")}" autocomplete="username"></label><button class="primary">Save User ID</button></form><form id="emailForm" class="settings-form"><label class="field">Email address<input id="settingsEmail" type="email" required value="${escapeHTML(state.user.email||"")}" autocomplete="email"></label><button class="primary">Update email</button><p class="hint">Supabase will send a confirmation email before the new address takes effect.</p></form><form id="passwordForm" class="settings-form"><label class="field">New password<input id="settingsPassword" type="password" required minlength="8" autocomplete="new-password" placeholder="At least 8 characters"></label><label class="field">Confirm new password<input id="settingsPasswordConfirm" type="password" required minlength="8" autocomplete="new-password" placeholder="Re-enter new password"></label><button class="primary">Change password</button></form><p class="status" id="settingsStatus" aria-live="polite"></p>`;
 }
 function profilePageRow(label,detail=""){
  return `<span><strong>${escapeHTML(label)}</strong>${detail?`<small>${escapeHTML(detail)}</small>`:""}</span><span class="wired-profile-chevron" aria-hidden="true">›</span>`;
@@ -1466,7 +1466,7 @@ function renderProfilePage(view){
    body.append(button);
   }
  }else if(page==="profile-edit"){
-  body.innerHTML=`<div class="profile-person">${profilePortraitMarkup(state.profile?.avatar_url,state.profile?.equipped_frame_item_id,"Your profile photo",state.user?.id)}</div><div class="profile-upload-row"><label class="profile-upload">Change profile photo<input id="wiredAvatarUpload" type="file" accept="image/jpeg,image/png,image/webp,image/gif"></label></div><form id="usernameForm" class="settings-form"><label class="field">Username<input id="settingsUsername" required minlength="3" maxlength="20" value="${escapeHTML(state.profile?.username||"")}"></label><button class="primary">Save username</button></form><form id="bioForm" class="profile-bio-form"><label class="field">Edit Bio<textarea id="profileBio" maxlength="1000" rows="4">${escapeHTML(state.profile?.bio||"")}</textarea></label><button class="primary" type="submit">Save biography</button></form><p id="settingsStatus" role="status"></p>`;
+  body.innerHTML=`<div class="profile-person">${profilePortraitMarkup(state.profile?.avatar_url,state.profile?.equipped_frame_item_id,"Your profile photo",state.user?.id)}</div><div class="profile-upload-row"><label class="profile-upload">Change profile photo<input id="wiredAvatarUpload" type="file" accept="image/jpeg,image/png,image/webp,image/gif"></label></div><form id="usernameForm" class="settings-form"><label class="field">User ID<input id="settingsUsername" required minlength="3" maxlength="20" value="${escapeHTML(state.profile?.username||"")}"></label><button class="primary">Save User ID</button></form><form id="bioForm" class="profile-bio-form"><label class="field">Edit Bio<textarea id="profileBio" maxlength="1000" rows="4">${escapeHTML(state.profile?.bio||"")}</textarea></label><button class="primary" type="submit">Save biography</button></form><p id="settingsStatus" role="status"></p>`;
   const privacy=document.createElement("form");privacy.className="settings-form";
   privacy.innerHTML='<label class="field">Comment Permission<select name="permission"><option value="everyone">Everyone</option><option value="friends">Friends Only</option><option value="nobody">Nobody</option></select></label><button type="submit" class="primary">Save comment permission</button>';
   privacy.elements.permission.value=state.profile?.comment_permission||"everyone";
@@ -1475,14 +1475,14 @@ function renderProfilePage(view){
   mountLinkedCommunities(body,state.user.id,true);
   const identity=document.createElement("form");
   identity.className="settings-form";
-  identity.innerHTML=`<label class="field">Display Name<input name="display" maxlength="20" value="${escapeHTML(state.profile?.display_name||state.profile?.username||"")}"></label><details style="grid-column:1 / -1;min-width:0"><summary style="cursor:pointer;padding:8px 0">Nickname Color</summary><label class="field">Choose color<input name="color" type="color" value="${/^#[0-9a-f]{6}$/i.test(state.profile?.nickname_color||"")?state.profile.nickname_color:"#ffffff"}"></label><label><input name="defaultColor" type="checkbox" ${state.profile?.nickname_color?"":"checked"}> Use default nickname color</label></details><div style="grid-column:1 / -1;display:flex;justify-content:flex-end;padding-top:8px"><button class="primary" type="submit" style="max-width:100%;margin-left:auto">Save appearance</button></div>`;
+  identity.innerHTML=`<label class="field">Username (display name)<input name="display" required maxlength="20" value="${escapeHTML(state.profile?.display_name||state.profile?.username||"")}"></label><details style="grid-column:1 / -1;min-width:0"><summary style="cursor:pointer;padding:8px 0">Nickname Color</summary><label class="field">Choose color<input name="color" type="color" value="${/^#[0-9a-f]{6}$/i.test(state.profile?.nickname_color||"")?state.profile.nickname_color:"#ffffff"}"></label><label><input name="defaultColor" type="checkbox" ${state.profile?.nickname_color?"":"checked"}> Use default nickname color</label></details><div style="grid-column:1 / -1;display:flex;justify-content:flex-end;padding-top:8px"><button class="primary" type="submit" style="max-width:100%;margin-left:auto">Save appearance</button></div>`;
   body.prepend(identity);
   identity.elements.color.addEventListener("input",()=>{identity.elements.defaultColor.checked=false;});
   identity.elements.color.addEventListener("change",()=>{identity.elements.defaultColor.checked=false;});
   identity.onsubmit=async e=>{
    e.preventDefault();const userId=state.user?.id;if(!userId)return;
    const values=new FormData(identity);
-   const display_name=String(values.get("display")||"").trim()||null;
+   const display_name=String(values.get("display")||"").trim();if(!display_name){toast("Enter a username.");return;}
    const nickname_color=values.has("defaultColor")?null:String(values.get("color"));
    const button=identity.querySelector("button");button.disabled=true;
    try{const {data,error}=await sb.from("profiles").update({display_name,nickname_color}).eq("id",userId).select("display_name,nickname_color").single();if(error)throw error;if(state.user?.id!==userId)return;Object.assign(state.profile,data);toast("Profile appearance saved.");if(state.page==="profile-edit")render();}catch(err){toast(errorText(err));}finally{button.disabled=false;}
@@ -1844,11 +1844,12 @@ async function openViewedMemberSocial(userId,type){
 }
 async function copyMemberId(memberId){
  if(!memberId)return;
+ try{const {data,error}=await sb.from("profiles").select("username").eq("id",memberId).single();if(error||!data?.username)throw error||new Error("User ID unavailable.");memberId=data.username;}catch(error){toast(errorText(error));return;}
  try{
   await navigator.clipboard.writeText(memberId);
-  toast('Member ID copied.');
+  toast('User ID copied.');
  }catch{
-  const dialog=openProfileReportDialog('Member ID','<label class="field">Select and copy this ID<input type="text" readonly value="'+escapeHTML(memberId)+'"></label>');
+  const dialog=openProfileReportDialog('User ID','<label class="field">Select and copy this ID<input type="text" readonly value="'+escapeHTML(memberId)+'"></label>');
   const field=dialog.querySelector('input');
   field.focus();
   field.select();
@@ -1866,7 +1867,7 @@ function profileActionsMarkup(community, moderation, manageTitles = false, membe
    <div class="wired-profile-action-panel">
      <button type="button" data-profile-action="chat">Start a Chat</button>
      <button type="button" data-profile-action="flag">Flag Member Profile</button>
-     <button type="button" data-profile-action="copy-id">Copy Member ID</button>
+     <button type="button" data-profile-action="copy-id">Copy User ID</button>
      ${manageTitles ? '<button type="button" data-profile-action="titles">Manage Titles</button>' : ''}
      ${moderation ? '<button type="button" data-profile-action="moderate">Moderation Tools</button>' : ''}
      ${member ? '<button type="button" data-profile-action="gift">Send Gift</button><button type="button" data-profile-action="duel">Challenge to Duel</button>' : ''}
@@ -2948,6 +2949,7 @@ new MutationObserver(records=>{
 window.addEventListener('resize',scheduleProfileNameplateFit);
 document.fonts?.ready.then(scheduleProfileNameplateFit);
 
+function publicUserIdMarkup(profile){return profile?.username?'<p class="hint" style="margin:4px 0;overflow-wrap:anywhere">User ID: @'+escapeHTML(profile.username)+'</p>':'';}
 function profileMemberNameMarkup(profile,fallback='WIRED member'){
  const color=/^#[0-9a-f]{6}$/i.test(profile?.nickname_color||'')?profile.nickname_color:'inherit';
  const name=profile?.display_name||profile?.username||fallback;
@@ -2965,7 +2967,7 @@ function renderMemberProfile(p=state.viewingProfile,v=$('view'),preview=false){
  const theme=profileThemeClass(p.equipped_theme_item_id);
  const coverMarkup=profileBannerMarkup(p.cover_url,p.equipped_banner_item_id,theme,'profile-cover');
  const avatar=profilePortraitMarkup(p.avatar_url,p.equipped_frame_item_id,'Profile photo',p.id);
- v.innerHTML='<div class="wired-global-profile-toolbar"><button type="button" class="link" id="backMemberProfile">← Back</button></div><section class="card profile-custom-card profile-unified-card wired-shared-global-profile '+(p.equipped_theme_item_id?'equipped-profile-theme ':'')+theme+' '+profileBackgroundClass(p.equipped_background_item_id)+'">'+coverMarkup+'<div class="profile-unified-content"><div class="wired-global-profile-card-actions">'+profileActionsMarkup(false,false,false,p)+'</div><div class="profile-person">'+avatar+'<div class="wired-member-identity">'+profileMemberNameMarkup(p)+relationshipSubtitleMarkup(p.displayRelationship,false)+'</div></div>'+relationshipMarkup(p)+profileYokaiMarkup(p.companion,false,true)+'<section class="profile-about"><h3>About Me</h3><p>'+escapeHTML(p.bio||'This member hasn’t added a biography yet.')+'</p></section>'+profileMusicMarkup(p.music_youtube_id,p.music_audio_path,p.music_video_path,p.hide_profile_audio_player)+profileCommentsMarkup(p.id,p.comments,'profile',{profile:p,preview})+'</div></section>';
+ v.innerHTML='<div class="wired-global-profile-toolbar"><button type="button" class="link" id="backMemberProfile">← Back</button></div><section class="card profile-custom-card profile-unified-card wired-shared-global-profile '+(p.equipped_theme_item_id?'equipped-profile-theme ':'')+theme+' '+profileBackgroundClass(p.equipped_background_item_id)+'">'+coverMarkup+'<div class="profile-unified-content"><div class="wired-global-profile-card-actions">'+profileActionsMarkup(false,false,false,p)+'</div><div class="profile-person">'+avatar+'<div class="wired-member-identity">'+profileMemberNameMarkup(p)+publicUserIdMarkup(p)+relationshipSubtitleMarkup(p.displayRelationship,false)+'</div></div>'+relationshipMarkup(p)+profileYokaiMarkup(p.companion,false,true)+'<section class="profile-about"><h3>About Me</h3><p>'+escapeHTML(p.bio||'This member hasn’t added a biography yet.')+'</p></section>'+profileMusicMarkup(p.music_youtube_id,p.music_audio_path,p.music_video_path,p.hide_profile_audio_player)+profileCommentsMarkup(p.id,p.comments,'profile',{profile:p,preview})+'</div></section>';
  void paintProfileBackground(v.querySelector('.profile-custom-card'),profileBackgroundClass(p.equipped_background_item_id)?null:p.background_image_path);
  bindWiredYouTube(v,{playOnClick:true,autoplayProfileMusic:true});
  void mountProfileMedia(v);
@@ -3064,9 +3066,9 @@ async function loadDiscoverPeopleSearch(search, more=false){
  search.pending=true;
  const offset=more?search.offset||0:0;
  try{
-  const query=sb.from("profiles").select("id,username,bio,avatar_url,id_verified,is_test_bot")
+  const query=sb.from("profiles").select("id,username,display_name,bio,avatar_url,id_verified,is_test_bot")
     .neq("id",search.userId).order("created_at",{ascending:false,nullsFirst:false}).order("id");
-  if(search.term)query.ilike("username","%"+search.term+"%");
+  if(search.term){const term=search.term.replace(/^@/,'');const literal='"%'+term.replace(/[\\"]/g,'\\if(search.term)query.ilike("username","%"+search.term+"%");')+'%"';query.or('username.ilike.'+literal+',display_name.ilike.'+literal);}
   const pageSize=search.term?24:5;
   const [{data,error}]=await Promise.all([
    query.range(offset,offset+pageSize),
@@ -3089,7 +3091,7 @@ async function loadDiscoverPeopleSearch(search, more=false){
 async function loadPeople(){
  if(!state.user)return;
  try{const [profiles,requests]=await Promise.all([
-  sb.from('profiles').select('id,username,bio,avatar_url,id_verified,is_test_bot').neq('id',state.user.id).order('username').limit(100),
+  sb.from('profiles').select('id,username,display_name,bio,avatar_url,id_verified,is_test_bot').neq('id',state.user.id).order('username').limit(100),
   sb.from('friend_requests').select('id,sender_id,recipient_id,status,created_at').or('sender_id.eq.'+state.user.id+',recipient_id.eq.'+state.user.id).order('created_at',{ascending:false}).limit(100)
  ]);
  if(profiles.error)throw profiles.error;if(requests.error)throw requests.error;
@@ -3109,10 +3111,10 @@ async function loadPeople(){
 async function respondFriendRequest(id,status){try{const {error}=await sb.from('friend_requests').update({status,updated_at:new Date().toISOString()}).eq('id',id);if(error)throw error;toast(status==='accepted'?'Friend added.':'Request declined.');await loadPeople();}catch(e){toast(errorText(e));}}
 function renderPeople(){
  if(!state.user){$('view').innerHTML='<div class="empty">Log in to discover global WIRED profiles and connect with members.</div>';return;}
- const q=state.peopleQuery.trim().toLowerCase();const results=(state.peopleSearchResults||state.people).filter(p=>String(p.username||'').toLowerCase().includes(q));
- const personCard=p=>{const fr=[...state.incomingRequests,...state.outgoingRequests,...state.friends].find(x=>x.sender_id===p.id||x.recipient_id===p.id);const isFollowing=state.peopleFollowing?.has(p.id);const avatar=p.avatar_url?'<img loading="lazy" decoding="async" src="'+escapeHTML(p.avatar_url)+'" alt="">':'W';return '<article class="card people-card"><button class="people-person" data-person="'+escapeHTML(p.id)+'"><span class="profile-avatar wired-presence-avatar">'+avatar+accountPresenceMarkup(p.id)+'</span><span><b>'+escapeHTML(p.username||'WIRED member')+'</b>'+aiBotBadge(p)+'<small>'+escapeHTML(p.bio||'WIRED member')+'</small></span></button><div class="people-actions"><button class="ghost" data-follow="'+escapeHTML(p.id)+'">'+(isFollowing?'Following':'＋ Follow')+'</button><button class="ghost" data-friend="'+escapeHTML(p.id)+'">'+(fr?.status==='accepted'?'Friends':fr?.status==='pending'?(fr.sender_id===state.user.id?'Requested':'Accept request'):'Add friend')+'</button></div></article>';};
+ const q=state.peopleQuery.trim().toLowerCase();const results=(state.peopleSearchResults||state.people).filter(p=>[p.username,p.display_name].some(n=>String(n||"").toLowerCase().includes(q.replace(/^@/,""))));
+ const personCard=p=>{const fr=[...state.incomingRequests,...state.outgoingRequests,...state.friends].find(x=>x.sender_id===p.id||x.recipient_id===p.id);const isFollowing=state.peopleFollowing?.has(p.id);const avatar=p.avatar_url?'<img loading="lazy" decoding="async" src="'+escapeHTML(p.avatar_url)+'" alt="">':'W';return '<article class="card people-card"><button class="people-person" data-person="'+escapeHTML(p.id)+'"><span class="profile-avatar wired-presence-avatar">'+avatar+accountPresenceMarkup(p.id)+'</span><span><b>'+escapeHTML(p.display_name||p.username||'WIRED member')+'</b><small>@'+escapeHTML(p.username||'')+'</small>'+aiBotBadge(p)+'<small>'+escapeHTML(p.bio||'WIRED member')+'</small></span></button><div class="people-actions"><button class="ghost" data-follow="'+escapeHTML(p.id)+'">'+(isFollowing?'Following':'＋ Follow')+'</button><button class="ghost" data-friend="'+escapeHTML(p.id)+'">'+(fr?.status==='accepted'?'Friends':fr?.status==='pending'?(fr.sender_id===state.user.id?'Requested':'Accept request'):'Add friend')+'</button></div></article>';};
  const list=(rows,empty,allowResponse=false)=>rows.length?rows.map(x=>'<div class="people-request"><span>'+escapeHTML(x.person?.username||'WIRED member')+'</span>'+(allowResponse&&x.status==='pending'?'<button class="ghost" data-accept="'+x.id+'">Accept</button><button class="ghost" data-decline="'+x.id+'">Decline</button>':'')+'</div>').join(''):'<div class="empty">'+empty+'</div>';
- const v=$('view');v.innerHTML='<div class="section-head"><h2>Global Members</h2><p>Find and connect with WIRED members everywhere.</p></div><label class="field">Search profiles<input id="peopleSearch" type="search" value="'+escapeHTML(state.peopleQuery)+'" placeholder="Search usernames"></label><div class="people-grid">'+results.map(personCard).join('')+'</div><div class="section-head"><h2>Friend Requests</h2></div><div class="card"><h3>Incoming</h3>'+list(state.incomingRequests,'No incoming requests.',true)+'<h3>Sent</h3>'+list(state.outgoingRequests,'No pending requests sent.')+'</div><div class="section-head"><h2>Your Friends</h2></div><div class="card">'+(state.friends.length?state.friends.map(x=>'<div class="people-request"><span>'+escapeHTML(x.person?.username||'WIRED member')+'</span><button class="ghost" data-chat="'+escapeHTML(x.person?.username||'')+'">Message</button></div>').join(''):'<div class="empty">Your accepted friends will appear here.</div>')+'</div>';
+ const v=$('view');v.innerHTML='<div class="section-head"><h2>Global Members</h2><p>Find and connect with WIRED members everywhere.</p></div><label class="field">Search profiles<input id="peopleSearch" type="search" value="'+escapeHTML(state.peopleQuery)+'" placeholder="Search username or User ID"></label><div class="people-grid">'+results.map(personCard).join('')+'</div><div class="section-head"><h2>Friend Requests</h2></div><div class="card"><h3>Incoming</h3>'+list(state.incomingRequests,'No incoming requests.',true)+'<h3>Sent</h3>'+list(state.outgoingRequests,'No pending requests sent.')+'</div><div class="section-head"><h2>Your Friends</h2></div><div class="card">'+(state.friends.length?state.friends.map(x=>'<div class="people-request"><span>'+escapeHTML(x.person?.username||'WIRED member')+'</span><button class="ghost" data-chat="'+escapeHTML(x.person?.username||'')+'">Message</button></div>').join(''):'<div class="empty">Your accepted friends will appear here.</div>')+'</div>';
  $('peopleSearch')?.addEventListener('input',e=>{state.peopleQuery=e.target.value;renderPeople();const el=$('peopleSearch');el?.focus();el?.setSelectionRange(state.peopleQuery.length,state.peopleQuery.length);});
  v.querySelectorAll('[data-person]').forEach(b=>b.addEventListener('click',()=>openMemberProfile(b.dataset.person)));
  v.querySelectorAll('[data-follow]').forEach(b=>b.addEventListener('click',()=>toggleFollow(b.dataset.follow)));
@@ -3607,6 +3609,7 @@ async function loadGlobalMemberDirectory(reset=false){
   if(state.user?.id!==userId||globalMemberDirectoryRequest!==request)return;
   if(error)throw error;
   const page=(data||[]).slice(0,globalMemberPageSize);
+  if(page.length){const names=await sb.from('profiles').select('id,display_name').in('id',page.map(p=>p.id));if(!names.error){const map=new Map((names.data||[]).map(p=>[p.id,p.display_name]));for(const p of page)p.display_name=map.get(p.id)||p.username;}}
   const existingIds=new Set(state.globalMemberDirectory.map(member=>member.id));
   state.globalMemberDirectory.push(...page.filter(member=>!existingIds.has(member.id)));
   state.globalMemberOffset=offset+page.length;
@@ -3685,12 +3688,12 @@ function renderGlobalMemberDirectory(){
  if(globalDirectoryFilter.userId!==state.user?.id)globalDirectoryFilter={userId:state.user?.id,query:""};
  const oldInput=$("globalDirectorySearch"),focused=document.activeElement===oldInput,selection=focused?[oldInput.selectionStart,oldInput.selectionEnd]:null;
  const q=globalDirectoryFilter.query.trim().toLowerCase();
- const members=(directoryIsCurrent?state.globalMemberDirectory:[]).filter(p=>!q||[p.username,p.display_name].some(n=>String(n||"").toLowerCase().includes(q)));
- v.innerHTML='<div class="section-head"><div><h2>All Global Members</h2><p>Explore WIRED-wide profiles.</p></div></div><label class="field">Search members<input type="search" id="globalDirectorySearch" placeholder="Search by username" value="'+escapeHTML(globalDirectoryFilter.query)+'"></label><button class="ghost" id="globalMembersBack">← Back to Discover</button><div class="people-grid">'+members.map(p=>{
+ const members=(directoryIsCurrent?state.globalMemberDirectory:[]).filter(p=>!q||[p.username,p.display_name].some(n=>String(n||"").toLowerCase().includes(q.replace(/^@/,""))));
+ v.innerHTML='<div class="section-head"><div><h2>All Global Members</h2><p>Explore WIRED-wide profiles.</p></div></div><label class="field">Search members<input type="search" id="globalDirectorySearch" placeholder="Search username or User ID" value="'+escapeHTML(globalDirectoryFilter.query)+'"></label><button class="ghost" id="globalMembersBack">← Back to Discover</button><div class="people-grid">'+members.map(p=>{
  const self=p.id===state.user?.id;
  const staffLabel={owner:"WIRED Owner",admin:"WIRED Administrator",moderator:"WIRED Moderator"}[p.staff_role];
  const following=state.globalMemberFollowing?.has(String(p.id));
- return '<article class="card global-member-card"><button class="discover-person-result global-member-profile" type="button" data-global-member="'+escapeHTML(p.id)+'"><span class="profile-avatar wired-presence-avatar">'+(p.avatar_url?'<img loading="lazy" decoding="async" src="'+escapeHTML(p.avatar_url)+'" alt="">':'W')+accountPresenceMarkup(p.id)+'</span><span><b>'+escapeHTML(p.username||"WIRED member")+'</b>'+aiBotBadge(p)+(staffLabel?'<small>'+staffLabel+'</small>':'')+'<small>'+escapeHTML(p.bio||"WIRED member")+'</small></span><span class="discover-person-open">View profile →</span></button><div class="global-member-actions">'+(self?'<span class="hint">Your profile</span>':'<button class="ghost" type="button" data-directory-follow="'+escapeHTML(p.id)+'">'+(following?'Unfollow':'Follow')+'</button><button class="ghost" type="button" data-directory-chat="'+escapeHTML(p.id)+'">Chat</button>')+'</div></article>';
+ return '<article class="card global-member-card"><button class="discover-person-result global-member-profile" type="button" data-global-member="'+escapeHTML(p.id)+'"><span class="profile-avatar wired-presence-avatar">'+(p.avatar_url?'<img loading="lazy" decoding="async" src="'+escapeHTML(p.avatar_url)+'" alt="">':'W')+accountPresenceMarkup(p.id)+'</span><span><b>'+escapeHTML(p.display_name||p.username||"WIRED member")+'</b><small>@'+escapeHTML(p.username||'')+'</small>'+aiBotBadge(p)+(staffLabel?'<small>'+staffLabel+'</small>':'')+'<small>'+escapeHTML(p.bio||"WIRED member")+'</small></span><span class="discover-person-open">View profile →</span></button><div class="global-member-actions">'+(self?'<span class="hint">Your profile</span>':'<button class="ghost" type="button" data-directory-follow="'+escapeHTML(p.id)+'">'+(following?'Unfollow':'Follow')+'</button><button class="ghost" type="button" data-directory-chat="'+escapeHTML(p.id)+'">Chat</button>')+'</div></article>';
  }).join("")+'</div>'+(state.user&&globalMemberDirectoryRequest?.userId===state.user.id?'<div class="empty">Loading members…</div>':directoryIsCurrent&&state.globalMemberHasMore?'<button class="ghost" id="globalMembersMore">Load more members</button>':members.length?'':'<div class="empty">No matching global profiles found.</div>');
  const searchInput=$("globalDirectorySearch");
  searchInput.addEventListener("input",()=>{globalDirectoryFilter.query=searchInput.value;renderGlobalMemberDirectory();});
@@ -3726,11 +3729,11 @@ function renderDiscoverPeople(){
   $("retryDiscoverPeople").addEventListener("click",()=>searchDiscoverPeople(state.discoverPeopleQuery));
   return;
  }
- const members=q?search.results.filter(p=>String(p.username||'').toLowerCase().includes(q)):search.results;
+ const members=q?search.results.filter(p=>[p.username,p.display_name].some(n=>String(n||"").toLowerCase().includes(q.replace(/^@/,"")))):search.results;
  host.innerHTML=members.map(p=>{
   const following=state.globalMemberFollowing?.has(String(p.id)),id=escapeHTML(p.id);
   return '<article class="wired-home-result"><button class="ghost wired-home-result-link" type="button" data-discover-person="'+id+'">'+
-   compactMemberAvatarMarkup(p.avatar_url,p.id,p.username)+'<span class="wired-home-result-copy"><strong>'+escapeHTML(p.username||'WIRED member')+'</strong>'+aiBotBadge(p)+
+   compactMemberAvatarMarkup(p.avatar_url,p.id,p.username)+'<span class="wired-home-result-copy"><strong>'+escapeHTML(p.display_name||p.username||'WIRED member')+'</strong><small>@'+escapeHTML(p.username||'')+'</small>'+aiBotBadge(p)+
    '<small>View Profile</small></span></button><button class="ghost small" type="button" data-directory-follow="'+id+'">'+(following?'Unfollow':'Follow')+'</button></article>';
  }).join('')||'<p class="hint" role="status">'+(q?'No members match your search.':'No members to show.')+'</p>';
  if(q&&search.hasMore){
@@ -8098,7 +8101,7 @@ function render(){
  if(state.page==="profile"){
   const avatar=state.profile?.avatar_url||"";
   const theme=profileThemeClass(state.profile?.equipped_theme_item_id);
-  v.innerHTML=`<div class="section-head wired-profile-heading"><h2>My Profile</h2>${state.user?'<button type="button" class="ghost" data-global-aesthetic>Add Profile Aesthetic</button> <button type="button" class="ghost" id="globalProfilePreview">Preview profile</button> <button type="button" class="ghost" id="copyOwnGlobalMemberId">Copy Member ID</button>':''}</div><section class="card profile-summary-card profile-unified-card wired-shared-global-profile ${state.profile?.equipped_theme_item_id?"equipped-profile-theme":""} ${theme} ${profileBackgroundClass(state.profile?.equipped_background_item_id)}">${state.user?profileBannerMarkup(state.profile?.cover_url,state.profile?.equipped_banner_item_id,theme):""}<div class="profile-unified-content">${state.user?'<button type="button" class="ghost wired-profile-menu-button" id="profileMenuBtn" aria-label="Open profile menu"><span aria-hidden="true"></span></button>':""}<div class="profile-person">${profilePortraitMarkup(avatar,state.profile?.equipped_frame_item_id,'Your profile photo',state.user?.id)}<div class="wired-member-identity">${profileMemberNameMarkup(state.user?state.profile:null,state.user?.email||"Welcome to WIRED")}${state.user?relationshipSubtitleMarkup(state.activeRelationship,true):""}${state.user?"":'<p class="muted">Log in or create an account to set up your profile.</p>'}</div></div>${state.user?'<button type="button" class="ghost" id="globalEditProfile">Edit Profile</button>':""}${state.user?profileSocialMarkup():""}${state.user?myRelationshipMarkup():""}${state.user?profileYokaiMarkup(state.profile?.companion,true):""}${state.user?'<section class="profile-about profile-about-own"><h2>About Me</h2><p class="profile-about-text">'+escapeHTML(state.profile?.bio||"Tell the WIRED community a little about yourself.")+'</p><form id="bioForm" class="profile-bio-form"><label class="field">Biography / About me<textarea id="profileBio" maxlength="1000" rows="4" placeholder="Share your interests, hobbies, and a little about yourself…">'+escapeHTML(state.profile?.bio||"")+'</textarea></label><div class="profile-bio-footer"><span class="hint">Up to 1,000 characters. Visible on your public profile.</span><button class="primary" type="submit">Save biography</button></div></form></section>':''}${profileMusicMarkup(state.user&&state.profile?.music_youtube_id,state.user&&state.profile?.music_audio_path,state.user&&state.profile?.music_video_path,state.profile?.hide_profile_audio_player)}${state.user?'':'<div class="profile-auth-actions"><button class="primary" id="profileLogin" type="button">Log in</button><button class="ghost" id="profileSignup" type="button">Sign up</button></div>'}${state.user?`${profileCommentsMarkup(state.user.id,state.profileComments)}<div class="profile-account-settings"><button class="primary" id="editAccountBtn" type="button" aria-expanded="${state.editAccountOpen?"true":"false"}">${state.editAccountOpen?"Close account settings":"Edit account"}</button><div id="accountSettingsPanel" ${state.editAccountOpen?"":"hidden"}><div class="section-head"><h2>Account Settings</h2></div>${profileAccountForms()}</div></div>`:""}</div></section>`;
+  v.innerHTML=`<div class="section-head wired-profile-heading"><h2>My Profile</h2>${state.user?'<button type="button" class="ghost" data-global-aesthetic>Add Profile Aesthetic</button> <button type="button" class="ghost" id="globalProfilePreview">Preview profile</button> <button type="button" class="ghost" id="copyOwnGlobalMemberId">Copy User ID</button>':''}</div><section class="card profile-summary-card profile-unified-card wired-shared-global-profile ${state.profile?.equipped_theme_item_id?"equipped-profile-theme":""} ${theme} ${profileBackgroundClass(state.profile?.equipped_background_item_id)}">${state.user?profileBannerMarkup(state.profile?.cover_url,state.profile?.equipped_banner_item_id,theme):""}<div class="profile-unified-content">${state.user?'<button type="button" class="ghost wired-profile-menu-button" id="profileMenuBtn" aria-label="Open profile menu"><span aria-hidden="true"></span></button>':""}<div class="profile-person">${profilePortraitMarkup(avatar,state.profile?.equipped_frame_item_id,'Your profile photo',state.user?.id)}<div class="wired-member-identity">${profileMemberNameMarkup(state.user?state.profile:null,state.user?.email||"Welcome to WIRED")}${publicUserIdMarkup(state.user?state.profile:null)}${state.user?relationshipSubtitleMarkup(state.activeRelationship,true):""}${state.user?"":'<p class="muted">Log in or create an account to set up your profile.</p>'}</div></div>${state.user?'<button type="button" class="ghost" id="globalEditProfile">Edit Profile</button>':""}${state.user?profileSocialMarkup():""}${state.user?myRelationshipMarkup():""}${state.user?profileYokaiMarkup(state.profile?.companion,true):""}${state.user?'<section class="profile-about profile-about-own"><h2>About Me</h2><p class="profile-about-text">'+escapeHTML(state.profile?.bio||"Tell the WIRED community a little about yourself.")+'</p><form id="bioForm" class="profile-bio-form"><label class="field">Biography / About me<textarea id="profileBio" maxlength="1000" rows="4" placeholder="Share your interests, hobbies, and a little about yourself…">'+escapeHTML(state.profile?.bio||"")+'</textarea></label><div class="profile-bio-footer"><span class="hint">Up to 1,000 characters. Visible on your public profile.</span><button class="primary" type="submit">Save biography</button></div></form></section>':''}${profileMusicMarkup(state.user&&state.profile?.music_youtube_id,state.user&&state.profile?.music_audio_path,state.user&&state.profile?.music_video_path,state.profile?.hide_profile_audio_player)}${state.user?'':'<div class="profile-auth-actions"><button class="primary" id="profileLogin" type="button">Log in</button><button class="ghost" id="profileSignup" type="button">Sign up</button></div>'}${state.user?`${profileCommentsMarkup(state.user.id,state.profileComments)}<div class="profile-account-settings"><button class="primary" id="editAccountBtn" type="button" aria-expanded="${state.editAccountOpen?"true":"false"}">${state.editAccountOpen?"Close account settings":"Edit account"}</button><div id="accountSettingsPanel" ${state.editAccountOpen?"":"hidden"}><div class="section-head"><h2>Account Settings</h2></div>${profileAccountForms()}</div></div>`:""}</div></section>`;
   void paintProfileBackground(v.querySelector(".profile-unified-card"),profileBackgroundClass(state.profile?.equipped_background_item_id)?null:state.profile?.background_image_path);
   $("globalEditProfile")?.addEventListener("click",()=>openProfilePage("profile-edit"));
   $("profileMenuBtn")?.addEventListener("click",()=>openProfilePage("profile-menu"));
@@ -12382,7 +12385,7 @@ async function openCommunityMemberProfile(userId,cid=state.activeCommunity?.id,s
   panel.innerHTML=`${profileBannerMarkup(cover,cosmetics.banner,theme)}
   <div class="profile-unified-content">
    ${profileHidden?'<p class="hint">This profile is hidden from other community members.</p>':''}
-   <div class="wired-local-profile-toolbar"><button type="button" class="ghost small" id="closeLocalProfile">${preview?'Close preview':'← Back'}</button>${own?`<details class="wired-profile-actions"><summary class="ghost" aria-label="Community profile options"><span class="wired-profile-dots" aria-hidden="true">⋯</span></summary><div class="wired-profile-action-panel"><button type="button" id="communityProfileEdit">Edit Profile</button><button type="button" id="communityProfileAesthetic">Add Profile Aesthetic</button><button type="button" id="communityManageOwnTitles">Manage Titles</button><button type="button" id="communityProfilePreview">Preview Profile</button><button type="button" id="communityProfilePoints">Point Stash</button><button type="button" id="copyOwnCommunityMemberId">Copy Member ID</button><button type="button" id="communityOpenProfileSettings">Settings</button></div></details>`:profileActionsMarkup(true,canModerate,canManageTitles)}</div>
+   <div class="wired-local-profile-toolbar"><button type="button" class="ghost small" id="closeLocalProfile">${preview?'Close preview':'← Back'}</button>${own?`<details class="wired-profile-actions"><summary class="ghost" aria-label="Community profile options"><span class="wired-profile-dots" aria-hidden="true">⋯</span></summary><div class="wired-profile-action-panel"><button type="button" id="communityProfileEdit">Edit Profile</button><button type="button" id="communityProfileAesthetic">Add Profile Aesthetic</button><button type="button" id="communityManageOwnTitles">Manage Titles</button><button type="button" id="communityProfilePreview">Preview Profile</button><button type="button" id="communityProfilePoints">Point Stash</button><button type="button" id="copyOwnCommunityMemberId">Copy User ID</button><button type="button" id="communityOpenProfileSettings">Settings</button></div></details>`:profileActionsMarkup(true,canModerate,canManageTitles)}</div>
    <div class="profile-person">
     <span class="community-local-avatar-wrap">${profilePortraitMarkup(avatar,cosmetics.frame,'',userId)}${communityAvatarLevelBadge({communityPoints:profileCommunityPoints})}</span>
     <div class="wired-local-profile-identity">
@@ -12826,7 +12829,7 @@ async function deleteThread(id){const thread=state.threads.find(t=>String(t.id)=
   ++inboxRefreshSequence;if(state.activeThread===id){if(state.realtimeChannel){await sb.removeChannel(state.realtimeChannel);state.realtimeChannel=null;}state.activeThread=null;}state.threads=state.threads.filter(t=>String(t.id)!==String(id));if(state.page==="chats")render();const {data:membership,error:membershipError}=await sb.from("thread_members").select("hidden_at").eq("thread_id",id).eq("user_id",state.user.id).maybeSingle();if(membershipError)throw membershipError;if(!membership?.hidden_at)throw new Error("The server did not persist the chat removal. Please try again.");await loadThreads();if(state.page==="chats")render();toast("Chat removed from your inbox.");}catch(e){state.deletedThreadIds?.delete(String(id));toast(errorText(e));if(btn&&btn.isConnected){btn.disabled=false;btn.textContent="Delete";}}}
 async function loadThreadMessages(thread,after,before,messageId=null){
  let query=sb.from('messages')
-  .select('id,thread_id,author_id,body,created_at,unsent_at,edited_at,voice_path,image_path,reply_to_id,profiles!messages_author_id_fkey(username,avatar_url,is_test_bot,equipped_chat_bubble_item_id)')
+  .select('id,thread_id,author_id,body,created_at,unsent_at,edited_at,voice_path,image_path,reply_to_id,profiles!messages_author_id_fkey(username,display_name,avatar_url,is_test_bot,equipped_chat_bubble_item_id)')
   .eq('thread_id',thread).order('id',{ascending:after!=null}).limit(100);
  if(after!=null)query=query.gt('id',after);
  if(before!=null)query=query.lt('id',before);
@@ -12834,7 +12837,7 @@ async function loadThreadMessages(thread,after,before,messageId=null){
  const {data,error}=await query;
  if(error)throw error;
  if(after==null)data.reverse();
- const messages=data.map(({profiles,...message})=>({...message,username:profiles?.username||'Member',avatar_url:profiles?.avatar_url,is_test_bot:profiles?.is_test_bot,chatBubbleItemId:profiles?.equipped_chat_bubble_item_id}));
+ const messages=data.map(({profiles,...message})=>({...message,username:profiles?.username||'Member',display_name:profiles?.display_name||null,avatar_url:profiles?.avatar_url,is_test_bot:profiles?.is_test_bot,chatBubbleItemId:profiles?.equipped_chat_bubble_item_id}));
  // Resolve chat bubble scope from the thread, not the global preference.
  if(messages.length){
   const known=state.threads.find(t=>String(t.id)===String(thread));
@@ -12859,7 +12862,7 @@ async function loadThreadMessages(thread,after,before,messageId=null){
  // Query older originals separately so a quote lookup cannot prevent the chat from opening.
  try{
   const {data:originals,error:quoteError}=await sb.from('messages')
-   .select('id,body,unsent_at,voice_path,image_path,profiles!messages_author_id_fkey(username)')
+   .select('id,body,unsent_at,voice_path,image_path,profiles!messages_author_id_fkey(username,display_name)')
    .eq('thread_id',thread).in('id',replyIds);
   if(quoteError)throw quoteError;
   const byId=new Map(originals.map(message=>[String(message.id),message]));
@@ -12905,7 +12908,7 @@ let chatReplyTarget=null;
 function chatReplyLabel(message){
  if(!message||message.unsent_at)return 'Original message unavailable';
  const text=message.image_path?'Photo / GIF':message.voice_path?'Voice clip':String(message.body||'').trim().slice(0,110);
- return (message.username||message.profiles?.username||'Member')+': '+text;
+ return (message.display_name||message.profiles?.display_name||message.username||message.profiles?.username||'Member')+': '+text;
 }
 function renderChatReplyTarget(){
  const form=$('messageBody')?.form;
@@ -13293,7 +13296,7 @@ function openWiredSharedMedia(){
   for(const b of filters.children){const selected=b.dataset.mediaType===type;b.classList.toggle('primary',selected);b.classList.toggle('ghost',!selected);b.setAttribute('aria-pressed',String(selected));}
   more.disabled=true;more.hidden=true;status.textContent='Loading media…';
   try{
-   let query=sb.from('messages').select('id,body,created_at,image_path,voice_path,profiles!messages_author_id_fkey(username)').eq('thread_id',threadId).is('unsent_at',null).order('id',{ascending:false}).limit(30);
+   let query=sb.from('messages').select('id,body,created_at,image_path,voice_path,profiles!messages_author_id_fkey(username,display_name)').eq('thread_id',threadId).is('unsent_at',null).order('id',{ascending:false}).limit(30);
    if(before!==null)query=query.lt('id',before);
    if(category==='photos')query=query.not('image_path','is',null);
    else if(category==='voice')query=query.not('voice_path','is',null);
@@ -14720,7 +14723,7 @@ function renderThreadMessages(mode){
   const quote=message.reply_to_id&&!message.unsent_at?
    '<button type="button" class="ghost small" data-jump-chat-reply="'+escapeHTML(message.reply_to_id)+'">'+escapeHTML(chatReplyLabel(original))+'</button>':'';
   const authorId=message.author_id||message.user_id||message.sender_id;
-  const authorName=escapeHTML(message.username||'Member');
+  const authorName=escapeHTML(message.display_name||message.username||'Member');
   const author=authorId?'<button type="button" class="chat-message-author" data-chat-profile="'+escapeHTML(authorId)+'">'+authorName+'</button>':authorName;
   const divider=log.dataset.wiredNewMessage===String(message.id)?'<div data-wired-new-divider role="separator" aria-label="New messages" style="flex:none;align-self:stretch;text-align:center;border-block-start:1px solid var(--neon-pink,#ff36b5);color:var(--neon-pink,#ff36b5);padding:6px;font-size:12px;font-weight:700">New messages</div>':'';
   return divider+'<article class="message-bubble'+(own?' message-own':'')+'" data-chat-message-id="'+escapeHTML(message.id)+'" '+(actions||' tabindex="-1"')+'><div class="meta">'+compactMemberAvatarMarkup(message.avatar_url,authorId,message.username)+author+aiBotBadge(message)+' · '+escapeHTML(new Date(message.created_at).toLocaleString())+'</div>'+quote+
@@ -15978,7 +15981,7 @@ $("showRegister").addEventListener("click",()=>{$("loginForm").hidden=true;$("re
 $("showLogin").addEventListener("click",()=>{$("registerForm").hidden=true;$("loginForm").hidden=false;$("authTitle").textContent="Log in"});
 $("resendConfirm").addEventListener("click",async()=>{const email=$("regEmail").value.trim();if(!email||!email.includes("@")){$("authStatus").textContent="Enter your registration email address first.";return;}const {error}=await sb.auth.resend({type:"signup",email,options:{emailRedirectTo:window.location.origin+window.location.pathname}});$("authStatus").textContent=error?error.message:"If this account is awaiting confirmation, a fresh verification email has been requested. Check your inbox.";});
 $("loginSubmit").addEventListener("click",async()=>{if(!$("loginAdult").checked){$("authStatus").textContent="WIRED is for adults aged 18 or older.";return;}const email=$("loginName").value.trim();if(!email.includes("@")){$("authStatus").textContent="Please sign in with the email address on your WIRED account.";return;}const {error}=await sb.auth.signInWithPassword({email,password:$("loginPassword").value});if(error){$("authStatus").textContent=error.message;return;}$("authDialog").close();toast("Welcome back to WIRED.");await refreshUser();if(!wiredMaintenancePaused())await openSharedCommunityPost().catch(error=>toast(errorText(error)))});
-$("registerSubmit").addEventListener("click",async()=>{const dob=$("regDob").value;if(!$("regConfirm").checked||!dob){$("authStatus").textContent="Enter your date of birth and confirm it.";return;}const birth=new Date(dob+"T00:00:00");const cutoff=new Date();cutoff.setHours(0,0,0,0);cutoff.setFullYear(cutoff.getFullYear()-18);if(birth>cutoff){$("authStatus").textContent="You must be at least 18 to join WIRED.";return;}const username=$("regUser").value.trim().toLowerCase();if(!/^[a-z0-9_]{3,20}$/.test(username)){$("authStatus").textContent="Username must be 3–20 characters (letters, numbers, underscores).";return;}const {data,error}=await sb.auth.signUp({email:$("regEmail").value.trim(),password:$("regPassword").value,options:{data:{username,date_of_birth:dob},emailRedirectTo:window.location.origin+window.location.pathname}});if(error){$("authStatus").textContent=error.message;return;}if(data.session){$("authDialog").close();toast("Your WIRED account is ready.");await refreshUser();}else{$("authStatus").textContent="Check your email for the confirmation link, then log in to WIRED.";}});
+$("registerSubmit").addEventListener("click",async()=>{const dob=$("regDob").value;if(!$("regConfirm").checked||!dob){$("authStatus").textContent="Enter your date of birth and confirm it.";return;}const birth=new Date(dob+"T00:00:00");const cutoff=new Date();cutoff.setHours(0,0,0,0);cutoff.setFullYear(cutoff.getFullYear()-18);if(birth>cutoff){$("authStatus").textContent="You must be at least 18 to join WIRED.";return;}const display_name=$("regDisplayName").value.trim();if(!display_name||display_name.length>20){$("authStatus").textContent="Enter a username of 1–20 characters.";return;}const username=$("regUser").value.trim().toLowerCase();if(!/^[a-z0-9_]{3,20}$/.test(username)){$("authStatus").textContent="User ID must be 3–20 characters (letters, numbers, underscores).";return;}const {data,error}=await sb.auth.signUp({email:$("regEmail").value.trim(),password:$("regPassword").value,options:{data:{username,display_name,date_of_birth:dob},emailRedirectTo:window.location.origin+window.location.pathname}});if(error){$("authStatus").textContent=error.message;return;}if(data.session){$("authDialog").close();toast("Your WIRED account is ready.");await refreshUser();}else{$("authStatus").textContent="Check your email for the confirmation link, then log in to WIRED.";}});
 async function saveBiography(e){
  e.preventDefault();if(!state.user)return;
  const bio=$("profileBio").value.trim();const button=$("bioForm")?.querySelector('button[type="submit"]');
@@ -15991,11 +15994,11 @@ async function saveBiography(e){
 }
 async function saveUsername(e){
  e.preventDefault();const username=$("settingsUsername").value.trim().toLowerCase();const status=$("settingsStatus");
- if(!/^[a-z0-9_]{3,20}$/.test(username)){status.textContent="Username must be 3–20 characters using letters, numbers, or underscores.";return;}
- status.textContent="Saving username…";
+ if(!/^[a-z0-9_]{3,20}$/.test(username)){status.textContent="User ID must be 3–20 characters using letters, numbers, or underscores.";return;}
+ status.textContent="Saving User ID…";
  const {error}=await sb.from("profiles").update({username}).eq("id",state.user.id);
- if(error){status.textContent=error.code==="23505"?"That username is already taken. Please choose another.":error.message;return;}
- await loadProfile();status.textContent="Username updated.";render();
+ if(error){status.textContent=error.code==="23505"?"That User ID is already taken. Please choose another.":error.message;return;}
+ await loadProfile();status.textContent="User ID updated.";render();
 }
 async function saveEmail(e){
  e.preventDefault();const email=$("settingsEmail").value.trim();const status=$("settingsStatus");
