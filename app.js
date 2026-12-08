@@ -8224,7 +8224,7 @@ document.addEventListener('toggle',event=>{
 },true);
 
 // ACM-style shortcuts reuse the existing role-checked manager actions.
-const MANAGED_COMMUNITY_POST_TYPES=['blog','image','quiz','question','poll','wiki','story'];
+const MANAGED_COMMUNITY_POST_TYPES=['blog','image','quiz','question','poll','wiki'];
 async function loadCommunityPostTypes(cid){
  const {data,error}=await sb.from('community_post_type_settings').select('disabled_types').eq('community_id',cid).maybeSingle();
  if(error)throw error;
@@ -9992,7 +9992,7 @@ function restoredCommunityPage(value){
 }
 const COMMUNITY_POST_CHOICES=[
  ['public-chat','Public Chatroom','☏'],['image','Image','▧'],['quiz','Quiz','✓'],['question','Question','?'],
- ['poll','Poll','▥'],['wiki','Wiki Entry','◇'],['blog','Blog','✎'],['drafts','Drafts','▤'],['story','Story','✦']
+ ['poll','Poll','▥'],['wiki','Wiki Entry','◇'],['blog','Blog','✎'],['drafts','Drafts','▤']
 ];
 function communityPostPickerMarkup(){
  return '<section class="card wired-post-picker" id="communityPostPicker"><h3>Create in this community</h3><div class="wired-post-choices">'+
