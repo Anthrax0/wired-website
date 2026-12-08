@@ -9522,77 +9522,74 @@ function openCommunityCategories(community,kind){
  void load().catch(error=>{if(current())status.textContent=errorText(error);});
 }
 function openCommunityWikiCatalog(community){
- const dialog=openProfileReportDialog('Wiki catalog','<div role="status">Loading the catalog…</div><div data-catalog-entries></div>');
- const status=dialog.querySelector('[role="status"]'),host=dialog.querySelector('[data-catalog-entries]');
+ const dialog=openProfileReportDialog('Wiki catalog','<div role="status">Loading the catalog…</div><div data-catalog-controls></div><div data-catalog-entries></div>');
+ const status=dialog.querySelector('[role="status"]'),host=dialog.querySelector('[data-catalog-entries]'),controls=dialog.querySelector('[data-catalog-controls]');
  const communityId=community.id,userId=state.user.id;
  const current=()=>dialog.open&&state.activeCommunity?.id===communityId&&state.user?.id===userId;
  const staff=(['owner','mod'].includes(state.activeCommunityRole)||state.activeCommunityCurator)&&communityContentPermissionEnabled('wiki');
- const request=(action,postId=null,category=null)=>sb.rpc('community_wiki_catalog',{
-  p_community_id:communityId,p_action:action,p_post_id:postId,p_category:category
- });
- async function load(){
-  const [{data,error},categoryResult]=await Promise.all([
-   request('list'),sb.rpc('community_content_categories',{p_community_id:communityId})
-  ]);
+ const manage=(['owner','mod'].includes(state.activeCommunityRole)||state.activeCommunityCurator)&&communityContentPermissionEnabled('categories');
+ const request=(action,postId=null,category=null)=>sb.rpc('community_wiki_catalog',{p_community_id:communityId,p_action:action,p_post_id:postId,p_category:category});
+ let busy=false,folder='',tab='browse',search='',posts=new Map(),rows=[],categories=[];
+ controls.innerHTML='<div class="card-actions"><button type="button" class="primary small" data-catalog-tab="browse">Catalog</button><button type="button" class="ghost small" data-catalog-tab="mine">My submissions</button>'+(staff?'<button type="button" class="ghost small" data-catalog-tab="review">Review queue</button>':'')+(manage?'<button type="button" class="ghost small" data-manage-wiki-categories>Manage folders</button>':'')+'</div><label class="field">Search wiki titles<input type="search" data-catalog-search placeholder="Search wiki entries" maxlength="120"></label>';
+ const titleMatches=post=>String(post?.title||'').toLowerCase().includes(search.toLowerCase());
+ const categoryOptions=chosen=>categories.map(c=>'<option value="'+escapeHTML(c.name)+'"'+(c.name===chosen?' selected':'')+'>'+escapeHTML(c.name)+'</option>').join('');
+ function render(){
   if(!current())return;
-  if(categoryResult.error){status.textContent=errorText(categoryResult.error);return;}
-  const wikiCategories=categoryResult.data.categories.filter(category=>category.kind==='wiki');
-  if(error){status.textContent=errorText(error);return;}
-  const posts=new Map(state.posts.filter(isCommunityWiki).map(post=>[post.id,post]));
-  const rows=data.filter(row=>posts.has(row.post_id));
-  const approved=rows.filter(row=>row.status==='approved');
-  const pending=rows.filter(row=>row.status==='pending');
+  controls.querySelectorAll('[data-catalog-tab]').forEach(button=>{const active=button.dataset.catalogTab===tab;button.className=(active?'primary':'ghost')+' small';button.setAttribute('aria-pressed',String(active));});
+  const approved=rows.filter(row=>row.status==='approved'),pending=rows.filter(row=>row.status==='pending');
   const own=Array.from(posts.values()).filter(post=>post.author_id===userId&&!rows.some(row=>row.post_id===post.id));
-  const categories=Array.from(new Set(approved.map(row=>row.category))).sort((a,b)=>a.localeCompare(b));
-  status.textContent='';
-  host.innerHTML=((['owner','mod'].includes(state.activeCommunityRole)||state.activeCommunityCurator)&&communityContentPermissionEnabled('categories')?'<button type="button" class="ghost" data-manage-wiki-categories>Manage wiki categories</button>':'')+
-   (categories.length?categories.map(category=>'<section><h3>'+escapeHTML(category)+'</h3>'+
-   approved.filter(row=>row.category===category).map(row=>'<div class="moderation-row">'+wikiTileMarkup(posts.get(row.post_id))+
-   (staff?'<button type="button" class="ghost small" data-catalog-action="remove" data-post="'+escapeHTML(row.post_id)+'">Remove from catalog</button>':'')+'</div>').join('')+'</section>').join(''):'<p>No approved wiki entries yet.</p>')+
-   (staff?'<section><h3>Pending review</h3>'+(pending.map(row=>'<div class="moderation-row">'+wikiTileMarkup(posts.get(row.post_id))+
-   '<span>'+escapeHTML(row.category)+'</span><div class="card-actions">'+
-   ['approve','decline'].map(action=>'<button type="button" class="ghost small" data-catalog-action="'+action+'" data-post="'+escapeHTML(row.post_id)+'">'+(action==='approve'?'Approve':'Decline')+'</button>').join('')+'</div></div>').join('')||'<p>No submissions to review.</p>')+'</section>':
-   pending.length?'<p>Awaiting review: '+pending.map(row=>escapeHTML(posts.get(row.post_id).title)).join(', ')+'</p>':'')+
-   (own.length&&wikiCategories.length?'<form><h3>Submit a wiki</h3><label class="field">Wiki entry<select name="post" required>'+
-   own.map(post=>'<option value="'+escapeHTML(post.id)+'">'+escapeHTML(post.title)+'</option>').join('')+
-   '</select></label><label class="field">Category<select name="category" required>'+
-   wikiCategories.map(category=>'<option>'+escapeHTML(category.name)+'</option>').join('')+'</select></label>'+
-   '<button class="primary" type="submit">Submit for review</button></form>':
-    own.length?'<p>Staff must add a wiki category before members can submit entries.</p>':'');
- }
- let busy=false;
- async function change(action,postId,category){
-  if(busy||!current())return;
-  busy=true;
-  status.textContent='Saving…';
-  try{
-   const {error}=await request(action,postId,category);
-   if(error)throw error;
-   await load();
-  }catch(error){if(current())status.textContent=errorText(error);}
-  finally{busy=false;}
- }
- host.addEventListener('click',event=>{
-  const button=event.target.closest('button');
-  if(!button||busy)return;
-  if(button.hasAttribute('data-manage-wiki-categories')){
-   dialog.close();
-   openCommunityCategories(community,'wiki');
-  }else if(button.dataset.catalogAction){
-   void change(button.dataset.catalogAction,button.dataset.post,null);
-  }else if(button.dataset.openWiki){
-   const postId=button.dataset.openWiki;
-   dialog.close();
-   openCommunityWiki(state.posts.filter(isCommunityWiki),postId,refreshCommunityPosts);
+  const mine=rows.filter(row=>posts.get(row.post_id)?.author_id===userId);
+  const tile=(row,review=false)=>'<article class="card" style="margin:8px 0">'+wikiTileMarkup(posts.get(row.post_id))+'<p class="hint">'+escapeHTML(row.category)+' · '+(row.status==='approved'?'Approved':'Awaiting review')+'</p>'+(review?'<div class="card-actions"><button type="button" class="primary small" data-catalog-action="approve" data-post="'+escapeHTML(row.post_id)+'">Approve</button><button type="button" class="ghost small" data-catalog-action="decline" data-post="'+escapeHTML(row.post_id)+'">Decline</button></div>':'')+(tab==='mine'&&row.status==='pending'?'<button type="button" class="ghost small" data-catalog-action="withdraw" data-post="'+escapeHTML(row.post_id)+'">Withdraw submission</button>':'')+(staff&&tab!=='mine'?'<form data-catalog-move="'+escapeHTML(row.post_id)+'"><label class="field">Move to folder<select name="category" required>'+categoryOptions(row.category)+'</select></label><button type="submit" class="ghost small">Move</button></form>'+(row.status==='approved'?'<button type="button" class="ghost small" data-catalog-action="remove" data-post="'+escapeHTML(row.post_id)+'">Remove from catalog</button>':''):'')+'</article>';
+  if(tab==='review'){
+   const visible=pending.filter(row=>titleMatches(posts.get(row.post_id)));
+   host.innerHTML='<h3>Pending review ('+pending.length+')</h3>'+(visible.map(row=>tile(row,true)).join('')||'<p class="hint">No matching submissions.</p>');return;
   }
+  if(tab==='mine'){
+   host.innerHTML='<h3>My submissions</h3>'+(mine.filter(row=>titleMatches(posts.get(row.post_id))).map(row=>tile(row)).join('')||'<p class="hint">No matching submissions.</p>')+(own.length&&categories.length?'<form data-catalog-submit><h3>Submit a wiki</h3><label class="field">Wiki entry<select name="post" required>'+own.map(post=>'<option value="'+escapeHTML(post.id)+'">'+escapeHTML(post.title||'Untitled wiki')+'</option>').join('')+'</select></label><label class="field">Folder<select name="category" required>'+categoryOptions('')+'</select></label><button class="primary" type="submit">Submit for review</button></form>':own.length?'<p class="hint">Staff must create a folder before members can submit entries.</p>':'<p class="hint">Create a Wiki Entry from the community post menu to submit it here.</p>');return;
+  }
+  if(folder||search){
+   const visible=approved.filter(row=>(!folder||row.category===folder)&&titleMatches(posts.get(row.post_id)));
+   host.innerHTML=(folder?'<button type="button" class="ghost small" data-catalog-back>← All folders</button><h3>'+escapeHTML(folder)+'</h3>':'<h3>Search results</h3>')+(visible.map(row=>tile(row)).join('')||'<p class="hint">No matching approved wikis.</p>');return;
+  }
+  host.innerHTML='<h3>Wiki folders</h3>'+(categories.length?'<div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px">'+categories.map(c=>{const count=approved.filter(row=>row.category===c.name).length;return '<button type="button" class="ghost" style="text-align:left;white-space:normal;overflow-wrap:anywhere;padding:12px" data-catalog-folder="'+escapeHTML(c.name)+'"><strong>▤ '+escapeHTML(c.name)+'</strong><br><small>'+count+' approved '+(count===1?'entry':'entries')+'</small></button>';}).join('')+'</div>':'<p class="hint">No wiki folders yet.</p>');
+ }
+ async function load(){
+  status.textContent='Refreshing catalog…';
+  const [{data,error},categoryResult,freshPosts]=await Promise.all([request('list'),sb.rpc('community_content_categories',{p_community_id:communityId}),loadCommunityFeed(communityId)]);
+  if(!current())return;
+  if(error||categoryResult.error)throw error||categoryResult.error;
+  posts=new Map(freshPosts.filter(isCommunityWiki).filter(post=>!post.removed&&post.community_id===communityId).map(post=>[post.id,post]));
+  rows=(data||[]).filter(row=>posts.has(row.post_id));
+  categories=(categoryResult.data.categories||[]).filter(category=>category.kind==='wiki');
+  if(folder&&!categories.some(c=>c.name===folder))folder='';
+  status.textContent='';render();
+ }
+ async function change(action,postId,category){
+  if(busy||!current())return;busy=true;status.textContent='Saving…';
+  try{const {error}=await request(action,postId,category);if(error)throw error;await load();if(current())toast(action==='submit'?'Submitted for review.':action==='move'?'Wiki moved.':action==='withdraw'?'Submission withdrawn.':'Catalog updated.');}
+  catch(error){if(current())status.textContent=errorText(error);}finally{busy=false;}
+ }
+ controls.addEventListener('click',event=>{
+  const button=event.target.closest('button');if(!button||busy)return;
+  if(button.hasAttribute('data-manage-wiki-categories')){dialog.close();openCommunityCategories(community,'wiki');}
+  else if(button.dataset.catalogTab){tab=button.dataset.catalogTab;folder='';search='';controls.querySelector('[data-catalog-search]').value='';render();}
+ });
+ controls.querySelector('[data-catalog-search]').addEventListener('input',event=>{search=event.target.value.trim();render();});
+ host.addEventListener('click',event=>{
+  const button=event.target.closest('button');if(!button||busy)return;
+  if(button.hasAttribute('data-catalog-back')){folder='';search='';controls.querySelector('[data-catalog-search]').value='';render();}
+  else if(button.dataset.catalogFolder){folder=button.dataset.catalogFolder;render();}
+  else if(button.dataset.catalogAction){void change(button.dataset.catalogAction,button.dataset.post,null);}
+  else if(button.dataset.openWiki){const postId=button.dataset.openWiki;const visible=Array.from(posts.values());dialog.close();openCommunityWiki(visible,postId,refreshCommunityPosts);}
  });
  host.addEventListener('submit',event=>{
-  event.preventDefault();
-  const fields=new FormData(event.target);
-  void change('submit',fields.get('post'),fields.get('category'));
+  event.preventDefault();const form=event.target,fields=new FormData(form);
+  if(form.dataset.catalogMove)void change('move',form.dataset.catalogMove,fields.get('category'));
+  else if(form.hasAttribute('data-catalog-submit'))void change('submit',fields.get('post'),fields.get('category'));
  });
  void load().catch(error=>{if(current())status.textContent=errorText(error);});
 }
+
 function openCommunityWiki(entries,id,onPostChange){
  const index=entries.findIndex(post=>post.id===id);
  if(index===-1||!state.activeCommunityRole||$('communityWikiReader'))return;
