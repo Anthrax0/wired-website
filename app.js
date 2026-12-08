@@ -4117,6 +4117,34 @@ async function loadGlobalStore(){
  if(ledgerError)console.warn('Wallet ledger unavailable; using store balance',ledgerError);
  updateNotificationBell();
 }
+async function equipOwnedThemeSet(id,button){
+ const userId=state.user?.id;
+ const set=wiredThemeSets().find(x=>x.id===id&&x.owned);
+ if(!userId||!set)return toast('Own all five pieces before equipping this set.');
+ const key=userId+':equipThemeSet';
+ if(wiredPendingTransactions.has(key))return;
+ wiredPendingTransactions.add(key);
+ button.disabled=true;button.textContent='Equipping…';
+ let applied=0;
+ try{
+  for(const piece of set.pieces){
+   if(state.user?.id!==userId)throw new Error('Account changed.');
+   const {data,error}=await sb.rpc('set_my_profile_cosmetic',{p_item_id:piece.id,p_equip:true});
+   if(error)throw error;
+   if(!data||!data.slot||!data.username)throw new Error('Cosmetic update not confirmed.');
+   if(state.user?.id!==userId)return;
+   if(!state.profile)state.profile={};
+   for(const slot of ['frame','nameplate','theme','banner','background','chat_bubble'])state.profile['equipped_'+slot+'_item_id']=data[slot]||null;
+   applied++;
+  }
+  if(state.user?.id===userId)toast(set.name+' equipped.');
+ }catch(error){
+  if(state.user?.id===userId)toast(applied+' of 5 pieces confirmed equipped. '+errorText(error));
+ }finally{
+  wiredPendingTransactions.delete(key);
+  if(state.user?.id===userId&&state.page==='store')renderGlobalStore();
+ }
+}
 async function toggleGlobalStoreCosmetic(id,button){
  const wasUnequip=button?.textContent?.trim()==='Unequip';
  if(button){button.disabled=true;button.textContent='Updating…';}
@@ -4823,7 +4851,7 @@ function renderGlobalStore(){
  const backgroundPurchases=showYokai?purchases.filter(p=>p.global_store_items?.category==="Yokai Backgrounds"):[];
  const profilePurchases=showProfile?purchases.filter(p=>!String(p.global_store_items?.category||"").startsWith("Yokai ")):[];
  const petShop=petItems.length?'<section class="store-category-section"><div class="section-head"><h2>Yokai Backgrounds</h2><button type="button" class="ghost" data-open-yokai-backgrounds>My Backgrounds ↓</button></div><div class="store-grid">'+petItems.map(item=>yokaiBackgroundCard(item,ownedItemIds.has(String(item.id)))).join('')+'</div></section>':'';
- const profileShop=profileItems.length?'<section class="store-category-section wired-cosmetics-catalog"><div class="section-head"><h2 data-shop-category-title>All Cosmetics</h2></div><div class="store-grid">'+profileItems.map(item=>{const id=escapeHTML(item.id),owned=ownedItemIds.has(String(item.id)),price=Number(item.price_points),kind=cosmeticKind(item);return '<article class="card store-item wired-compact-cosmetic" data-shop-kind="'+kind+'" data-shop-search="'+escapeHTML([item.name,item.category,item.description,item.sku].filter(Boolean).join(' ').toLowerCase())+'" data-shop-owned="'+String(owned)+'"><button type="button" class="wired-cosmetic-art-button" data-store-cosmetic-preview="'+id+'" aria-label="Preview '+escapeHTML(item.name)+'"><div class="store-item-art store-art-'+storeCosmeticType(item)+'">'+storeItemArt(item)+'</div><span class="wired-cosmetic-try">Try on</span></button><h3>'+escapeHTML(item.name)+'</h3><div class="wired-cosmetic-price">◉ '+price.toLocaleString()+' pts'+(owned?' <span>Owned</span>':'')+'</div>'+(item.theme_set?'<small class="wired-cosmetic-set-price">Set '+item.full_discount+' · separate '+item.full_price+'</small>':'')+'<button type="button" class="primary wired-cosmetic-purchase" data-store-buy="'+id+'" '+(owned||Number(state.globalStoreBalance)<price?'disabled':'')+'>'+(owned?'Owned':'Purchase')+'</button><details class="wired-cosmetic-details"><summary>Details</summary><p>'+escapeHTML(item.description||'')+'</p></details></article>';}).join('')+'</div></section>':'';
+ const profileShop=profileItems.length?'<section class="store-category-section wired-cosmetics-catalog"><div class="section-head"><h2 data-shop-category-title>All Cosmetics</h2></div><div class="store-grid">'+profileItems.map(item=>{const id=escapeHTML(item.id),owned=ownedItemIds.has(String(item.id)),price=Number(item.price_points),kind=cosmeticKind(item),pieces=item.theme_set?item.pieces:[item],equipped=owned&&pieces.every(piece=>{const slot=cosmeticPreviewSlot(piece);return !!slot&&String(state.profile?.['equipped_'+slot+'_item_id']||'')===String(piece.id);});return '<article class="card store-item wired-compact-cosmetic" data-shop-kind="'+kind+'" data-shop-search="'+escapeHTML([item.name,item.category,item.description,item.sku].filter(Boolean).join(' ').toLowerCase())+'" data-shop-owned="'+String(owned)+'"><button type="button" class="wired-cosmetic-art-button" data-store-cosmetic-preview="'+id+'" aria-label="Preview '+escapeHTML(item.name)+'"><div class="store-item-art store-art-'+storeCosmeticType(item)+'">'+storeItemArt(item)+'</div><span class="wired-cosmetic-try">Try on</span></button><h3>'+escapeHTML(item.name)+'</h3><div class="wired-cosmetic-price">◉ '+price.toLocaleString()+' pts'+(owned?' <span>Owned</span>':'')+'</div>'+(item.theme_set?'<small class="wired-cosmetic-set-price">Set '+item.full_discount+' · separate '+item.full_price+'</small>':'')+(owned?'<button type="button" class="primary wired-cosmetic-purchase" '+(item.theme_set?'data-store-equip-set="'+id+'" '+(equipped?'disabled':''):'data-store-equip="'+id+'"')+'>'+(equipped?(item.theme_set?'Equipped':'Unequip'):(item.theme_set?'Equip Set':'Equip'))+'</button>':'<button type="button" class="primary wired-cosmetic-purchase" data-store-buy="'+id+'" '+(Number(state.globalStoreBalance)<price?'disabled':'')+'>Purchase</button>')+'<details class="wired-cosmetic-details"><summary>Details</summary><p>'+escapeHTML(item.description||'')+'</p></details></article>';}).join('')+'</div></section>':'';
  const isYokaiItemEquipped=(itemId,petId)=>{const sku=(state.globalStoreItems||[]).find(i=>String(i.id)===String(itemId))?.sku;return (state.petEquipment||[]).some(e=>String(e.pet_id)===String(petId)&&(String(e.item_id||'')===String(itemId)||!!sku&&String(e.global_store_items?.sku||e.sku||'')===String(sku)));};
  const petInventory=showYokai?(petPurchases.length?petPurchases.map(p=>'<article class="store-purchase-row pet-merch-inventory"><span class="store-purchase-icon pet-inventory-emoji">'+petStoreEmoji({sku:p.global_store_items?.sku})+'</span><div><b>'+escapeHTML(p.global_store_items?.name||'Yokai merchandise')+'</b><small>'+escapeHTML(p.global_store_items?.description||'')+'</small>'+yokaiCompanionPicker(state.userPets||[],{name:'equip-'+p.item_id,label:'Equip to',selected:state.userPets?.[0]?.id,attributes:'data-yokai-target="'+escapeHTML(p.item_id)+'"'})+'</div><div class="yokai-wardrobe-actions"><button class="ghost" data-pet-equip-item="'+escapeHTML(p.item_id)+'" '+(!(state.userPets||[]).length||isYokaiItemEquipped(p.item_id,state.userPets[0]?.id)?'disabled':'')+'>'+(isYokaiItemEquipped(p.item_id,state.userPets[0]?.id)?'Equipped':'Equip to yokai')+'</button>'+('<button class="ghost" data-store-recycle="'+escapeHTML(p.id)+'">Recycle · +'+Math.floor(Math.max(0,Number(p.price_points)||0)*.25)+' points</button>')+'</div></article>').join(''):'<div class="empty">Your yokai wardrobe is empty. Choose a charm or relic above!</div>'):'';
  const equippedProfileIds=new Set([state.profile?.equipped_frame_item_id,state.profile?.equipped_nameplate_item_id,state.profile?.equipped_theme_item_id,state.profile?.equipped_banner_item_id,state.profile?.equipped_background_item_id,state.profile?.equipped_chat_bubble_item_id].filter(Boolean).map(String));
@@ -4908,6 +4936,7 @@ function renderGlobalStore(){
   if(button.isConnected)button.disabled=false;
  }));
  v.querySelectorAll('[data-store-equip]').forEach(b=>b.addEventListener('click',()=>toggleGlobalStoreCosmetic(b.dataset.storeEquip,b)));
+ v.querySelectorAll('[data-store-equip-set]').forEach(b=>b.addEventListener('click',()=>equipOwnedThemeSet(b.dataset.storeEquipSet,b)));
  v.querySelectorAll('[data-store-recycle]').forEach(b=>b.addEventListener('click',()=>recycleStorePurchase(b.dataset.storeRecycle)));
  v.querySelectorAll('[data-pet-equip-item]').forEach(button=>{
   const id=button.dataset.petEquipItem;
