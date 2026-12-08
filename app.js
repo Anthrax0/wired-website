@@ -10682,42 +10682,35 @@ function openCommunityMemberActivity(community){
 }
 
 function openCommunityStaffStatistics(community){
- const userId = state.user?.id;
- if(!userId || state.activeCommunity?.id !== community.id) return;
- const dialog = openProfileReportDialog('Community Statistics', `
-  <p class="hint">${escapeHTML(community.name || 'Community')}</p>
-  <p role="status"></p>
-  <dl data-community-stats hidden></dl>
-  <button type="button" class="ghost" data-retry-stats hidden>Retry</button>`);
- const status = dialog.querySelector('[role="status"]');
- const stats = dialog.querySelector('[data-community-stats]');
- const retry = dialog.querySelector('[data-retry-stats]');
- const isCurrent = () => dialog.open && state.user?.id === userId && state.activeCommunity?.id === community.id;
- const metrics = [
-  ['members','Current members'],
-  ['recentJoins','Current members who joined in the last 7 days'],
-  ['recentPosts','Posts published in the last 7 days'],
-  ['recentAuthors','Unique authors in the last 7 days']
- ];
- async function load(){
-  if(!isCurrent()) return;
-  retry.hidden = true;
-  status.textContent = 'Loading statistics…';
-  try {
-   const {data,error} = await sb.rpc('community_staff_statistics',{p_community_id:community.id});
-   if(!isCurrent()) return;
-   if(error) throw error;
-   stats.innerHTML = metrics.map(([key,label]) => '<dt>'+label+'</dt><dd>'+Number(data[key]).toLocaleString()+'</dd>').join('');
-   stats.hidden = false;
-   status.textContent = '';
-  } catch(error) {
-   if(!isCurrent()) return;
-   status.textContent = errorText(error);
-   retry.hidden = false;
+ const userId=state.user?.id;
+ if(!userId||state.activeCommunity?.id!==community.id)return;
+ const dialog=openProfileReportDialog('Community Analytics','<p class="hint">'+escapeHTML(community.name||'Community')+'</p><label class="field">Reporting period<select data-analytics-period><option value="7">Last 7 calendar days</option><option value="30">Last 30 calendar days</option><option value="90">Last 90 calendar days</option></select></label><p role="status"></p><div data-analytics-content></div><button type="button" class="ghost" data-retry-stats>Refresh</button>');
+ const status=dialog.querySelector('[role="status"]'),host=dialog.querySelector('[data-analytics-content]'),period=dialog.querySelector('[data-analytics-period]'),retry=dialog.querySelector('[data-retry-stats]');
+ const current=()=>dialog.open&&state.user?.id===userId&&state.activeCommunity?.id===community.id;
+ let sequence=0;
+ const n=value=>Number(value||0).toLocaleString();
+ const metrics=[['members','Current members'],['human_members','Human members'],['bot_members','AI members'],['active_humans','Active human members'],['joins','Current members who joined'],['posts','Visible posts'],['comments','Post comments'],['checkins','Check-ins'],['chat','Community public chat messages'],['bot_actions','AI activity actions'],['moderation','Logged moderation actions'],['open_reports','Open community post reports']];
+ function draw(data){
+  host.innerHTML='<div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px">'+metrics.map(([key,label])=>'<article class="card" style="padding:10px;min-width:0"><small class="hint">'+label+'</small><div style="font-size:1.4rem;font-weight:700">'+n(data[key])+'</div></article>').join('')+'</div><h3>Daily activity (UTC)</h3><label class="field">Chart metric<select data-analytics-metric><option value="active_humans">Active human members</option><option value="joins">New current members</option><option value="posts">Posts</option><option value="comments">Comments</option><option value="checkins">Check-ins</option><option value="chat">Public chat messages</option><option value="bot_actions">AI actions</option><option value="moderation">Moderation actions</option></select></label><div data-analytics-series></div><p class="hint">Today is partial. Joins count members still in the community; departures and removed content are not reconstructed. Chat counts include community public channels only, never private conversations. Current member and open report counts are snapshots, not period totals.</p>';
+  const metric=host.querySelector('[data-analytics-metric]'),series=host.querySelector('[data-analytics-series]');
+  function chart(){
+   const rows=Array.isArray(data.series)?data.series:[],key=metric.value,max=Math.max(1,...rows.map(row=>Number(row[key])||0));
+   series.innerHTML='<div style="max-height:44vh;overflow:auto">'+rows.map(row=>'<div style="display:grid;grid-template-columns:80px minmax(0,1fr) 48px;align-items:center;gap:8px;margin:6px 0"><small>'+escapeHTML(row.day)+'</small><meter min="0" max="'+max+'" value="'+Number(row[key]||0)+'" style="width:100%" aria-label="'+escapeHTML(row.day+' '+metric.selectedOptions[0].textContent)+'"></meter><small style="text-align:right">'+n(row[key])+'</small></div>').join('')+'</div>';
   }
+  metric.onchange=chart;chart();
  }
- retry.onclick = () => void load();
- void load();
+ async function load(){
+  if(!current())return;
+  const seq=++sequence;retry.disabled=true;status.textContent='Loading analytics…';host.replaceChildren();
+  try{
+   const {data,error}=await sb.rpc('wired_community_analytics',{p_community_id:community.id,p_days:Number(period.value)});
+   if(!current()||seq!==sequence)return;
+   if(error)throw error;
+   draw(data);status.textContent='';
+  }catch(error){if(current()&&seq===sequence)status.textContent=errorText(error);}
+  finally{if(current()&&seq===sequence)retry.disabled=false;}
+ }
+ period.onchange=()=>void load();retry.onclick=()=>void load();void load();
 }
 
 async function loadModerationData(communityId,isCurrent=()=>state.activeCommunity?.id===communityId){
