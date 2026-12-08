@@ -16616,11 +16616,32 @@ wiredTypingStyle.textContent='@keyframes wiredTypingPulse{0%,100%{opacity:.35}50
 document.head.append(wiredTypingStyle);
 
 let wiredCallBusy=false,wiredCallDialog=null;
+let wiredRingtoneContext=null,wiredRingtoneTimer=null;
+function unlockWiredRingtone(){
+ if(!wiredAppAudioEnabled())return;
+ try{const Audio=window.AudioContext||window.webkitAudioContext;if(!Audio)return;
+ wiredRingtoneContext??=new Audio();if(wiredRingtoneContext.state==='suspended')void wiredRingtoneContext.resume().catch(()=>{});}catch{}
+}
+document.addEventListener('pointerdown',unlockWiredRingtone,{passive:true});
+document.addEventListener('keydown',unlockWiredRingtone,{passive:true});
+function stopWiredRingtone(){clearInterval(wiredRingtoneTimer);wiredRingtoneTimer=null;}
+function startWiredRingtone(){
+ stopWiredRingtone();
+ function ring(){
+  const ctx=wiredRingtoneContext;if(!wiredAppAudioEnabled()||ctx?.state!=='running')return;
+  try{for(const [delay,hz] of [[0,440],[.23,554]]){
+   const osc=ctx.createOscillator(),gain=ctx.createGain(),at=ctx.currentTime+delay;
+   osc.type='sine';osc.frequency.value=hz;gain.gain.setValueAtTime(0,at);gain.gain.linearRampToValueAtTime(.08,at+.025);gain.gain.linearRampToValueAtTime(0,at+.2);osc.connect(gain);gain.connect(ctx.destination);osc.start(at);osc.stop(at+.21);
+  }}catch{}
+ }
+ ring();wiredRingtoneTimer=setInterval(ring,2200);
+}
 function mountWiredCallButtons(thread){
  if(!thread||thread.direct_archived||!thread.directPeer?.id||thread.directPeer.is_test_bot)return;
  const actions=wiredChatMediaMenu();if(!actions)return;
+ const callButtons=new Map();
  for(const mode of ['voice','video']){
- const b=document.createElement('button');b.type='button';b.className='ghost small';b.textContent=mode==='voice'?'☎ Voice call':'▣ Video call';
+ const b=document.createElement('button');b.type='button';b.className='ghost small';b.textContent=mode==='voice'?'☎ Voice call':'▣ Video call';callButtons.set(mode,b);
  b.onclick=async()=>{if(wiredCallDialog?.open){toast('You already have an active call.');return;}b.disabled=true;try{
  const uid=state.user?.id;if(!uid||state.activeThread!==thread.id)return;
  const {data,error}=await sb.from('wired_live_calls').insert({thread_id:thread.id,caller_id:uid,callee_id:thread.directPeer.id,mode}).select().single();
@@ -16628,17 +16649,45 @@ function mountWiredCallButtons(thread){
  }catch(e){toast(errorText(e));}finally{b.disabled=false;}};
  actions.insertBefore(b,actions.querySelector('[data-watch-open],#leaveChatBtn'));
  }
+ const history=document.createElement('details');history.className='card';history.style.cssText='margin:4px 0;padding:6px 10px;max-height:30dvh;overflow:auto;flex:none';
+ const summary=document.createElement('summary');summary.textContent='Call history';history.append(summary);
+ const list=document.createElement('div');history.append(list);
+ document.querySelector('.chat-window .chat-window-header')?.after(history);
+ let request=0;
+ async function refresh(){
+  const seq=++request,uid=state.user?.id;if(!uid||!history.open)return;
+  list.textContent='Loading call history…';
+  try{
+  const {data,error}=await sb.from('wired_live_calls').select('id,caller_id,callee_id,mode,status,created_at,expires_at').eq('thread_id',thread.id).order('created_at',{ascending:false}).limit(20);
+  if(seq!==request||!history.isConnected||state.activeThread!==thread.id||state.user?.id!==uid)return;
+  list.replaceChildren();if(error)throw error;if(!data?.length){list.textContent='No calls yet.';return;}
+  for(const call of data){
+   const incoming=call.callee_id===uid,expired=call.status==='ringing'&&Date.parse(call.expires_at)<=Date.now();
+   const label=expired?(incoming?'Missed call':'No answer'):call.status==='declined'?'Declined call':call.status==='ended'?'Call ended':call.status==='accepted'?'Accepted call':'Ringing';
+   const row=document.createElement('div');row.style.cssText='display:flex;align-items:center;gap:8px;padding:8px 0;border-bottom:1px solid #333';
+   const detail=document.createElement('div');detail.style.cssText='flex:1;min-width:0';
+   const name=document.createElement('strong');name.textContent=(incoming?'↙ ':'↗ ')+label+' · '+(call.mode==='video'?'Video':'Voice');if(expired&&incoming)name.style.color='#ff6079';
+   const time=document.createElement('p');time.className='meta';time.textContent=new Date(call.created_at).toLocaleString();detail.append(name,time);row.append(detail);
+   if(expired||['ended','declined'].includes(call.status)){
+    const callback=document.createElement('button');callback.type='button';callback.className='ghost small';callback.textContent='Call back';callback.onclick=()=>callButtons.get(call.mode)?.click();row.append(callback);
+   }
+   list.append(row);
+  }
+  }catch{if(history.isConnected&&seq===request)list.textContent='Call history unavailable.';}
+ }
+ history.addEventListener('toggle',()=>{if(history.open)void refresh();});
+ history.addEventListener('wired-call-history-refresh',()=>{if(history.open)void refresh();});history.dataset.wiredCallHistory='';
 }
 function showWiredCallDialog(call,uid){
  if(state.user?.id!==uid||wiredCallDialog?.open)return;
  const d=document.createElement('dialog');wiredCallDialog=d;d.className='card';d.style.cssText='max-width:90vw;width:360px;background:#000;color:#fff;border:1px solid var(--neon-pink,#ff36b5);border-radius:16px;padding:20px';
  const incoming=call.callee_id===uid;
- d.innerHTML='<h2></h2><p role="status"></p><div style="display:flex;gap:10px;flex-wrap:wrap"></div>';
+ d.innerHTML='<h2 style="text-align:center;color:#ff36b5"></h2><section data-call-avatar style="display:grid;place-items:center;margin:12px 0"></section><strong data-call-name style="display:block;text-align:center;font-size:1.25rem">WIRED member</strong><p role="status" style="text-align:center"></p><div data-call-buttons style="display:flex;justify-content:center;gap:10px;flex-wrap:wrap"></div>';
  d.querySelector('h2').textContent=(incoming?'Incoming ':'Outgoing ')+call.mode+' call';
- const status=d.querySelector('p'),buttons=d.querySelector('div');
- status.textContent='Loading member…';
+ const status=d.querySelector('p'),buttons=d.querySelector('[data-call-buttons]');
+ status.textContent=incoming?'Ringing…':'Calling…';
  const peer=incoming?call.caller_id:call.callee_id;
- sb.from('profiles').select('username').eq('id',peer).maybeSingle().then(({data})=>{if(d.open&&call.status==='ringing')status.textContent=data?.username||'WIRED member';}).catch(()=>{if(d.open&&call.status==='ringing')status.textContent='WIRED member';});
+ const avatar=d.querySelector('[data-call-avatar]');avatar.innerHTML=profilePortraitMarkup(null,null,'',peer);
  let timer,busy=false,media=null,mini=false,memberName='WIRED member';
  const bar=document.createElement('section');
  bar.setAttribute('aria-label','Active call');bar.hidden=true;
@@ -16660,14 +16709,14 @@ function showWiredCallDialog(call,uid){
   bar.hidden=true;bar.style.display='none';d.style.removeProperty('display');d.close();d.showModal();mini=false;
  }
  expand.onclick=restore;mute.onclick=()=>{media?.toggleMic();paintBar();};hangup.onclick=()=>void transition('ended');
- sb.from('profiles').select('username').eq('id',peer).maybeSingle().then(({data})=>{memberName=data?.username||memberName;paintBar();}).catch(()=>{});
+ sb.from('profiles').select('username,avatar_url,equipped_frame_item_id').eq('id',peer).maybeSingle().then(({data})=>{if(!d.isConnected)return;memberName=data?.username||memberName;d.querySelector('[data-call-name]').textContent=memberName;avatar.innerHTML=profilePortraitMarkup(data?.avatar_url,data?.equipped_frame_item_id,'',peer);paintBar();}).catch(()=>{});
  document.body.append(bar);
  function startMedia(){
-  if(media)return;media=wiredConnectMedia(call,uid,d,status,buttons,()=>void transition('ended'));
+  if(media)return;stopWiredRingtone();media=wiredConnectMedia(call,uid,d,status,buttons,()=>void transition('ended'));
   const minimizeButton=document.createElement('button');minimizeButton.type='button';minimizeButton.className='ghost';minimizeButton.textContent='Minimize';minimizeButton.onclick=minimize;buttons.prepend(minimizeButton);
   paintBar();
  }
- function close(){media?.stop();clearInterval(timer);observer.disconnect();bar.remove();d.close();d.remove();if(wiredCallDialog===d)wiredCallDialog=null;}
+ function close(){stopWiredRingtone();media?.stop();clearInterval(timer);observer.disconnect();bar.remove();d.close();d.remove();if(wiredCallDialog===d)wiredCallDialog=null;document.querySelector('[data-wired-call-history]')?.dispatchEvent(new Event('wired-call-history-refresh'));}
  async function transition(next){if(busy||state.user?.id!==uid)return;if(next==='ended')media?.stop();busy=true;try{
  const {data,error}=await sb.from('wired_live_calls').update({status:next}).eq('id',call.id).select('id').maybeSingle();
  if(error||!data)throw error||new Error('Call no longer available');
@@ -16677,7 +16726,7 @@ function showWiredCallDialog(call,uid){
  function add(label,next){const b=document.createElement('button');b.type='button';b.className=next==='accepted'?'primary':'ghost';b.textContent=label;b.onclick=()=>void transition(next);buttons.append(b);}
  if(incoming){add('Accept','accepted');add('Decline','declined');}else add('Cancel','ended');
  d.addEventListener('cancel',e=>{e.preventDefault();void transition(incoming&&call.status==='ringing'?'declined':'ended');});
- document.body.append(d);d.showModal();
+ document.body.append(d);d.showModal();if(incoming&&call.status==='ringing')startWiredRingtone();
  timer=setInterval(async()=>{if(busy)return;if(state.user?.id!==uid){close();return;}try{
  const {data,error}=await sb.from('wired_live_calls').select('status,expires_at').eq('id',call.id).maybeSingle();
  if(error)return;if(!data||['ended','declined'].includes(data.status)||(data.status==='ringing'&&Date.parse(data.expires_at)<=Date.now())){close();return;}
