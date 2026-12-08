@@ -9022,8 +9022,15 @@ document.addEventListener('click',event=>{
 });
 function communityFeedPosts(tab,posts,collections){
  const sorted=posts.slice().sort((a,b)=>Date.parse(b.created_at)-Date.parse(a.created_at));
- if(tab==='featured'||tab==='saved'){
-  const order=collections[tab];
+ if(tab==='featured'){
+  const features=collections?.featured||new Map();
+  return sorted.filter(post=>activeCommunityFeature(features.get(post.id))).sort((a,b)=>{
+   const x=features.get(a.id),y=features.get(b.id);
+   return (Number(y.priority)||0)-(Number(x.priority)||0)||Date.parse(y.featured_at)-Date.parse(x.featured_at)||String(a.id).localeCompare(String(b.id));
+  });
+ }
+ if(tab==='saved'){
+  const order=collections.saved;
   return sorted.filter(post=>order.has(post.id)).sort((a,b)=>Date.parse(order.get(b.id))-Date.parse(order.get(a.id)));
  }
  if(tab==='wiki')return sorted.filter(isCommunityWiki);
@@ -9036,12 +9043,15 @@ async function loadCommunityFeaturingFeed(communityId){
  if(error)throw error;
  return data||[];
 }
+function activeCommunityFeature(feature){
+ return !!feature&&(!feature.expires_at||Date.parse(feature.expires_at)>Date.now());
+}
 function communityPostFeatureButton(post){
  const collections=state.communityPostCollections;
  if(!state.canFeatureCommunityPosts||!collections||collections.loading||collections.error)return '';
- const featured=collections.featured.has(post.id);
+ const featured=activeCommunityFeature(collections.featured.get(post.id));
  return '<button type="button" class="ghost small" data-post-collection="featured" data-post-id="'+escapeHTML(post.id)+
-  '" aria-pressed="'+featured+'">'+(featured?'Unpin announcement':'Pin announcement')+'</button>';
+  '" aria-pressed="'+featured+'">'+(featured?'Feature settings':'Feature post')+'</button>';
 }
 function communityFeaturingCard(post){
  const mediaUrls=Array.isArray(post.media_urls)?post.media_urls:(post.media_url?[post.media_url]:[]);
@@ -9051,14 +9061,44 @@ function communityFeaturingCard(post){
 }
 async function loadCommunityPostCollections(communityId){
  const [featured,saved]=await Promise.all([
-  sb.from('community_featured_posts').select('post_id,featured_at,posts!inner(community_id)').eq('posts.community_id',communityId).order('featured_at',{ascending:false}),
+  sb.from('community_featured_posts').select('post_id,featured_at,expires_at,priority,show_on_home,pin_in_latest,posts!inner(community_id)').eq('posts.community_id',communityId).order('featured_at',{ascending:false}),
   sb.from('community_saved_posts').select('post_id,saved_at,posts!inner(community_id)').eq('posts.community_id',communityId).order('saved_at',{ascending:false})
  ]);
  return {
-  featured:new Map((featured.data||[]).map(row=>[row.post_id,row.featured_at])),
+  featured:new Map((featured.data||[]).map(row=>[row.post_id,row])),
   saved:new Map((saved.data||[]).map(row=>[row.post_id,row.saved_at])),
   error:featured.error||saved.error
  };
+}
+function openCommunityFeatureSettings(postId,collections,community,userId){
+ const previous=collections.featured.get(postId);
+ const active=activeCommunityFeature(previous);
+ const dialog=openProfileReportDialog('Featured post settings','<form><label class="field">Display priority<input type="number" name="priority" min="0" max="999" value="'+Number(previous?.priority||0)+'" required></label><p class="hint">Higher priority appears first. Equal priorities are ordered by newest feature.</p><label><input type="checkbox" name="home" '+(previous?.show_on_home!==false?'checked':'')+'> Show on community homepage</label><label><input type="checkbox" name="latest" '+(previous?.pin_in_latest!==false?'checked':'')+'> Pin at top of Latest Posts</label><label class="field">Feature duration<select name="duration">'+(active&&previous.expires_at?'<option value="keep">Keep current expiration</option>':'')+'<option value="0">Until manually removed</option><option value="1">24 hours</option><option value="2">2 days</option><option value="3">3 days</option><option value="7">7 days</option><option value="30">30 days</option><option value="90">90 days</option></select></label>'+(active&&previous.expires_at?'<p class="hint">Expires '+escapeHTML(new Date(previous.expires_at).toLocaleString())+'</p>':'')+'<p class="hint">Featured Posts tab always includes active features.</p><button type="submit" class="primary">Save feature</button>'+(previous?'<button type="button" class="ghost" data-remove-feature>Remove feature</button>':'')+'<p role="status"></p></form>');
+ const form=dialog.querySelector('form'),status=form.querySelector('[role="status"]');
+ let busy=false;
+ const current=()=>state.user?.id===userId&&state.activeCommunity===community&&state.communityPostCollections===collections;
+ async function save(remove=false){
+  if(busy||!current())return;
+  busy=true;form.querySelectorAll('button').forEach(b=>b.disabled=true);status.textContent='Saving…';
+  try{
+   const f=form.elements,duration=f.duration.value;
+   const expires=duration==='keep'?previous.expires_at:Number(duration)>0?new Date(Date.now()+Number(duration)*86400000-60000).toISOString():null;
+   const payload={p_post_id:postId,p_action:remove?'remove':'save',p_priority:Number(f.priority.value),p_home:f.home.checked,p_latest:f.latest.checked,p_expires_at:expires};
+   const {error}=await sb.rpc('wired_configure_community_feature',payload);if(error)throw error;
+   const updated=await loadCommunityPostCollections(community.id);if(updated.error)throw updated.error;
+   if(current()){
+    Object.assign(collections,updated);
+    dialog.close();
+    const reader=$('communityWikiReader');
+    if(reader?.open){reader.querySelector('[data-post-collection="featured"]')?.replaceWith(Object.assign(document.createElement('button'),{type:'button',className:'ghost small',textContent:remove?'Feature post':'Feature settings'}));reader.close();}
+    if(state.page==='community'&&!state.managerOpen&&!sessionStorage.getItem('wired:lastCommunityProfile'))renderCommunity();
+    toast(remove?'Feature removed.':'Feature settings saved.');
+   }
+  }catch(error){if(dialog.open)status.textContent=errorText(error);}
+  finally{busy=false;form.querySelectorAll('button').forEach(b=>b.disabled=false);}
+ }
+ form.onsubmit=event=>{event.preventDefault();void save();};
+ form.querySelector('[data-remove-feature]')?.addEventListener('click',()=>void save(true));
 }
 async function toggleCommunityPostCollection(button){
  const type=button.dataset.postCollection,postId=button.dataset.postId;
@@ -9069,7 +9109,8 @@ async function toggleCommunityPostCollection(button){
  const collection=collections[type];
  const remove=button.getAttribute('aria-pressed')==='true';
  if(button.disabled||!userId||!communityId||!collection)return;
- const table=type==='featured'?'community_featured_posts':'community_saved_posts';
+ if(type==='featured'){openCommunityFeatureSettings(postId,collections,community,userId);return;}
+ const table='community_saved_posts';
  button.disabled=true;
  try{
   const result=remove?await sb.from(table).delete().eq('post_id',postId):
@@ -10069,10 +10110,10 @@ function communityNavigationTabs(community){
  ];
 }
 
-function pinnedCommunityAnnouncements(){
+function pinnedCommunityAnnouncements(placement='latest'){
  const collections=state.communityPostCollections;
  if(state.communityFeedLoading||state.communityFeedError||!collections||collections.loading||collections.error)return [];
- return communityFeedPosts('featured',state.posts,collections);
+ return communityFeedPosts('featured',state.posts,collections).filter(post=>placement==='home'?collections.featured.get(post.id)?.show_on_home!==false:collections.featured.get(post.id)?.pin_in_latest!==false);
 }
 function communityHomePosts(posts,title,destination){
  if(!posts.length)return '';
@@ -10096,7 +10137,7 @@ function renderCommunityOverview(community,view,joined){
   :community.join_request_status==='pending'?'Your join request is waiting for approval.'
   :'<button type="button" class="primary" id="communityOverviewJoin">'+(community.visibility==='private'?'Request to Join':'Join Community')+'</button>';
  const modules=communityModules(community);
- const featured=canEnter&&modules.includes('featured')?pinnedCommunityAnnouncements():[];
+ const featured=canEnter&&modules.includes('featured')?pinnedCommunityAnnouncements('home'):[];
  const latest=canEnter&&modules.includes('latest')&&!state.communityFeedLoading&&!state.communityFeedError?communityFeedPosts('latest',state.posts,state.communityPostCollections):[];
  const links=[['chats','Chat Rooms'],['gallery','Photos'],...['members','wiki','guidelines']
   .filter(key=>modules.includes(key)).map(key=>[key,COMMUNITY_SECTIONS[key][0]])];
