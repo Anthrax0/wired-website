@@ -9233,7 +9233,7 @@ async function openCommunity(id,section='latest',{restoreThreadId}={}){
   if(!navigation.error)c.modules=navigation.data;
   if(featureAccess.error)console.warn('Community post featuring permission unavailable',featureAccess.error);
   state.canFeatureCommunityPosts=featureAccess.data===true;
-  state.activeCommunityAppOwner=role.app_owner===true;c.is_banned=!!role.is_banned;state.activeCommunityRole=role.role||((c.owner_id&&state.user?.id===c.owner_id)?'owner':null);state.communityCheckinState={checked_in_today:false,points:0,streak:0};state.communityLeaderboard=[];state.communityLeaderboardMe=null;state.communityRankingCount=0;state.communityMemberLevels={};state.communityRankingMode='alltime';state.leaderboardOpen=false;
+  state.activeCommunityAppOwner=role.app_owner===true;c.is_banned=!!role.is_banned;state.activeCommunityRole=role.role||((c.owner_id&&state.user?.id===c.owner_id)?'owner':null);state.activeCommunityStrike=null;if(state.activeCommunityRole){try{const {data,error}=await sb.rpc('my_active_community_strike',{p_community_id:id});if(!isCurrent())return;if(!error)state.activeCommunityStrike=data||null;}catch(error){console.warn('Strike status unavailable',error);}}state.communityCheckinState={checked_in_today:false,points:0,streak:0};state.communityLeaderboard=[];state.communityLeaderboardMe=null;state.communityRankingCount=0;state.communityMemberLevels={};state.communityRankingMode='alltime';state.leaderboardOpen=false;
   if(!state.activeCommunityRole&&!(state.canFeatureCommunityPosts&&['latest','featured'].includes(state.communityTab)))state.communityTab='overview';
   if(state.activeCommunityRole&&state.communityTab==='latest'&&!communityModules(c).includes('latest'))state.communityTab='overview';
   if(state.communityTab==='overview'){renderCommunity();window.scrollTo({top:0});}
@@ -10594,6 +10594,7 @@ function renderCommunity(){
  const activeTab=state.communityTab||'latest';
  const postCard=featuringOnly?communityFeaturingCard:renderPostCard;
  let html='';
+ if(joined&&Date.parse(state.activeCommunityStrike?.expires_at)>Date.now())html+='<section class="card" role="status"><strong>Community strike · Read-only</strong><p>'+escapeHTML(state.activeCommunityStrike.reason||'')+'</p><p class="hint">Until '+escapeHTML(new Date(state.activeCommunityStrike.expires_at).toLocaleString())+'. You may browse this community, but cannot post, chat or interact. Appeal through My Disciplinary Records.</p></section>';
 
  const rankMode=state.communityRankingMode||'alltime';
  const rankTabs=[['alltime','Hall of Fame'],['24h','24 Hours'],['7d','7 Days'],['30d','30 Days'],['streak','Check-in Streaks']];
@@ -10985,14 +10986,8 @@ async function logModerationAction(action,targetUserId=null,details=''){const {e
 async function setMemberBanned(userId,banned){
  const community=state.activeCommunity;
  if(!community)return;
- let until=null;
- if(banned){
-  const choice=await wiredDialog('Ban duration in hours. Enter 0 for a permanent ban.',{input:true,defaultValue:'24',danger:false});
-  if(choice===null)return;
-  const hours=Number(choice);
-  if(!choice.trim()||!Number.isFinite(hours)||hours<0||hours>8760){toast('Enter 0 to 8760 hours.');return;}
-  if(hours>0)until=new Date(Date.now()+hours*3600000).toISOString();
- }
+ const until=null;
+ if(banned&&!await wiredDialog('Permanently ban this member from this community? They cannot rejoin until the ban is lifted. Use a warning or timed strike for less serious violations.',{danger:true}))return;
  const reason=await wiredDialog(banned?'Reason for the ban':'Reason for lifting the ban',{
   input:true,multiline:true,maxLength:500,danger:banned
  });
@@ -11874,6 +11869,7 @@ function openMemberModeration(panel,community,userId,name){
   trigger?.focus();
   if(action==='hide-profile'||action==='restore-profile')void changeCommunityProfileVisibility(community,userId,action==='hide-profile');
   if(action==='strike')void strikeCommunityMember(community,userId);
+  if(action==='warning')void (async()=>{const reason=await wiredDialog('Reason for the warning',{input:true,multiline:true,maxLength:500,danger:false});if(reason?.trim()&&current())try{await issueMemberWarning(userId,reason.trim());}catch(error){toast(errorText(error));}})();
   if(action==='ban'||action==='unban')void setMemberBanned(userId,action==='ban');
  },{once:true});
  dialog.addEventListener('click',event=>{if(event.target===dialog)dialog.close();});
@@ -11909,7 +11905,7 @@ function openMemberModeration(panel,community,userId,name){
    if(!dialog.open||!current()||!role||role==='owner'||userId===community.owner_id||
       role==='mod'&&state.user?.id!==community.owner_id)return;
    const actions=dialog.querySelector('.member-moderation-actions');
-   actions.insertAdjacentHTML('beforeend',(!banned&&communityContentPermissionEnabled('strikes')?'<button class="ghost" type="button" data-member-sanction="strike">Issue strike</button>':'')+
+   actions.insertAdjacentHTML('beforeend',(!banned&&communityContentPermissionEnabled('warnings')?'<button class="ghost" type="button" data-member-sanction="warning">Issue warning</button>':'')+(!banned&&communityContentPermissionEnabled('strikes')?'<button class="ghost" type="button" data-member-sanction="strike">Issue strike</button>':'')+
     (communityContentPermissionEnabled('bans')?'<button class="ghost" type="button" data-member-sanction="'+(banned?'unban':'ban')+'">'+(banned?'Lift ban':'Ban member')+'</button>':''));
    if(!banned&&communityContentPermissionEnabled('profile_moderation'))actions.insertAdjacentHTML('beforeend',visibility.data
     ? '<button type="button" class="ghost" data-member-sanction="restore-profile">Restore Profile</button>'
@@ -11940,16 +11936,15 @@ async function changeCommunityProfileVisibility(community,userId,hide){
   if(current()&&state.communityProfileId===userId)await openCommunityMemberProfile(userId,community.id);
  }catch(error){toast(errorText(error));}
 }
-async function strikeCommunityMember(community,userId){
- const reason=await wiredDialog('Reason for the strike',{input:true,multiline:true,maxLength:500,danger:true});
- if(reason===null||state.page!=='community'||state.activeCommunity?.id!==community.id)return;
- if(!reason.trim()){toast('Enter a reason to issue a strike.');return;}
- try{
-  const {error}=await sb.rpc('issue_community_strike',{p_community_id:community.id,p_user_id:userId,p_reason:reason.trim()});
-  if(error)throw error;
-  toast('Strike recorded and member notified.');
- }catch(error){toast(errorText(error));}
+function strikeCommunityMember(community,userId){
+ const actor=state.user?.id;
+ const current=()=>state.page==='community'&&state.activeCommunity?.id===community.id&&state.user?.id===actor;
+ if(!current())return;
+ const dialog=openProfileReportDialog('Issue community strike','<p class="hint">A strike places this member in read-only mode in this community. Other communities remain unaffected. Use a warning first for ordinary violations; serious violations may justify immediate action.</p><form><label class="field">Read-only duration<select name="hours"><option value="1">1 hour</option><option value="3">3 hours</option><option value="6">6 hours</option><option value="12">12 hours</option><option value="24" selected>24 hours</option></select></label><label class="field">Reason<textarea name="reason" required maxlength="500" rows="4"></textarea></label><p role="status"></p><button type="submit" class="primary">Issue strike</button></form>');
+ const form=dialog.querySelector('form'),status=form.querySelector('[role="status"]'),button=form.querySelector('button');
+ form.addEventListener('submit',async e=>{e.preventDefault();if(!current()||button.disabled)return;const f=new FormData(form),reason=String(f.get('reason')||'').trim();if(!reason){status.textContent='Enter a reason.';return;}button.disabled=true;try{const {error}=await sb.rpc('issue_timed_community_strike',{p_community_id:community.id,p_user_id:userId,p_reason:reason,p_hours:Number(f.get('hours'))});if(error)throw error;dialog.close();toast('Strike issued. Read-only restriction activated.');}catch(error){status.textContent=errorText(error);}finally{button.disabled=false;}});
 }
+
 function manageCommunityProfileTitles(badges,cid,userId,name,titles,canAssign=true) {
  const own=userId===state.user?.id;
  const dialog=openProfileReportDialog('Manage Titles',`<p>${escapeHTML(name)}</p><ul class="community-title-editor-list"></ul>${canAssign?'<form><label>New title <input name="title" maxlength="40" required></label><button type="submit" class="primary small">Add Title</button></form>':''}<p class="hint" role="status"></p>`);
