@@ -7618,7 +7618,7 @@ function inboxTypeMatches(thread,type){
  const publicRoom=thread.kind==='community'||thread.type==='community';
  if(type==='public')return publicRoom;
  if(type==='group')return !publicRoom&&isGlobalGroupThread(thread);
- return !publicRoom&&!isGlobalGroupThread(thread)&&(thread.kind==='direct'||thread.type==='direct'||!!thread.directPeer);
+ return !publicRoom&&!isGlobalGroupThread(thread)&&(['dm','direct'].includes(thread.kind)||['dm','direct'].includes(thread.type)||!!thread.directPeer);
 }
 let inboxCommunitySelection={userId:null,id:''};
 function inboxSelectedCommunity(){
@@ -15381,6 +15381,64 @@ function openChatRoomAppearanceEditor(thread,appearance,images,current,refresh){
  };
 }
 
+function mountWiredMentionSuggestions(view,thread){
+ const input=view.querySelector('#messageBody'),form=view.querySelector('#messageForm');
+ if(!input||!form||!thread)return;
+ const panel=document.createElement('div');panel.id='wiredMentionSuggestions';panel.hidden=true;
+ panel.style.cssText='flex:none;max-height:min(25dvh,180px);overflow:auto;overscroll-behavior:contain;background:#111;border-top:1px solid var(--neon-pink,#ff36b5);padding:4px 8px';
+ panel.setAttribute('role','group');panel.setAttribute('aria-label','Mention suggestions');
+ form.before(panel);input.setAttribute('aria-controls',panel.id);
+ let matches=[],active=0,token=null;
+ const close=()=>{panel.hidden=true;matches=[];token=null;panel.replaceChildren();};
+ const select=index=>{
+  const person=matches[index];if(!person||!token)return;
+  const end=input.selectionStart;
+  if(end!==token.end||input.value.slice(token.start,end)!==token.raw){close();return;}
+  const mention='@'+person.name+' ';
+  input.setRangeText(mention,token.start,end,'end');
+  close();input.focus({preventScroll:true});input.dispatchEvent(new Event('input',{bubbles:true}));
+ };
+ const drawActive=()=>{
+  panel.querySelectorAll('button').forEach((button,index)=>{button.style.background=index===active?'#ffffff1a':'transparent';});
+ };
+ const draw=()=>{
+  if(document.activeElement!==input||input.selectionStart!==input.selectionEnd){close();return;}
+  const end=input.selectionStart,match=input.value.slice(0,end).match(/(?:^|\s)(@[^\s@]{0,40})$/u);
+  if(!match){close();return;}
+  const raw=match[1],query=raw.slice(1).toLocaleLowerCase();
+  const byId=new Map();
+  const add=(id,name)=>{
+   if(!id||String(id)===String(state.user?.id)||!name||byId.has(String(id)))return;
+   name=String(name).trim();if(!name||name.includes('@')||/[\r\n]/.test(name))return;
+   byId.set(String(id),{id:String(id),name});
+  };
+  add(thread.directPeer?.id,thread.directPeer?.username);
+  for(const message of [...state.messages].reverse()){
+   if(!message.unsent_at)add(message.author_id||message.user_id||message.sender_id,message.username);
+  }
+  matches=[...byId.values()].filter(p=>p.name.toLocaleLowerCase().includes(query)).sort((a,b)=>Number(b.name.toLocaleLowerCase().startsWith(query))-Number(a.name.toLocaleLowerCase().startsWith(query))).slice(0,6);
+  if(!matches.length){close();return;}
+  token={start:end-raw.length,end,raw};active=0;
+  const label=document.createElement('p');label.className='hint';label.textContent='Mention recent chat participants';label.style.margin='4px 0';
+  panel.replaceChildren(label);
+  for(const [index,person] of matches.entries()){
+   const button=document.createElement('button');button.type='button';button.className='ghost small';button.textContent='@'+person.name;
+   button.style.cssText='display:block;width:100%;text-align:left;min-height:40px;overflow-wrap:anywhere';
+   button.addEventListener('pointerdown',event=>event.preventDefault());button.onclick=()=>select(index);panel.append(button);
+  }
+  panel.hidden=false;drawActive();
+ };
+ input.addEventListener('input',draw);input.addEventListener('click',draw);
+ input.addEventListener('keyup',event=>{if(['ArrowLeft','ArrowRight','Home','End'].includes(event.key))draw();});
+ input.addEventListener('keydown',event=>{
+  if(panel.hidden||event.isComposing)return;
+  if(event.key==='Escape'){event.preventDefault();close();}
+  else if(event.key==='ArrowDown'||event.key==='ArrowUp'){event.preventDefault();active=(active+(event.key==='ArrowDown'?1:matches.length-1))%matches.length;drawActive();}
+  else if(event.key==='Enter'&&!event.shiftKey){event.preventDefault();select(active);}
+ });
+ input.addEventListener('blur',event=>{if(!panel.contains(event.relatedTarget))close();});
+ form.addEventListener('submit',close);
+}
 function mountChatComposerShortcuts(view){
  const form=view.querySelector('#messageForm'),attachments=view.querySelector('.chat-attachments');
  const stickers=view.querySelector('#chatStickerPicker'),voice=view.querySelector('[data-record-voice]');
@@ -15467,7 +15525,7 @@ function renderThread(){updateCommunitySidebar();const v=$("view");const thread=
  if(isWiredInboxRoute(wiredRouteHistory.at(-1))){void wiredGoBack();return;}
  if(state.page==='community')void openCommunitySection('chats');
  else nav("chats",{chatSection:state.globalChatSection});
-});v.querySelectorAll('[data-ai-consent]').forEach(btn=>btn.addEventListener('click',async()=>{const enable=btn.dataset.aiConsent==='on';const panel=btn.closest('#wiredAiReplyControls');const status=panel?.querySelector('[data-ai-consent-status]');if(await sendChatBody(enable?'/ai on':'/ai off',btn,()=>{if(status)status.textContent=enable?'AI replies enabled for your next messages.':'AI replies disabled for your messages.';})){if(enable)toast('AI replies enabled. Send a new message to chat.');else toast('AI replies disabled.');}}));$('openChatMessageSearch').onclick=openChatMessageSearch;updateChatRejoinButton();$("inviteFollowersBtn")?.addEventListener("click",toggleFollowerInvitePanel);$("leaveChatBtn")?.addEventListener("click",async()=>{const tid=state.activeThread,cid=thread?.community_id;if(!confirm("Leave this chat? You will no longer receive its messages."))return;const btn=$("leaveChatBtn");btn.disabled=true;try{await api("/threads/"+encodeURIComponent(tid)+"/leave","POST",{});state.activeThread=null;try{sessionStorage.removeItem("wired:lastThread");}catch(e){}await loadThreads();if(cid&&state.activeCommunity)openCommunitySection("chats");else nav("chats",{chatSection:thread?.kind==="group"?"groups":"direct"});toast("You left the chat.");}catch(e){toast(errorText(e));btn.disabled=false;}});if(!thread?.direct_archived){$("messageForm").addEventListener("submit",sendMessage);bindChatDraft($("messageBody"),state.user?.id,state.activeThread);bindChatStickerPicker($("messageForm"));attachMessageActions($('chatLog'));renderChatReplyTarget();attachVoiceRecorder($('chatVoiceTools'),$('chatLog'),state.activeThread);attachChatImages($('chatImageTools'),$('chatLog'),state.activeThread);mountChatComposerShortcuts(v);}renderThreadMessages();mountWiredJumpLatest($('chatLog'));
+});v.querySelectorAll('[data-ai-consent]').forEach(btn=>btn.addEventListener('click',async()=>{const enable=btn.dataset.aiConsent==='on';const panel=btn.closest('#wiredAiReplyControls');const status=panel?.querySelector('[data-ai-consent-status]');if(await sendChatBody(enable?'/ai on':'/ai off',btn,()=>{if(status)status.textContent=enable?'AI replies enabled for your next messages.':'AI replies disabled for your messages.';})){if(enable)toast('AI replies enabled. Send a new message to chat.');else toast('AI replies disabled.');}}));$('openChatMessageSearch').onclick=openChatMessageSearch;updateChatRejoinButton();$("inviteFollowersBtn")?.addEventListener("click",toggleFollowerInvitePanel);$("leaveChatBtn")?.addEventListener("click",async()=>{const tid=state.activeThread,cid=thread?.community_id;if(!confirm("Leave this chat? You will no longer receive its messages."))return;const btn=$("leaveChatBtn");btn.disabled=true;try{await api("/threads/"+encodeURIComponent(tid)+"/leave","POST",{});state.activeThread=null;try{sessionStorage.removeItem("wired:lastThread");}catch(e){}await loadThreads();if(cid&&state.activeCommunity)openCommunitySection("chats");else nav("chats",{chatSection:thread?.kind==="group"?"groups":"direct"});toast("You left the chat.");}catch(e){toast(errorText(e));btn.disabled=false;}});if(!thread?.direct_archived){$("messageForm").addEventListener("submit",sendMessage);bindChatDraft($("messageBody"),state.user?.id,state.activeThread);bindChatStickerPicker($("messageForm"));attachMessageActions($('chatLog'));renderChatReplyTarget();attachVoiceRecorder($('chatVoiceTools'),$('chatLog'),state.activeThread);attachChatImages($('chatImageTools'),$('chatLog'),state.activeThread);mountChatComposerShortcuts(v);mountWiredMentionSuggestions(v,thread);}renderThreadMessages();mountWiredJumpLatest($('chatLog'));
  const roomTitle=$('wiredChatRoomTitle'),roomInfo=$('wiredChatRoomInfo');
  if(roomTitle&&roomInfo){roomTitle.onclick=()=>toggleWiredRoomInfo();roomInfo.addEventListener('toggle',()=>roomTitle.setAttribute('aria-expanded',String(roomInfo.open)));}
  else if(roomTitle){roomTitle.removeAttribute('aria-controls');roomTitle.removeAttribute('aria-expanded');roomTitle.disabled=true;roomTitle.querySelector('small').textContent='Conversation';}
