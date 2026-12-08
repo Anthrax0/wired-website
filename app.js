@@ -8050,7 +8050,7 @@ async function openCommunityLeaderboard(){
 
 const COMMUNITY_SECTIONS={
  overview:['Overview','Community overview',''],
- latest:['Latest Feed','Latest posts','Be the first to share something.'],
+ latest:['Latest','Latest posts','Be the first to share something.'],
  featured:['Featured','Featured posts','Community staff can feature posts here.'],
  wiki:['Wiki','Community wikis','No wiki entries yet.'],
  gallery:['Shared Folder','Shared Folder',''],
@@ -8110,7 +8110,7 @@ function communitySwitcherGroups(current){
   ['Joined communities',take(joined.map(community=>community.id))]
  ];
 }
-const COMMUNITY_MODULES=['featured','activities','wiki','events','members','online','guidelines'];
+const COMMUNITY_MODULES=['featured','latest','activities','wiki','events','members','online','guidelines'];
 function communityModules(community){
  return Array.isArray(community.modules)?community.modules:COMMUNITY_MODULES;
 }
@@ -8555,8 +8555,8 @@ function communitySidebarMarkup(community){
   '<strong>'+escapeHTML(community.name||'Community')+'</strong></div>'+
   '<nav class="community-side-links" aria-label="Community menu">'+
   (state.activeCommunityRole?
-   group('Feeds',['overview','featured','latest','compose','wiki','activities','saved'].filter(key=>!COMMUNITY_MODULES.includes(key)||modules.includes(key)))+
-   group('Community',['chats','gallery',...['events','members','online','guidelines'].filter(key=>modules.includes(key))])+
+   group('Feeds',['overview',...modules.filter(key=>['featured','latest','wiki','activities'].includes(key)),'compose','saved'])+
+   group('Community',['chats','gallery',...modules.filter(key=>['events','members','online','guidelines'].includes(key))])+
    group('Your account',['profile','notifications','settings'])+'<div class="community-side-group"><button type="button" data-my-submitted-reports>My Reports</button></div>'+
    wiredDrawerGroup('community','manager','Community Manager',communityManagerLinks(community),false):
    '<div class="community-side-group"><button type="button" data-community-destination="discover">Browse communities</button></div>')+'</nav>';
@@ -8632,6 +8632,7 @@ async function openCommunitySection(section){
  rememberCommunityFeedScroll();
  const cid=state.activeCommunity?.id;
  if(!cid)return;
+ if(section==='latest'&&state.activeCommunityRole&&!communityModules(state.activeCommunity).includes('latest'))section='overview';
  if(!state.activeCommunityRole&&section!=='overview'&&!(state.canFeatureCommunityPosts&&['latest','featured'].includes(section)))return;
  if(section==='manager'&&!['owner','mod'].includes(state.activeCommunityRole))return;
  ++communityProfileRequest;
@@ -9045,6 +9046,7 @@ async function openCommunity(id,section='latest',{restoreThreadId}={}){
   state.canFeatureCommunityPosts=featureAccess.data===true;
   state.activeCommunityAppOwner=role.app_owner===true;c.is_banned=!!role.is_banned;state.activeCommunityRole=role.role||((c.owner_id&&state.user?.id===c.owner_id)?'owner':null);state.communityCheckinState={checked_in_today:false,points:0,streak:0};state.communityLeaderboard=[];state.leaderboardOpen=false;
   if(!state.activeCommunityRole&&!(state.canFeatureCommunityPosts&&['latest','featured'].includes(state.communityTab)))state.communityTab='overview';
+  if(state.activeCommunityRole&&state.communityTab==='latest'&&!communityModules(c).includes('latest'))state.communityTab='overview';
   if(state.communityTab==='overview'){renderCommunity();window.scrollTo({top:0});}
   else if(['latest','featured','wiki','activities','saved'].includes(state.communityTab))renderCommunity();
   void refreshCommunityActivity(false);
@@ -9900,9 +9902,8 @@ function communityNavigationTabs(community){
  const modules=communityModules(community);
  return [
   ['overview','Home'],
-  ...(modules.includes('featured')?[['featured','Featured']]:[]),
-  ['latest','Latest'],['chats','Chats'],['gallery','Photos'],
-  ...['wiki','activities','events'].filter(key=>modules.includes(key)).map(key=>[key,COMMUNITY_SECTIONS[key][0]])
+  ...modules.filter(key=>['featured','latest','wiki','activities','events'].includes(key)).map(key=>[key,COMMUNITY_SECTIONS[key][0]]),
+  ['chats','Chats'],['gallery','Photos']
  ];
 }
 
@@ -9934,7 +9935,7 @@ function renderCommunityOverview(community,view,joined){
   :'<button type="button" class="primary" id="communityOverviewJoin">'+(community.visibility==='private'?'Request to Join':'Join Community')+'</button>';
  const modules=communityModules(community);
  const featured=canEnter&&modules.includes('featured')?pinnedCommunityAnnouncements():[];
- const latest=canEnter&&!state.communityFeedLoading&&!state.communityFeedError?communityFeedPosts('latest',state.posts,state.communityPostCollections):[];
+ const latest=canEnter&&modules.includes('latest')&&!state.communityFeedLoading&&!state.communityFeedError?communityFeedPosts('latest',state.posts,state.communityPostCollections):[];
  const links=[['chats','Chat Rooms'],['gallery','Photos'],...['members','wiki','guidelines']
   .filter(key=>modules.includes(key)).map(key=>[key,COMMUNITY_SECTIONS[key][0]])];
  view.innerHTML='<section class="wired-community-overview">'+communityHeaderMarkup(community,joined,null)+
@@ -10200,6 +10201,7 @@ function bindCommunityPostPicker(community){
 
 function renderCommunity(){
  rememberCommunityFeedScroll();
+ if(!state.managerOpen&&state.activeCommunityRole&&state.communityTab==='latest'&&!communityModules(state.activeCommunity).includes('latest'))state.communityTab='overview';
  updateCommunitySidebar();
  const globalHero=document.querySelector('#app > .hero');if(globalHero)globalHero.hidden=true;
  const c=state.activeCommunity,v=$('view'),joined=!!state.activeCommunityRole,manager=['owner','mod'].includes(state.activeCommunityRole);
