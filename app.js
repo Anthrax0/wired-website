@@ -15298,6 +15298,49 @@ function openCommunityInvitations(mode,community=null){
  void load().catch(error=>{if(current())status.textContent=errorText(error);});
 }
 
+async function openGlobalCommunityManager(){
+ const uid=state.user?.id;
+ if(!uid||document.querySelector('dialog[open]'))return;
+ const dialog=openProfileReportDialog('Community Manager','<p class="hint">Choose a community you are authorized to manage.</p><label class="field">Search communities<input type="search" data-manager-search placeholder="Community name"></label><p role="status" aria-live="polite">Loading communities…</p><div data-manager-communities></div>');
+ const host=dialog.querySelector('[data-manager-communities]'),status=dialog.querySelector('[role="status"]'),search=dialog.querySelector('[data-manager-search]');
+ const current=()=>dialog.open&&state.user?.id===uid;
+ let rows=[],busy=false;
+ const draw=()=>{const q=search.value.trim().toLowerCase();host.innerHTML=rows.filter(c=>String(c.name||'').toLowerCase().includes(q)).map(c=>'<button type="button" class="ghost" style="display:block;width:100%;margin:.5rem 0;text-align:left" data-manager-community="'+escapeHTML(c.id)+'">'+escapeHTML(c.name||'Community')+' <small>· '+escapeHTML(c.managerRole==='owner'?'Owner':'Leader')+'</small></button>').join('')||'<p class="hint">No matching communities to manage.</p>';};
+ search.oninput=draw;
+ try{
+  await loadCommunities();
+  if(!current())return;
+  const candidates=state.communities.filter(c=>wiredStaffAccess||c.owner_id===uid||c.joined||['owner','mod'].includes(c.role));
+  let failures=0;
+  for(let offset=0;offset<candidates.length;offset+=8){
+   const batch=await Promise.allSettled(candidates.slice(offset,offset+8).map(async c=>{
+    const role=await api('/communities/'+encodeURIComponent(c.id)+'/role');
+    return !role.is_banned&&['owner','mod'].includes(role.role)?{...c,managerRole:role.role}:null;
+   }));
+   if(!current())return;
+   failures+=batch.filter(x=>x.status==='rejected').length;
+   rows.push(...batch.filter(x=>x.status==='fulfilled'&&x.value).map(x=>x.value));
+  }
+  rows.sort((a,b)=>String(a.name).localeCompare(String(b.name)));
+  status.textContent=failures?'Some community permissions could not be checked. Reopen the manager to retry.':'';
+  draw();
+ }catch(error){if(current())status.textContent=errorText(error);return;}
+ host.onclick=async event=>{
+  const button=event.target.closest('[data-manager-community]');
+  if(!button||busy||!current())return;
+  const c=rows.find(row=>row.id===button.dataset.managerCommunity);if(!c)return;
+  busy=true;button.disabled=true;
+  try{
+   const role=await api('/communities/'+encodeURIComponent(c.id)+'/role');
+   if(!current())return;
+   if(role.is_banned||!['owner','mod'].includes(role.role))throw new Error('You no longer have permission to manage this community.');
+   dialog.close();
+   await openCommunity(c.id);
+   if(state.user?.id===uid&&state.page==='community'&&state.activeCommunity?.id===c.id&&['owner','mod'].includes(state.activeCommunityRole))await openCommunitySection('manager');
+  }catch(error){if(current())status.textContent=errorText(error);else if(state.user?.id===uid)toast(errorText(error));}
+  finally{busy=false;button.disabled=false;}
+ };
+}
 function installWiredGlobalDrawer(){
  const brand=document.querySelector('.topbar .brand');
  if(!brand||document.getElementById('wiredGlobalMenuButton'))return;
@@ -15317,7 +15360,7 @@ function installWiredGlobalDrawer(){
   const links=[['home','Global Home','⌂'],['discover','Discover','◈'],['chats','My Chats','▤'],['pets','Yokai Hollow','♢'],['store','Store','▣'],['profile','My Profile','◉']];
   const feedback=(state.user?pageButton(['feature-voting','Feature Voting','✓']):'')+(wiredStaffAccess?pageButton(['features','Add Features','+'])+pageButton(['bugs','Report a Bug','!']):'')+action('data-wired-changelog','What’s New','✧')+(state.user?action('data-wired-my-reports','My Reports','▤'):'');
   const moderation=(wiredStaffAccess?action('data-wired-flag-center','Flag Center','⚑')+action('data-wired-moderation','Moderation Dashboard','◇')+action('data-wired-escalated-posts','Escalated Post Reports','!')+action('data-wired-disciplinary-appeals','Disciplinary Appeals','◇'):'');
-  const administration=(wiredMaintenance?.can_manage?action('data-wired-maintenance','Maintenance Mode','⚙'):'')+(wiredStaffAccess?action('data-rune-draft-review','Rune Draft Review','✧'):'');
+  const administration=(state.user&&(wiredStaffAccess||state.communities.some(c=>c.owner_id===state.user.id||c.joined))?action('data-wired-community-manager','Community Manager','☷'):'')+(wiredMaintenance?.can_manage?action('data-wired-maintenance','Maintenance Mode','⚙'):'')+(wiredStaffAccess?action('data-rune-draft-review','Rune Draft Review','✧'):'');
   const account=state.user?action('data-wired-invites="received"','Staff Invitations','✉')+action('data-wired-invites="redeem"','Redeem Community Invite Code','+')+action('data-wired-my-discipline','My Disciplinary Records','▤'):''; 
   const points=state.user?action('data-wired-drawer-action="headerPoints"','Points History · '+Number(state.globalStoreBalance||0).toLocaleString()+' points','◈'):'';
   drawer.innerHTML='<header class="wired-drawer-header"><button class="wired-global-menu-brand" type="button" data-wired-drawer-page="home" aria-label="WIRED — Global Home">WIRED</button><form method="dialog"><button class="ghost" aria-label="Close navigation">×</button></form></header><nav class="community-side-links wired-drawer-scroll" aria-label="Global navigation">'+wiredDrawerGroup('global','navigation','Navigation',links.map(pageButton).join(''),true)+wiredDrawerGroup('global','feedback','Feedback &amp; Updates',feedback)+wiredDrawerGroup('global','moderation','Moderation',moderation)+wiredDrawerGroup('global','administration','Administration',administration)+wiredDrawerGroup('global','account','Account',account+points)+'</nav>';
@@ -15328,7 +15371,8 @@ function installWiredGlobalDrawer(){
  drawer.addEventListener('click',event=>{
   const target=event.target.closest('[data-wired-drawer-page]');
   if(target){drawer.close();nav(target.dataset.wiredDrawerPage);return;}
-  if(event.target.closest('[data-wired-maintenance]')){drawer.close();openWiredMaintenanceSettings();return;}
+  if(event.target.closest('[data-wired-community-manager]')){drawer.close();void openGlobalCommunityManager();return;}
+   if(event.target.closest('[data-wired-maintenance]')){drawer.close();openWiredMaintenanceSettings();return;}
   if(event.target.closest('[data-wired-changelog]')){drawer.close();openWiredChangelog(button);return;}
   if(event.target.closest('[data-rune-draft-review]')){drawer.close();void openRuneDraftReview();return;}
   if(event.target.closest('[data-wired-flag-center]')){drawer.close();openFlagCenter();return;}
