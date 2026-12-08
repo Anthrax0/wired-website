@@ -13070,7 +13070,8 @@ async function openThread(id,{replaceInboxCommunityEntry=false,restoring=false}=
      }
      if(fresh.length===100)requested=true;
     }
-   }catch(error){console.warn('Message refresh failed',error);if(current()&&connectionLog?.isConnected)paintWiredChatConnection('reconnecting');}
+   if(current()&&connectionLog?.isConnected)paintWiredChatConnection(!navigator.onLine?'offline':subscribed?'connected':'reconnecting');
+   }catch(error){console.warn('Message refresh failed',error);if(current()&&connectionLog?.isConnected)paintWiredChatConnection(navigator.onLine?'reconnecting':'offline');}
    finally{refreshing=false;}
   }
   const alive=()=>current()&&connectionLog?.isConnected&&$('chatLog')===connectionLog;
@@ -13246,7 +13247,7 @@ function openWiredSharedMedia(){
  const filters=dialog.querySelector('[data-media-filters]'),results=dialog.querySelector('[data-media-results]'),status=dialog.querySelector('[role="status"]'),more=dialog.querySelector('[data-media-more]');
  let type='photos',before=null,sequence=0,urls=new Set(),observer=null;
  const current=()=>dialog.open&&log.isConnected&&state.activeThread===threadId&&state.user?.id===userId;
- const clear=()=>{observer?.disconnect();for(const url of urls)URL.revokeObjectURL(url);urls.clear();results.replaceChildren();};
+ const clear=()=>{observer?.disconnect();observer=null;for(const url of urls)URL.revokeObjectURL(url);urls.clear();results.replaceChildren();};
  const linkText=body=>String(body||'').match(/https?:\/\/[^\s<>"']+/i)?.[0]||'';
  const categories=[['photos','Photos / GIFs'],['voice','Voice'],['videos','Videos'],['links','Links']];
  for(const [key,label] of categories){
@@ -13269,7 +13270,7 @@ function openWiredSharedMedia(){
    const rows=data||[];
    for(const row of rows){
     const url=linkText(row.body),video=!!wiredYouTubeId(url);
-    if(category==='videos'&&!video||category==='links'&&!url)continue;
+    if((category==='videos'&&!video)||(category==='links'&&!url))continue;
     const button=document.createElement('button');button.type='button';button.className='ghost';button.style.cssText='display:flex;flex-direction:column;align-items:stretch;gap:4px;text-align:left;overflow-wrap:anywhere;min-width:0';
     const preview=document.createElement('span');preview.style.cssText='display:block;max-height:96px;overflow:hidden';
     preview.textContent=category==='photos'?'Photo / GIF':category==='voice'?'▶ Voice clip':category==='videos'?'▶ YouTube video':url;
@@ -13280,13 +13281,13 @@ function openWiredSharedMedia(){
     if(category==='photos'){
      const img=document.createElement('img');img.alt='Shared image';img.style.cssText='width:100%;height:100px;object-fit:contain;background:#000';img.hidden=true;
      preview.before(img);
-     if(!observer)observer=new IntersectionObserver(entries=>{
+     if(!observer&&typeof IntersectionObserver!=='undefined')observer=new IntersectionObserver(entries=>{
       for(const entry of entries){if(!entry.isIntersecting)continue;const node=entry.target;observer.unobserve(node);const path=node.dataset.mediaPath;
        void (async()=>{try{const {data,error}=await sb.storage.from(CHAT_IMAGE_BUCKET).download(path);if(error||!current()||!node.isConnected)return;const blob=URL.createObjectURL(data);urls.add(blob);node.src=blob;node.hidden=false;node.nextElementSibling.hidden=true;}catch{}})();
       }
      },{root:results});
      img.dataset.mediaPath=row.image_path;
-     img.hidden=false;observer.observe(img);
+     if(typeof IntersectionObserver!=='undefined'){img.hidden=false;observer.observe(img);}
     }
    }
    if(rows.length)before=rows.at(-1).id;
@@ -15187,7 +15188,7 @@ function updateChatRejoinButton(){
 }
 function updateChatKeyboard(){
  const viewport=window.visualViewport;
- const chat=$('view')?.querySelector('.community-chat-window, .chat-window[data-watch-chat-view], .chat-window:has(#wiredWatchParty[data-browser-compact]), .chat-window.chat-keyboard-open');
+ const chat=$('view')?.querySelector('.chat-window');
  if(!viewport||!chat)return;
  const keyboardOpen=document.activeElement===$('messageBody')&&viewport.width<=600&&
   window.innerHeight-viewport.height>100&&Math.abs(viewport.scale-1)<0.05;
@@ -15635,7 +15636,7 @@ function mountChatComposerShortcuts(view){
   input.style.overflowY=input.scrollHeight>120?'auto':'hidden';
  };
  input.addEventListener('input',resizeInput);
- form.addEventListener('submit',()=>{const observer=new MutationObserver(()=>{resizeInput();if(!send.disabled)observer.disconnect();});observer.observe(send,{attributes:true,attributeFilter:['disabled']});});
+ const sendObserver=new MutationObserver(()=>{resizeInput();});sendObserver.observe(send,{attributes:true,attributeFilter:['disabled']});
  resizeInput();paint();
 }
 function renderThread(){updateCommunitySidebar();const v=$("view");const thread=state.threads.find(t=>t.id===state.activeThread);v.innerHTML=`<section class="chat-window${thread?.community_id?" community-chat-window":""}"><header class="chat-window-header"><button type="button" class="chat-back" id="backChats" aria-label="Back to messages">‹</button><div class="chat-window-title">${directChatIdentity(thread)||`<button type="button" id="wiredChatRoomTitle" aria-expanded="false" aria-controls="wiredChatRoomInfo" style="display:flex;align-items:center;gap:8px;min-width:0;background:transparent;border:0;padding:0;color:inherit;text-align:left;font:inherit;cursor:pointer"><span class="chat-window-avatar">W</span><span style="min-width:0"><strong style="display:block;overflow-wrap:anywhere">${escapeHTML(thread?.room_name||thread?.public_chat_name||thread?.title||"Conversation")}</strong><small style="color:#aaa">${thread?.kind==='community'?'Public chat':thread?.kind==='group'?'Group chat':'Conversation'} · Room info ›</small></span></button>`}</div>${thread?.direct_archived?'':`<div class="chat-window-actions"><button type="button" class="chat-invite-button" id="inviteFollowersBtn">Invite ${thread?.community_id?'community ':''}followers</button><button type="button" class="ghost small" id="leaveChatBtn">Leave chat</button></div>`}</header>${thread&&['community','group'].includes(thread.kind)?'<details class="chat-room-info" id="wiredChatRoomInfo" hidden><summary>Room information</summary><img class="wired-chat-room-cover" data-room-cover alt="Chat room cover" hidden><p class="wired-chat-room-description" data-room-description hidden></p><p class="hint" data-room-info-empty>No room description or cover has been set.</p></details>':''}<section class="chat-invite-panel" id="inviteFollowersPanel" hidden></section>${thread?.direct_archived?'<p class="hint">Archived conversation · Read-only</p>':'<button type="button" class="chat-invite-button" id="invitePeerBtn" hidden>Invite to chat</button>'}<button type="button" class="ghost small" id="openChatMessageSearch">Search messages</button>${thread&&!thread.direct_archived&&(thread.id==='ea97b71a-f726-422d-8503-33dff77bfe41'||(isGlobalThread(thread)&&thread.directPeer?.is_test_bot))?
@@ -15667,8 +15668,8 @@ function renderThread(){updateCommunitySidebar();const v=$("view");const thread=
  v.querySelector('.chat-composer button[type="submit"]')?.addEventListener('pointerdown',event=>{
   if(event.currentTarget.closest('.chat-keyboard-open'))event.preventDefault();
  });
- if(thread?.community_id)updateChatKeyboard();
- else $("messageBody")?.focus();
+ updateChatKeyboard();
+ if(!thread?.community_id&&window.matchMedia('(pointer:fine)').matches)$("messageBody")?.focus({preventScroll:true});
 }
 async function toggleFollowerInvitePanel(){const panel=$("inviteFollowersPanel");if(!panel)return;if(!panel.hidden){panel.hidden=true;return;}panel.hidden=false;const tid=state.activeThread,communityChat=!!state.threads.find(t=>String(t.id)===String(tid))?.community_id;panel.textContent="Loading followers…";try{const d=await api("/threads/"+encodeURIComponent(tid)+"/followers");const people=d.items||[],selected=new Set();for(let i=0;i<people.length;i+=100){const {data}=await sb.from("profiles").select("id,avatar_url").in("id",people.slice(i,i+100).map(p=>p.id));for(const p of data||[]){const target=people.find(x=>x.id===p.id);if(target)target.avatar_url=p.avatar_url;}}panel.innerHTML='<div class="chat-invite-heading"><strong>Invite '+(communityChat?'community':'global')+' followers</strong><button type="button" class="chat-invite-close" id="closeFollowerInvite" aria-label="Close">×</button></div><input type="search" id="chatInviteSearch" placeholder="Search followers"><div id="chatInviteChoices" style="max-height:280px;overflow:auto"></div><p class="hint" id="chatInviteCount">0 selected</p><button type="button" class="primary" id="sendSelectedInvites" disabled>Send chat requests</button>';const sent=new Set(),draw=()=>{const q=$("chatInviteSearch").value.toLowerCase();$("chatInviteChoices").innerHTML=people.filter(p=>String(p.username).toLowerCase().includes(q)).map(p=>'<label style="display:flex;align-items:center;gap:12px;padding:10px 4px"><span class="wired-presence-avatar" style="width:36px;height:36px;border-radius:50%;overflow:hidden;display:grid;place-items:center;background:#38234e">'+(p.avatar_url?'<img loading="lazy" decoding="async" style="width:100%;height:100%;object-fit:cover" src="'+escapeHTML(p.avatar_url)+'" alt="">':'W')+accountPresenceMarkup(p.id)+'</span><strong style="flex:1">'+escapeHTML(p.username)+'</strong>'+(sent.has(p.id)?'Invited':'<input type="checkbox" style="width:20px;height:20px;accent-color:var(--neon-pink,#ff36b5)" data-invite-choice="'+escapeHTML(p.id)+'" '+(selected.has(p.id)?'checked':'')+'>')+'</label>').join('')||'<p class="hint">No matching followers.</p>';panel.querySelectorAll('[data-invite-choice]').forEach(c=>c.onchange=()=>{if(c.checked)selected.add(c.dataset.inviteChoice);else selected.delete(c.dataset.inviteChoice);update();});};const update=()=>{$("chatInviteCount").textContent=selected.size+" selected";$("sendSelectedInvites").disabled=!selected.size;};$("closeFollowerInvite").onclick=()=>panel.hidden=true;$("chatInviteSearch").oninput=draw;$("sendSelectedInvites").onclick=async()=>{const btn=$("sendSelectedInvites");btn.disabled=true;let count=0;for(const id of [...selected]){try{const result=await api("/threads/"+encodeURIComponent(tid)+"/invite","POST",{user_id:id});sent.add(id);selected.delete(id);if(result.pending)toast("Chat request already pending.");else count++;}catch(e){toast(errorText(e));}}if(state.activeThread!==tid||!$("chatInviteChoices"))return;draw();update();if(count)toast(count+" chat request(s) sent.");};draw();update();}catch(e){panel.textContent=errorText(e);}}
 async function sendChatBody(body,button,afterSend,reply=null){
