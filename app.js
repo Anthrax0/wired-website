@@ -9580,7 +9580,7 @@ function openCommunityWikiCatalog(community){
   if(button.hasAttribute('data-catalog-back')){folder='';search='';controls.querySelector('[data-catalog-search]').value='';render();}
   else if(button.dataset.catalogFolder){folder=button.dataset.catalogFolder;render();}
   else if(button.dataset.catalogAction){void change(button.dataset.catalogAction,button.dataset.post,null);}
-  else if(button.dataset.openWiki){const postId=button.dataset.openWiki;const visible=Array.from(posts.values());dialog.close();openCommunityWiki(visible,postId,refreshCommunityPosts);}
+  else if(button.dataset.openWiki){const postId=button.dataset.openWiki;const visible=rows.filter(row=>row.status==='approved'||(tab==='review'&&staff)||(tab==='mine'&&posts.get(row.post_id)?.author_id===userId)).map(row=>posts.get(row.post_id));dialog.close();openCommunityWiki(visible,postId,refreshCommunityPosts);}
  });
  host.addEventListener('submit',event=>{
   event.preventDefault();const form=event.target,fields=new FormData(form);
