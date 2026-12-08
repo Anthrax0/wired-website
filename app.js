@@ -13171,6 +13171,68 @@ function toggleWiredRoomInfo(forceOpen=false){
  $('wiredChatRoomTitle')?.setAttribute('aria-expanded',String(info.open));
  if(info.open)info.querySelector('summary')?.focus({preventScroll:true});
 }
+function openWiredSharedMedia(){
+ const threadId=state.activeThread,userId=state.user?.id,log=$('chatLog');
+ if(!threadId||!userId||!log||$('wiredSharedMedia'))return;
+ const dialog=document.createElement('dialog');dialog.id='wiredSharedMedia';dialog.setAttribute('aria-labelledby','wiredSharedMediaTitle');
+ dialog.style.cssText='width:min(92vw,480px);max-height:80dvh;overflow:auto;background:#111;color:#fff;border:1px solid var(--neon-pink,#ff36b5);border-radius:16px;padding:14px';
+ dialog.innerHTML='<h2 id="wiredSharedMediaTitle">Shared media</h2><div data-media-filters role="group" aria-label="Media type" style="display:flex;gap:4px;flex-wrap:wrap"></div><p class="hint" role="status"></p><div data-media-results style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;max-height:48dvh;overflow:auto"></div><button type="button" class="ghost small" data-media-more hidden>Load more</button> <button type="button" class="ghost small" data-media-close>Close</button>';
+ const filters=dialog.querySelector('[data-media-filters]'),results=dialog.querySelector('[data-media-results]'),status=dialog.querySelector('[role="status"]'),more=dialog.querySelector('[data-media-more]');
+ let type='photos',before=null,sequence=0,urls=new Set(),observer=null;
+ const current=()=>dialog.open&&log.isConnected&&state.activeThread===threadId&&state.user?.id===userId;
+ const clear=()=>{observer?.disconnect();for(const url of urls)URL.revokeObjectURL(url);urls.clear();results.replaceChildren();};
+ const linkText=body=>String(body||'').match(/https?:\/\/[^\s<>"']+/i)?.[0]||'';
+ const categories=[['photos','Photos / GIFs'],['voice','Voice'],['videos','Videos'],['links','Links']];
+ for(const [key,label] of categories){
+  const b=document.createElement('button');b.type='button';b.className='ghost small';b.textContent=label;b.dataset.mediaType=key;b.onclick=()=>{if(type===key)return;type=key;before=null;clear();void load();};filters.append(b);
+ }
+ async function load(){
+  if(!current())return;
+  const request=++sequence,category=type;
+  for(const b of filters.children){const selected=b.dataset.mediaType===type;b.classList.toggle('primary',selected);b.classList.toggle('ghost',!selected);b.setAttribute('aria-pressed',String(selected));}
+  more.disabled=true;more.hidden=true;status.textContent='Loading media…';
+  try{
+   let query=sb.from('messages').select('id,body,created_at,image_path,voice_path,profiles!messages_author_id_fkey(username)').eq('thread_id',threadId).is('unsent_at',null).order('id',{ascending:false}).limit(30);
+   if(before!==null)query=query.lt('id',before);
+   if(category==='photos')query=query.not('image_path','is',null);
+   else if(category==='voice')query=query.not('voice_path','is',null);
+   else query=query.or('body.ilike.%http://%,body.ilike.%https://%').is('image_path',null).is('voice_path',null);
+   const {data,error}=await query;
+   if(!current()||request!==sequence)return;
+   if(error)throw error;
+   const rows=data||[];
+   for(const row of rows){
+    const url=linkText(row.body),video=!!wiredYouTubeId(url);
+    if(category==='videos'&&!video||category==='links'&&!url)continue;
+    const button=document.createElement('button');button.type='button';button.className='ghost';button.style.cssText='display:flex;flex-direction:column;align-items:stretch;gap:4px;text-align:left;overflow-wrap:anywhere;min-width:0';
+    const preview=document.createElement('span');preview.style.cssText='display:block;max-height:96px;overflow:hidden';
+    preview.textContent=category==='photos'?'Photo / GIF':category==='voice'?'▶ Voice clip':category==='videos'?'▶ YouTube video':url;
+    button.append(preview);
+    const meta=document.createElement('small');meta.textContent=(row.profiles?.username||'Member')+' · '+new Date(row.created_at).toLocaleDateString();button.append(meta);
+    button.onclick=()=>{if(current()){dialog.close();void jumpToChatReply(log,String(row.id));}};
+    results.append(button);
+    if(category==='photos'){
+     const img=document.createElement('img');img.alt='Shared image';img.style.cssText='width:100%;height:100px;object-fit:contain;background:#000';img.hidden=true;
+     preview.before(img);
+     if(!observer)observer=new IntersectionObserver(entries=>{
+      for(const entry of entries){if(!entry.isIntersecting)continue;const node=entry.target;observer.unobserve(node);const path=node.dataset.mediaPath;
+       void (async()=>{try{const {data,error}=await sb.storage.from(CHAT_IMAGE_BUCKET).download(path);if(error||!current()||!node.isConnected)return;const blob=URL.createObjectURL(data);urls.add(blob);node.src=blob;node.hidden=false;node.nextElementSibling.hidden=true;}catch{}})();
+      }
+     },{root:results});
+     img.dataset.mediaPath=row.image_path;
+     img.hidden=false;observer.observe(img);
+    }
+   }
+   if(rows.length)before=rows.at(-1).id;
+   more.hidden=rows.length<30;
+   status.textContent=results.childElementCount?results.childElementCount+' shared items · tap to jump to message.':(more.hidden?'No shared items found.':'No matches on this page. Load more to continue.');
+  }catch(error){if(current()&&request===sequence){status.textContent=errorText(error);more.hidden=false;}}
+  finally{if(request===sequence)more.disabled=false;}
+ }
+ more.onclick=()=>void load();dialog.querySelector('[data-media-close]').onclick=()=>dialog.close();
+ dialog.addEventListener('close',()=>{++sequence;clear();dialog.remove();},{once:true});
+ document.body.append(dialog);dialog.showModal();void load();
+}
 function wiredChatMediaMenu(){
  const actions=document.querySelector('.chat-window-actions');if(!actions)return null;
  let menu=actions.querySelector('[data-wired-media-menu]');if(menu)return menu;
@@ -13196,6 +13258,7 @@ function wiredChatMediaMenu(){
  const menuObserver=new MutationObserver(organize);menuObserver.observe(menu,{childList:true});
  details.append(summary,menu);actions.append(details);
  for(const id of ['openChatMessageSearch','inviteFollowersBtn','leaveChatBtn']){const button=$(id);if(button)menu.append(button);}
+ const gallery=document.createElement('button');gallery.type='button';gallery.className='ghost small';gallery.textContent='Shared media';gallery.onclick=openWiredSharedMedia;menu.append(gallery);
  mountThreadMuteButton(menu);
  const room=state.threads.find(t=>t.id===state.activeThread);
  if(room&&['group','community'].includes(room.kind)){
