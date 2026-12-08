@@ -1835,7 +1835,7 @@ body .profile-portrait.black-serpent-frame {
  --frame-clearance:25px;
 }
 body :is(h2,h3,.store-preview-nameplate).black-serpent-nameplate {
- --nameplate-art:url("assets/profile/black-serpent/nameplate.webp");
+ --nameplate-art:url("assets/profile/black-serpent/nameplate-fixed.svg");
  background:var(--nameplate-art) center / contain no-repeat!important;
  color:#f5f5f5!important;text-shadow:0 1px 2px #000!important;
  border:0!important;box-shadow:none!important;

@@ -4200,7 +4200,7 @@ function storeItemArt(item){
  const illustratedNameplate=/^(thorn-garden|glitched|emo-kitty|citrus|red-tech|neon-punk|crimson-bloom|neon-splatter|watermelon|black-serpent)-nameplate$/.exec(type);
  if(illustratedNameplate){
   const family=illustratedNameplate[1];
-  return '<span class="wired-nameplate-sample wired-nameplate-'+family+'"><img src="assets/profile/'+family+'/nameplate.webp" alt="" loading="lazy"><span>Username</span></span>';
+  return '<span class="wired-nameplate-sample wired-nameplate-'+family+'"><img src="assets/profile/'+family+'/'+(family==='black-serpent'?'nameplate-fixed.svg':'nameplate.webp')+'" alt="" loading="lazy"><span>Username</span></span>';
  }
  const banner=profileArtworkUrl(item,'banner');
  if(type==='green-iguana-frame'||type==='pink-pig-frame')return '<img class="store-cosmetic-image" src="assets/profile/'+type.replace(/-frame$/,'')+'/frame.webp" alt="" loading="lazy">';
