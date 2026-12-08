@@ -2842,8 +2842,9 @@ function globalProfileBannerMarkup(url,classes="profile-cover"){
 }
 
 function profileBannerMarkup(cover,bannerId,theme,classes='profile-cover'){
- const image=profileArtworkUrl(bannerId,'banner')||cover;
- if(image)return globalProfileBannerMarkup(image,classes);
+ const artwork=profileArtworkUrl(bannerId,'banner');
+ const image=artwork||cover;
+ if(image)return globalProfileBannerMarkup(image,classes+(artwork?' wired-standard-cosmetic-banner':''));
  if(theme==='orange-fruit-theme')return orangeGroveBanner(classes);
  const themedCover={
   'emo-kitty-theme':'emo-kitty-cover',
@@ -3080,7 +3081,7 @@ async function paintProfileBackground(card,path){
  const equippedFamily=Array.from(card.classList).map(name=>/^(emo-kitty|glitched|thorn-garden|citrus|red-tech|aged-bone|neon-punk|crimson-bloom|neon-splatter|watermelon|black-serpent)-profile-background$/.exec(name)?.[1]).find(Boolean);
  if(equippedFamily){
   card.dataset.profileBackground='equipped:'+equippedFamily;
-  card.style.setProperty("background",'#080404 url("assets/profile/'+equippedFamily+'/background.webp") center top / 100% auto no-repeat',"important");
+  card.style.setProperty("background",'#080404 url("assets/profile/'+equippedFamily+'/background.webp'+(equippedFamily==='neon-splatter'?'?v=hd-2':'')+'") center top / 100% auto no-repeat',"important");
   return;
  }
  if(!path)return;
@@ -4165,7 +4166,7 @@ function profileArtworkFamily(item,slot){
 }
 function profileArtworkUrl(item,slot){
  const family=profileArtworkFamily(item,slot);
- return family?'assets/profile/'+family+'/'+slot+'.webp':'';
+ return family?'assets/profile/'+family+'/'+slot+'.webp'+(family==='neon-splatter'&&slot==='background'?'?v=hd-2':''):'';
 }
 function profileBackgroundClass(item){
  const family=profileArtworkFamily(item,'background');

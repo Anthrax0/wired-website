@@ -1755,7 +1755,7 @@ body .profile-chat-text.crimson-bloom-chat-text :is(p,a,span,strong,em,li,code) 
 
 /* Neon Splatter illustrated profile cosmetics. */
 body :is(.profile-unified-card,.profile-custom-card,.community-local-profile-detail).neon-splatter-profile-background {
- background:#080408 url("assets/profile/neon-splatter/background.webp") center top / 100% auto no-repeat!important;
+ background:#080408 url("assets/profile/neon-splatter/background.webp?v=hd-2") center top / 100% auto no-repeat!important;
 }
 body .profile-portrait.neon-splatter-frame {
  --portrait-rim:#ffff00;
@@ -1879,3 +1879,23 @@ body .profile-portrait.pink-pig-frame {
 body .wired-staff-member-link{display:inline-flex!important;align-items:center;justify-content:flex-start;gap:.45rem;min-width:0;text-align:left;white-space:normal;overflow-wrap:anywhere;font-weight:700;border:0;background:transparent;box-shadow:none;padding:.25rem;}
 body .wired-staff-member-link .wired-compact-avatar{flex-shrink:0;width:36px;height:36px;}
 body .wired-staff-member-link>span:last-child{min-width:0;}
+
+/* Shared profile cosmetic geometry. Individual frame insets account for artwork padding. */
+:root body :is(#view,dialog) :is(.profile-unified-card,.profile-custom-card,.community-local-profile-detail) .profile-portrait {
+ --portrait-size:clamp(88px,24vw,96px); width:var(--portrait-size)!important;height:var(--portrait-size)!important;aspect-ratio:1;flex:none;
+}
+:root body .profile-portrait.black-serpent-frame {
+ --frame-inset:-16%;--frame-clearance:25px;--portrait-rim:transparent;box-shadow:none!important;border:0!important;
+}
+:root body .profile-portrait.black-serpent-frame > .profile-portrait-photo {border:0!important;box-shadow:none!important;}
+:root body :is(#view,dialog) :is(.profile-unified-card,.profile-custom-card,.community-local-profile-detail) .wired-standard-cosmetic-banner {
+ width:100%!important;max-width:100%!important;aspect-ratio:3/1;height:auto!important;min-height:0!important;overflow:hidden;
+}
+:root body .wired-standard-cosmetic-banner > img {width:100%;height:100%;object-fit:contain!important;}
+:root body :is(#view,dialog) :is(.profile-unified-card,.profile-custom-card,.community-local-profile-detail) .profile-person .equipped-nameplate:has(.profile-nameplate-label) {
+ box-sizing:border-box;display:grid!important;place-items:center!important;width:min(100%,17rem)!important;max-width:100%!important;aspect-ratio:3/1;height:auto!important;min-height:0!important;padding:0!important;
+}
+:root body #view :is(.wired-shop-content,.wired-shop-tools,[data-shop-filters],.wired-shop-mode,.wired-shop-search,.wired-shop-filters) {min-width:0;max-width:100%;box-sizing:border-box;}
+:root body #view .wired-shop-mode {grid-template-columns:repeat(2,minmax(0,1fr));}
+:root body #view .wired-shop-filters {width:100%;overflow-x:auto;overscroll-behavior-inline:contain;}
+:root body #view .wired-shop-filters > button {flex:0 0 auto;}
