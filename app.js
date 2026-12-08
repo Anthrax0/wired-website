@@ -13424,7 +13424,9 @@ function mountWiredWatchParty(){
   <button type="button" data-watch-play>Play</button> <button type="button" data-watch-pause>Pause</button> <span class="watch-party-seek"><input type="number" min="0" max="86400" placeholder="Seconds" aria-label="Seek seconds" data-watch-seconds>
   <button type="button" data-watch-seek>Seek</button></span> <button type="button" data-watch-skip>Skip</button> <button type="button" data-watch-end>End party</button>
   </div>
-  <details data-watch-queue hidden><summary>Up Next <span data-watch-queue-count aria-hidden="true"></span></summary><ol data-watch-list style="padding-inline-start:1.6rem"></ol>
+  <details data-watch-queue hidden><summary>Up Next <span data-watch-queue-count aria-hidden="true"></span></summary>
+  <section data-watch-now-playing hidden style="border:1px solid #22d3ee;border-radius:10px;padding:8px;margin:8px 0"></section>
+  <ol data-watch-list style="padding-inline-start:1.6rem"></ol>
   <p data-watch-empty>No videos queued.</p>
   </details>
   </div>
@@ -13527,7 +13529,22 @@ function mountWiredWatchParty(){
  panel.addEventListener('wired-app-audio-change',applyWatchAudio);
  let loadedItem=null,playedItem=null,appliedRevision=null,busy=false,reading=null,renderedQueue='',renderedMembers='';
  const canControl=()=>!!row&&(row.host_id===user||row.cohosts.includes(user));
- const titles=new Map();
+ const titles=new Map(),queueNames=new Map();
+ function queueMemberName(id){
+  if(!id)return Promise.resolve(null);
+  if(id===user)return Promise.resolve('You');
+  const member=row?.members?.find(person=>person.id===id);
+  if(member)return Promise.resolve(member.name);
+  if(!queueNames.has(id))queueNames.set(id,sb.from('profiles').select('username').eq('id',id).maybeSingle().then(({data})=>data?.username||null).catch(()=>null));
+  return queueNames.get(id);
+ }
+ function updateCurrentDuration(){
+  const label=q('now-playing').querySelector('[data-current-duration]');
+  if(!label||!ready||!player||loadedItem!==row?.current_item||player.getVideoData?.()?.video_id!==row?.video_id)return;
+  const total=Math.floor(player.getDuration());
+  if(!Number.isFinite(total)||total<=0)return;
+  label.textContent=' · '+Math.floor(total/60)+':'+String(total%60).padStart(2,'0');
+ }
  const shell=q('player-shell'),grip=q('drag');let drag=null;
  function place(x,y){const v=window.visualViewport,r=shell.getBoundingClientRect(),left=v?.offsetLeft||0,top=v?.offsetTop||0,w=v?.width||innerWidth,h=v?.height||innerHeight; shell.style.left=Math.max(left+4,Math.min(x,left+w-r.width-4))+'px';shell.style.top=Math.max(top+4,Math.min(y,top+h-r.height-4))+'px';shell.style.right='auto';shell.style.bottom='auto';}
  function clampPop(){if(shell.classList.contains('wired-watch-floating')){const r=shell.getBoundingClientRect();place(r.left,r.top);}}
@@ -13681,13 +13698,14 @@ function mountWiredWatchParty(){
 
   const queue=row?.queue||[];
   const queueKey=JSON.stringify([operator,row?.current_item,queue]);
-  if(queueKey===renderedQueue)return;
+  if(queueKey===renderedQueue){updateCurrentDuration();return;}
   renderedQueue=queueKey;
   q('list').replaceChildren();
+  q('now-playing').replaceChildren();q('now-playing').hidden=true;
   queue.forEach((item,index)=>{
    const active=item.id===row.current_item;
-   const entry=document.createElement('li');
-   entry.style.marginBlock='.4rem';
+   const entry=document.createElement(active?'div':'li');
+   entry.style.cssText='margin-block:.4rem;padding:6px 0;overflow-wrap:anywhere';
    const title=document.createElement('span');
    title.style.overflowWrap='anywhere';
    title.textContent=item.title||'YouTube video · '+item.video_id;
@@ -13698,25 +13716,31 @@ function mountWiredWatchParty(){
    thumbnail.loading='lazy';
    thumbnail.width=56;
    thumbnail.style.cssText='vertical-align:middle;margin-inline-end:.5rem;max-width:25%';
-   const selection=operator?button('',()=>command('select',{item:item.id},true)):document.createElement('span');
-   selection.style.cssText='max-width:100%;white-space:normal;text-align:start';
+   const selection=operator&&!active?button('',()=>command('select',{item:item.id},true)):document.createElement('span');
+   selection.style.cssText='display:flex;align-items:center;gap:8px;width:100%;max-width:100%;white-space:normal;text-align:start';
    selection.append(thumbnail,title);
    entry.append(selection);
-   if(active){
-    const badge=document.createElement('strong');
-    badge.className='meta';
-    badge.textContent=' · Current video';
-    entry.append(badge);
-   }
+   const meta=document.createElement('p');meta.className='meta';meta.style.cssText='margin:4px 0';
+   const added=document.createElement('span');added.textContent='Added by a member';meta.append(added);
+   void queueMemberName(item.added_by).then(name=>{if(name)added.textContent='Added by '+name;});
+   if(active){const duration=document.createElement('span');duration.dataset.currentDuration='';meta.append(duration);}
+   entry.append(meta);
    if(operator){
-    if(!active&&index>(row.current_item?1:0))entry.append(button('Move up',()=>command('reorder',{item:item.id,direction:-1})));
-    if(!active&&index<queue.length-1)entry.append(button('Move down',()=>command('reorder',{item:item.id,direction:1})));
-    entry.append(button('Remove',()=>command('remove',{item:item.id})));
+    const actions=document.createElement('div');actions.style.cssText='display:flex;gap:6px;flex-wrap:wrap';
+    if(!active&&index>(row.current_item?1:0))actions.append(button('↑ Move up',()=>command('reorder',{item:item.id,direction:-1})));
+    if(!active&&index<queue.length-1)actions.append(button('↓ Move down',()=>command('reorder',{item:item.id,direction:1})));
+    actions.append(button('Remove',()=>command('remove',{item:item.id})));entry.append(actions);
    }
-   q('list').append(entry);
+   if(active){
+    const heading=document.createElement('strong');heading.textContent='▶ Now playing';heading.style.color='#22d3ee';
+    q('now-playing').append(heading,entry);q('now-playing').hidden=false;
+   }else q('list').append(entry);
   });
-  q('empty').hidden=queue.length>0;
-  q('queue-count').textContent=`(${queue.length})`;
+  const upcoming=queue.filter(item=>item.id!==row?.current_item).length;
+  q('empty').hidden=upcoming>0;
+  q('empty').textContent='No upcoming videos.';
+  q('queue-count').textContent='('+upcoming+')';
+  updateCurrentDuration();
  }
  function position(snapshot){
   const elapsed=snapshot.playing?Math.max(0,(performance.now()-snapshot.playbackAnchor)/1000):0;
