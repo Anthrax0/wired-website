@@ -2086,3 +2086,37 @@ body .tech-fox-nameplate::before,body .tech-fox-nameplate::after {content:none!i
 :root body .tech-fox-nameplate .profile-nameplate-label > span:first-child,body .wired-nameplate-tech-fox > span {color:#fff!important;text-shadow:0 1px 2px #030909!important;}
 body .profile-chat-text.tech-fox-chat-text {border:1px solid transparent;border-image:url("assets/profile/tech-fox/chat-bubble.webp") 100 135 110 145 fill / 24px 30px 26px 34px / 0 stretch;padding:22px 28px 24px 32px;overflow-wrap:anywhere;min-height:72px;}
 :root body .profile-chat-text.tech-fox-chat-text,:root body .profile-chat-text.tech-fox-chat-text :is(p,a,span,strong,em,li,code){color:#ffffff!important;text-shadow:0 1px 2px #030909!important;}
+
+/* Compact artwork-first cosmetic catalog and Amino-inspired shelves. */
+:root body #view .wired-shop-home {gap:14px;}
+:root body #view .wired-shop-category {min-height:66px;padding:6px 3px;gap:3px;}
+:root body #view .wired-shop-category span {font-size:1.4rem;}
+:root body #view .wired-shop-shelf-track {grid-auto-columns:minmax(105px,22%);gap:8px;}
+:root body #view .wired-shop-shelf-item {padding:5px;gap:4px;}
+:root body #view .wired-shop-shelf-item .store-item-art {height:100px;}
+:root body #view .wired-shop-shelf-item strong {font-size:.76rem;line-height:1.25;}
+:root body #view .wired-store-back {margin-bottom:10px;min-height:44px;}
+:root body #view .wired-cosmetics-catalog .store-grid {grid-template-columns:repeat(auto-fill,minmax(min(100%,145px),1fr));align-items:start;gap:9px;}
+:root body #view .wired-cosmetics-catalog .wired-compact-cosmetic {padding:7px;gap:5px;}
+:root body #view .wired-cosmetic-art-button {display:flex;position:relative;flex-direction:column;align-items:stretch;width:100%;min-width:0;padding:0;border:0;border-radius:9px;background:transparent;color:inherit;text-align:center;overflow:hidden;}
+:root body #view .wired-cosmetic-art-button .store-item-art {height:112px;min-height:0;width:100%;padding:4px;margin:0;border-radius:8px;overflow:hidden;}
+:root body #view .wired-cosmetic-art-button .store-item-art img {object-fit:contain;max-width:100%;max-height:100%;}
+:root body #view .wired-cosmetic-try {position:absolute;bottom:4px;right:4px;background:#000e;border:1px solid #666;border-radius:6px;padding:3px 6px;font-size:.67rem;color:#fff;}
+:root body #view .wired-compact-cosmetic h3 {font-size:.79rem;line-height:1.25;margin:1px 0;min-height:2.5em;}
+:root body #view .wired-cosmetic-price {font-size:.78rem;font-weight:700;color:var(--neon-gold);display:flex;align-items:center;justify-content:space-between;gap:4px;flex-wrap:wrap;}
+:root body #view .wired-cosmetic-price span {color:var(--neon-lime);font-size:.68rem;}
+:root body #view .wired-cosmetic-set-price {font-size:.68rem;line-height:1.2;color:var(--muted);}
+:root body #view .wired-cosmetic-purchase {min-height:44px;width:100%;padding:4px;font-size:.8rem;}
+:root body #view .wired-cosmetic-details {font-size:.73rem;color:var(--muted);}
+:root body #view .wired-cosmetic-details summary {cursor:pointer;min-height:28px;display:flex;align-items:center;justify-content:center;}
+:root body #view .wired-cosmetic-details summary::after {content:" ▾";margin-left:4px;}
+:root body #view .wired-cosmetic-details[open] summary::after {content:" ▴";}
+:root body #view .wired-cosmetic-details p {font-size:.73rem;line-height:1.4;margin:4px 0;}
+@media(max-width:600px){
+ :root body #view .wired-shop-shelf-track {grid-auto-columns:minmax(94px,30%);}
+ :root body #view .wired-shop-shelf-item .store-item-art {height:86px;}
+ :root body #view .wired-cosmetics-catalog .store-grid {grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;}
+ :root body #view .wired-cosmetics-catalog .wired-compact-cosmetic {padding:5px;}
+ :root body #view .wired-cosmetic-art-button .store-item-art {height:91px;}
+}
+@media(max-width:350px){:root body #view .wired-cosmetics-catalog .store-grid {grid-template-columns:repeat(2,minmax(0,1fr));}}
