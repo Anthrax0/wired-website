@@ -2952,7 +2952,7 @@ function profileMemberNameMarkup(profile,fallback='WIRED member'){
  const color=/^#[0-9a-f]{6}$/i.test(profile?.nickname_color||'')?profile.nickname_color:'inherit';
  const name=profile?.display_name||profile?.username||fallback;
  const classes=profileNameplateClass(profile?.equipped_nameplate_item_id,profile?.equipped_theme_item_id);
- const illustrated=classes.split(' ').some(name=>/^(citrus|glitched|emo-kitty|thorn-garden|red-tech|neon-punk|crimson-bloom|neon-splatter|watermelon|black-serpent|boneyard)-nameplate$/.test(name));
+ const illustrated=classes.split(' ').some(name=>/^(citrus|glitched|emo-kitty|thorn-garden|red-tech|neon-punk|crimson-bloom|neon-splatter|watermelon|black-serpent|boneyard|electric-aura)-nameplate$/.test(name));
  const label='<span style="color:'+color+'">'+escapeHTML(name)+'</span>'+aiBotBadge(profile)+
   (profile?.id_verified?' <span class="pill">✓ Verified</span>':'');
  return '<h3 class="wired-profile-member-name '+classes+'">'+
@@ -3128,7 +3128,7 @@ async function paintProfileBackground(card,path){
  card.dataset.profileBackground=path||"";
  card.style.removeProperty("background");
  // Equipped artwork takes precedence over uploaded artwork and generic card fills.
- const equippedFamily=Array.from(card.classList).map(name=>/^(emo-kitty|glitched|thorn-garden|citrus|red-tech|aged-bone|neon-punk|crimson-bloom|neon-splatter|watermelon|black-serpent|boneyard)-profile-background$/.exec(name)?.[1]).find(Boolean);
+ const equippedFamily=Array.from(card.classList).map(name=>/^(emo-kitty|glitched|thorn-garden|citrus|red-tech|aged-bone|neon-punk|crimson-bloom|neon-splatter|watermelon|black-serpent|boneyard|electric-aura)-profile-background$/.exec(name)?.[1]).find(Boolean);
  if(equippedFamily){
   card.dataset.profileBackground='equipped:'+equippedFamily;
   card.style.setProperty("background",'#080404 url("assets/profile/'+equippedFamily+'/background.webp'+(equippedFamily==='neon-splatter'?'?v=hd-2':'')+'") center top / 100% auto no-repeat',"important");
@@ -4258,7 +4258,7 @@ const profileCosmeticSlots={
 };
 function profileArtworkFamily(item,slot){
  const sku=(typeof item==='string'?state.globalStoreItems.find(entry=>entry.id===item):item)?.sku;
- const match=/^(emo-kitty|glitched|thorn-garden|citrus|red-tech|neon-punk|crimson-bloom|neon-splatter|watermelon|black-serpent|boneyard)-profile-(banner|background)$/.exec(sku||'');
+ const match=/^(emo-kitty|glitched|thorn-garden|citrus|red-tech|neon-punk|crimson-bloom|neon-splatter|watermelon|black-serpent|boneyard|electric-aura)-profile-(banner|background)$/.exec(sku||'');
  return match?.[2]===slot?match[1]:'';
 }
 function profileArtworkUrl(item,slot){
@@ -4275,7 +4275,7 @@ function profileCosmeticFitsSlot(item,slot){
 function storeCosmeticType(item){
  const key=String([item?.sku,item?.name].filter(Boolean).join(' ')).toLowerCase();
  const families=[
- ['boneyard',/boneyard|aged[ -]bone/],['green-iguana',/green[ -]iguana/],['pink-pig',/pink[ -]pig/],['black-serpent',/black[ -]serpent/],['watermelon',/\bwatermelon\b/],['neon-splatter',/neon[ -]splatter/],['crimson-bloom',/crimson[ -]bloom/],['neon-punk',/neon[ -]punk/],['red-tech',/red[ -]tech/],['citrus',/\bcitrus\b/],['emo-kitty',/emo[ -]kitty/],['glitched',/\bglitched\b/],['thorn-garden',/thorn[ -]garden/],['black-rose',/black[ -]?rose/],['orange',/orange[ -]?fruit/],
+ ['electric-aura',/electric[ -]aura/],['boneyard',/boneyard|aged[ -]bone/],['green-iguana',/green[ -]iguana/],['pink-pig',/pink[ -]pig/],['black-serpent',/black[ -]serpent/],['watermelon',/\bwatermelon\b/],['neon-splatter',/neon[ -]splatter/],['crimson-bloom',/crimson[ -]bloom/],['neon-punk',/neon[ -]punk/],['red-tech',/red[ -]tech/],['citrus',/\bcitrus\b/],['emo-kitty',/emo[ -]kitty/],['glitched',/\bglitched\b/],['thorn-garden',/thorn[ -]garden/],['black-rose',/black[ -]?rose/],['orange',/orange[ -]?fruit/],
  ['frostbound',/frostbound/],['inferno',/inferno/],
  ['moonlit',/moonlit/],['shinobi',/shinobi|shadow[ -]?ninja/],
  ['kitsune',/kitsune/],['violet',/violet/],['cyberpunk',/cyberpunk/],['neon',/neon/]
@@ -4294,7 +4294,7 @@ function storeItemArt(item){
  const bubble=chatBubbleStyles.find(style=>style.sku===item?.sku);
  if(bubble)return '<img class="store-cosmetic-image store-cosmetic-bubble" src="assets/profile/'+bubble.family+'/chat-bubble.webp" alt="" loading="lazy">';
  const type=storeCosmeticType(item);
- const illustratedNameplate=/^(thorn-garden|glitched|emo-kitty|citrus|red-tech|neon-punk|crimson-bloom|neon-splatter|watermelon|black-serpent|boneyard)-nameplate$/.exec(type);
+ const illustratedNameplate=/^(thorn-garden|glitched|emo-kitty|citrus|red-tech|neon-punk|crimson-bloom|neon-splatter|watermelon|black-serpent|boneyard|electric-aura)-nameplate$/.exec(type);
  if(illustratedNameplate){
   const family=illustratedNameplate[1];
   return '<span class="wired-nameplate-sample wired-nameplate-'+family+'"><img src="assets/profile/'+family+'/'+(family==='black-serpent'?'nameplate-fixed.svg':'nameplate.webp')+'" alt="" loading="lazy"><span>Username</span></span>';
@@ -4302,6 +4302,7 @@ function storeItemArt(item){
  const banner=profileArtworkUrl(item,'banner');
  if(type==='green-iguana-frame'||type==='pink-pig-frame')return '<img class="store-cosmetic-image" src="assets/profile/'+type.replace(/-frame$/,'')+'/frame.webp" alt="" loading="lazy">';
  if(type==='black-serpent-frame')return '<img class="store-cosmetic-image" src="assets/profile/black-serpent/frame.webp" alt="" loading="lazy">';
+ if(type==='electric-aura-frame')return '<img class="store-cosmetic-image" src="assets/profile/electric-aura/frame.webp" alt="" loading="lazy">';
  if(type==='boneyard-frame')return '<img class="store-cosmetic-image" src="assets/profile/boneyard/frame.webp" alt="" loading="lazy">';
  if(type==='watermelon-frame')return '<img class="store-cosmetic-image" src="assets/profile/watermelon/frame.webp" alt="" loading="lazy">';
  if(type==='neon-splatter-frame')return '<img class="store-cosmetic-image" src="assets/profile/neon-splatter/frame.webp" alt="" loading="lazy">';
@@ -4328,7 +4329,7 @@ function equippedCosmeticClass(itemId,kind){
  const type=item?storeCosmeticType(item):'';
  if(type==='moonlit-'+kind||type==='shinobi-'+kind||type==='shadow-ninja-'+kind||type==='frostbound-'+kind||type==='inferno-'+kind||type==='kitsune-'+kind)return 'equipped-'+type;
  if(kind==='frame'&&(type==='green-iguana-frame'||type==='pink-pig-frame'))return type;
- if(type==='boneyard-'+kind||type==='black-serpent-'+kind||type==='watermelon-'+kind||type==='neon-splatter-'+kind||type==='crimson-bloom-'+kind||type==='neon-punk-'+kind||type==='red-tech-'+kind||type==='citrus-'+kind||type==='thorn-garden-'+kind||type==='glitched-'+kind||type==='emo-kitty-'+kind)return type;
+ if(type==='electric-aura-'+kind||type==='boneyard-'+kind||type==='black-serpent-'+kind||type==='watermelon-'+kind||type==='neon-splatter-'+kind||type==='crimson-bloom-'+kind||type==='neon-punk-'+kind||type==='red-tech-'+kind||type==='citrus-'+kind||type==='thorn-garden-'+kind||type==='glitched-'+kind||type==='emo-kitty-'+kind)return type;
  if(type==='black-rose-'+kind)return 'black-rose-'+kind;
  if((kind==='theme'&&type==='orange-fruit')||type==='orange-'+kind)return 'orange-fruit-'+kind;
  return '';
@@ -4336,7 +4337,7 @@ function equippedCosmeticClass(itemId,kind){
 function profileAvatarFrameClass(itemId){
  if(!itemId)return '';
  const frame=equippedCosmeticClass(itemId,'frame');
- if(frame==='boneyard-frame'||frame==='green-iguana-frame'||frame==='pink-pig-frame'||frame==='black-serpent-frame'||frame==='watermelon-frame'||frame==='neon-splatter-frame'||frame==='crimson-bloom-frame'||frame==='neon-punk-frame'||frame==='red-tech-frame'||frame==='citrus-frame'||frame==='thorn-garden-frame'||frame==='glitched-frame'||frame==='emo-kitty-frame')return frame;
+ if(frame==='electric-aura-frame'||frame==='boneyard-frame'||frame==='green-iguana-frame'||frame==='pink-pig-frame'||frame==='black-serpent-frame'||frame==='watermelon-frame'||frame==='neon-splatter-frame'||frame==='crimson-bloom-frame'||frame==='neon-punk-frame'||frame==='red-tech-frame'||frame==='citrus-frame'||frame==='thorn-garden-frame'||frame==='glitched-frame'||frame==='emo-kitty-frame')return frame;
  if(frame==='black-rose-frame'||itemId==='22c45a25-ffa2-4757-8ab7-501e0eec90c4')return 'black-rose-frame';
  if(itemId==='1a48d530-1e6b-4bde-9c99-c242bda3990c')return 'equipped-neon-frame orange-fruit-frame';
  return frame?'equipped-neon-frame '+frame:'equipped-neon-frame';
@@ -14074,6 +14075,7 @@ function bindWiredYouTube(log,{playOnClick=false,autoplayProfileMusic=false}={})
 const WIRED_YOUTUBE_PARTY_INVITE='WIRED Watch Party invitation';
 const WIRED_SHARED_BROWSER_INVITE='WIRED shared browser invitation';
 const chatBubbleStyles=[
+ {sku:'electric-aura-chat-bubble',id:'e6c7b861-903c-4245-ae9d-4dfb3921b77f',family:'electric-aura'},
  {sku:'boneyard-chat-bubble',id:'2717f13f-6bf6-4798-bae1-442f57de643d',family:'boneyard'},
  {sku:'black-serpent-chat-bubble',id:'ad3f6141-b971-479f-9a06-e2b9f17d3a3d',family:'black-serpent'},
  {sku:'watermelon-chat-bubble',id:'ff8f9b4a-f0ef-4966-80e7-970a8a0dc3bb',family:'watermelon'},
