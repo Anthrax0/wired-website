@@ -8065,7 +8065,8 @@ async function doCommunityCheckin(){
 
 const pendingCommunityLeaderboards=new Set();
 
-async function openCommunityLeaderboard(){
+async function openCommunityLeaderboard(mode='alltime'){
+ if(!['alltime','24h','7d','streak'].includes(mode))mode='alltime';
  const userId=state.user?.id;
  const community=state.activeCommunity;
  const section=state.communityTab;
@@ -8077,10 +8078,21 @@ async function openCommunityLeaderboard(){
  pendingCommunityLeaderboards.add(key);
  const button=$('communityLeaderboardBtn');
  if(button)button.disabled=true;
+ const tabs=[...document.querySelectorAll('[data-community-rank-mode]')];
+ tabs.forEach(tab=>tab.disabled=true);
  try{
-  const result=await api('/communities/'+encodeURIComponent(community.id)+'/leaderboard');
+  let rows;
+  if(mode==='alltime'){
+   const result=await api('/communities/'+encodeURIComponent(community.id)+'/leaderboard');
+   rows=result.items||[];
+  }else{
+   const {data,error}=await sb.rpc('wired_community_rankings',{p_community_id:community.id,p_mode:mode});
+   if(error)throw error;
+   rows=Array.isArray(data)?data:[];
+  }
   if(!isCurrent())return;
-  state.communityLeaderboard=result.items||[];
+  state.communityRankingMode=mode;
+  state.communityLeaderboard=rows;
   state.leaderboardOpen=true;
   saveWiredRoute();
   renderCommunity();
@@ -8089,6 +8101,7 @@ async function openCommunityLeaderboard(){
  }finally{
   pendingCommunityLeaderboards.delete(key);
   if(button?.isConnected)button.disabled=false;
+  tabs.forEach(tab=>{if(tab.isConnected)tab.disabled=false;});
  }
 }
 
@@ -9088,7 +9101,7 @@ async function openCommunity(id,section='latest',{restoreThreadId}={}){
   if(!navigation.error)c.modules=navigation.data;
   if(featureAccess.error)console.warn('Community post featuring permission unavailable',featureAccess.error);
   state.canFeatureCommunityPosts=featureAccess.data===true;
-  state.activeCommunityAppOwner=role.app_owner===true;c.is_banned=!!role.is_banned;state.activeCommunityRole=role.role||((c.owner_id&&state.user?.id===c.owner_id)?'owner':null);state.communityCheckinState={checked_in_today:false,points:0,streak:0};state.communityLeaderboard=[];state.leaderboardOpen=false;
+  state.activeCommunityAppOwner=role.app_owner===true;c.is_banned=!!role.is_banned;state.activeCommunityRole=role.role||((c.owner_id&&state.user?.id===c.owner_id)?'owner':null);state.communityCheckinState={checked_in_today:false,points:0,streak:0};state.communityLeaderboard=[];state.communityRankingMode='alltime';state.leaderboardOpen=false;
   if(!state.activeCommunityRole&&!(state.canFeatureCommunityPosts&&['latest','featured'].includes(state.communityTab)))state.communityTab='overview';
   if(state.activeCommunityRole&&state.communityTab==='latest'&&!communityModules(c).includes('latest'))state.communityTab='overview';
   if(state.communityTab==='overview'){renderCommunity();window.scrollTo({top:0});}
@@ -10269,7 +10282,10 @@ function renderCommunity(){
  const postCard=featuringOnly?communityFeaturingCard:renderPostCard;
  let html='';
 
- const leaderboard=state.leaderboardOpen?'<section class="card community-leaderboard-panel"><div class="section-head"><h2>Community Leaderboard</h2><button type="button" class="ghost small" id="closeCommunityLeaderboard">Close</button></div>'+(state.communityLeaderboard.length?state.communityLeaderboard.map((m,i)=>'<div class="moderation-row"><b>#'+(i+1)+' '+escapeHTML(m.username)+'</b><span>'+communityLevelBadge({communityPoints:m.points})+' · '+Number(m.points)+' XP · '+Number(m.checkins)+' check-ins</span></div>').join(''):'<p class="hint">No check-ins yet. Be the first on the leaderboard!</p>')+'</section>':'';
+ const rankMode=state.communityRankingMode||'alltime';
+ const rankTabs=[['alltime','Hall of Fame'],['24h','24 Hours'],['7d','7 Days'],['streak','Check-in Streaks']];
+ const rankHint=rankMode==='alltime'?'All-time community XP.':rankMode==='streak'?'Current consecutive daily check-ins (UTC).':'Ranked by capped community post, comment and check-in activity. Ranking only; no additional XP is awarded.';
+ const leaderboard=state.leaderboardOpen?'<section class="card community-leaderboard-panel"><div class="section-head"><h2>Community Leaderboard</h2><button type="button" class="ghost small" id="closeCommunityLeaderboard">Close</button></div><div class="wired-shop-filters" role="group" aria-label="Ranking categories">'+rankTabs.map(([mode,label])=>'<button type="button" class="ghost small" data-community-rank-mode="'+mode+'" aria-pressed="'+String(rankMode===mode)+'">'+label+'</button>').join('')+'</div><p class="hint">'+escapeHTML(rankHint)+'</p>'+(state.communityLeaderboard.length?state.communityLeaderboard.map((m,i)=>'<div class="moderation-row"><b>#'+(i+1)+' '+escapeHTML(m.username)+'</b><span>'+(rankMode==='alltime'?communityLevelBadge({communityPoints:m.points})+' · '+Number(m.points)+' XP · '+Number(m.checkins)+' check-ins':Number(m.score)+(rankMode==='streak'?' days':' activity score'))+'</span></div>').join(''):'<p class="hint">No qualifying activity in this category yet.</p>')+'</section>':'';
  if(activeTab!=='latest'||!joined||state.managerOpen)html+=leaderboard;
  if(!joined&&c.rules)html+='<article class="card"><h3>Community Rules</h3><p>'+escapeHTML(c.rules)+'</p></article>';
  if(joined&&!state.managerOpen&&activeTab==='compose'){
@@ -10384,7 +10400,8 @@ function renderCommunity(){
  v.querySelectorAll('[data-post-collection]').forEach(button=>button.addEventListener('click',()=>toggleCommunityPostCollection(button)));
  $('communityTabChat')?.addEventListener('click',()=>openCommunityChat(c.id));
  $('communityCheckinBtn')?.addEventListener('click',doCommunityCheckin);
- $('communityLeaderboardBtn')?.addEventListener('click',openCommunityLeaderboard);
+ $('communityLeaderboardBtn')?.addEventListener('click',()=>openCommunityLeaderboard());
+ v.querySelectorAll('[data-community-rank-mode]').forEach(tab=>tab.addEventListener('click',()=>openCommunityLeaderboard(tab.dataset.communityRankMode)));
  bindCommunityAppearance();
  const backgroundForm=$('communityBackgroundForm');
  if(backgroundForm){
