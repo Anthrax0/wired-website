@@ -13356,6 +13356,10 @@ function mountWiredWatchParty(){
    <button type="button" class="ghost small" data-watch-voice hidden>Voice chat</button>
   </div>
   <div data-watch-voice-slot></div>
+  <div data-watch-feedback hidden style="display:flex;gap:5px;flex-wrap:wrap;align-items:center;padding:4px 0" role="group" aria-label="Live party reactions">
+  <button type="button" class="ghost small" data-watch-react="❤️" aria-label="Love">❤️</button><button type="button" class="ghost small" data-watch-react="😂" aria-label="Laugh">😂</button><button type="button" class="ghost small" data-watch-react="🔥" aria-label="Fire">🔥</button><button type="button" class="ghost small" data-watch-react="😱" aria-label="Surprised">😱</button><button type="button" class="ghost small" data-watch-react="👏" aria-label="Applause">👏</button><button type="button" class="ghost small" data-watch-react="😢" aria-label="Sad">😢</button>
+  <button type="button" class="ghost small" data-watch-vote>Vote to skip</button><span data-watch-vote-count class="meta" role="status"></span>
+  </div>
   <div data-watch-hyperbeam hidden>
   <div data-watch-browser-setup>
   <div class="watch-party-field"><label for="wiredHyperbeamSite">Start the browser on</label>
@@ -13520,6 +13524,64 @@ function mountWiredWatchParty(){
  };
  const youtubeVisible=()=>valid()&&!q('panel').hidden&&!q('youtube').hidden;
  let player=null,ready=false,joined=false,row=null,interval=null,generation=0;
+ const feedbackPanel=q('feedback'),voteButton=q('vote'),voteCount=q('vote-count');
+ const emojis=new Set(['❤️','😂','🔥','😱','👏','😢']);
+ let feedbackKey='',feedbackBusy=false,feedbackVoted=false,seenReactions=new Set(),reactionOverlay=null,lastReaction=0;
+ function feedbackSession(){
+  if(!valid()||q('panel').hidden||document.visibilityState!=='visible')return null;
+  if(!q('youtube').hidden&&joined&&ready&&row?.current_item)return {provider:'youtube',session:row.current_item};
+  if(!q('hyperbeam').hidden&&browser.isStreaming()&&!browser.isPrivate()&&browser.sessionId())return {provider:'hyperbeam',session:browser.sessionId()};
+  return null;
+ }
+ function resetFeedback(){
+  feedbackKey='';feedbackVoted=false;seenReactions.clear();reactionOverlay?.remove();reactionOverlay=null;
+  feedbackPanel.hidden=true;feedbackPanel.style.display='none';voteCount.textContent='';
+ }
+ function showReaction(emoji,provider){
+  if(!emojis.has(emoji))return;
+  const surface=q(provider==='youtube'?'video':'browser-player');
+  if(!surface)return;
+  if(!reactionOverlay||reactionOverlay.parentNode!==surface){
+   reactionOverlay?.remove();reactionOverlay=document.createElement('div');
+   reactionOverlay.setAttribute('aria-hidden','true');
+   reactionOverlay.style.cssText='position:absolute;inset:0;overflow:hidden;pointer-events:none;z-index:10';
+   if(getComputedStyle(surface).position==='static')surface.style.position='relative';
+   surface.append(reactionOverlay);
+  }
+  if(reactionOverlay.children.length>=12)reactionOverlay.firstChild.remove();
+  const el=document.createElement('span');el.textContent=emoji;el.style.cssText='position:absolute;bottom:8%;left:'+Math.round(12+Math.random()*72)+'%;font-size:32px;text-shadow:0 2px 5px #000;pointer-events:none';
+  reactionOverlay.append(el);
+  const reduced=matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const frames=reduced?[{opacity:1},{opacity:0}]:[{transform:'translateY(0) scale(.9)',opacity:1},{transform:'translateY(-100px) scale(1.25)',opacity:0}];
+  el.animate?.(frames,{duration:1600,fill:'forwards'});setTimeout(()=>el.remove(),1700);
+ }
+ async function updateFeedback(actionName='poll',emoji=null){
+  const current=feedbackSession();
+  if(!current){resetFeedback();return;}
+  const key=current.provider+':'+current.session;
+  if(key!==feedbackKey){resetFeedback();feedbackKey=key;}
+  feedbackPanel.hidden=false;feedbackPanel.style.display='flex';
+  voteButton.hidden=current.provider!=='youtube';voteCount.hidden=voteButton.hidden;
+  if(feedbackBusy||actionName==='vote'&&feedbackVoted)return;
+  if(actionName==='react'){if(Date.now()-lastReaction<2000)return;lastReaction=Date.now();}
+  feedbackBusy=true;
+  try{
+   const {data,error}=await sb.rpc('wired_watch_feedback_action',{tid:thread,provider_name:current.provider,expected_session:current.session,action_name:actionName,emoji});
+   const latest=feedbackSession();
+   if(!latest||latest.provider+':'+latest.session!==key||feedbackKey!==key)return;
+   if(error||!data){if(actionName!=='poll')toast('Party reactions are temporarily unavailable.');return;}
+   feedbackVoted=!!data.voted;voteButton.disabled=feedbackVoted;voteButton.textContent=feedbackVoted?'Voted ✓':'Vote to skip';
+   if(current.provider==='youtube')voteCount.textContent=data.votes+' of '+data.viewers+' voted to skip';
+   for(const reaction of (data.reactions||[])){
+    if(!reaction.id||seenReactions.has(reaction.id))continue;
+    seenReactions.add(reaction.id);showReaction(reaction.emoji,current.provider);
+   }
+   if(seenReactions.size>500)seenReactions=new Set([...seenReactions].slice(-250));
+  }finally{feedbackBusy=false;}
+ }
+ feedbackPanel.querySelectorAll('[data-watch-react]').forEach(control=>{control.onclick=()=>void updateFeedback('react',control.dataset.watchReact);});
+ voteButton.onclick=()=>void updateFeedback('vote');
+ const feedbackTimer=setInterval(()=>void updateFeedback(),2000);
  let appMutedPlayer=null;
  function applyWatchAudio(){
   if(!ready||!player)return;
@@ -13584,7 +13646,7 @@ function mountWiredWatchParty(){
   q('video').replaceChildren();
  }
  function stop(){
-  closeBrowser();
+  resetFeedback();closeBrowser();
   close();
   clearInterval(interval);
   interval=null;
@@ -13631,7 +13693,7 @@ function mountWiredWatchParty(){
   }
   clearInterval(viewerCountTimer);
   document.removeEventListener('visibilitychange',refreshViewerCount);
-  clearInterval(activityTimer);
+  clearInterval(activityTimer);clearInterval(feedbackTimer);resetFeedback();
   q('voice-slot').querySelector('dialog[open]')?.close();
   stop();
   observer.disconnect();
@@ -14294,7 +14356,7 @@ function mountWiredHyperbeam(q,thread,valid){
  start.onclick=()=>connect(sessionId&&!setupPrivate?'switch':'start');
  join.onclick=()=>connect('join');
  return {close,connect,setVolume,dock:()=>setCompact(false),isPrivate:()=>setupPrivate,hasRoom:()=>Date.now()<expiresAt,
-  isStreaming:()=>streaming&&!!client&&Date.now()<expiresAt};
+  sessionId:()=>sessionId,isStreaming:()=>streaming&&!!client&&Date.now()<expiresAt};
 }
 function wiredYouTubeId(value){
  try{
