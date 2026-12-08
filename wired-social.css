@@ -1970,7 +1970,7 @@ body .profile-chat-text.boneyard-chat-text {
  padding:20px 28px 22px 46px;overflow-wrap:anywhere;min-height:64px;
 }
 :root body .profile-chat-text.boneyard-chat-text,
-:root body .profile-chat-text.boneyard-chat-text :is(p,a,span,strong,em,li,code){color:#21150b!important;text-shadow:none!important;}
+:root body .profile-chat-text.boneyard-chat-text :is(p,a,span,strong,em,li,code){color:#000000!important;text-shadow:none!important;}
 
 /* Electric Aura: shared aperture calibration with transparent WebP art. */
 body .profile-portrait.electric-aura-frame {--frame-overlay-content:"";--frame-art:url("assets/profile/electric-aura/frame.webp");--frame-clearance:32px;--portrait-rim:transparent;--frame-inset:-21.3%;}
@@ -2129,8 +2129,8 @@ body .profile-chat-text.tech-fox-chat-text {border:1px solid transparent;border-
 /* Expandable nine-slice chat artwork: fixed-scale corners and a narrow tiled vertical seam. */
 :root body .profile-chat-text[class*="-chat-text"] {box-sizing:border-box;display:block;min-width:0;max-width:100%;border:1px solid transparent;overflow-wrap:anywhere; background:transparent; background-image:none;}
 :root body .profile-chat-text[class*="-chat-text"] :is(p,[data-editable-body]) {margin:0;white-space:pre-wrap;overflow-wrap:anywhere;}
-:root body .profile-chat-text.boneyard-chat-text {border-image:url("assets/profile/boneyard/chat-bubble.webp") 248 180 104 280 fill / 49.6px 36px 20.8px 56px / 0 stretch repeat!important;min-height:77px; padding:22px min(38px,26%) 29px min(58px,29%);--chat-text-color:#21150b;color:#21150b!important;}
-:root body :is(#view,dialog) .profile-chat-text.boneyard-chat-text :is(p,a,span,strong,em,li,code) {color:#21150b!important;}
+:root body .profile-chat-text.boneyard-chat-text {border-image:url("assets/profile/boneyard/chat-bubble.webp") 248 180 104 280 fill / 49.6px 36px 20.8px 56px / 0 stretch repeat!important;min-height:77px; padding:22px min(38px,26%) 29px min(58px,29%);--chat-text-color:#000000;color:#000000!important;}
+:root body :is(#view,dialog) .profile-chat-text.boneyard-chat-text :is(p,a,span,strong,em,li,code) {color:#000000!important;}
 :root body .profile-chat-text.electric-aura-chat-text {border-image:url("assets/profile/electric-aura/chat-bubble.webp") 204 145 148 145 fill / 40.8px 29px 29.6px 29px / 0 stretch repeat!important;min-height:77px; padding:23px min(33px,26%) 26px min(33px,29%);--chat-text-color:#ff80d5;color:#ff80d5!important;}
 :root body :is(#view,dialog) .profile-chat-text.electric-aura-chat-text :is(p,a,span,strong,em,li,code) {color:#ff80d5!important;}
 :root body .profile-chat-text.tech-fox-chat-text {border-image:url("assets/profile/tech-fox/chat-bubble.webp") 154 225 198 215 fill / 30.8px 45px 39.6px 43px / 0 stretch repeat!important;min-height:77px; padding:20px min(48px,26%) 27px min(46px,29%);--chat-text-color:#ffffff;color:#ffffff!important;}
