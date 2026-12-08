@@ -10470,7 +10470,7 @@ function renderCommunity(){
  v.dataset.feedScrollKey=communityFeedScrollKey();
  restoreCommunityFeedScroll();
  if($('communitySharedFolder'))bindCommunitySharedFolder($('communitySharedFolder'),c.id);
- if($('communityEventsPanel'))void bindCommunityEvents(c.id);
+ if($('communityEventsPanel')){void bindCommunityEvents(c.id);void mountCommunityContests(c.id);}
  if($('communityMemberSettings'))void mountInboundChatSettings($('communityMemberSettings'),c.id);
  $('communityMemberDirectory')?.addEventListener('click',event=>void handleCommunityDirectoryClick(event,c));
  updateNotificationBell();
@@ -15669,6 +15669,57 @@ installWiredGlobalDrawer();
 init().catch(e=>{console.error(e);render()});
 setInterval(()=>{if(!document.hidden)void refreshWiredMaintenance();},20000);
 document.addEventListener('visibilitychange',()=>{if(!document.hidden)void refreshWiredMaintenance();});
+async function mountCommunityContests(cid){
+ const events=$('communityEventsPanel'),uid=state.user?.id;
+ if(!events||!uid)return;
+ const host=document.createElement('section');host.className='card';events.after(host);
+ const current=()=>host.isConnected&&state.user?.id===uid&&state.activeCommunity?.id===cid;
+ const request=(action='list',id=null,payload={})=>sb.rpc('wired_community_contests',{p_community_id:cid,p_action:action,p_contest_id:id,p_payload:payload});
+ let busy=false,rows=[];
+ host.innerHTML='<h2>🏆 Challenges &amp; Contests</h2><p class="hint" role="status">Loading contests…</p><div data-contest-content></div>';
+ const content=host.querySelector('[data-contest-content]'),status=host.querySelector('[role="status"]');
+ const staff=['owner','mod'].includes(state.activeCommunityRole)||state.activeCommunityAppOwner;
+ const date=value=>escapeHTML(new Date(value).toLocaleString());
+ function draw(){
+  const now=Date.now();
+  content.innerHTML=(staff?'<details><summary>Create a contest</summary><form data-contest-create><label class="field">Title<input name="title" maxlength="120" required></label><label class="field">Rules &amp; description<textarea name="description" maxlength="3000"></textarea></label><label class="field">Submission deadline<input type="datetime-local" name="entries" required></label><label class="field">Voting deadline<input type="datetime-local" name="voting" required></label><label class="field">Winner prize (your points)<input type="number" name="prize" min="0" max="10000" value="0" required></label><p class="hint">Prize points are reserved from your wallet at creation and refunded if cancelled or no eligible votes. Ties go to the earliest entry.</p><button type="submit" class="primary">Create contest</button></form></details>':'')+
+   (rows.map(c=>{
+    const submitting=c.status==='open'&&now<Date.parse(c.entries_end),voting=c.status==='open'&&!submitting&&now<Date.parse(c.voting_end),ended=c.status==='open'&&!submitting&&!voting;
+    const phase=c.status!=='open'?c.status==='closed'?'Results':'Cancelled':submitting?'Accepting entries':voting?'Voting open':'Awaiting results';
+    const ownPosts=(state.posts||[]).filter(p=>p.author_id===uid&&(!p.community_id||p.community_id===cid)&&!p.removed);
+    const winner=c.entries.find(e=>e.user_id===c.winner_id);
+    return '<article class="card" data-contest-id="'+escapeHTML(c.id)+'"><div class="section-head"><h3>'+escapeHTML(c.title)+'</h3><span class="pill">'+phase+'</span></div><p style="white-space:pre-wrap;overflow-wrap:anywhere">'+escapeHTML(c.description)+'</p><p class="hint">Prize: '+Number(c.prize).toLocaleString()+' points · Entries close '+date(c.entries_end)+' · Voting closes '+date(c.voting_end)+'</p>'+
+    (c.status==='closed'?'<p><b>Winner:</b> '+escapeHTML(winner?.name||(c.winner_id?'Winner unavailable':'No eligible votes'))+'</p>':'')+
+    '<h4>Entries ('+c.entries.length+')</h4>'+ (c.entries.map(e=>'<div class="moderation-row"><button type="button" class="ghost small" data-contest-post="'+escapeHTML(e.post_id)+'">'+escapeHTML(e.title||'Post')+'</button><span>'+escapeHTML(e.name||'Member')+'</span>'+(voting&&e.user_id!==uid&&c.creator_id!==uid?'<button type="button" class="ghost small" data-contest-vote="'+escapeHTML(e.user_id)+'" aria-pressed="'+String(c.my_vote===e.user_id)+'">'+(c.my_vote===e.user_id?'Voted':'Vote')+'</button>':'')+'</div>').join('')||'<p class="hint">No entries yet.</p>')+
+    (submitting&&c.creator_id!==uid?'<form data-contest-entry><label class="field">Submit one of your posts<select name="post" required><option value="">Choose post</option>'+ownPosts.map(p=>'<option value="'+escapeHTML(p.id)+'">'+escapeHTML(p.title||'Post')+'</option>').join('')+'</select></label><button type="submit" class="primary small">Submit / replace entry</button></form>':'')+
+    (c.can_manage&&c.status==='open'?'<div class="card-actions">'+(ended?'<button type="button" class="primary small" data-contest-action="close">Finalize winner</button>':'')+'<button type="button" class="ghost small" data-contest-action="cancel">Cancel contest</button></div>':'')+'</article>';
+   }).join('')||'<p class="hint">No community contests yet.</p>')+'<button type="button" class="ghost small" data-contest-refresh>Refresh contests</button>';
+ }
+ async function change(action,id=null,payload={}){
+  if(busy||!current())return;busy=true;content.querySelectorAll('button').forEach(b=>b.disabled=true);status.textContent='Loading…';
+  try{const {data,error}=await request(action,id,payload);if(error)throw error;if(!current())return;rows=Array.isArray(data)?data:[];draw();status.textContent=action==='list'?'':'Contest updated.';if(action==='create'||action==='close'||action==='cancel')void loadGlobalStore().catch(()=>{});}
+  catch(error){if(current())status.textContent=errorText(error);}
+  finally{busy=false;content.querySelectorAll('button').forEach(b=>b.disabled=false);}
+ }
+ content.addEventListener('submit',async event=>{
+  event.preventDefault();if(busy||!current())return;const form=event.target;
+  if(form.matches('[data-contest-create]')){
+   const f=form.elements,prize=Number(f.prize.value),entries=new Date(f.entries.value),voting=new Date(f.voting.value);
+   if(!Number.isFinite(entries.getTime())||!Number.isFinite(voting.getTime())){status.textContent='Choose valid dates.';return;}
+   if(!await wiredDialog('Create this contest and reserve '+prize.toLocaleString()+' points from your wallet?',{danger:false}))return;
+   void change('create',null,{title:f.title.value,description:f.description.value,entries_end:entries.toISOString(),voting_end:voting.toISOString(),prize});
+  }else if(form.matches('[data-contest-entry]'))void change('enter',form.closest('[data-contest-id]').dataset.contestId,{post_id:form.elements.post.value});
+ });
+ content.addEventListener('click',async event=>{
+  const b=event.target.closest('button');if(!b||busy||!current())return;
+  const id=b.closest('[data-contest-id]')?.dataset.contestId;
+  if(b.hasAttribute('data-contest-refresh'))void change('list');
+  else if(b.dataset.contestVote)void change('vote',id,{entrant_id:b.dataset.contestVote});
+  else if(b.dataset.contestAction){if(await wiredDialog(b.dataset.contestAction==='cancel'?'Cancel this contest and refund its prize?':'Finalize the highest-voted eligible entry and award the reserved prize?'))void change(b.dataset.contestAction,id);}
+  else if(b.dataset.contestPost){const post=state.posts.find(p=>p.id===b.dataset.contestPost);try{await revealCommunityPost(cid,b.dataset.contestPost,post&&isCommunityWiki(post)?'wiki':'latest',uid);}catch(error){toast(errorText(error));}}
+ });
+ await change('list');
+}
 async function bindCommunityEvents(cid){
  const panel=$('communityEventsPanel'),uid=state.user?.id;
  if(!panel||!uid)return;
