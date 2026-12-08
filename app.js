@@ -4125,21 +4125,16 @@ async function equipOwnedThemeSet(id,button){
  if(wiredPendingTransactions.has(key))return;
  wiredPendingTransactions.add(key);
  button.disabled=true;button.textContent='Equipping…';
- let applied=0;
  try{
-  for(const piece of set.pieces){
-   if(state.user?.id!==userId)throw new Error('Account changed.');
-   const {data,error}=await sb.rpc('set_my_profile_cosmetic',{p_item_id:piece.id,p_equip:true});
-   if(error)throw error;
-   if(!data||!data.slot||!data.username)throw new Error('Cosmetic update not confirmed.');
-   if(state.user?.id!==userId)return;
-   if(!state.profile)state.profile={};
-   for(const slot of ['frame','nameplate','theme','banner','background','chat_bubble'])state.profile['equipped_'+slot+'_item_id']=data[slot]||null;
-   applied++;
-  }
-  if(state.user?.id===userId)toast(set.name+' equipped.');
+  const {data,error}=await sb.rpc('equip_my_profile_theme_set',{p_family:set.family});
+  if(error)throw error;
+  if(state.user?.id!==userId)return;
+  if(!data||!data.username)throw new Error('Theme set update not confirmed.');
+  if(!state.profile)state.profile={};
+  for(const slot of ['frame','nameplate','theme','banner','background','chat_bubble'])state.profile['equipped_'+slot+'_item_id']=data[slot]||null;
+  toast(set.name+' equipped.');
  }catch(error){
-  if(state.user?.id===userId)toast(applied+' of 5 pieces confirmed equipped. '+errorText(error));
+  if(state.user?.id===userId)toast(errorText(error));
  }finally{
   wiredPendingTransactions.delete(key);
   if(state.user?.id===userId&&state.page==='store')renderGlobalStore();
