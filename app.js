@@ -9529,7 +9529,7 @@ function openCommunityWiki(entries,id,onPostChange){
   dialog.dataset.wikiId=post.id;
   const likes=Number(post.reaction_counts?.like)||0;
   dialog.innerHTML='<header class="wiki-reader-nav"><button class="ghost small" type="button" data-wiki-close autofocus>← Back</button>'+
-   '<button class="ghost small" type="button" data-wiki-share>Share</button>'+communityPostActions(post)+'</header>'+
+   '<button class="ghost small" type="button" data-wiki-share>Share</button><button class="ghost small" type="button" data-wiki-repost>Repost</button>'+communityPostActions(post)+'</header>'+
    '<div class="wiki-reader-content"><header class="wiki-reader-hero">'+wikiCoverMarkup(post)+
    '<h2 id="communityWikiTitle">'+escapeHTML(title)+'</h2><p>By '+escapeHTML(post.authorName||post.username||'WIRED member')+'</p></header>'+
    '<section class="wiki-reader-about"><h3>About</h3><div class="wiki-reader-body">'+
@@ -9632,6 +9632,8 @@ function openCommunityWiki(entries,id,onPostChange){
     await refreshPins();
     toast(pinInfo?.pinned?'Wiki pinned to your community profile.':'Wiki unpinned.');
     onPostChange?.();
+   }else if(button.hasAttribute('data-wiki-repost')){
+    await openCommunityRepost(communityId,post);
    }else if(button.hasAttribute('data-wiki-share')){
     await shareCommunityPost(communityId,post,'wiki');
    }else if(button.hasAttribute('data-wiki-like')){
@@ -9681,12 +9683,42 @@ function openCommunityWiki(entries,id,onPostChange){
  }).catch(error=>console.warn('Wiki save status unavailable',error));
 }
 
+async function openCommunityRepost(communityId,post){
+ const uid=state.user?.id,community=state.activeCommunity;
+ if(!uid||community?.id!==communityId)return;
+ if(post.repostSource){toast('Open the original post to repost it.');return;}
+ const {data,error}=await sb.from('communities').select('visibility,discoverable').eq('id',communityId).single();
+ if(error)throw error;
+ if(state.user?.id!==uid||state.activeCommunity?.id!==communityId)return;
+ const cross=data.visibility==='public'&&data.discoverable===true;
+ const destinations=[community,...(cross?(state.communities||[]).filter(c=>c.id!==communityId&&c.joined&&!c.is_banned):[])];
+ const dialog=openProfileReportDialog('Repost with credit','<form><p class="hint">The original author and post are linked automatically. Only members with access to the source can view it.</p><label class="field">Repost to<select name="destination">'+destinations.map(c=>'<option value="'+escapeHTML(c.id)+'">'+escapeHTML(c.name||'Community')+'</option>').join('')+'</select></label><label class="field">Add a note (optional)<textarea name="note" maxlength="1000"></textarea></label><button type="submit" class="primary">Repost</button><p role="status"></p></form>');
+ const form=dialog.querySelector('form'),status=form.querySelector('[role="status"]'),button=form.querySelector('button');
+ form.onsubmit=async event=>{
+  event.preventDefault();if(button.disabled||state.user?.id!==uid||state.activeCommunity?.id!==communityId)return;
+  button.disabled=true;status.textContent='Publishing…';
+  try{
+   const destination=form.elements.destination.value;
+   const {error}=await sb.rpc('wired_create_community_repost',{p_original:post.id,p_destination:destination,p_note:form.elements.note.value});
+   if(error)throw error;
+   dialog.close();toast('Reposted with original author credit.');
+   if(state.user?.id===uid&&state.activeCommunity?.id===communityId&&destination===communityId)await refreshCommunityPosts();
+  }catch(error){if(dialog.open)status.textContent=errorText(error);else toast(errorText(error));}
+  finally{button.disabled=false;}
+ };
+}
+function communityRepostMarkup(post){
+ const source=post.repostSource;
+ if(!source)return '';
+ if(source.unavailable)return '<section class="card"><p class="hint">Original post unavailable or restricted.</p></section>';
+ return '<section class="card"><small class="hint">Original post by '+escapeHTML(source.author)+'</small><h4>'+escapeHTML(source.title||'Post')+'</h4><button type="button" class="ghost small" data-repost-source="'+escapeHTML(source.id)+'" data-repost-community="'+escapeHTML(source.community_id)+'" data-repost-section="'+(source.kind==='wiki'?'wiki':'latest')+'">View original post</button></section>';
+}
 async function shareCommunityPost(communityId,post,kind='post'){
  const url=new URL(location.pathname,location.origin);
  url.searchParams.set('community',communityId);
  url.searchParams.set(kind,post.id);
  if(navigator.share){
-  try{await navigator.share({title:post.title||'WIRED post',url:url.href});return;}
+  try{await navigator.share({title:'WIRED post',url:url.href});return;}
   catch(error){if(error.name==='AbortError')return;}
  }
  await navigator.clipboard.writeText(url.href);
@@ -9902,7 +9934,7 @@ function renderPostCard(p){
  const icons={like:'👍',love:'❤️',laugh:'😂',wow:'😮',support:'🤝'};
  const reactions=Object.keys(icons).map(r=>'<button type="button" aria-label="React '+r+'" class="reaction '+(p.my_reactions?.includes(r)?'selected':'')+'" data-react-post="'+escapeHTML(p.id)+'" data-reaction="'+r+'">'+icons[r]+' '+(p.reaction_counts?.[r]||0)+'</button>').join('');
  const collections=state.communityPostCollections;
- const actions='<div class="community-post-actions"><button type="button" class="ghost small" data-share-community-post>Share post</button>'+
+ const actions='<div class="community-post-actions"><button type="button" class="ghost small" data-share-community-post>Share post</button>'+(!p.repostSource?'<button type="button" class="ghost small" data-repost-community-post>Repost</button>':'')+
   (collections&&!collections.loading&&!collections.error?
   '<button type="button" class="ghost small" data-post-collection="saved" data-post-id="'+escapeHTML(p.id)+'" aria-pressed="'+collections.saved.has(p.id)+'">'+(collections.saved.has(p.id)?'Unsave':'Save post')+'</button>'+
   communityPostFeatureButton(p):'')+'</div>';
@@ -9913,7 +9945,7 @@ function renderPostCard(p){
  const author=p.author_id?
   '<button type="button" class="post-author" data-profile-id="'+escapeHTML(p.author_id)+'">'+identity+'</button>':
   '<span class="post-author">'+identity+'</span>';
- return '<article class="card post" data-community-post="'+escapeHTML(p.id)+'"><div class="post-author-row">'+author+(p.id_verified?'<span class="hint">✓ Verified</span>':'')+communityPostActions(p)+'</div>'+(wiki?'':'<h3 class="wired-post-title">'+escapeHTML(p.title||'Post')+'</h3>')+(!wiki&&p.body?'<p class="wired-post-body">'+escapeHTML(p.body)+'</p>':'')+media+interactive+'<footer class="community-post-footer"><div class="post-reactions">'+reactions+'</div>'+actions+'</footer>'+profileCommentsMarkup(p.author_id,p.comments,'post')+'</article>';
+ return '<article class="card post" data-community-post="'+escapeHTML(p.id)+'"><div class="post-author-row">'+author+(p.id_verified?'<span class="hint">✓ Verified</span>':'')+communityPostActions(p)+'</div>'+(wiki?'':'<h3 class="wired-post-title">'+escapeHTML(p.title||'Post')+'</h3>')+(!wiki&&p.body?'<p class="wired-post-body">'+escapeHTML(p.body)+'</p>':'')+media+communityRepostMarkup(p)+interactive+'<footer class="community-post-footer"><div class="post-reactions">'+reactions+'</div>'+actions+'</footer>'+profileCommentsMarkup(p.author_id,p.comments,'post')+'</article>';
 }
 let communityDirectoryResult=null;
 let communityDirectoryRequest=null;
@@ -10558,6 +10590,11 @@ function renderCommunity(){
   const post=state.posts.find(item=>item.id===button.closest('[data-community-post]').dataset.communityPost);
   if(post)openOwnCommunityPostAction(post,button.dataset.ownPostAction);
  }));
+ v.querySelectorAll('[data-repost-community-post]').forEach(button=>button.addEventListener('click',()=>{
+  const post=state.posts.find(item=>item.id===button.closest('[data-community-post]').dataset.communityPost);
+  if(post)void openCommunityRepost(c.id,post).catch(error=>toast(errorText(error)));
+ }));
+ v.querySelectorAll('[data-repost-source]').forEach(button=>button.addEventListener('click',()=>void revealCommunityPost(button.dataset.repostCommunity,button.dataset.repostSource,button.dataset.repostSection,state.user.id).catch(error=>toast(errorText(error)))));
  v.querySelectorAll('[data-share-community-post]').forEach(button=>button.addEventListener('click',()=>{
   const post=state.posts.find(item=>item.id===button.closest('[data-community-post]').dataset.communityPost);
   if(post)void shareCommunityPost(c.id,post,isCommunityWiki(post)?'wiki':'post').catch(error=>toast(errorText(error)));
@@ -11167,6 +11204,15 @@ async function loadCommunityFeed(communityId){
 }
 async function enrichCommunityFeedPosts(communityId,posts){
  if(!posts.length)return posts;
+ try{
+  const refs={};
+  for(let i=0;i<posts.length;i+=100){
+   const {data,error}=await sb.rpc('wired_community_repost_sources',{p_posts:posts.slice(i,i+100).map(p=>p.id)});
+   if(error){console.warn('Repost source lookup unavailable',error);continue;}
+   Object.assign(refs,data||{});
+  }
+  posts=posts.map(post=>({...post,repostSource:refs[post.id]||null}));
+ }catch(error){console.warn('Repost lookup failed',error);}
  try{
   const missingIds=posts.filter(post=>!post.author_id).map(post=>post.id);
   if(missingIds.length){
