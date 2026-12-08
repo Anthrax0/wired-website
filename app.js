@@ -14282,6 +14282,10 @@ function renderThreadMessages(mode){
  if(!log)return;
  const oldHeight=log.scrollHeight,oldTop=log.scrollTop;
  const atBottom=oldHeight-oldTop-log.clientHeight<80;
+ const bounds=log.getBoundingClientRect();
+ const readingAnchor=!atBottom?[...log.querySelectorAll('[data-chat-message-id]')].find(node=>node.getBoundingClientRect().bottom>bounds.top):null;
+ const readingId=readingAnchor?.dataset.chatMessageId;
+ const readingOffset=readingAnchor?readingAnchor.getBoundingClientRect().top-bounds.top:0;
 
  const reactionsEnabled=messageReactionsEnabled();
  const playing=new Map(Array.from(log.querySelectorAll('audio[data-voice-message]'),audio=>[audio.dataset.voiceMessage,audio]));
@@ -14324,7 +14328,10 @@ function renderThreadMessages(mode){
  bindWiredYouTube(log);
  if(mode==='prepend')log.scrollTop=oldTop+log.scrollHeight-oldHeight;
  else if(atBottom||mode==='bottom')log.scrollTop=log.scrollHeight;
- else log.scrollTop=oldTop;
+ else {
+  const anchor=readingId?log.querySelector('[data-chat-message-id="'+CSS.escape(readingId)+'"]'):null;
+  log.scrollTop=anchor?log.scrollTop+anchor.getBoundingClientRect().top-log.getBoundingClientRect().top-readingOffset:oldTop;
+ }
  log.dispatchEvent(new Event('chat-images-rendered'));
  if(reactionsEnabled)void refreshMessageReactions();
 }
@@ -14538,6 +14545,28 @@ function openMessageActions(bubble){
 }
 function attachMessageActions(log){
  attachHoldActions(log,'[data-message-actions]',openMessageActions,true);
+ let swipe=null;
+ log.addEventListener('touchstart',event=>{
+  swipe=null;
+  if(event.touches.length!==1||event.target.closest('button,a,input,textarea,select,label,audio,video'))return;
+  const bubble=event.target.closest('[data-message-actions]'),touch=event.touches[0];
+  if(!bubble||touch.clientX<24)return;
+  swipe={id:bubble.dataset.messageActions,x:touch.clientX,y:touch.clientY,t:Date.now()};
+ },{passive:true});
+ log.addEventListener('touchmove',event=>{
+  if(swipe&&(event.touches.length!==1||Math.abs(event.touches[0].clientY-swipe.y)>28))swipe=null;
+ },{passive:true});
+ log.addEventListener('touchcancel',()=>{swipe=null;},{passive:true});
+ log.addEventListener('touchend',event=>{
+  const start=swipe;swipe=null;
+  const touch=event.changedTouches[0];
+  if(!start||!touch||Date.now()-start.t>450||touch.clientX-start.x<70||Math.abs(touch.clientY-start.y)>28)return;
+  if(window.getSelection()?.toString())return;
+  const original=state.messages.find(item=>String(item.id)===start.id);
+  if(original&&!original.unsent_at&&$('messageBody')){
+   chatReplyTarget=original;renderChatReplyTarget();$('messageBody').focus({preventScroll:true});
+  }
+ },{passive:true});
  log.addEventListener('click',event=>{
   const quote=event.target.closest('[data-jump-chat-reply]');
   if(quote){void jumpToChatReply(log,quote.dataset.jumpChatReply);return;}
@@ -14948,15 +14977,17 @@ function updateChatKeyboard(){
  if(!viewport||!chat)return;
  const keyboardOpen=document.activeElement===$('messageBody')&&viewport.width<=600&&
   window.innerHeight-viewport.height>100&&Math.abs(viewport.scale-1)<0.05;
+ const log=$('chatLog');
+ const nearBottom=log&&log.scrollHeight-log.scrollTop-log.clientHeight<80;
+ const oldTop=log?.scrollTop;
  if(keyboardOpen){
   chat.style.setProperty('--chat-viewport-top',viewport.offsetTop+'px');
   chat.style.setProperty('--chat-viewport-height',viewport.height+'px');
  }
  const wasOpen=chat.classList.contains('chat-keyboard-open');
  chat.classList.toggle('chat-keyboard-open',keyboardOpen);
- if(keyboardOpen&&!wasOpen){
-  const log=$('chatLog');
-  if(log)log.scrollTop=log.scrollHeight;
+ if(log&&keyboardOpen!==wasOpen){
+  log.scrollTop=nearBottom?log.scrollHeight:oldTop;
  }
 }
 window.visualViewport?.addEventListener('resize',updateChatKeyboard);
