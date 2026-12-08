@@ -1858,3 +1858,19 @@ body .profile-chat-text.black-serpent-chat-text :is(p,a,span,strong,em,li,code) 
 :root body .profile-chat-text.black-serpent-chat-text,:root body .profile-chat-text.black-serpent-chat-text :is(p,a,span,strong,em,li,code){color:#f5f5f5!important;}
 
 :root body .profile-chat-text.black-serpent-chat-text,:root body .profile-chat-text.black-serpent-chat-text :is(p,a,span,strong,em,li,code){color:#f5f5f5!important;text-shadow:0 1px 2px #101014,0 0 2px #101014!important;}
+
+/* Standalone illustrated profile frames: Green Iguana and Pink Pig. */
+body .profile-portrait.green-iguana-frame {
+ --portrait-rim:#4a9e19;
+ --frame-overlay-content:"";
+ --frame-art:url("assets/profile/green-iguana/frame.webp");
+ --frame-inset:-20%;
+ --frame-clearance:25px;
+}
+body .profile-portrait.pink-pig-frame {
+ --portrait-rim:#f59bb0;
+ --frame-overlay-content:"";
+ --frame-art:url("assets/profile/pink-pig/frame.webp");
+ --frame-inset:-20%;
+ --frame-clearance:25px;
+}
