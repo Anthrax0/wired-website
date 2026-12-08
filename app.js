@@ -62,9 +62,11 @@ function communityAvatarWithBadge(url,member,extraClass=''){
  return '<span class="community-avatar-wrap '+extraClass+'">'+(url?'<img class="member-avatar" loading="lazy" decoding="async" src="'+escapeHTML(url)+'" alt="">':'<span class="member-avatar member-avatar-fallback">W</span>')+communityAvatarLevelBadge(member)+accountPresenceMarkup(member.user_id)+'</span>';
 }
 async function loadCommunityMemberLevels(communityId){
- try{const result=await api('/communities/'+encodeURIComponent(communityId)+'/leaderboard');
- const byId=new Map((result.items||[]).map(item=>[String(item.user_id||item.id),Number(item.points)||0]));
- state.moderationMembers=state.moderationMembers.map(m=>({...m,communityPoints:byId.get(String(m.user_id))||0}));
+ const userId=state.user?.id;
+ try{const {data,error}=await sb.rpc('wired_community_rankings_v2',{p_community_id:communityId,p_mode:'alltime'});if(error)throw error;
+ if(state.user?.id!==userId||state.activeCommunity?.id!==communityId)return;
+ state.communityMemberLevels=data.levels||{};
+ state.moderationMembers=state.moderationMembers.map(m=>({...m,communityPoints:Number(state.communityMemberLevels[m.user_id])||0}));
  }catch(error){console.warn('Community levels unavailable',error);}
 }
 // Accessible WIRED-themed replacement for native browser confirmation and input popups.
@@ -8154,7 +8156,7 @@ async function doCommunityCheckin(){
 const pendingCommunityLeaderboards=new Set();
 
 async function openCommunityLeaderboard(mode='alltime'){
- if(!['alltime','24h','7d','streak'].includes(mode))mode='alltime';
+ if(!['alltime','24h','7d','30d','streak'].includes(mode))mode='alltime';
  const userId=state.user?.id;
  const community=state.activeCommunity;
  const section=state.communityTab;
@@ -8169,18 +8171,14 @@ async function openCommunityLeaderboard(mode='alltime'){
  const tabs=[...document.querySelectorAll('[data-community-rank-mode]')];
  tabs.forEach(tab=>tab.disabled=true);
  try{
-  let rows;
-  if(mode==='alltime'){
-   const result=await api('/communities/'+encodeURIComponent(community.id)+'/leaderboard');
-   rows=result.items||[];
-  }else{
-   const {data,error}=await sb.rpc('wired_community_rankings',{p_community_id:community.id,p_mode:mode});
-   if(error)throw error;
-   rows=Array.isArray(data)?data:[];
-  }
+  const {data,error}=await sb.rpc('wired_community_rankings_v2',{p_community_id:community.id,p_mode:mode});
+  if(error)throw error;
   if(!isCurrent())return;
   state.communityRankingMode=mode;
-  state.communityLeaderboard=rows;
+  state.communityLeaderboard=Array.isArray(data?.items)?data.items:[];
+  state.communityLeaderboardMe=data?.me||null;
+  state.communityRankingCount=Number(data?.member_count)||0;
+  if(mode==='alltime'){state.communityMemberLevels=data?.levels||{};state.moderationMembers=state.moderationMembers.map(m=>({...m,communityPoints:Number(state.communityMemberLevels[m.user_id])||0}));}
   state.leaderboardOpen=true;
   saveWiredRoute();
   renderCommunity();
@@ -9233,7 +9231,7 @@ async function openCommunity(id,section='latest',{restoreThreadId}={}){
   if(!navigation.error)c.modules=navigation.data;
   if(featureAccess.error)console.warn('Community post featuring permission unavailable',featureAccess.error);
   state.canFeatureCommunityPosts=featureAccess.data===true;
-  state.activeCommunityAppOwner=role.app_owner===true;c.is_banned=!!role.is_banned;state.activeCommunityRole=role.role||((c.owner_id&&state.user?.id===c.owner_id)?'owner':null);state.communityCheckinState={checked_in_today:false,points:0,streak:0};state.communityLeaderboard=[];state.communityRankingMode='alltime';state.leaderboardOpen=false;
+  state.activeCommunityAppOwner=role.app_owner===true;c.is_banned=!!role.is_banned;state.activeCommunityRole=role.role||((c.owner_id&&state.user?.id===c.owner_id)?'owner':null);state.communityCheckinState={checked_in_today:false,points:0,streak:0};state.communityLeaderboard=[];state.communityLeaderboardMe=null;state.communityRankingCount=0;state.communityMemberLevels={};state.communityRankingMode='alltime';state.leaderboardOpen=false;
   if(!state.activeCommunityRole&&!(state.canFeatureCommunityPosts&&['latest','featured'].includes(state.communityTab)))state.communityTab='overview';
   if(state.activeCommunityRole&&state.communityTab==='latest'&&!communityModules(c).includes('latest'))state.communityTab='overview';
   if(state.communityTab==='overview'){renderCommunity();window.scrollTo({top:0});}
@@ -10101,7 +10099,7 @@ function communityDirectoryMarkup(){
  const rows=communityDirectoryRows();
  if(rows===undefined)return '<p class="empty" role="status">Loading community members…</p>';
  if(rows===null)return '<div class="empty"><p>Could not load community members.</p><button type="button" class="ghost" data-directory-retry>Retry</button></div>';
- const levels=new Map(state.moderationMembers.map(member=>[member.user_id,member]));
+ const levels=new Map(Object.entries(state.communityMemberLevels||{}).map(([id,points])=>[id,{communityPoints:Number(points)||0}]));
  const leaders=rows.filter(member=>['owner','mod'].includes(member.role)).sort((a,b)=>Number(b.role==='owner')-Number(a.role==='owner'));
  const recent=rows.filter(member=>member.on_page);
  const {page,memberCount,recentCount}=communityDirectoryResult;
@@ -10170,7 +10168,7 @@ async function refreshCommunityDirectory(community,periodic=false,requestedPage)
   if(rosterChanged){directory.innerHTML=communityDirectoryMarkup();return;}
   const host=directory.querySelector('[data-directory-online]');
   if(host&&!host.contains(document.activeElement)){
-   const levels=new Map(state.moderationMembers.map(member=>[member.user_id,member]));
+   const levels=new Map(Object.entries(state.communityMemberLevels||{}).map(([id,points])=>[id,{communityPoints:Number(points)||0}]));
    const markup=communityDirectoryOnlineMarkup(updated,levels);
    if(host.dataset.renderedMarkup!==markup){host.innerHTML=markup;host.dataset.renderedMarkup=markup;}
   }
@@ -10595,9 +10593,14 @@ function renderCommunity(){
  let html='';
 
  const rankMode=state.communityRankingMode||'alltime';
- const rankTabs=[['alltime','Hall of Fame'],['24h','24 Hours'],['7d','7 Days'],['streak','Check-in Streaks']];
+ const rankTabs=[['alltime','Hall of Fame'],['24h','24 Hours'],['7d','7 Days'],['30d','30 Days'],['streak','Check-in Streaks']];
  const rankHint=rankMode==='alltime'?'All-time community XP.':rankMode==='streak'?'Current consecutive daily check-ins (UTC).':'Ranked by capped community post, comment and check-in activity. Ranking only; no additional XP is awarded.';
- const leaderboard=state.leaderboardOpen?'<section class="card community-leaderboard-panel"><div class="section-head"><h2>Community Leaderboard</h2><button type="button" class="ghost small" id="closeCommunityLeaderboard">Close</button></div><div class="wired-shop-filters" role="group" aria-label="Ranking categories">'+rankTabs.map(([mode,label])=>'<button type="button" class="ghost small" data-community-rank-mode="'+mode+'" aria-pressed="'+String(rankMode===mode)+'">'+label+'</button>').join('')+'</div><p class="hint">'+escapeHTML(rankHint)+'</p>'+(state.communityLeaderboard.length?state.communityLeaderboard.map((m,i)=>'<div class="moderation-row"><b>#'+(i+1)+' '+escapeHTML(m.username)+'</b><span>'+(rankMode==='alltime'?communityLevelBadge({communityPoints:m.points})+' · '+Number(m.points)+' XP · '+Number(m.checkins)+' check-ins':Number(m.score)+(rankMode==='streak'?' days':' activity score'))+'</span></div>').join(''):'<p class="hint">No qualifying activity in this category yet.</p>')+'</section>':'';
+ const scoreLabel=m=>Number(m.score||0).toLocaleString()+(rankMode==='alltime'?' XP':rankMode==='streak'?' days':' activity score');
+ const me=state.communityLeaderboardMe;
+ const myLevel=communityMemberLevel(me?.score),myProgress=myLevel===99?100:Number(me?.score||0)%100;
+ const myRanking=me?'<div class="card" style="margin:12px 0"><h3>Your standing</h3><strong>'+(Number(me.score)>0?'#'+Number(me.rank)+' of '+Number(state.communityRankingCount):'Not ranked yet')+'</strong><p>'+escapeHTML(scoreLabel(me))+'</p>'+(rankMode==='alltime'?communityLevelBadge({communityPoints:me.score})+'<p class="hint">'+(myLevel===99?'Maximum level':(100-myProgress)+' XP to level '+(myLevel+1))+'</p><progress max="100" value="'+myProgress+'" aria-label="Progress to next level" style="width:100%"></progress>':'')+'</div>':'';
+ const leaderboard=state.leaderboardOpen?'<section class="card community-leaderboard-panel"><div class="section-head"><h2>Community Leaderboard</h2><button type="button" class="ghost small" id="closeCommunityLeaderboard">Close</button></div><div class="wired-shop-filters" role="group" aria-label="Ranking categories">'+rankTabs.map(([mode,label])=>'<button type="button" class="'+(rankMode===mode?'primary':'ghost')+' small" data-community-rank-mode="'+mode+'" aria-pressed="'+String(rankMode===mode)+'">'+label+'</button>').join('')+'</div><p class="hint">'+escapeHTML(rankHint)+'</p>'+myRanking+'<h3>Top members</h3>'+(state.communityLeaderboard.length?state.communityLeaderboard.map(m=>'<div class="moderation-row"><div class="member-identity"><strong>#'+Number(m.rank)+'</strong><button type="button" class="profile-member-link" data-profile-id="'+escapeHTML(m.user_id)+'">'+compactMemberAvatarMarkup(m.avatar_url,m.user_id,m.username)+'<span>'+escapeHTML(m.username||'WIRED member')+'</span>'+aiBotBadge({is_test_bot:m.is_bot})+'</button>'+(rankMode==='alltime'?communityLevelBadge({communityPoints:m.score}):'')+'</div><span>'+escapeHTML(scoreLabel(m))+(rankMode==='alltime'?' · '+Number(m.checkins||0)+' check-ins':'')+'</span></div>').join(''):'<p class="hint">No qualifying activity in this category yet.</p>')+'</section>':'';
+
  if(activeTab!=='latest'||!joined||state.managerOpen)html+=leaderboard;
  if(!joined&&c.rules)html+='<article class="card"><h3>Community Rules</h3><p>'+escapeHTML(c.rules)+'</p></article>';
  if(joined&&!state.managerOpen&&activeTab==='compose'){
