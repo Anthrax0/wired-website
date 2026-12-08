@@ -8143,6 +8143,7 @@ async function doCommunityCheckin(){
    }
   }
   toast('Check-in complete! You earned '+Number(result.checkin?.points??10)+' points.');
+  void checkCommunityLevelCelebration(community.id);
  }catch(error){
   if(state.user?.id===userId)toast(errorText(error));
  }finally{
@@ -9295,6 +9296,7 @@ async function openCommunity(id,section='latest',{restoreThreadId}={}){
    }catch(profileError){console.warn('Community identities unavailable',profileError);}
   }
   await loadCommunityMemberLevels(id);
+  void checkCommunityLevelCelebration(id);
   if(isCurrent()&&state.communityTab==='members'&&communityDirectoryRows()===undefined)void refreshCommunityDirectory(c);
   if(isCurrent()&&!['compose','profile'].includes(state.communityTab)&&!$('closeLocalProfile')&&!$('backChats'))renderCommunity();
   }
@@ -10616,7 +10618,7 @@ function renderCommunity(){
   if(state.managerOpen){
    html+=communityBackgroundForm(c);
    if(c.owner_id===state.user?.id)html+='<section class="card"><h3>Community navigation</h3><div class="card-actions"><button type="button" class="ghost" id="manageCommunityIdentity">Edit name and tagline</button><button type="button" class="ghost" id="manageCommunityCurators">Manage Curators</button><button type="button" class="ghost" id="manageCommunityModules">Customize navigation</button></div></section>';
-   html+='<section class="card"><div class="section-head"><h3>Community Rank Titles</h3></div><p class="hint">Rename each level range to fit your community theme. Levels and XP requirements stay the same.</p><form id="communityRankForm" class="manager-settings">'+COMMUNITY_RANKS.map(rank=>'<label class="field">Levels '+rank.min+'–'+(COMMUNITY_RANKS.find(next=>next.min>rank.min)?.min-1||99)+'<input id="communityRankTitle'+rank.min+'" maxlength="32" required value="'+escapeHTML(state.communityRankTitles?.[rank.min]||rank.name)+'"></label>').join('')+'<div class="card-actions"><button type="submit" class="primary">Save rank titles</button><button type="button" class="ghost" id="resetCommunityRanks">Restore defaults</button></div></form></section>';
+   html+='<section class="card"><div class="section-head"><h3>Community Rank Titles</h3></div><p class="hint">Rename each level range to fit your community theme. Levels and XP requirements stay the same.</p><form id="communityRankForm" class="manager-settings">'+COMMUNITY_RANKS.map(rank=>'<label class="field">Levels '+rank.min+'–'+(COMMUNITY_RANKS.find(next=>next.min>rank.min)?.min-1||99)+'<input id="communityRankTitle'+rank.min+'" maxlength="32" required value="'+escapeHTML(state.communityRankTitles?.[rank.min]||rank.name)+'"></label>').join('')+'<div class="card-actions"><button type="submit" class="primary">Save rank titles</button><button type="button" class="ghost" id="resetCommunityRanks">Restore defaults</button></div></form><button type="button" class="ghost" id="manageCommunityAchievements">Manage achievements</button></section>';
   }
   if(state.managerOpen){html+='<div class="section-head"><h2 id="communityManagerRequests" tabindex="-1">Join Requests ('+state.joinRequests.length+')</h2></div>';if(state.joinRequests.length){html+=state.joinRequests.map(r=>'<article class="card">'+communityStaffMemberLink(r)+'<p class="muted">Requested '+new Date(r.created_at).toLocaleDateString()+'</p><div class="card-actions"><button class="primary small" data-approve-request="'+escapeHTML(r.id)+'">Approve</button><button class="ghost" data-decline-request="'+escapeHTML(r.id)+'">Decline</button></div></article>').join('');}else html+='<div class="empty">No pending join requests.</div>';}
  }
@@ -10728,7 +10730,7 @@ function renderCommunity(){
   backgroundForm.addEventListener('submit',saveCommunityBackground);
  }
  $('closeCommunityLeaderboard')?.addEventListener('click',()=>{state.leaderboardOpen=false;saveWiredRoute();renderCommunity()});
- $('backDiscover')?.addEventListener('click',()=>wiredRouteHistory.length?wiredGoBack():nav('all-communities'));$('closeCommunityManager')?.addEventListener('click',()=>{state.managerOpen=false;renderCommunity()});$('managerSettingsForm')?.addEventListener('submit',saveCommunitySettings);$('communityRankForm')?.addEventListener('submit',saveCommunityRankTitles);$('resetCommunityRanks')?.addEventListener('click',resetCommunityRankTitles);$('joinFromCommunity')?.addEventListener('click',event=>joinCommunity(c.id,event.currentTarget));$('communityChatBtn')?.addEventListener('click',()=>openCommunityChat(c.id));$('postForm')?.addEventListener('submit',createPost);
+ $('backDiscover')?.addEventListener('click',()=>wiredRouteHistory.length?wiredGoBack():nav('all-communities'));$('closeCommunityManager')?.addEventListener('click',()=>{state.managerOpen=false;renderCommunity()});$('managerSettingsForm')?.addEventListener('submit',saveCommunitySettings);$('communityRankForm')?.addEventListener('submit',saveCommunityRankTitles);$('resetCommunityRanks')?.addEventListener('click',resetCommunityRankTitles);$('manageCommunityAchievements')?.addEventListener('click',()=>openCommunityAchievementManager(c));$('joinFromCommunity')?.addEventListener('click',event=>joinCommunity(c.id,event.currentTarget));$('communityChatBtn')?.addEventListener('click',()=>openCommunityChat(c.id));$('postForm')?.addEventListener('submit',createPost);
  bindCommunityPostPicker(c);$('addQuizQuestion')?.addEventListener('click',addQuizQuestion);$('quizQuestionBuilder')?.addEventListener('input',e=>{if(e.target.matches('[data-quiz-options]'))updateQuizQuestionOptions(e.target.closest('[data-quiz-question]'));});$('quizQuestionBuilder')?.addEventListener('click',e=>{const b=e.target.closest('[data-remove-quiz-question]');if(!b)return;const host=$('quizQuestionBuilder');b.closest('[data-quiz-question]')?.remove();Array.from(host.querySelectorAll('[data-quiz-question]')).forEach((card,i)=>{const heading=card.querySelector('.quiz-question-editor-head b');if(heading)heading.textContent='Question '+(i+1);});});$('postImage')?.addEventListener('change',e=>{const host=$('postImagePreview');if(!host)return;const files=Array.from(e.target.files||[]);host.innerHTML=files.slice(0,5).map(f=>'<span>'+escapeHTML(f.name)+'</span>').join(' · ');});updatePostComposer();
  v.querySelectorAll('[data-vote-post]').forEach(b=>b.addEventListener('click',()=>voteOnPost(b.dataset.votePost,Number(b.dataset.voteOption),b)));v.querySelectorAll('[data-multi-poll]').forEach(form=>form.addEventListener('submit',e=>{e.preventDefault();const choices=Array.from(form.querySelectorAll('input[name="poll-choice"]:checked'),input=>Number(input.value));if(!choices.length){toast('Choose at least one answer.');return;}const button=form.querySelector('button[type="submit"]');if(button)void voteOnPost(form.dataset.multiPoll,choices,button);}));v.querySelectorAll('[data-quiz-submit]').forEach(bindQuizPlay);v.querySelectorAll('[data-quiz-rankings]').forEach(button=>button.addEventListener('click',()=>openQuizRankings(button.dataset.quizRankings)));v.querySelectorAll('[data-quiz-retake]').forEach(b=>b.addEventListener('click',()=>{delete state.quizResults[b.dataset.quizRetake];renderCommunity();}));
  loadCommunityLocalProfile();
@@ -11651,6 +11653,7 @@ async function createPost(e){
   form.dataset.published='true';
   form.dispatchEvent(new CustomEvent('community-post-published',{detail:kind}));
   toast('Your '+kind+' has been published.');
+  void checkCommunityLevelCelebration(communityId);
   if(state.page==='community'&&state.activeCommunity?.id===communityId&&state.user?.id===userId){
    try{
     if(state.communityTab==='compose')await openCommunitySection('latest');
@@ -11967,22 +11970,60 @@ function manageCommunityProfileTitles(badges,cid,userId,name,titles,canAssign=tr
 }
 
 let communityProfileRequest=0;
-const communityAchievementLabels={
- first_checkin:'First Check-in',
- first_post:'First Post',
- first_poll:'First Poll Vote'
-};
+const communityAchievementLabels={first_checkin:'First Check-in',first_post:'First Post',first_poll:'First Poll Vote'};
+const communityAchievementSymbols={star:'★',trophy:'🏆',flame:'🔥',diamond:'◆',moon:'☾',bolt:'ϟ'};
+const communityAchievementMetrics={level:'Community level',posts:'Posts',checkins:'Check-ins',comments:'Comments'};
+function achievementBadgeMarkup(b){
+ const target=Math.max(1,Number(b.target)||1),progress=Math.max(0,Number(b.progress)||0);
+ return '<article class="card" style="padding:10px;min-width:0"><div style="font-size:24px;line-height:1.4" aria-hidden="true">'+escapeHTML(communityAchievementSymbols[b.symbol]||'★')+'</div><strong>'+escapeHTML(b.name)+'</strong><p class="hint">'+escapeHTML(b.description||communityAchievementMetrics[b.metric]||'Achievement')+'</p><small>'+(b.earned?'✓ Earned':Math.min(progress,target)+' / '+target)+'</small>'+(!b.earned?'<progress style="width:100%" max="'+target+'" value="'+Math.min(progress,target)+'" aria-label="'+escapeHTML(b.name)+' progress"></progress>':'')+'</article>';
+}
 async function showCommunityAchievements(slot,communityId,memberId,viewerId){
+ if(!slot)return;
  try{
-  const {data,error}=await sb.rpc('community_profile_achievements',{p_community:communityId,p_member:memberId});
-  if(error)throw error;
+  const [legacy,extended]=await Promise.all([sb.rpc('community_profile_achievements',{p_community:communityId,p_member:memberId}),sb.rpc('community_achievement_center',{p_community:communityId,p_member:memberId})]);
   if(!slot.isConnected||state.user?.id!==viewerId||state.activeCommunity?.id!==communityId)return;
-  const earned=(data||[]).filter(key=>Object.hasOwn(communityAchievementLabels,key));
-  if(!earned.length)return;
-  slot.innerHTML='<h3>Achievements</h3><ul class="community-profile-titles" aria-label="Earned achievements">'+
-   earned.map(key=>'<li>'+escapeHTML(communityAchievementLabels[key])+'</li>').join('')+'</ul>';
+  if(legacy.error&&extended.error)throw extended.error;
+  const earned=(legacy.data||[]).filter(key=>Object.hasOwn(communityAchievementLabels,key));
+  const badges=Array.isArray(extended.data)?extended.data:[],unlocked=badges.filter(b=>b.earned),locked=badges.filter(b=>!b.earned);
+  if(!earned.length&&!badges.length)return;
+  const grid=items=>'<div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px">'+items.map(achievementBadgeMarkup).join('')+'</div>';
+  slot.innerHTML='<h3>Achievements</h3>'+(earned.length?'<ul class="community-profile-titles" aria-label="First achievements">'+earned.map(key=>'<li>'+escapeHTML(communityAchievementLabels[key])+'</li>').join('')+'</ul>':'')+grid(unlocked)+(viewerId===memberId&&locked.length?'<details class="card"><summary>Achievement progress ('+locked.length+' remaining)</summary>'+grid(locked)+'</details>':'');
   slot.hidden=false;
  }catch(error){console.warn('Community achievements unavailable',error);}
+}
+const communityCelebrationsPending=new Set();
+async function checkCommunityLevelCelebration(communityId){
+ const uid=state.user?.id,key=uid+':'+communityId;
+ const current=()=>uid&&state.user?.id===uid&&state.activeCommunity?.id===communityId&&!!state.activeCommunityRole;
+ if(!current()||communityCelebrationsPending.has(key))return;
+ communityCelebrationsPending.add(key);
+ try{
+  const {data,error}=await sb.rpc('community_achievement_center',{p_community:communityId,p_action:'celebrate'});if(error)throw error;
+  if(!current()||!data)return;
+  state.communityMemberLevels={...(state.communityMemberLevels||{}),[uid]:Number(data.xp)||0};
+  state.moderationMembers=state.moderationMembers.map(m=>m.user_id===uid?{...m,communityPoints:Number(data.xp)||0}:m);
+  if(data.celebrate){const rank=communityLevelTitle(Number(data.level));toast('★ LEVEL UP! Level '+data.level+' · '+rank.name);const existing=$('communityLevelCelebration');if(existing)existing.remove();const dialog=document.createElement('dialog');dialog.id='communityLevelCelebration';dialog.className='wired-dialog';dialog.setAttribute('aria-labelledby','communityLevelCelebrationTitle');dialog.innerHTML='<div style="text-align:center"><div style="font-size:48px" aria-hidden="true">✦</div><h2 id="communityLevelCelebrationTitle">LEVEL UP!</h2><h3>Level '+Number(data.level)+'</h3><p>'+escapeHTML(rank.name)+'</p><p class="hint">'+Number(data.xp).toLocaleString()+' community XP</p><button type="button" class="primary">Continue</button></div>';dialog.querySelector('button').onclick=()=>dialog.close();dialog.addEventListener('close',()=>dialog.remove(),{once:true});document.body.append(dialog);dialog.showModal();}
+ }catch(error){console.warn('Community level check unavailable',error);}finally{communityCelebrationsPending.delete(key);}
+}
+function openCommunityAchievementManager(community){
+ const dialog=openProfileReportDialog('Community achievements','<p class="hint">Create custom goals for community members. Badges are based on current activity and do not award extra XP or points.</p><div role="status">Loading achievements…</div><div data-achievement-manager></div>');
+ const host=dialog.querySelector('[data-achievement-manager]'),status=dialog.querySelector('[role="status"]'),uid=state.user?.id,cid=community.id;
+ const current=()=>dialog.open&&state.user?.id===uid&&state.activeCommunity?.id===cid;
+ const rpc=(action,args={})=>sb.rpc('community_achievement_center',{p_community:cid,p_action:action,...args});
+ let busy=false;
+ function render(items){
+  if(!current())return;
+  host.innerHTML=(items.length?items.map(b=>'<section class="card"><strong>'+escapeHTML(communityAchievementSymbols[b.symbol]||'★')+' '+escapeHTML(b.name)+'</strong><p>'+escapeHTML(b.description||'')+'</p><p class="hint">'+escapeHTML(communityAchievementMetrics[b.metric]||b.metric)+' · '+Number(b.target)+'</p><button type="button" class="ghost small" data-delete-achievement="'+escapeHTML(b.id)+'">Remove badge</button></section>').join(''):'<p>No custom achievements yet.</p>')+'<form data-create-achievement><h3>Create achievement</h3><label class="field">Badge name<input name="name" required maxlength="40"></label><label class="field">Description<textarea name="description" maxlength="160"></textarea></label><label class="field">Goal<select name="metric">'+Object.entries(communityAchievementMetrics).map(([key,name])=>'<option value="'+key+'">'+escapeHTML(name)+'</option>').join('')+'</select></label><label class="field">Target<input name="target" type="number" min="1" max="99" required value="5"></label><label class="field">Badge icon<select name="symbol">'+Object.entries(communityAchievementSymbols).map(([key,value])=>'<option value="'+key+'">'+value+' '+key+'</option>').join('')+'</select></label><button type="submit" class="primary">Create achievement</button></form>';
+  const form=host.querySelector('form');form.elements.metric.onchange=()=>{form.elements.target.max=form.elements.metric.value==='level'?99:10000;};
+  status.textContent='';
+ }
+ async function change(action,args={}){
+  if(busy||!current())return;busy=true;status.textContent='Saving…';
+  try{const {data,error}=await rpc(action,args);if(error)throw error;render(data||[]);}catch(error){if(current())status.textContent=errorText(error);}finally{busy=false;}
+ }
+ host.addEventListener('submit',e=>{e.preventDefault();const f=new FormData(e.target);void change('create',{p_name:String(f.get('name')).trim(),p_description:String(f.get('description')),p_metric:String(f.get('metric')),p_target:Number(f.get('target')),p_symbol:String(f.get('symbol'))});});
+ host.addEventListener('click',async e=>{const b=e.target.closest('[data-delete-achievement]');if(b&&!busy&&await wiredDialog('Remove this custom achievement from the community?'))void change('delete',{p_id:b.dataset.deleteAchievement});});
+ void change('manage');
 }
 
 async function openProfileAesthetic(cid=null){
@@ -12571,6 +12612,7 @@ function bindCommunityPostComments(section,post,refresh){
  section.querySelectorAll('form').forEach(form=>form.addEventListener('submit',async event=>{
   event.preventDefault();
   if(await submitProfileComment(form,null,null,post.id)){
+   void checkCommunityLevelCelebration(post.community_id||state.activeCommunity?.id);
    try{await refresh();}
    catch(error){toast('Comment posted. Could not refresh comments: '+errorText(error));}
   }
