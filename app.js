@@ -16642,7 +16642,7 @@ function mountWiredCallButtons(thread){
  const callButtons=new Map();
  for(const mode of ['voice','video']){
  const b=document.createElement('button');b.type='button';b.className='ghost small';b.textContent=mode==='voice'?'☎ Voice call':'▣ Video call';callButtons.set(mode,b);
- b.onclick=async()=>{if(wiredCallDialog?.open){toast('You already have an active call.');return;}b.disabled=true;try{
+ b.onclick=async()=>{if(wiredCallDialog?.open||document.querySelector('dialog[data-group-media-room][open]')){toast('You already have an active call or live room.');return;}b.disabled=true;try{
  const uid=state.user?.id;if(!uid||state.activeThread!==thread.id)return;
  const {data,error}=await sb.from('wired_live_calls').insert({thread_id:thread.id,caller_id:uid,callee_id:thread.directPeer.id,mode}).select().single();
  if(error)throw error;showWiredCallDialog(data,uid);
@@ -16734,7 +16734,7 @@ function showWiredCallDialog(call,uid){
  }catch{}},2000);
 }
 async function pollWiredIncomingCalls(){
- const uid=state.user?.id;if(!uid||wiredCallBusy||wiredCallDialog?.open)return;
+ const uid=state.user?.id;if(!uid||wiredCallBusy||wiredCallDialog?.open||document.querySelector('dialog[data-group-media-room][open]'))return;
  wiredCallBusy=true;try{
  const {data,error}=await sb.from('wired_live_calls').select('id,thread_id,caller_id,callee_id,mode,status,expires_at').eq('callee_id',uid).eq('status','ringing').gt('expires_at',new Date().toISOString()).order('created_at',{ascending:false}).limit(1);
  if(!error&&data?.length&&state.user?.id===uid)showWiredCallDialog(data[0],uid);
@@ -16847,7 +16847,9 @@ function mountWiredGroupMediaButton(thread){
 
 function openWiredGroupMedia(threadId,{watchSlot=null}={}){
  const uid=state.user?.id;
- if(!uid||state.activeThread!==threadId||document.querySelector('dialog[data-group-media-room]'))return;
+ if(!uid||state.activeThread!==threadId)return;
+ if(wiredCallDialog?.open){toast('End your direct call before joining a live room.');return;}
+ const existing=document.querySelector('dialog[data-group-media-room]');if(existing){existing.dispatchEvent(new Event('wired-expand-room'));return;}
  const dialog=document.createElement('dialog');
  dialog.className='wired-dialog';
  dialog.dataset.groupMediaRoom='';
@@ -16863,7 +16865,28 @@ function openWiredGroupMedia(threadId,{watchSlot=null}={}){
  }
  const peers=new Map(),tiles=new Map();
  media.style.cssText='display:grid;grid-template-columns:repeat(auto-fit,minmax(min(140px,100%),1fr));gap:8px;align-items:start';
- let session=null,stream=null,timer=null,cursor=0,polling=false,disposed=false,hostPreview=null,voiceContext=null,speakerTimer=null,screenStream=null,cameraTrack=null,sharing=false;
+ let session=null,stream=null,timer=null,cursor=0,polling=false,disposed=false,hostPreview=null,voiceContext=null,speakerTimer=null,screenStream=null,cameraTrack=null,sharing=false,mini=false,micControl=null,roomFailures=0;
+ const bar=document.createElement('section');bar.setAttribute('aria-label','Active group room');bar.style.cssText='position:fixed;inset-inline:8px;bottom:calc(76px + env(safe-area-inset-bottom,0px));z-index:10000;display:none;align-items:center;gap:8px;padding:8px 12px;background:#090909;color:#fff;border:1px solid #22d3ee;border-radius:14px;box-shadow:0 4px 18px #000b;max-width:520px;margin-inline:auto';
+ const expand=document.createElement('button');expand.type='button';expand.className='ghost small';expand.style.cssText='flex:1;text-align:left;min-width:0;overflow-wrap:anywhere';
+ const mute=document.createElement('button');mute.type='button';mute.className='ghost small';mute.hidden=true;
+ const leave=document.createElement('button');leave.type='button';leave.className='ghost small';leave.style.color='#ff6079';leave.textContent='Leave';bar.append(expand,mute,leave);
+ function paintBar(){
+  expand.textContent=(session?.mode==='live'?'Livestream':'Group voice')+' · '+status.textContent+' · Expand';
+  const mic=stream?.getAudioTracks()[0];mute.hidden=!mic;mute.textContent=mic?.enabled?'Mute':'Unmute';mute.setAttribute('aria-pressed',String(!!mic&&!mic.enabled));leave.textContent=session?.host===uid?'End room':'Leave';
+ }
+ const barObserver=new MutationObserver(paintBar);barObserver.observe(status,{childList:true,characterData:true,subtree:true});
+ function minimize(){
+  if(watchSlot||mini||!session||!alive())return;
+  if(sharing){toast('Stop screen sharing before minimizing.');return;}
+  dialog.close();dialog.show();dialog.style.display='none';mini=true;bar.style.display='flex';paintBar();
+ }
+ function restore(){
+  if(!mini||!alive())return;
+  bar.style.display='none';dialog.style.removeProperty('display');dialog.close();dialog.showModal();mini=false;
+ }
+ expand.onclick=restore;mute.onclick=()=>{micControl?.click();paintBar();};leave.onclick=()=>{dialog.close();cleanup();};
+ dialog.addEventListener('wired-expand-room',restore);
+ if(!watchSlot)document.body.append(bar);
  function tileFor(id,name,userId){
   if(tiles.has(id))return tiles.get(id);
   const tile=document.createElement('section');tile.style.cssText='min-width:0;padding:8px;border:1px solid #333;border-radius:10px;background:#111;text-align:center';
@@ -16907,7 +16930,7 @@ function openWiredGroupMedia(threadId,{watchSlot=null}={}){
   const entry=tiles.get(id);if(!entry)return;
   entry.source?.disconnect();entry.tile.remove();tiles.delete(id);
  }
- const alive=()=>!disposed&&dialog.isConnected&&dialog.open&&state.user?.id===uid&&state.activeThread===threadId;
+ const alive=()=>!disposed&&dialog.isConnected&&dialog.open&&state.user?.id===uid&&((!watchSlot&&!!session)||state.activeThread===threadId);
  const request=async(action,args={})=>{
   const {data,error}=await sb.rpc('chat_media_room',{p_thread:threadId,p_action:action,...args});
   if(error)throw error;
@@ -16923,13 +16946,13 @@ function openWiredGroupMedia(threadId,{watchSlot=null}={}){
   const peer=peers.get(id);
   if(!peer)return;
   peers.delete(id);
-  peer.pc.close();
+  clearTimeout(peer.retryTimer);peer.pc.close();
   peer.player?.remove();removeTile(id);
  }
  function cleanup(){
   if(disposed)return;
   disposed=true;
-  clearInterval(timer);clearInterval(speakerTimer);void voiceContext?.close().catch(()=>{});
+  barObserver.disconnect();bar.remove();window.removeEventListener('online',recoverRoom);clearInterval(timer);clearInterval(speakerTimer);void voiceContext?.close().catch(()=>{});
   for(const id of peers.keys())dropPeer(id);removeTile('self');screenStream?.getTracks().forEach(track=>track.stop());cameraTrack?.stop();
   stream?.getTracks().forEach(track=>track.stop());
   if(hostPreview)hostPreview.srcObject=null;
@@ -16949,7 +16972,8 @@ function openWiredGroupMedia(threadId,{watchSlot=null}={}){
  async function connect(person){
   const pc=new RTCPeerConnection({iceServers:[{urls:'stun:stun.cloudflare.com:3478'}]});
   const entry=tileFor(person.id,person.name||'WIRED member',person.user);
-  const peer={id:person.id,pc,ice:[],player:null,entry};
+  const offers=session.mode==='live'?session.host===uid:session.connection<person.id;
+  const peer={id:person.id,pc,ice:[],player:null,entry,offers,retryTimer:null,retries:0,restarting:false};
   peers.set(person.id,peer);
   pc.onicecandidate=event=>{
    if(event.candidate)void signal(peer,'ice',event.candidate.toJSON()).catch(error=>{if(alive())status.textContent=errorText(error);});
@@ -16965,17 +16989,31 @@ function openWiredGroupMedia(threadId,{watchSlot=null}={}){
    watchSpeaker(entry,peer.player.srcObject);void peer.player.play().catch(()=>{});
   };
   pc.onconnectionstatechange=()=>{
-   if(alive()&&peers.get(peer.id)===peer&&pc.connectionState==='failed'){
-    status.textContent='A direct connection failed. Try another network or rejoin the room.';
-   }
+   if(!alive()||peers.get(peer.id)!==peer)return;
+   if(pc.connectionState==='connected'){clearTimeout(peer.retryTimer);peer.retryTimer=null;peer.retries=0;}
+   else if(['failed','disconnected'].includes(pc.connectionState))schedulePeerRecovery(peer);
   };
   stream?.getTracks().forEach(track=>pc.addTrack(track,stream));
-  const offers=session.mode==='live'?session.host===uid:session.connection<person.id;
   if(offers){
    await pc.setLocalDescription(await pc.createOffer());
    await signal(peer,'offer',pc.localDescription.toJSON());
   }
  }
+ function schedulePeerRecovery(peer,delay=2500){
+  if(!alive()||peers.get(peer.id)!==peer||peer.retryTimer!==null||!peer.offers)return;
+  peer.retryTimer=setTimeout(async()=>{
+   peer.retryTimer=null;
+   if(!alive()||peers.get(peer.id)!==peer||peer.pc.connectionState==='connected')return;
+   if(peer.retries>=2){status.textContent='A peer connection failed. Leave and rejoin if needed.';return;}
+   if(peer.restarting||peer.pc.signalingState!=='stable'){peer.retries++;schedulePeerRecovery(peer,8000);return;}
+   peer.restarting=true;peer.retries++;
+   try{const offer=await peer.pc.createOffer({iceRestart:true});if(!alive()||peers.get(peer.id)!==peer)return;await peer.pc.setLocalDescription(offer);await signal(peer,'offer',peer.pc.localDescription.toJSON());}
+   catch{}finally{peer.restarting=false;}
+   if(alive()&&peer.pc.connectionState!=='connected')schedulePeerRecovery(peer,15000);
+  },delay);
+ }
+ function recoverRoom(){if(alive()&&session){void poll();for(const peer of peers.values())if(peer.pc.connectionState!=='connected')schedulePeerRecovery(peer,0);}}
+ window.addEventListener('online',recoverRoom);
  async function poll(){
   if(!alive()){cleanup();return;}
   if(polling)return;
@@ -16983,7 +17021,8 @@ function openWiredGroupMedia(threadId,{watchSlot=null}={}){
   try{
    const update=await roomRequest('poll',{p_cursor:cursor});
    if(!alive())return;
-   if(!update){status.textContent='This room has ended.';dialog.close();return;}
+   if(!update){toast('This live room has ended.');dialog.close();cleanup();return;}
+   roomFailures=0;
    const visible=update.peers;
    const participants=session.mode==='voice'||session.host===uid?visible:visible.filter(person=>person.user===session.host);
    const ids=new Set(participants.map(person=>person.id));
@@ -17000,7 +17039,7 @@ function openWiredGroupMedia(threadId,{watchSlot=null}={}){
     const pc=peer.pc;
     try{
      if(message.kind==='ice'){
-      if(pc.remoteDescription)await pc.addIceCandidate(message.payload);
+      if(pc.remoteDescription)await pc.addIceCandidate(message.payload).catch(error=>{if(error.name!=='OperationError')throw error;});
       else peer.ice.push(message.payload);
      }else{
       await pc.setRemoteDescription(message.payload);
@@ -17013,13 +17052,16 @@ function openWiredGroupMedia(threadId,{watchSlot=null}={}){
      }
     }catch(error){if(alive())status.textContent=errorText(error);}
    }
-   if(!status.textContent.includes('failed'))status.textContent=session.mode==='live'?
+   const interrupted=[...peers.values()].some(peer=>['failed','disconnected'].includes(peer.pc.connectionState));
+   const exhausted=[...peers.values()].some(peer=>peer.offers&&peer.retries>=2&&peer.pc.connectionState!=='connected');
+   status.textContent=exhausted?'A peer connection failed — rejoin if needed':interrupted?'Connection interrupted — reconnecting…':session.mode==='live'?
     (session.host===uid?'Live · '+visible.length+' watching':'Watching livestream'):
     (visible.length+1)+' in voice chat';
   }catch(error){
    if(!alive())return;
-   if(error?.code==='42501'){dialog.close();return;}
-   status.textContent=errorText(error);
+   if(error?.code==='42501'||error?.status===401||error?.status===403){dialog.close();cleanup();return;}
+   if(++roomFailures>=6){toast('Live room connection lost. Please rejoin.');dialog.close();cleanup();return;}
+   status.textContent='Room connection interrupted — retrying…';
   }finally{polling=false;}
  }
  async function enter(action,mode,host){
@@ -17045,12 +17087,13 @@ function openWiredGroupMedia(threadId,{watchSlot=null}={}){
    if(!session)throw new Error('This room has ended. Reopen the menu to start another.');
    controls.replaceChildren();
    exit.textContent=session.host===uid?'End room':'Leave room';
+   if(!watchSlot)button('Minimize',minimize);
    if(stream){
     const self=tileFor('self','You',uid);watchSpeaker(self,stream);
     const audio=stream.getAudioTracks()[0];
-    if(audio)button('Mute mic',event=>{
+    if(audio)micControl=button('Mute mic',event=>{
      audio.enabled=!audio.enabled;
-     event.currentTarget.textContent=audio.enabled?'Mute mic':'Unmute mic';
+     event.currentTarget.textContent=audio.enabled?'Mute mic':'Unmute mic';paintBar();
     });
     if(mode==='live'){
      hostPreview=addPlayer(true,'Your livestream preview',self);
@@ -17111,8 +17154,8 @@ function openWiredGroupMedia(threadId,{watchSlot=null}={}){
    }
   }
  }
- dialog.addEventListener('close',cleanup,{once:true});
- exit.onclick=()=>dialog.close();
+ dialog.addEventListener('close',()=>{if(!dialog.open)cleanup();});
+ exit.onclick=()=>{dialog.close();cleanup();};
  if(watchSlot){watchSlot.append(dialog);dialog.show();}else{document.body.append(dialog);dialog.showModal();}
  void request('status').then(room=>{
   if(!alive())return;
