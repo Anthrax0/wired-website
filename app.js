@@ -10005,7 +10005,12 @@ function renderPostCard(p){
  const media=wiki?wikiTileMarkup(p):communityPostMediaMarkup(communityPostImages(p),p.title);
  let interactive='';
  if(p.kind==='poll'){
-  interactive='<div class="poll-options">'+options.map((o,i)=>{const n=votes[i]||0,percent=total?Math.round(n/total*100):0;return '<button class="poll-option '+(p.my_vote===i?'selected':'')+'" data-vote-post="'+escapeHTML(p.id)+'" data-vote-option="'+i+'"><span>'+escapeHTML(o)+'</span><span class="poll-result">'+n+' · '+percent+'%</span><span class="poll-bar" style="width:'+percent+'%"></span></button>';}).join('')+'</div><p class="hint">'+(p.my_vote===null?'Vote to see community results':'Your vote is recorded · '+total+' vote(s)')+'</p>';
+  const duration=Number(p.metadata?.poll_duration_hours||0),end=duration>0?Date.parse(p.created_at)+duration*3600000:null;
+  const closed=end!==null&&Number.isFinite(end)&&Date.now()>=end;
+  const voted=p.my_vote!==null&&p.my_vote!==undefined;
+  const locked=p.metadata?.poll_vote_locked===true&&voted;
+  const status=closed?'Poll closed':end!==null&&Number.isFinite(end)?'Closes '+new Date(end).toLocaleString():'No deadline';
+  interactive='<div class="poll-options">'+options.map((o,i)=>{const n=votes[i]||0,percent=total?Math.round(n/total*100):0;return '<button type="button" class="poll-option '+(p.my_vote===i?'selected':'')+'" aria-pressed="'+(p.my_vote===i)+'" data-vote-post="'+escapeHTML(p.id)+'" data-vote-option="'+i+'"'+(closed||locked?' disabled':'')+'><span>'+escapeHTML(o)+'</span><span class="poll-result">'+n+' · '+percent+'%</span><span class="poll-bar" style="width:'+percent+'%"></span></button>';}).join('')+'</div><p class="hint">'+escapeHTML(status)+' · '+total+' vote(s)'+(closed?' · Final results':locked?' · Your vote is final':voted?' · Tap another option to change your vote':p.metadata?.poll_vote_locked===true?' · First vote is final':' · Choose one option')+'</p>';
  }else if(p.kind==='quiz'&&Array.isArray(p.metadata?.questions)){
   const questions=p.metadata.questions,result=state.quizResults?.[p.id];
   if(result){
@@ -10359,7 +10364,7 @@ function bindCommunityPostPicker(community){
  if(!picker||!editor)return;
  const key='wired:community-drafts:'+state.user.id+':'+community.id;
  const resumeKey=key+':active';
- const fields=['postTitle','postBody','pollOptions'];
+ const fields=['postTitle','postBody','pollOptions','pollDuration','pollVoteLock'];
  const quizFields=['[data-quiz-prompt]','[data-quiz-options]','[data-quiz-correct]'];
  const builder=$('quizQuestionBuilder'),draftList=$('communityDraftList');
  let activeDraft=null,mediaSequence=0;
@@ -10556,7 +10561,7 @@ function renderCommunity(){
  if(!joined&&c.rules)html+='<article class="card"><h3>Community Rules</h3><p>'+escapeHTML(c.rules)+'</p></article>';
  if(joined&&!state.managerOpen&&activeTab==='compose'){
   const publishing=pendingCommunityPosts.has(communityPostSubmissionKey(state.user.id,c.id));
-  html+=communityPostPickerMarkup()+'<div class="card form-card" id="communityPostEditor" hidden><div class="section-head"><h3 id="communityPostEditorTitle"></h3><button type="button" class="ghost small" id="changeCommunityPostType">Post types</button></div><form id="postForm"><input type="hidden" id="postType" value="blog"><label class="field">Title<input id="postTitle" required maxlength="120" placeholder="Give your post a title"></label><label class="field">Content<textarea id="postBody" maxlength="10000" placeholder="Share with your community"></textarea></label><p class="hint" id="wikiCoverHint" hidden>The first image becomes the wiki cover. Other images appear under About.</p><div id="pollFields" hidden><label class="field">Poll options (one per line)<textarea id="pollOptions" rows="4" placeholder="Option one&#10;Option two&#10;Option three"></textarea></label></div><div id="quizFields" hidden><div class="quiz-builder-intro"><b>Build a multi-question quiz</b><p class="hint">Add up to 20 questions, each with 2–6 answers. Correct answers stay private until a member submits.</p></div><div id="quizQuestionBuilder"></div><button type="button" class="ghost small" id="addQuizQuestion">＋ Add question</button></div><div id="postImageWrap"><label class="field">Add images (optional)<input id="postImage" type="file" accept="image/jpeg,image/png,image/webp,image/gif" multiple></label><p class="hint">Attach up to 5 images · JPG, PNG, WEBP, or GIF · up to 10 MB each</p><div id="postImagePreview" class="post-image-preview"></div></div><p class="hint" role="alert" data-post-publish-error></p><button type="submit" class="primary" '+(publishing?'disabled':'')+'>'+(publishing?'Publishing…':'Publish to community')+'</button> <button type="button" class="ghost" id="saveCommunityPostDraft">Save draft</button></form></div>';}
+  html+=communityPostPickerMarkup()+'<div class="card form-card" id="communityPostEditor" hidden><div class="section-head"><h3 id="communityPostEditorTitle"></h3><button type="button" class="ghost small" id="changeCommunityPostType">Post types</button></div><form id="postForm"><input type="hidden" id="postType" value="blog"><label class="field">Title<input id="postTitle" required maxlength="120" placeholder="Give your post a title"></label><label class="field">Content<textarea id="postBody" maxlength="10000" placeholder="Share with your community"></textarea></label><p class="hint" id="wikiCoverHint" hidden>The first image becomes the wiki cover. Other images appear under About.</p><div id="pollFields" hidden><label class="field">Poll options (one per line)<textarea id="pollOptions" rows="4" placeholder="Option one&#10;Option two&#10;Option three"></textarea></label><label class="field">Voting duration<select id="pollDuration"><option value="">No deadline</option><option value="1">1 hour</option><option value="6">6 hours</option><option value="24">24 hours</option><option value="72">3 days</option><option value="168">7 days</option></select></label><label class="field">Vote changes<select id="pollVoteLock"><option value="">Allow members to change their vote</option><option value="locked">First vote is final</option></select></label><p class="hint">Duration starts when published. Poll choices and voting settings cannot be changed after publishing.</p></div><div id="quizFields" hidden><div class="quiz-builder-intro"><b>Build a multi-question quiz</b><p class="hint">Add up to 20 questions, each with 2–6 answers. Correct answers stay private until a member submits.</p></div><div id="quizQuestionBuilder"></div><button type="button" class="ghost small" id="addQuizQuestion">＋ Add question</button></div><div id="postImageWrap"><label class="field">Add images (optional)<input id="postImage" type="file" accept="image/jpeg,image/png,image/webp,image/gif" multiple></label><p class="hint">Attach up to 5 images · JPG, PNG, WEBP, or GIF · up to 10 MB each</p><div id="postImagePreview" class="post-image-preview"></div></div><p class="hint" role="alert" data-post-publish-error></p><button type="submit" class="primary" '+(publishing?'disabled':'')+'>'+(publishing?'Publishing…':'Publish to community')+'</button> <button type="button" class="ghost" id="saveCommunityPostDraft">Save draft</button></form></div>';}
  else if(!joined&&c.is_banned)html+='<p class="empty">You are banned from this community.</p>';
  else if(!joined&&c.join_request_status==='pending')html+='<div class="empty">Your request to join is waiting for approval.</div>';
  else if(!joined)html+='<button class="primary" id="joinFromCommunity">'+(c.visibility==='private'?'Request to join':'Join this community')+'</button>';
@@ -11569,6 +11574,8 @@ async function createPost(e){
    metadata.options=postOptions();
    if(metadata.options.length<2)throw new Error('Add at least two poll options.');
    if(metadata.options.length>8)throw new Error('A poll can have up to eight options.');
+   metadata.poll_duration_hours=Number($('pollDuration')?.value||0);
+   metadata.poll_vote_locked=$('pollVoteLock')?.value==='locked';
   }
   if(kind==='quiz')metadata.questions=readQuizQuestions();
   // Reuse completed uploads when the member retries from this composer.
