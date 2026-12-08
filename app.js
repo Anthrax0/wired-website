@@ -1539,20 +1539,31 @@ function renderProfilePage(view){
   void loadProfilePageList(body,page,state.user.id);
  }
 }
-async function loadSavedProfilePosts(body,userId,offset=0){
+async function loadSavedProfilePosts(body,userId,offset=0,collection=null){
  const pageSize=30;
  const current=()=>body.isConnected&&state.page==="profile-saved"&&state.user?.id===userId;
  body.innerHTML='<p class="hint" role="status">Loading saved posts…</p>';
  try{
-  const {data,error}=await sb.from("community_saved_posts")
-   .select("post_id,posts!inner(title,community_id,kind)")
-   .eq("user_id",userId).order("saved_at",{ascending:false}).order("post_id").range(offset,offset+pageSize);
-  if(error)throw error;
+  let query=sb.from("community_saved_posts").select("post_id,collection_name,posts!inner(title,community_id,kind)").eq("user_id",userId);
+  if(collection!==null)query=query.eq("collection_name",collection);
+  const [result,folders]=await Promise.all([query.order("saved_at",{ascending:false}).order("post_id").range(offset,offset+pageSize),sb.rpc("my_saved_post_collections")]);
+  if(result.error||folders.error)throw result.error||folders.error;
+  const data=result.data||[];
+  const names=[...new Set(["Favorites",...(folders.data||[]).map(f=>f.collection_name).filter(Boolean),...(collection?[collection]:[])])];
   if(!current())return;
   body.replaceChildren();
+  const filters=document.createElement("section");
+  filters.innerHTML='<p class="hint">Private to you. Organize any saved post into a collection or Favorites.</p><label class="field">Collection<select data-saved-filter></select></label>';
+  const select=filters.querySelector("select");
+  const addOption=(label,value)=>{const opt=document.createElement("option");opt.textContent=label;opt.value=value;select.append(opt);};
+  addOption("All saved posts","all");addOption("Unsorted","name:");
+  for(const name of names)addOption(name,"name:"+name);
+  select.value=collection===null?"all":"name:"+collection;
+  select.onchange=()=>void loadSavedProfilePosts(body,userId,0,select.value==="all"?null:select.value.slice(5));
+  body.append(filters);
   if(!data.length){
-   if(offset)return loadSavedProfilePosts(body,userId,offset-pageSize);
-   body.innerHTML='<p class="hint">You have no saved posts available.</p>';
+   if(offset)return loadSavedProfilePosts(body,userId,offset-pageSize,collection);
+   const empty=document.createElement("p");empty.className="hint";empty.textContent="No saved posts in this collection.";body.append(empty);
    return;
   }
   const list=document.createElement("div");
@@ -1560,6 +1571,7 @@ async function loadSavedProfilePosts(body,userId,offset=0){
   const status=document.createElement("p");
   status.className="hint";
   status.setAttribute("role","status");
+  status.setAttribute("aria-live","polite");
   for(const saved of data.slice(0,pageSize)){
    const post=saved.posts;
    const row=document.createElement("div");
@@ -1585,12 +1597,33 @@ async function loadSavedProfilePosts(body,userId,offset=0){
     try{
      const {error}=await sb.from("community_saved_posts").delete().eq("user_id",userId).eq("post_id",saved.post_id);
      if(error)throw error;
-     if(current())await loadSavedProfilePosts(body,userId,offset);
+     if(current())await loadSavedProfilePosts(body,userId,offset,collection);
     }catch(error){
      if(current())status.textContent=errorText(error);
     }finally{remove.disabled=false;}
    };
-   row.append(open,remove);
+   const move=document.createElement("button");
+   move.type="button";move.className="ghost small";move.textContent=saved.collection_name?"Move · "+saved.collection_name:"Organize";
+   move.onclick=()=>{
+    const dialog=openProfileReportDialog("Organize saved post",'<p class="hint">Choose a collection or enter a new name. Only you can see your collections.</p><form><label class="field">Collection<select name="folder"></select></label><label class="field">New collection (optional)<input name="newName" maxlength="60" placeholder="e.g. Artwork"></label><button type="submit" class="primary">Save collection</button><p role="status"></p></form>');
+    const form=dialog.querySelector("form"),picker=form.elements.folder;
+    for(const name of ["",...names]){
+     const option=document.createElement("option");option.value=name;option.textContent=name||"Unsorted";picker.append(option);
+    }
+    picker.value=saved.collection_name||"";
+    form.onsubmit=async event=>{
+     event.preventDefault();if(!current())return;
+     const submit=form.querySelector("button"),name=form.elements.newName.value.trim()||picker.value;
+     submit.disabled=true;
+     try{
+      const {data,error}=await sb.from("community_saved_posts").update({collection_name:name}).eq("user_id",userId).eq("post_id",saved.post_id).select("post_id").maybeSingle();
+      if(error)throw error;if(!data)throw Error("This saved post is no longer available.");
+      dialog.close();if(current())await loadSavedProfilePosts(body,userId,0,collection);
+     }catch(error){if(dialog.open)form.querySelector('[role="status"]').textContent=errorText(error);}
+     finally{submit.disabled=false;}
+    };
+   };
+   row.append(open,move,remove);
    list.append(row);
   }
   body.append(list,status);
@@ -1600,14 +1633,14 @@ async function loadSavedProfilePosts(body,userId,offset=0){
    button.type="button";
    button.className="ghost";
    button.textContent=label;
-   button.onclick=()=>void loadSavedProfilePosts(body,userId,nextOffset);
+   button.onclick=()=>void loadSavedProfilePosts(body,userId,nextOffset,collection);
    paging.append(button);
   }
   if(offset)pageButton("Previous",offset-pageSize);
   if(data.length>pageSize)pageButton("Next",offset+pageSize);
   if(paging.childElementCount)body.append(paging);
  }catch(error){
-  if(current())body.querySelector('[role="status"]').textContent=errorText(error);
+  if(current()){body.textContent="";const errorRow=document.createElement("p");errorRow.setAttribute("role","status");errorRow.textContent=errorText(error);body.append(errorRow);const retry=document.createElement("button");retry.type="button";retry.className="ghost";retry.textContent="Retry";retry.onclick=()=>void loadSavedProfilePosts(body,userId,offset,collection);body.append(retry);}
  }
 }
 async function loadProfilePageList(body,page,userId){
