@@ -488,7 +488,7 @@
         <p class="switch">New here? <button class="link" id="showRegister">Create an account</button></p>
       </div>
       <div id="registerForm" hidden>
-        <label>Username<input id="regUser" minlength="3" maxlength="20" placeholder="Choose a username"></label>
+        <label>Username (display name)<input id="regDisplayName" required maxlength="20" placeholder="Name shown on your profile"></label><label>Unique User ID<input id="regUser" required minlength="3" maxlength="20" pattern="[A-Za-z0-9_]{3,20}" autocomplete="username" placeholder="Choose your unique User ID"></label><p class="hint">Usernames may match other members. User IDs must be unique and are searchable.</p>
         <label>Email<input id="regEmail" type="email" placeholder="you@example.com"></label>
         <label>Password<input id="regPassword" type="password" minlength="8" placeholder="At least 8 characters"></label>
         <label>Date of birth<input id="regDob" type="date"></label>
@@ -523,7 +523,7 @@
         script.src = sources[index];
         script.onload = function () {
           const app = document.createElement("script");
-          app.src = "app.js?v=shop-equip-atomic-2";
+          app.src = "app.js?v=public-user-id-1";
           app.onerror = function () {
             document.getElementById("view").innerHTML =
               '<div class="card"><h2>WIRED could not start</h2><p>The app script did not load. Please reload the page.</p><button class="primary" onclick="location.reload()">Reload WIRED</button></div>';
