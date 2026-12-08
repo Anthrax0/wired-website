@@ -2156,3 +2156,19 @@ body .profile-chat-text.tech-fox-chat-text {border:1px solid transparent;border-
 :root body .profile-chat-text.thorn-garden-chat-text {border-image:url("assets/profile/thorn-garden/chat-bubble.webp") 117 315 268 310 fill / 21.06px 56.7px 48.24px 55.8px / 0 stretch repeat!important;min-height:76px; padding:20px min(59px,26%) 27px min(58px,29%);--chat-text-color:#ff6b89;color:#ff6b89!important;}
 :root body :is(#view,dialog) .profile-chat-text.thorn-garden-chat-text :is(p,a,span,strong,em,li,code) {color:#ff6b89!important;}
 :root body .profile-chat-text.boneyard-chat-text :is(p,a,span,strong,em,li,code){text-shadow:none!important;}
+
+/* Reserve a consistent nameplate clearance below the illustrated portrait,
+   including the staff emblem, across own/member/community profiles and previews. */
+:root body :is(#view,dialog) :is(.profile-unified-card,.profile-custom-card,.community-local-profile-detail) .profile-person:has(.equipped-nameplate) {
+ gap:12px!important;
+}
+:root body :is(#view,dialog) :is(.profile-unified-card,.profile-custom-card,.community-local-profile-detail) .profile-person:has(.equipped-nameplate) > .profile-portrait,
+:root body :is(#view,dialog) :is(.profile-unified-card,.profile-custom-card,.community-local-profile-detail) .profile-person:has(.equipped-nameplate) > .community-local-avatar-wrap > .profile-portrait {
+ margin-block-end:34px!important;
+}
+:root body :is(#view,dialog) :is(.profile-unified-card,.profile-custom-card,.community-local-profile-detail) .profile-person:has(.equipped-nameplate) > :is(.wired-member-identity,.wired-local-profile-identity,.profile-portrait + div) {
+ margin-block-start:0!important;
+}
+:root body :is(#view,dialog) :is(.profile-unified-card,.profile-custom-card,.community-local-profile-detail) .profile-person .equipped-nameplate {
+ margin-block-start:0!important;
+}
