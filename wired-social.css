@@ -1786,3 +1786,39 @@ body .profile-chat-text.neon-splatter-chat-text :is(p,a,span,strong,em,li,code) 
 
 
 :root body .profile-chat-text.neon-splatter-chat-text,:root body .profile-chat-text.neon-splatter-chat-text :is(p,a,span,strong,em,li,code){color:#ffff00!important;}
+
+/* Watermelon illustrated profile cosmetics. */
+body :is(.profile-unified-card,.profile-custom-card,.community-local-profile-detail).watermelon-profile-background {
+ background:#080408 url("assets/profile/watermelon/background.webp") center top / 100% auto no-repeat!important;
+}
+body .profile-portrait.watermelon-frame {
+ --portrait-rim:#baff54;
+ --frame-overlay-content:"";
+ --frame-art:url("assets/profile/watermelon/frame.webp");
+ --frame-inset:-20%;
+ --frame-clearance:25px;
+}
+body :is(h2,h3,.store-preview-nameplate).watermelon-nameplate {
+ --nameplate-art:url("assets/profile/watermelon/nameplate.webp");
+ background:var(--nameplate-art) center / contain no-repeat!important;
+ color:#baff54!important;text-shadow:0 1px 2px #000!important;
+ border:0!important;box-shadow:none!important;
+}
+body .profile-person :is(h2,h3).equipped-nameplate.watermelon-nameplate,
+:root body #view .wired-shared-global-profile .profile-person .equipped-nameplate.watermelon-nameplate {
+ display:grid!important;place-items:center!important;width:min(100%,17rem)!important;max-width:100%!important;
+ aspect-ratio:3/1;padding:0!important;min-height:0!important;height:auto!important;
+}
+body .watermelon-nameplate::after,body .watermelon-nameplate::before {content:none!important;}
+body .wired-nameplate-watermelon > span {color:#baff54!important;}
+body .profile-chat-text.watermelon-chat-text {
+ border:1px solid transparent;
+ border-image:url("assets/profile/watermelon/chat-bubble.webp") 105 170 112 200 fill / 24px 34px 26px 40px / 0 stretch;
+ padding:20px 30px 24px 36px;color:#baff54!important;overflow-wrap:anywhere;min-height:64px;
+}
+body .profile-chat-text.watermelon-chat-text :is(p,a,span,strong,em,li,code) {color:#baff54!important;}
+
+
+:root body .profile-chat-text.watermelon-chat-text,:root body .profile-chat-text.watermelon-chat-text :is(p,a,span,strong,em,li,code){color:#baff54!important;}
+
+:root body .profile-chat-text.watermelon-chat-text,:root body .profile-chat-text.watermelon-chat-text :is(p,a,span,strong,em,li,code){color:#baff54!important;text-shadow:0 1px 2px #142500,0 0 2px #142500!important;}
