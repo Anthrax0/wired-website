@@ -1980,4 +1980,4 @@ body .profile-person :is(h2,h3).equipped-nameplate.electric-aura-nameplate,:root
 body .electric-aura-nameplate::before,body .electric-aura-nameplate::after {content:none!important;}
 :root body .electric-aura-nameplate .profile-nameplate-label > span:first-child,body .wired-nameplate-electric-aura > span {color:#fff!important;text-shadow:0 1px 2px #080419!important;}
 body .profile-chat-text.electric-aura-chat-text {border:1px solid transparent;border-image:url("assets/profile/electric-aura/chat-bubble.webp") 100 135 110 145 fill / 24px 30px 26px 34px / 0 stretch;padding:22px 28px 24px 32px;overflow-wrap:anywhere;min-height:72px;}
-:root body .profile-chat-text.electric-aura-chat-text,:root body .profile-chat-text.electric-aura-chat-text :is(p,a,span,strong,em,li,code){color:#fff!important;text-shadow:0 1px 2px #080419!important;}
+:root body .profile-chat-text.electric-aura-chat-text,:root body .profile-chat-text.electric-aura-chat-text :is(p,a,span,strong,em,li,code){color:#ff80d5!important;text-shadow:0 1px 2px #080419!important;}
