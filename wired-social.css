@@ -1926,3 +1926,14 @@ body .wired-staff-member-link>span:last-child{min-width:0;}
  transform:none!important;background-size:100% 100%!important;
 }
 body .wired-nameplate-watermelon > img {content:url("assets/profile/watermelon/nameplate-fixed.svg");}
+
+/* Crimson Bloom: calibrate the original 512px circular rail, ignoring the
+   asymmetric flowers and alpha flecks. The common portrait stays unchanged.
+   The rail overlaps the photo edge slightly at every exposed arc. */
+:root body .profile-portrait.crimson-bloom-frame::after,
+:root body .profile-portrait.crimson-bloom-frame[data-wired-frame-fit]::after {
+ inset:auto!important;
+ left:-8%!important;top:-7%!important;
+ width:116%!important;height:116%!important;
+ transform:none!important;background-size:100% 100%!important;
+}
