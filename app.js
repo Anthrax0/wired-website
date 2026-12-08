@@ -8608,7 +8608,7 @@ function communityManagerGroups(community,role=state.activeCommunityRole,curator
  if(manager){
   groups.push(['Overview',[['overview','Manager Dashboard'],['statistics','Community Statistics'],['activity','Member Activity']]],
    ['Customize',[...(owner?[['identity','Name & Tagline']]:[]),['appearance','Appearance'],['details','Description & Welcome'],['rules','Guidelines'],['privacy','Privacy & Discovery'],...(owner?[['navigation','Features & Navigation'],['post-types','Post Type Controls']]:[]),['ranks','Rank Titles']]],
-   ['Members & staff',[['members','Members & Leaders'],['requests','Join Requests'],...(owner?[['curators','Manage Curators'],['staff-permissions','Staff Permissions'],['staff-invites','Staff Invitations'],['invite-codes','Invite Codes'],['ownership','Transfer Ownership']]:[])]]);
+   ['Members & staff',[['members','Members & Leaders'],['welcome-team','Welcome Committee'],['requests','Join Requests'],...(owner?[['curators','Manage Curators'],['staff-permissions','Staff Permissions'],['staff-invites','Staff Invitations'],['invite-codes','Invite Codes'],['ownership','Transfer Ownership']]:[])]]);
  }
  groups.push(['Content & moderation',[['topics','Topics'],['wiki-categories','Wiki Categories'],['wiki-review','Wiki Submissions'],...(manager?[['moderation','Moderation Tools'],['disciplinary','Disciplinary Center'],['mutes','Temporary Mutes'],['lockdown','Emergency Lockdown'],...(owner?[['auto-moderation','Automatic Moderation']]:[]),['flags','Flag Center'],['reports','Community Reports'],['bans','Banned Members'],['hidden','Hidden Posts'],['slow','Slow Mode'],['public-rooms','Public Chatroom Manager'],['posts','Content Moderation'],['log','Moderator Activity Log']]: [['curator','Curator Tools'],...(communityContentPermissionEnabled('content_moderation')?[['curator-posts','Content Moderation'],['hidden','Hidden Posts']]:[]),...(communityContentPermissionEnabled('slow_mode')?[['slow','Slow Mode']]:[]),...(communityContentPermissionEnabled('chat_rooms')?[['public-rooms','Public Chatroom Manager']]:[])])]]);
  return groups;
@@ -8623,7 +8623,7 @@ document.addEventListener('click',async event=>{
  if(!c||!uid||state.page!=='community'||!communityManagerGroups(c).some(([,items])=>items.some(([id])=>id===key)))return;
  $('communityMenu')?.close();
  try{
-  const direct={statistics:()=>openCommunityStaffStatistics(c),activity:()=>openCommunityMemberActivity(c),identity:()=>openCommunityIdentity(c),navigation:()=>openCommunityModules(c),'post-types':()=>openCommunityPostTypes(c),curators:()=>openCommunityCurators(c),'staff-permissions':()=>openCommunityStaffPermissions(c),'staff-invites':()=>openCommunityInvitations('staff-list',c),'invite-codes':()=>openCommunityInvitations('code-list',c),ownership:()=>openCommunityOwnershipHandoff(c),topics:()=>openCommunityCategories(c,'topic'),'wiki-categories':()=>openCommunityCategories(c,'wiki'),'wiki-review':()=>openCommunityWikiCatalog(c),moderation:null,disciplinary:()=>openWiredDisciplinaryCenter(c),mutes:()=>openCommunityTemporaryMutes(c),lockdown:()=>openCommunityLockdown(c),'auto-moderation':()=>openCommunityAutoModeration(c),flags:()=>openFlagCenter(c),reports:()=>openMemberProfileReports(c),hidden:()=>openHiddenCommunityPosts(c),slow:()=>openCommunitySlowMode(c),'public-rooms':()=>openCommunityPublicRoomManager(c),curator:()=>openCuratorTools(c),'curator-posts':()=>openCuratorPostModeration(c)};
+  const direct={statistics:()=>openCommunityStaffStatistics(c),activity:()=>openCommunityMemberActivity(c),'welcome-team':()=>openCommunityWelcomeCommittee(c,true),identity:()=>openCommunityIdentity(c),navigation:()=>openCommunityModules(c),'post-types':()=>openCommunityPostTypes(c),curators:()=>openCommunityCurators(c),'staff-permissions':()=>openCommunityStaffPermissions(c),'staff-invites':()=>openCommunityInvitations('staff-list',c),'invite-codes':()=>openCommunityInvitations('code-list',c),ownership:()=>openCommunityOwnershipHandoff(c),topics:()=>openCommunityCategories(c,'topic'),'wiki-categories':()=>openCommunityCategories(c,'wiki'),'wiki-review':()=>openCommunityWikiCatalog(c),moderation:null,disciplinary:()=>openWiredDisciplinaryCenter(c),mutes:()=>openCommunityTemporaryMutes(c),lockdown:()=>openCommunityLockdown(c),'auto-moderation':()=>openCommunityAutoModeration(c),flags:()=>openFlagCenter(c),reports:()=>openMemberProfileReports(c),hidden:()=>openHiddenCommunityPosts(c),slow:()=>openCommunitySlowMode(c),'public-rooms':()=>openCommunityPublicRoomManager(c),curator:()=>openCuratorTools(c),'curator-posts':()=>openCuratorPostModeration(c)};
   if(typeof direct[key]==='function'){direct[key]();return;}
   if(!state.managerOpen)await openCommunitySection('manager');
   if(state.activeCommunity?.id!==c.id||state.user?.id!==uid||!state.managerOpen)return;
@@ -9279,6 +9279,46 @@ function bindStaffMemberLinks(dialog,community){
   dialog.close();
   void openCommunityMemberProfile(link.dataset.staffProfile,community.id);
  });
+}
+function openCommunityWelcomeCommittee(community,manage=false){
+ const uid=state.user?.id,cid=community.id;
+ if(!uid||state.activeCommunity?.id!==cid)return;
+ const dialog=openProfileReportDialog('Welcome Committee','<p class="hint">Friendly community volunteers who help new members find their way. This role grants no moderation permissions.</p><p role="status"></p><div data-welcome-team></div>'+(manage?'<h3>Manage volunteers</h3><label class="field">Find a member<input type="search" data-welcome-search maxlength="80" placeholder="Member name"></label><button type="button" class="ghost small" data-welcome-find>Search</button><div data-welcome-candidates></div><div class="card-actions"><button type="button" class="ghost small" data-welcome-prev hidden>Previous</button><button type="button" class="ghost small" data-welcome-next hidden>Next</button></div>':''));
+ const status=dialog.querySelector('[role="status"]'),team=dialog.querySelector('[data-welcome-team]'),candidates=dialog.querySelector('[data-welcome-candidates]'),search=dialog.querySelector('[data-welcome-search]'),prev=dialog.querySelector('[data-welcome-prev]'),next=dialog.querySelector('[data-welcome-next]');
+ const current=()=>dialog.open&&state.user?.id===uid&&state.activeCommunity?.id===cid;
+ let busy=false,offset=0,query='';
+ const request=(action='list',target=null)=>sb.rpc('wired_community_welcome_committee',{p_community_id:cid,p_action:action,p_target:target,p_search:query,p_offset:offset});
+ function paint(rows){
+  team.innerHTML='<h3>Welcome team</h3>'+((rows||[]).map(member=>'<div class="moderation-row">'+communityStaffMemberLink({user_id:member.id,username:member.name,avatar_url:member.avatar_url},true)+(member.id===uid?'<button type="button" class="ghost small" data-welcome-action="resign">Leave committee</button>':'')+(manage?'<button type="button" class="ghost small" data-welcome-action="remove" data-welcome-user="'+escapeHTML(member.id)+'">Remove</button>':'')+'</div>').join('')||'<p class="hint">No welcome volunteers yet.</p>');
+ }
+ async function load(action='list',target=null){
+  if(busy||!current())return;
+  busy=true;status.textContent='Loading welcome committee…';
+  try{
+   const result=await request(action,target);if(result.error)throw result.error;if(!current())return;paint(result.data);
+   if(manage){
+    const list=await request('candidates');if(list.error)throw list.error;if(!current())return;
+    const rows=list.data||[];
+    candidates.innerHTML=rows.slice(0,20).map(member=>'<div class="moderation-row"><b>'+escapeHTML(member.name)+'</b><button type="button" class="ghost small" data-welcome-action="'+(member.assigned?'remove':'appoint')+'" data-welcome-user="'+escapeHTML(member.id)+'">'+(member.assigned?'Remove':'Appoint')+'</button></div>').join('')||'<p class="hint">No eligible members found.</p>';
+    prev.hidden=offset===0;next.hidden=rows.length<=20;
+   }
+   status.textContent=action==='list'?'':'Welcome committee updated.';
+  }catch(error){if(current())status.textContent=errorText(error);}
+  finally{busy=false;}
+ }
+ bindStaffMemberLinks(dialog,community);
+ dialog.addEventListener('click',async event=>{
+  const button=event.target.closest('[data-welcome-action]');if(!button||busy)return;
+  button.disabled=true;try{await load(button.dataset.welcomeAction,button.dataset.welcomeUser||null);}finally{button.disabled=false;}
+ });
+ if(manage){
+  const find=()=>{if(busy)return;offset=0;query=search.value.trim();void load();};
+  dialog.querySelector('[data-welcome-find]').onclick=find;
+  search.addEventListener('keydown',event=>{if(event.key==='Enter'){event.preventDefault();find();}});
+  prev.onclick=()=>{if(!busy){offset=Math.max(0,offset-20);void load();}};
+  next.onclick=()=>{if(!busy){offset+=20;void load();}};
+ }
+ void load();
 }
 function openCommunityCurators(community){
  const dialog=openProfileReportDialog('Manage Curators','<p role="status">Loading Curators…</p><div data-curator-list></div>');
@@ -10184,6 +10224,7 @@ function renderCommunityOverview(community,view,joined){
   (community.description?.trim()||community.welcome_message&&canEnter?'<section class="community-home-about"><h2>About</h2>'+
    (community.description?.trim()?'<p class="wired-community-description">'+escapeHTML(community.description.trim())+'</p>':'')+
    (canEnter&&community.welcome_message?'<p class="wired-community-description">'+escapeHTML(community.welcome_message)+'</p>':'')+'</section>':'')+
+  (canEnter?'<section class="community-home-about" data-welcome-committee-section hidden><div class="section-head"><h2>Welcome Committee</h2><button type="button" class="ghost small" data-view-welcome-team>View team</button></div><p class="hint">Need help getting started? Meet your community volunteers.</p><div data-welcome-committee-preview></div></section>':'')+
   communityHomePosts(featured,'Featured Posts','featured')+
   communityHomePosts(latest,'Latest Posts','latest')+'</section>';
  $('backDiscover')?.addEventListener('click',()=>wiredRouteHistory.length?wiredGoBack():nav('all-communities'));
@@ -10193,7 +10234,21 @@ function renderCommunityOverview(community,view,joined){
  view.querySelectorAll('[data-community-home-post]').forEach(button=>button.onclick=()=>{
   void revealCommunityHomePost(community,button.dataset.communityHomePost,button.dataset.homeFeed);
  });
+ if(canEnter)void mountCommunityWelcomePreview(view,community);
  updateCommunityActivityDisplay(community);
+}
+
+async function mountCommunityWelcomePreview(view,community){
+ const section=view.querySelector('[data-welcome-committee-section]'),uid=state.user?.id;
+ if(!section||!uid)return;
+ try{
+  const {data,error}=await sb.rpc('wired_community_welcome_committee',{p_community_id:community.id});
+  if(error||!section.isConnected||state.user?.id!==uid||state.activeCommunity?.id!==community.id)return;
+  if(!data?.length)return;
+  section.hidden=false;
+  section.querySelector('[data-welcome-committee-preview]').innerHTML=data.slice(0,5).map(m=>communityStaffMemberLink({user_id:m.id,username:m.name,avatar_url:m.avatar_url})).join('');
+  section.querySelector('[data-view-welcome-team]').onclick=()=>openCommunityWelcomeCommittee(community);
+ }catch(error){console.warn('Welcome team unavailable',error);}
 }
 
 window.setInterval(()=>void refreshCommunityActivity(),30000);
