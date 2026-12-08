@@ -15557,10 +15557,15 @@ function mountChatComposerShortcuts(view){
  let selected='photos';
  const choices=[['photos','Photo / GIF'],['stickers','Stickers'],['voice','Voice clip']];
  for(const [key,label] of choices){
-  const control=document.createElement('button');control.type='button';control.className='ghost small';
+  // Reuse the original upload button so Photo / GIF opens the picker directly.
+  const control=key==='photos'?photos.querySelector('[data-pick-chat-image]'):document.createElement('button');
+  control.type='button';control.className='ghost small';
   control.dataset.attachmentType=key;control.textContent=label;control.style.cssText='flex:1;min-height:40px;white-space:nowrap';
   control.setAttribute('aria-controls',panes[key].id);tools.append(control);
-  control.onclick=()=>{if(recording()&&key!=='voice'){toast('Stop recording before switching attachments.');return;}selected=key;paint();};
+  control.addEventListener('click',event=>{
+   if(recording()&&key!=='voice'){event.preventDefault();event.stopImmediatePropagation();toast('Stop recording before switching attachments.');return;}
+   selected=key;paint();
+  },true);
  }
  summary.after(tools);
  function recording(){return voice.textContent.trim()==='Stop recording'||voicePanel.querySelector('[data-voice-status]')?.textContent==='Allow microphone access to record.';}
