@@ -4054,7 +4054,8 @@ function renderWiredHome(view){
     '<button type="button" class="ghost small wired-home-directory" id="viewAllCommunities">View All Communities →</button></section>'+
    '<section id="wiredHomeMembers"><div class="wired-community-section-heading"><h2>Discover Members</h2></div>'+
     '<div id="discoverPeopleResults" aria-live="polite"></div>'+
-    '<button type="button" class="ghost small wired-home-directory" id="viewAllGlobalMembers">View All Members →</button></section></div>';
+    '<button type="button" class="ghost small wired-home-directory" id="viewAllGlobalMembers">View All Members →</button></section></div><section class="card" id="wiredPersonalizedFeed"></section>';
+ void mountPersonalizedGlobalFeed($('wiredPersonalizedFeed'),userId);
  $('openWiredHomeSearch').addEventListener('click',openWiredHomeSearch);
  const results=homeDiscoveryCommunities(state.communities,'',userId);
  $('wiredHomeCommunityResults').innerHTML=results.length?communityCards(results):'<p class="hint">No communities to show yet.</p>';
@@ -4077,6 +4078,52 @@ function renderWiredHome(view){
   render();
   void loadGlobalMemberDirectory(true);
  };
+}
+async function mountPersonalizedGlobalFeed(host,userId){
+ if(!host)return;
+ const current=()=>host.isConnected&&state.user?.id===userId&&state.page==='home';
+ const modes=[['following','Following'],['communities','Your Communities'],['discover','Discover']];
+ let mode='communities';
+ try{const saved=localStorage.getItem('wired:home-feed:'+userId);if(modes.some(([key])=>key===saved))mode=saved;}catch{}
+ host.innerHTML='<div class="section-head"><h2>Your Feed</h2><button type="button" class="ghost small" data-feed-refresh>Refresh</button></div><div class="wired-shop-filters" role="group" aria-label="Feed category">'+modes.map(([key,label])=>'<button type="button" class="ghost small" data-home-feed-mode="'+key+'">'+label+'</button>').join('')+'</div><p class="hint" data-global-feed-hint></p><p class="hint" role="status"></p><div data-global-feed-rows></div><button type="button" class="ghost" data-global-feed-more hidden>Load more</button>';
+ const list=host.querySelector('[data-global-feed-rows]'),status=host.querySelector('[role="status"]'),more=host.querySelector('[data-global-feed-more]'),hint=host.querySelector('[data-global-feed-hint]');
+ let sequence=0,cursor=null,busy=false,seen=new Set();
+ function select(){
+  host.querySelectorAll('[data-home-feed-mode]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.homeFeedMode===mode)));
+  hint.textContent=mode==='following'?'Recent posts by people you follow in your joined communities.':mode==='discover'?'Recent posts from discoverable public communities. Join to read and participate.':'Recent posts from your joined communities.';
+ }
+ async function load(reset=false){
+  if(!current()||(!reset&&busy))return;
+  const request=++sequence;
+  if(reset){cursor=null;seen.clear();list.replaceChildren();more.hidden=true;}
+  busy=true;more.disabled=true;status.textContent='Loading feed…';
+  try{
+   const {data,error}=await sb.rpc('wired_personalized_global_feed',{p_mode:mode,p_before:cursor?.created_at||null,p_before_id:cursor?.id||null});
+   if(error)throw error;if(!current()||request!==sequence)return;
+   const rows=Array.isArray(data)?data:[],page=rows.slice(0,20);
+   for(const post of page){
+    if(seen.has(post.id))continue;seen.add(post.id);
+    const article=document.createElement('article');article.className='card post';article.style.cssText='padding:12px;margin:10px 0';
+    const date=new Date(post.created_at).toLocaleString();
+    article.innerHTML='<div class="section-head"><small class="hint">'+escapeHTML(post.community_name||'Community')+'</small><small class="hint">'+escapeHTML(date)+'</small></div><p class="hint">'+escapeHTML(post.author||'WIRED member')+' · '+escapeHTML(post.kind||'post')+'</p><h3>'+escapeHTML(post.title||'Untitled post')+'</h3>'+(post.excerpt?'<p style="white-space:pre-wrap;overflow-wrap:anywhere">'+escapeHTML(post.excerpt)+'</p>':'')+'<button type="button" class="ghost small" data-open-global-feed-post>'+ (post.joined?'Open post':'Visit community')+' →</button>';
+    article.querySelector('button').onclick=async()=>{
+     if(!current())return;
+     try{if(post.joined)await revealCommunityPost(post.community_id,post.id,post.kind==='wiki'?'wiki':'latest',userId);else await openCommunity(post.community_id,'overview');}catch(error){toast(errorText(error));}
+    };
+    list.append(article);
+   }
+   if(page.length)cursor=page[page.length-1];
+   more.hidden=rows.length<=20;more.textContent='Load more';status.textContent=seen.size?'':'No posts in this feed yet.';
+  }catch(error){if(current()&&request===sequence){status.textContent=errorText(error);more.hidden=false;more.textContent='Retry';}}
+  finally{if(request===sequence){busy=false;more.disabled=false;}}
+ }
+ host.querySelectorAll('[data-home-feed-mode]').forEach(b=>b.onclick=()=>{
+  mode=b.dataset.homeFeedMode;try{localStorage.setItem('wired:home-feed:'+userId,mode);}catch{}
+  select();void load(true);
+ });
+ host.querySelector('[data-feed-refresh]').onclick=()=>void load(true);
+ more.onclick=()=>void load();
+ select();await load(true);
 }
 function openHomeCommunity(event){
  const button=event.target.closest('[data-open-community]');
