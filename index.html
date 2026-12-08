@@ -27,6 +27,31 @@
   <link rel="stylesheet" href="wired-layout.css?v=drawer-sections-1">
   <link rel="stylesheet" href="wired-social.css?v=serpent-nameplate-fit-2">
   <style>
+    /* All illustrated frames use the same circular portrait aperture.
+       Fit the artwork's inner edge without changing the profile photo size. */
+    :root body .profile-portrait[data-wired-frame-fit] {
+      margin: 25px;
+      overflow: visible;
+      box-shadow: none !important;
+      border: 0 !important;
+    }
+    :root body .profile-portrait[data-wired-frame-fit] > .profile-portrait-photo {
+      border: 0 !important;
+      box-shadow: none !important;
+    }
+    :root body .profile-portrait[data-wired-frame-fit]::after {
+      inset: auto;
+      left: var(--wired-fit-left);
+      top: var(--wired-fit-top);
+      width: var(--wired-fit-size);
+      height: var(--wired-fit-size);
+      transform: none;
+      background-size: 100% 100%;
+      pointer-events: none;
+    }
+  </style>
+  <script defer src="profile-frame-fit.js?v=1"></script>
+  <style>
     .wired-presence-avatar {
       position: relative;
       overflow: visible !important;
