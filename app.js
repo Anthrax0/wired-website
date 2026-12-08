@@ -7743,7 +7743,59 @@ async function openInboxThread(id){
  }
  await openThread(id);
 }
+let wiredLiveListBusy=false,wiredLiveListPending=false;
+async function refreshWiredLiveList(){
+ if(wiredLiveListBusy){wiredLiveListPending=true;return;}
+ const uid=state.user?.id,view=$('view');
+ if(!uid||!view||document.hidden)return;
+ const rows=[...view.querySelectorAll('[data-open-thread], [data-live-thread]')].filter(node=>node.getClientRects().length>0);
+ const header=view.querySelector('[data-live-chat-actions]');
+ const ids=[...new Set([...rows.map(node=>node.dataset.openThread||node.dataset.liveThread),header?.dataset.liveChatActions].filter(id=>/^[0-9a-f-]{36}$/i.test(id||'')))];
+ if(!ids.length)return;
+ wiredLiveListBusy=true;
+ try{
+  const map=new Map();
+  for(let i=0;i<ids.length;i+=100){
+   const {data,error}=await sb.rpc('wired_chat_live_status',{tids:ids.slice(i,i+100)});
+   if(error)throw error;
+   if(state.user?.id!==uid)return;
+   for(const item of data||[])map.set(item.thread_id,item);
+  }
+  if(state.user?.id!==uid)return;
+  for(const row of rows){
+   if(!row.isConnected)continue;
+   const entry=map.get(row.dataset.openThread||row.dataset.liveThread);
+   let badge=row.querySelector('[data-live-row-label]');
+   const labels=[entry?.youtube||entry?.hyperbeam?'▶ Watch party':null,entry?.room==='voice'?'● Voice live':entry?.room==='live'?'● Livestream':null].filter(Boolean);
+   if(!labels.length){badge?.remove();continue;}
+   if(!badge){badge=document.createElement('small');badge.dataset.liveRowLabel='';badge.style.cssText='display:block;color:#22d3ee;font-weight:600;font-size:.75rem;white-space:normal';(row.querySelector('.inbox-conversation-copy,.community-chat-row-copy')||row).append(badge);}
+   badge.textContent=labels.join(' · ');
+  }
+  if(header?.isConnected&&state.activeThread===header.dataset.liveChatActions){
+   const entry=map.get(header.dataset.liveChatActions),labels=[];
+   if(entry?.youtube)labels.push(['youtube','▶ Join YouTube party']);
+   if(entry?.hyperbeam)labels.push(['hyperbeam','▶ Join shared browser']);
+   if(entry?.room)labels.push(['room',entry.room==='voice'?'● Join voice room':'● Watch livestream']);
+   const signature=JSON.stringify(labels);
+   if(header.dataset.signature!==signature){
+    header.dataset.signature=signature;header.replaceChildren();
+    for(const [type,label] of labels){
+     const button=document.createElement('button');button.type='button';button.className='ghost small';button.textContent=label;button.style.color='#22d3ee';
+     button.onclick=()=>{if(state.activeThread!==header.dataset.liveChatActions)return;if(type==='room')openWiredGroupMedia(state.activeThread);else document.querySelector('#wiredWatchParty')?.dispatchEvent(new CustomEvent('wired-open-live-party',{detail:type}));};
+     header.append(button);
+    }
+   }
+   header.hidden=!labels.length;header.style.display=labels.length?'flex':'none';
+  }
+ }catch{
+  for(const row of rows)row.querySelector('[data-live-row-label]')?.remove();
+  if(header?.isConnected){header.replaceChildren();header.dataset.signature='';header.hidden=true;header.style.display='none';}
+ }finally{wiredLiveListBusy=false;if(wiredLiveListPending){wiredLiveListPending=false;void refreshWiredLiveList();}}
+}
+setInterval(()=>void refreshWiredLiveList(),15000);
+document.addEventListener('visibilitychange',()=>{if(!document.hidden)void refreshWiredLiveList();});
 function bindGlobalChatCards(root){
+ queueMicrotask(()=>void refreshWiredLiveList());
  bindChatProfiles(root);
  root.querySelectorAll("[data-chat-folder-thread]").forEach(control=>control.addEventListener("change",()=>void assignChatFolder(control)));
  root.querySelectorAll("[data-open-thread]").forEach(button=>button.addEventListener("click",()=>void openInboxThread(button.dataset.openThread)));
@@ -8818,7 +8870,7 @@ function bindMemberChatRoomDirectory(panel,scope){
    const covers=new Map((previews.data||[]).filter(image=>image.signedUrl).map(image=>[image.path,image.signedUrl]));
    for(const room of rooms){
     const row=document.createElement('button');
-    row.type='button';row.className='wired-room-bar';
+    row.type='button';row.className='wired-room-bar';row.dataset.liveThread=room.id;
     const url=covers.get(room.cover_path);
     row.innerHTML=(url?'<img src="'+escapeHTML(url)+'" loading="lazy" decoding="async" alt="">':'')+
      '<strong>'+escapeHTML(room.room_name)+'</strong><small>'+Number(room.member_count||0)+' members</small>'+
@@ -8836,6 +8888,7 @@ function bindMemberChatRoomDirectory(panel,scope){
     list.append(row);
    }
    offset+=rooms.length;
+   void refreshWiredLiveList();
    more.hidden=data.length<=20;
    more.textContent='Load more';
    loaded=true;
@@ -8985,6 +9038,7 @@ function renderCommunityChatList(communityId){
   communityChatTab.tab:threads.length?'mine':'rooms');
  host.querySelector('#communityChatMembers').addEventListener('click',()=>openCommunitySection('members'));
  const publicRow=host.querySelector('#openPublicCommunityChat');
+ if(publicThread)publicRow.dataset.liveThread=publicThread.id;
  publicRow.addEventListener('click',()=>openCommunityChat(communityId));
  if(publicThread)void applyExistingPublicRoomCover(publicRow,publicThread.id);
  if(['owner','mod'].includes(state.activeCommunityRole)){
@@ -13442,6 +13496,8 @@ function mountWiredWatchParty(){
  viewers.setAttribute('role','status');
  viewers.style.cssText='padding:4px 12px;text-align:end';
  header.after(viewers,panel);
+ const liveActions=document.createElement('div');liveActions.dataset.liveChatActions=thread;liveActions.hidden=true;liveActions.style.cssText='display:none;flex-wrap:wrap;gap:6px;padding:4px 10px';header.after(liveActions);
+ queueMicrotask(()=>void refreshWiredLiveList());
  const openButton=panel.querySelector('[data-watch-open]'),mediaMenu=wiredChatMediaMenu();if(mediaMenu){mediaMenu.insertBefore(openButton,mediaMenu.querySelector('#leaveChatBtn'));panel.hidden=true;}
  const q=k=>k==='open'?openButton:panel.querySelector('[data-watch-'+k+']'),status=t=>q('status').textContent=t;
  const optionsButton=q('options');
@@ -13961,6 +14017,18 @@ function mountWiredWatchParty(){
   q('status').scrollIntoView({block:'nearest'});
   if(!row?.video_id){status('There is no active Watch Party in this chat.');return;}
   await join();
+ }));
+ panel.addEventListener('wired-open-live-party',action(async event=>{
+  if(!valid()||!['youtube','hyperbeam'].includes(event.detail))return;
+  setWatchPartyOpen(true);
+  if(event.detail==='hyperbeam'){
+   if(q('hyperbeam').hidden)selectSource('hyperbeam');
+   if(browser.isPrivate()){toast('Finish or close your private browser setup first.');return;}
+   await browser.connect('join');
+  }else{
+   await (selectSource('youtube')||startYouTubePolling()||refresh());
+   if(row?.video_id)await join();else status('This watch party has ended.');
+  }
  }));
  q('share').onclick=action(async()=>{
   if(!youtubeVisible()||!row?.video_id)return;
