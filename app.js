@@ -9466,6 +9466,20 @@ function openCommunityWiki(entries,id,onPostChange){
  let selected=index;
  let saved=null;
  let busy=false;
+ let pinInfo=null,pinRequest=0;
+ const pinRpc=(action,postId)=>sb.rpc('wired_community_wiki_pins',{p_community_id:communityId,p_action:action,p_post_id:postId});
+ async function refreshPins(){
+  const request=++pinRequest,post=entries[selected];
+  const {data,error}=await pinRpc('status',post.id);
+  if(!dialog.isConnected||request!==pinRequest||entries[selected]!==post)return;
+  if(error){console.warn('Wiki pin status unavailable',error);return;}
+  pinInfo=data;
+  const button=dialog.querySelector('[data-wiki-pin]');
+  button.hidden=!data.approved;button.disabled=false;
+  button.textContent=data.pinned?'Unpin from profile':'Pin to profile';button.setAttribute('aria-pressed',String(!!data.pinned));
+  const related=dialog.querySelector('[data-wiki-related]');
+  related.innerHTML=(data.related||[]).length?'<h3>Related approved wikis</h3>'+data.related.map(item=>'<button type="button" class="ghost small" data-wiki-related-id="'+escapeHTML(item.id)+'">'+escapeHTML(item.title||'Wiki')+'</button>').join(''):'';
+ }
  function draw(){
   const post=entries[selected],title=post.title||'Untitled wiki',liked=post.my_reactions?.includes('like');
   dialog.dataset.wikiId=post.id;
@@ -9477,12 +9491,12 @@ function openCommunityWiki(entries,id,onPostChange){
    '<section class="wiki-reader-about"><h3>About</h3><div class="wiki-reader-body">'+
    (post.body?'<p>'+escapeHTML(post.body)+'</p>':'')+
    wikiMedia(post).slice(1).map(url=>'<img src="'+escapeHTML(url)+'" alt="Wiki attachment" loading="lazy">').join('')+
-   '</div></section><div class="wiki-reader-comments">'+profileCommentsMarkup(post.author_id,post.comments,'post')+'</div></div>'+
+   '</div></section><section class="wiki-reader-about" data-wiki-related></section><div class="wiki-reader-comments">'+profileCommentsMarkup(post.author_id,post.comments,'post')+'</div></div>'+
    '<footer class="wiki-reader-actions">'+(post.author_id&&post.author_id!==userId?'<button class="ghost small" type="button" data-wiki-gift>Send gift</button>':'')+
    '<button class="ghost small" type="button" data-wiki-like aria-pressed="'+!!liked+'">♡ Like · '+likes+'</button>'+
    '<button class="ghost small" type="button" data-wiki-save '+(saved?'aria-pressed="'+saved.has(post.id)+'"':'disabled')+'>'+
    (saved?.has(post.id)?'Unsave':'Save')+'</button>'+
-   communityPostFeatureButton(post)+'<button class="ghost small" type="button" data-wiki-next '+(selected+1>=entries.length?'disabled':'')+'>Next entry →</button></footer>';
+   '<button type="button" class="ghost small" data-wiki-pin hidden disabled>Pin to profile</button>'+communityPostFeatureButton(post)+'<button class="ghost small" type="button" data-wiki-next '+(selected+1>=entries.length?'disabled':'')+'>Next entry →</button></footer>';
   bindCommunityPostComments(dialog.querySelector('.profile-comments'),post,async ()=>{
    const posts=await loadCommunityFeed(communityId);
    const updated=posts.find(item=>item.id===post.id);
@@ -9493,8 +9507,25 @@ function openCommunityWiki(entries,id,onPostChange){
    draw();
    dialog.querySelector('.wiki-reader-content').scrollTop=scroll;
   });
+  pinInfo=null;
+  void refreshPins().catch(error=>console.warn('Wiki pin lookup failed',error));
  }
  dialog.addEventListener('click',async event=>{
+  const link=event.target.closest('[data-wiki-related-id]');
+  if(link){
+   if(busy)return;
+   busy=true;link.disabled=true;
+   try{
+    const posts=await loadCommunityFeed(communityId);
+    if(!dialog.open||state.user?.id!==userId||state.activeCommunity?.id!==communityId)return;
+    const related=posts.find(p=>p.id===link.dataset.wikiRelatedId&&isCommunityWiki(p));
+    if(!related){toast('This wiki is not available in the current feed.');return;}
+    let index=entries.findIndex(p=>p.id===related.id);
+    if(index<0){entries=[...entries,related];index=entries.length-1;}
+    selected=index;draw();saveWiredRoute();
+   }catch(error){toast(errorText(error));}finally{busy=false;link.disabled=false;}
+   return;
+  }
   const button=event.target.closest('.wiki-reader-nav button,.wiki-reader-actions button');
   if(!button)return;
   const post=entries[selected];
@@ -9534,7 +9565,13 @@ function openCommunityWiki(entries,id,onPostChange){
   busy=true;
   button.disabled=true;
   try{
-   if(button.hasAttribute('data-wiki-share')){
+   if(button.hasAttribute('data-wiki-pin')&&pinInfo?.approved){
+    const {error}=await pinRpc(pinInfo.pinned?'unpin':'pin',post.id);
+    if(error)throw error;
+    await refreshPins();
+    toast(pinInfo?.pinned?'Wiki pinned to your community profile.':'Wiki unpinned.');
+    onPostChange?.();
+   }else if(button.hasAttribute('data-wiki-share')){
     await shareCommunityPost(communityId,post,'wiki');
    }else if(button.hasAttribute('data-wiki-like')){
     const previous=post.my_reactions?.includes('like')||false;
@@ -9569,6 +9606,7 @@ function openCommunityWiki(entries,id,onPostChange){
  draw();
  document.body.append(dialog);
  dialog.showModal();
+ void refreshPins().catch(error=>console.warn('Wiki pin lookup failed',error));
  saveWiredRoute();
  void loadCommunityPostCollections(communityId).then(collection=>{
   if(!dialog.isConnected)return;
@@ -12037,16 +12075,20 @@ async function openCommunityMemberProfile(userId,cid=state.activeCommunity?.id,s
    try{
     const posts=await loadCommunityFeed(cid);
     const collection=pane==='saved'?await loadCommunityPostCollections(cid):null;
+    const pins=pane==='posts'?await sb.rpc('wired_community_wiki_pins',{p_community_id:cid,p_action:'list',p_profile_id:userId}):null;
     if(request!==contentRequest||!panel.isConnected)return;
     const visible=collection?communityFeedPosts('saved',posts,collection):posts.filter(post=>post.author_id===userId);
     const row=post=>`<button type="button" class="wired-local-profile-post" data-profile-post-id="${escapeHTML(post.id)}" data-profile-post-section="${pane==='saved'?'saved':post.kind==='wiki'?'wiki':'latest'}"><span>${escapeHTML(post.title||'Post')}</span><span aria-hidden="true">›</span></button>`;
     const postsOnly=visible.filter(post=>!isCommunityWiki(post));
-    profileWikiEntries=visible.filter(isCommunityWiki);
-    const wikiShelf=profileWikiEntries.length?'<section class="wiki-profile-shelf"><h3>Wiki Entries <span>'+profileWikiEntries.length+'</span></h3>'+
-     '<div class="wiki-shelf">'+profileWikiEntries.map(wikiTileMarkup).join('')+'</div></section>':'';
+    const authoredWikis=visible.filter(isCommunityWiki);
+    const pinnedWikis=(pins?.data||[]).map(pin=>posts.find(post=>post.id===pin.id&&isCommunityWiki(post))).filter(Boolean);
+    profileWikiEntries=[...new Map([...authoredWikis,...pinnedWikis].map(post=>[post.id,post])).values()];
+    const pinnedShelf=pins?.error?'<p class="hint">Pinned wikis could not load.</p>':pinnedWikis.length?'<section class="wiki-profile-shelf"><h3>Pinned Wiki Entries <span>'+pinnedWikis.length+'</span></h3><div class="wiki-shelf">'+pinnedWikis.map(wikiTileMarkup).join('')+'</div></section>':'';
+    const wikiShelf=authoredWikis.length?'<section class="wiki-profile-shelf"><h3>Wiki Entries <span>'+profileWikiEntries.length+'</span></h3>'+
+     '<div class="wiki-shelf">'+authoredWikis.map(wikiTileMarkup).join('')+'</div></section>':'';
     postsPanel.innerHTML=(own&&pane==='posts'?'<button type="button" class="primary small" data-community-destination="compose">＋ Create a new post</button>':'')+
      (pane==='saved'?(visible.map(post=>isCommunityWiki(post)?wikiTileMarkup(post):row(post)).join('')||'<p class="hint">No saved posts in this community.</p>'):
-      wikiShelf+'<h3>Posts</h3>'+(postsOnly.map(row).join('')||'<p class="hint">No posts yet.</p>'));
+      pinnedShelf+wikiShelf+'<h3>Posts</h3>'+(postsOnly.map(row).join('')||'<p class="hint">No posts yet.</p>'));
     if(preview)postsPanel.querySelectorAll('button').forEach(button=>button.disabled=true);
    }catch(error){
     if(request===contentRequest&&panel.isConnected)postsPanel.textContent=errorText(error);
