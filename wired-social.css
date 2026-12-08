@@ -1903,7 +1903,7 @@ body .wired-staff-member-link>span:last-child{min-width:0;}
 /* Universal illustrated portrait geometry: identical circular photo aperture and
    reserved layout space; measure each art file's transparent opening, not its
    outside silhouette. Decorations may extend outside the photo without resizing it. */
-:root body .profile-portrait:is(.glitched-frame,.emo-kitty-frame,.thorn-garden-frame,.citrus-frame,.red-tech-frame,.neon-punk-frame,.crimson-bloom-frame,.neon-splatter-frame,.watermelon-frame,.black-serpent-frame,.green-iguana-frame,.pink-pig-frame),
+:root body .profile-portrait:is(.glitched-frame,.emo-kitty-frame,.thorn-garden-frame,.citrus-frame,.red-tech-frame,.neon-punk-frame,.crimson-bloom-frame,.neon-splatter-frame,.watermelon-frame,.black-serpent-frame,.green-iguana-frame,.pink-pig-frame,.boneyard-frame),
 :root body .profile-portrait[data-wired-frame-fit] {
  --frame-clearance:32px;
  --portrait-rim:transparent;
@@ -1912,7 +1912,7 @@ body .wired-staff-member-link>span:last-child{min-width:0;}
  box-shadow:none!important;
  overflow:visible!important;
 }
-:root body .profile-portrait:is(.glitched-frame,.emo-kitty-frame,.thorn-garden-frame,.citrus-frame,.red-tech-frame,.neon-punk-frame,.crimson-bloom-frame,.neon-splatter-frame,.watermelon-frame,.black-serpent-frame,.green-iguana-frame,.pink-pig-frame) > .profile-portrait-photo,
+:root body .profile-portrait:is(.glitched-frame,.emo-kitty-frame,.thorn-garden-frame,.citrus-frame,.red-tech-frame,.neon-punk-frame,.crimson-bloom-frame,.neon-splatter-frame,.watermelon-frame,.black-serpent-frame,.green-iguana-frame,.pink-pig-frame,.boneyard-frame) > .profile-portrait-photo,
 :root body .profile-portrait[data-wired-frame-fit] > .profile-portrait-photo {
  width:100%!important;height:100%!important;box-sizing:border-box;border:0!important;box-shadow:none!important;aspect-ratio:1;object-fit:cover;
 }
@@ -1937,3 +1937,37 @@ body .wired-nameplate-watermelon > img {content:url("assets/profile/watermelon/n
  width:116%!important;height:116%!important;
  transform:none!important;background-size:100% 100%!important;
 }
+
+/* The Boneyard: preserve the open-bottom skull artwork and align its ring
+   to the same portrait aperture as the other profile cosmetics. */
+body :is(.profile-unified-card,.profile-custom-card,.community-local-profile-detail).boneyard-profile-background {
+ background:#080404 url("assets/profile/boneyard/background.webp") center top / 100% auto no-repeat!important;
+}
+body .profile-portrait.boneyard-frame {
+ --frame-overlay-content:"";--frame-art:url("assets/profile/boneyard/frame.webp");
+ --frame-clearance:32px;--portrait-rim:transparent;--frame-inset:-18%;
+}
+:root body .profile-portrait.boneyard-frame::after,
+:root body .profile-portrait.boneyard-frame[data-wired-frame-fit]::after {
+ inset:auto!important;left:-18%!important;top:-27%!important;width:136%!important;height:136%!important;transform:none!important;background-size:100% 100%!important;
+}
+body :is(h2,h3,.store-preview-nameplate).boneyard-nameplate {
+ --nameplate-art:url("assets/profile/boneyard/nameplate.webp");
+ background:var(--nameplate-art) center / contain no-repeat!important;
+ color:#21150b!important;text-shadow:none!important;border:0!important;box-shadow:none!important;
+}
+body .profile-person :is(h2,h3).equipped-nameplate.boneyard-nameplate,
+:root body #view .wired-shared-global-profile .profile-person .equipped-nameplate.boneyard-nameplate {
+ display:grid!important;place-items:center!important;width:min(100%,17rem)!important;max-width:100%!important;aspect-ratio:3/1;padding:0!important;min-height:0!important;height:auto!important;
+}
+body .boneyard-nameplate::before,body .boneyard-nameplate::after {content:none!important;}
+body .boneyard-nameplate .profile-nameplate-label {transform:translateY(12%);}
+:root body .boneyard-nameplate .profile-nameplate-label > span:first-child,
+body .wired-nameplate-boneyard > span {color:#21150b!important;text-shadow:none!important;}
+body .profile-chat-text.boneyard-chat-text {
+ border:1px solid transparent;
+ border-image:url("assets/profile/boneyard/chat-bubble.webp") 110 160 100 280 fill / 22px 30px 22px 48px / 0 stretch;
+ padding:20px 28px 22px 46px;overflow-wrap:anywhere;min-height:64px;
+}
+:root body .profile-chat-text.boneyard-chat-text,
+:root body .profile-chat-text.boneyard-chat-text :is(p,a,span,strong,em,li,code){color:#21150b!important;text-shadow:none!important;}
