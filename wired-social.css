@@ -2125,3 +2125,34 @@ body .profile-chat-text.tech-fox-chat-text {border:1px solid transparent;border-
 :root body #view .wired-cosmetic-art-button .store-item-art:has(.wired-theme-set-art){height:112px;}
 :root body #view .wired-cosmetic-art-button .wired-theme-set-art{min-height:0;}
 :root body #view .wired-cosmetic-art-button:focus-visible {outline:2px solid var(--neon-gold,#ffdb32);outline-offset:2px;}
+
+/* Expandable nine-slice chat artwork: fixed-scale corners and a narrow tiled vertical seam. */
+:root body .profile-chat-text[class*="-chat-text"] {box-sizing:border-box;display:block;min-width:0;max-width:100%;border:1px solid transparent;overflow-wrap:anywhere; background:transparent; background-image:none;}
+:root body .profile-chat-text[class*="-chat-text"] :is(p,[data-editable-body]) {margin:0;white-space:pre-wrap;overflow-wrap:anywhere;}
+:root body .profile-chat-text.boneyard-chat-text {border-image:url("assets/profile/boneyard/chat-bubble.webp") 248 180 104 280 fill / 49.6px 36px 20.8px 56px / 0 stretch repeat!important;min-height:77px; padding:22px min(38px,26%) 29px min(58px,29%);--chat-text-color:#21150b;color:#21150b!important;}
+:root body :is(#view,dialog) .profile-chat-text.boneyard-chat-text :is(p,a,span,strong,em,li,code) {color:#21150b!important;}
+:root body .profile-chat-text.electric-aura-chat-text {border-image:url("assets/profile/electric-aura/chat-bubble.webp") 204 145 148 145 fill / 40.8px 29px 29.6px 29px / 0 stretch repeat!important;min-height:77px; padding:23px min(33px,26%) 26px min(33px,29%);--chat-text-color:#ff80d5;color:#ff80d5!important;}
+:root body :is(#view,dialog) .profile-chat-text.electric-aura-chat-text :is(p,a,span,strong,em,li,code) {color:#ff80d5!important;}
+:root body .profile-chat-text.tech-fox-chat-text {border-image:url("assets/profile/tech-fox/chat-bubble.webp") 154 225 198 215 fill / 30.8px 45px 39.6px 43px / 0 stretch repeat!important;min-height:77px; padding:20px min(48px,26%) 27px min(46px,29%);--chat-text-color:#ffffff;color:#ffffff!important;}
+:root body :is(#view,dialog) .profile-chat-text.tech-fox-chat-text :is(p,a,span,strong,em,li,code) {color:#ffffff!important;}
+:root body .profile-chat-text.black-serpent-chat-text {border-image:url("assets/profile/black-serpent/chat-bubble.webp") 165 300 187 430 fill / 31.35px 57px 35.53px 81.7px / 0 stretch repeat!important;min-height:73px; padding:22px min(59px,26%) 25px min(84px,29%);--chat-text-color:#f5f5f5;color:#f5f5f5!important;}
+:root body :is(#view,dialog) .profile-chat-text.black-serpent-chat-text :is(p,a,span,strong,em,li,code) {color:#f5f5f5!important;}
+:root body .profile-chat-text.watermelon-chat-text {border-image:url("assets/profile/watermelon/chat-bubble.webp") 198 320 154 300 fill / 35.64px 57.6px 27.72px 54px / 0 stretch repeat!important;min-height:70px; padding:19px min(60px,26%) 24px min(57px,29%);--chat-text-color:#baff54;color:#baff54!important;}
+:root body :is(#view,dialog) .profile-chat-text.watermelon-chat-text :is(p,a,span,strong,em,li,code) {color:#baff54!important;}
+:root body .profile-chat-text.neon-splatter-chat-text {border-image:url("assets/profile/neon-splatter/chat-bubble.webp") 157 350 195 340 fill / 29.83px 66.5px 37.05px 64.6px / 0 stretch repeat!important;min-height:73px; padding:20px min(69px,26%) 26px min(67px,29%);--chat-text-color:#ffff00;color:#ffff00!important;}
+:root body :is(#view,dialog) .profile-chat-text.neon-splatter-chat-text :is(p,a,span,strong,em,li,code) {color:#ffff00!important;}
+:root body .profile-chat-text.crimson-bloom-chat-text {border-image:url("assets/profile/crimson-bloom/chat-bubble.webp") 104 300 248 170 fill / 20.8px 60px 49.6px 34px / 0 stretch repeat!important;min-height:77px; padding:19px min(62px,26%) 25px min(36px,29%);--chat-text-color:#ff3333;color:#ff3333!important;}
+:root body :is(#view,dialog) .profile-chat-text.crimson-bloom-chat-text :is(p,a,span,strong,em,li,code) {color:#ff3333!important;}
+:root body .profile-chat-text.neon-punk-chat-text {border-image:url("assets/profile/neon-punk/chat-bubble.webp") 168 190 184 220 fill / 33.6px 38px 36.8px 44px / 0 stretch repeat!important;min-height:77px; padding:22px min(40px,26%) 25px min(46px,29%);--chat-text-color:#ff0080;color:#ff0080!important;}
+:root body :is(#view,dialog) .profile-chat-text.neon-punk-chat-text :is(p,a,span,strong,em,li,code) {color:#ff0080!important;}
+:root body .profile-chat-text.red-tech-chat-text {border-image:url("assets/profile/red-tech/chat-bubble.webp") 184 220 168 205 fill / 36.8px 44px 33.6px 41px / 0 stretch repeat!important;min-height:77px; padding:18px min(46px,26%) 24px min(43px,29%);--chat-text-color:#ffffff;color:#ffffff!important;}
+:root body :is(#view,dialog) .profile-chat-text.red-tech-chat-text :is(p,a,span,strong,em,li,code) {color:#ffffff!important;}
+:root body .profile-chat-text.citrus-chat-text {border-image:url("assets/profile/citrus/chat-bubble.webp") 174 246 178 246 fill / 34.8px 49.2px 35.6px 49.2px / 0 stretch repeat!important;min-height:77px; padding:23px min(51px,26%) 26px min(51px,29%);--chat-text-color:#ff9c24;color:#ff9c24!important;}
+:root body :is(#view,dialog) .profile-chat-text.citrus-chat-text :is(p,a,span,strong,em,li,code) {color:#ff9c24!important;}
+:root body .profile-chat-text.emo-kitty-chat-text {border-image:url("assets/profile/emo-kitty/chat-bubble.webp") 143 240 211 235 fill / 28.6px 48px 42.2px 47px / 0 stretch repeat!important;min-height:77px; padding:22px min(50px,26%) 25px min(49px,29%);--chat-text-color:#ff3333;color:#ff3333!important;}
+:root body :is(#view,dialog) .profile-chat-text.emo-kitty-chat-text :is(p,a,span,strong,em,li,code) {color:#ff3333!important;}
+:root body .profile-chat-text.glitched-chat-text {border-image:url("assets/profile/glitched/chat-bubble.webp") 134 275 218 190 fill / 26.8px 55px 43.6px 38px / 0 stretch repeat!important;min-height:77px; padding:20px min(57px,26%) 26px min(40px,29%);--chat-text-color:#4ff5ff;color:#4ff5ff!important;}
+:root body :is(#view,dialog) .profile-chat-text.glitched-chat-text :is(p,a,span,strong,em,li,code) {color:#4ff5ff!important;}
+:root body .profile-chat-text.thorn-garden-chat-text {border-image:url("assets/profile/thorn-garden/chat-bubble.webp") 117 315 268 310 fill / 21.06px 56.7px 48.24px 55.8px / 0 stretch repeat!important;min-height:76px; padding:20px min(59px,26%) 27px min(58px,29%);--chat-text-color:#ff6b89;color:#ff6b89!important;}
+:root body :is(#view,dialog) .profile-chat-text.thorn-garden-chat-text :is(p,a,span,strong,em,li,code) {color:#ff6b89!important;}
+:root body .profile-chat-text.boneyard-chat-text :is(p,a,span,strong,em,li,code){text-shadow:none!important;}
