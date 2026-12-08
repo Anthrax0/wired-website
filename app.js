@@ -8762,7 +8762,7 @@ async function openCommunitySection(section){
 }
 function memberChatRoomDirectoryMarkup(scope){
  return '<details class="wired-room-directory" data-room-directory><summary>'+ (scope?'Browse member rooms':'Global Chat Rooms')+'</summary>'+
-  '<button type="button" class="primary small" data-room-create>Create chat room</button><p role="status"></p>'+
+  '<button type="button" class="primary small" data-room-create>Create chat room</button><label class="field">Sort rooms<select data-room-sort><option value="newest">Newest</option><option value="activity">Recently active</option><option value="members">Most members</option></select></label><p role="status"></p>'+
   '<div class="wired-room-directory-rows" data-room-list></div><button type="button" class="ghost small" data-room-more hidden>Load more</button></details>';
 }
 
@@ -8772,12 +8772,14 @@ function bindMemberChatRoomDirectory(panel,scope){
  const current=()=>panel.isConnected&&state.user?.id===userId;
  const list=panel.querySelector('[data-room-list]'),status=panel.querySelector('[role="status"]'),more=panel.querySelector('[data-room-more]');
  let loading=false,loaded=false,offset=0,joining=false;
+ const sort=panel.querySelector('[data-room-sort]');
  async function load(){
   if(!current()||loading)return;
   loading=true;more.disabled=true;
   status.textContent='Loading chat rooms…';
   try{
-   const {data,error}=await sb.rpc('list_member_chat_rooms',{p_scope:scope,p_offset:offset});
+   sort.disabled=true;
+   const {data,error}=await sb.rpc('wired_member_room_directory',{p_scope:scope,p_offset:offset,p_sort:sort.value});
    if(error)throw error;
    if(!current())return;
    const rooms=data.slice(0,20),paths=[...new Set(rooms.map(room=>room.cover_path).filter(Boolean))];
@@ -8789,7 +8791,7 @@ function bindMemberChatRoomDirectory(panel,scope){
     row.type='button';row.className='wired-room-bar';
     const url=covers.get(room.cover_path);
     row.innerHTML=(url?'<img src="'+escapeHTML(url)+'" loading="lazy" decoding="async" alt="">':'')+
-     '<strong>'+escapeHTML(room.room_name)+'</strong>'+
+     '<strong>'+escapeHTML(room.room_name)+'</strong><small>'+Number(room.member_count||0)+' members</small>'+
      (room.description?'<small>'+escapeHTML(room.description)+'</small>':'');
     row.onclick=async()=>{
      if(!current()||joining)return;
@@ -8810,8 +8812,9 @@ function bindMemberChatRoomDirectory(panel,scope){
    status.textContent=list.childElementCount?'':'No chat rooms yet.';
   }catch(error){
    if(current()){status.textContent=errorText(error);more.hidden=false;more.textContent='Retry';}
-  }finally{loading=false;more.disabled=false;}
+  }finally{loading=false;more.disabled=false;sort.disabled=false;}
  }
+ sort.onchange=()=>{offset=0;loaded=false;list.replaceChildren();void load();};
  panel.querySelector('[data-room-create]').onclick=()=>openCreateMemberChatRoom(scope);
  more.onclick=()=>void load();
  panel.addEventListener('toggle',()=>{if(panel.open&&!loaded)void load();});
@@ -14783,6 +14786,60 @@ window.setInterval(()=>{
 },10000);
 
 const CHAT_ROOM_ART_BUCKET='chat-room-art';
+async function mountMemberRoomManagement(windowElement,thread){
+ if(!windowElement||thread?.kind!=='group'||!thread.room_name||thread.direct_archived)return;
+ const uid=state.user?.id;
+ const current=()=>windowElement.isConnected&&state.activeThread===thread.id&&state.user?.id===uid;
+ const request=(action='get',target=null,guidelines=null,announcement=null)=>sb.rpc('wired_member_room_management',{p_thread_id:thread.id,p_action:action,p_target:target,p_guidelines:guidelines,p_announcement:announcement});
+ const {data,error}=await request();
+ if(error||!current())return;
+ let room=data;
+ const info=document.createElement('details');info.className='card';info.style.cssText='margin:4px 12px;padding:8px;max-height:28vh;overflow:auto;flex-shrink:0';
+ const pin=document.createElement('div');pin.className='hint';pin.style.cssText='margin:4px 12px;white-space:pre-wrap;overflow-wrap:anywhere;max-height:72px;overflow:auto;flex-shrink:0';
+ windowElement.querySelector('#chatLog')?.before(info,pin);
+ function paint(){
+  if(!current())return;
+  const host=room.members?.find(m=>m.role==='Host');
+  info.innerHTML='<summary>Room guidelines &amp; hosts</summary><p><b>Host:</b> '+escapeHTML(host?.name||'Unavailable')+'</p><p><b>Co-hosts:</b> '+escapeHTML((room.members||[]).filter(m=>m.role==='Co-host').map(m=>m.name).join(', ')||'None')+'</p><p style="white-space:pre-wrap;overflow-wrap:anywhere">'+escapeHTML(room.guidelines||'No room-specific guidelines yet.')+'</p>';
+  pin.hidden=!room.announcement;pin.textContent=room.announcement?'📌 '+room.announcement:'';
+ }
+ paint();
+ const menu=wiredChatMediaMenu();
+ if(!menu)return;
+ const manage=document.createElement('button');manage.type='button';manage.className='ghost small';manage.textContent='Room hosts & guidelines';menu.append(manage);
+ manage.onclick=async()=>{
+  if(!current())return;
+  manage.disabled=true;
+  try{
+   const fresh=await request();if(fresh.error)throw fresh.error;if(!current())return;room=fresh.data;paint();
+   const dialog=openProfileReportDialog('Room hosts & guidelines','<div data-room-management-content></div><p role="status"></p>');
+   const host=dialog.querySelector('[data-room-management-content]'),status=dialog.querySelector('[role="status"]');
+   let busy=false;
+   function draw(){
+    const members=room.members||[];
+    host.innerHTML='<p class="hint">Host controls ownership and roles. Co-hosts can update guidelines and announcements.</p><div style="max-height:35vh;overflow:auto">'+members.map(m=>'<div class="moderation-row"><b>'+escapeHTML(m.name)+'</b><small>'+escapeHTML(m.role)+'</small></div>').join('')+'</div>'+
+    ((room.is_host||room.is_cohost)?'<form data-room-rules><label class="field">Guidelines<textarea name="guidelines" maxlength="2000" rows="4">'+escapeHTML(room.guidelines)+'</textarea></label><label class="field">Pinned announcement<textarea name="announcement" maxlength="1000" rows="3">'+escapeHTML(room.announcement)+'</textarea></label><button type="submit" class="primary">Save guidelines & announcement</button></form>':'<p style="white-space:pre-wrap">'+escapeHTML(room.guidelines||'No room guidelines')+'</p>')+
+    (room.is_host?'<form data-room-roles><label class="field">Room member<select name="target" required><option value="">Choose member</option>'+members.filter(m=>m.id!==uid).map(m=>'<option value="'+escapeHTML(m.id)+'">'+escapeHTML(m.name)+' · '+escapeHTML(m.role)+'</option>').join('')+'</select></label><button type="button" class="ghost small" data-role-action="appoint">Appoint co-host</button> <button type="button" class="ghost small" data-role-action="remove">Remove co-host</button> <button type="button" class="ghost small" data-role-action="transfer">Transfer host</button></form>':'');
+   }
+   async function change(action,target=null,guidelines=null,announcement=null){
+    if(busy||!dialog.open||!current())return;busy=true;host.querySelectorAll('button').forEach(b=>b.disabled=true);status.textContent='Saving…';
+    try{
+     const result=await request(action,target,guidelines,announcement);if(result.error)throw result.error;
+     if(!current())return;room=result.data;thread.created_by=room.host_id;paint();if(dialog.open){draw();status.textContent='Room updated.';}
+    }catch(error){if(dialog.open)status.textContent=errorText(error);}
+    finally{busy=false;host.querySelectorAll('button').forEach(b=>b.disabled=false);}
+   }
+   host.addEventListener('submit',event=>{event.preventDefault();const form=event.target;if(form.matches('[data-room-rules]'))void change('settings',null,form.elements.guidelines.value,form.elements.announcement.value);});
+   host.addEventListener('click',async event=>{
+    const b=event.target.closest('[data-role-action]');if(!b||busy)return;
+    const target=b.closest('form').elements.target.value;if(!target){status.textContent='Choose a room member.';return;}
+    if(b.dataset.roleAction==='transfer'&&!await wiredDialog('Transfer this room to the selected member? You will lose host permissions.'))return;
+    void change(b.dataset.roleAction,target);
+   });
+   draw();
+  }catch(error){toast(errorText(error));}finally{manage.disabled=false;}
+ };
+}
 async function mountChatRoomAppearance(windowElement,thread){
  if(!windowElement||!thread||!['community','group'].includes(thread.kind))return;
  const viewer=state.user?.id;
@@ -14966,6 +15023,7 @@ function renderThread(){updateCommunitySidebar();const v=$("view");const thread=
 });v.querySelectorAll('[data-ai-consent]').forEach(btn=>btn.addEventListener('click',async()=>{const enable=btn.dataset.aiConsent==='on';const panel=btn.closest('#wiredAiReplyControls');const status=panel?.querySelector('[data-ai-consent-status]');if(await sendChatBody(enable?'/ai on':'/ai off',btn,()=>{if(status)status.textContent=enable?'AI replies enabled for your next messages.':'AI replies disabled for your messages.';})){if(enable)toast('AI replies enabled. Send a new message to chat.');else toast('AI replies disabled.');}}));$('openChatMessageSearch').onclick=openChatMessageSearch;updateChatRejoinButton();$("inviteFollowersBtn")?.addEventListener("click",toggleFollowerInvitePanel);$("leaveChatBtn")?.addEventListener("click",async()=>{const tid=state.activeThread,cid=thread?.community_id;if(!confirm("Leave this chat? You will no longer receive its messages."))return;const btn=$("leaveChatBtn");btn.disabled=true;try{await api("/threads/"+encodeURIComponent(tid)+"/leave","POST",{});state.activeThread=null;try{sessionStorage.removeItem("wired:lastThread");}catch(e){}await loadThreads();if(cid&&state.activeCommunity)openCommunitySection("chats");else nav("chats",{chatSection:thread?.kind==="group"?"groups":"direct"});toast("You left the chat.");}catch(e){toast(errorText(e));btn.disabled=false;}});if(!thread?.direct_archived){$("messageForm").addEventListener("submit",sendMessage);bindChatDraft($("messageBody"),state.user?.id,state.activeThread);bindChatStickerPicker($("messageForm"));attachMessageActions($('chatLog'));renderChatReplyTarget();attachVoiceRecorder($('chatVoiceTools'),$('chatLog'),state.activeThread);attachChatImages($('chatImageTools'),$('chatLog'),state.activeThread);mountChatComposerShortcuts(v);}renderThreadMessages();
  mountChatSlowMode(v,thread);
  void mountChatRoomAppearance(v.querySelector('.chat-window'),thread);
+ void mountMemberRoomManagement(v.querySelector('.chat-window'),thread).catch(error=>console.warn('Room management unavailable',error));
  // Keep the composer in place between pressing Send and submitting the form.
  v.querySelector('.chat-composer button[type="submit"]')?.addEventListener('pointerdown',event=>{
   if(event.currentTarget.closest('.chat-keyboard-open'))event.preventDefault();
