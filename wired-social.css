@@ -1981,3 +1981,98 @@ body .electric-aura-nameplate::before,body .electric-aura-nameplate::after {cont
 :root body .electric-aura-nameplate .profile-nameplate-label > span:first-child,body .wired-nameplate-electric-aura > span {color:#fff!important;text-shadow:0 1px 2px #080419!important;}
 body .profile-chat-text.electric-aura-chat-text {border:1px solid transparent;border-image:url("assets/profile/electric-aura/chat-bubble.webp") 100 135 110 145 fill / 24px 30px 26px 34px / 0 stretch;padding:22px 28px 24px 32px;overflow-wrap:anywhere;min-height:72px;}
 :root body .profile-chat-text.electric-aura-chat-text,:root body .profile-chat-text.electric-aura-chat-text :is(p,a,span,strong,em,li,code){color:#ff80d5!important;text-shadow:0 1px 2px #080419!important;}
+
+
+/* Unified message and gift surfaces — electric theme */
+:root body #view .chat-window {
+  --wired-message-accent:var(--neon-violet,#895aff);
+  --wired-message-own-accent:var(--neon-pink,#ff36b5);
+}
+:root body.wired-community-space #view .chat-window {
+  --wired-message-accent:var(--community-readable-accent,#c6a9ff);
+  --wired-message-own-accent:var(--community-readable-accent,#c6a9ff);
+}
+:root body #view .chat-window .message-bubble {
+  --wired-bubble-accent:var(--wired-message-accent);
+  color:var(--text,#f7f7f8);
+}
+:root body #view .chat-window .message-bubble.message-own {
+  --wired-bubble-accent:var(--wired-message-own-accent);
+}
+:root body #view .chat-window .message-bubble:not(:has(> .profile-chat-text)) {
+  background:#080808!important;
+  border:1px solid var(--wired-bubble-accent)!important;
+  box-shadow:none!important;
+}
+:root body.wired-community-space #view .chat-window .message-bubble:not(:has(> .profile-chat-text)) {
+  background:#121212!important;
+  border-color:var(--community-rule)!important;
+}
+:root body.wired-community-space #view .chat-window .message-bubble.message-own:not(:has(> .profile-chat-text)) {
+  background:color-mix(in srgb,var(--community-accent) 12%,#080808)!important;
+  border-color:var(--community-accent)!important;
+}
+:root body #view .chat-window .message-bubble > .meta {
+  color:var(--wired-bubble-accent)!important;
+}
+:root body #view .chat-window .message-bubble .chat-message-author {
+  color:inherit!important;background:transparent!important;border:0!important;box-shadow:none!important;
+}
+:root body #view .chat-window .message-bubble :is([data-open-chat-reply],[data-open-message-options],[data-open-message-reactions]) {
+  color:var(--wired-bubble-accent)!important;background:transparent!important;
+  border:0!important;box-shadow:none!important;border-radius:7px!important;
+}
+:root body #view .chat-window .message-bubble [data-jump-chat-reply] {
+  color:var(--wired-bubble-accent)!important;background:#101010!important;
+  border:0!important;border-inline-start:2px solid var(--wired-bubble-accent)!important;
+  box-shadow:none!important;border-radius:6px!important;
+}
+:root body #view .chat-window .message-bubble :is([data-message-reaction],[data-play-voice],[data-chat-image] button,[data-load-youtube],[data-wired-join-watch]) {
+  color:var(--wired-bubble-accent)!important;background:#000!important;
+  border:1px solid var(--wired-bubble-accent)!important;box-shadow:none!important;border-radius:8px!important;
+}
+:root body #view .chat-window .message-bubble [data-message-reaction][aria-pressed="true"] {
+  background:color-mix(in srgb,var(--wired-bubble-accent) 20%,#000)!important;
+}
+:root body #view .chat-window .message-bubble :is([data-wired-youtube] a,.message-unsent) {
+  color:var(--wired-bubble-accent)!important;
+}
+:root body #view .chat-window :is(.chat-empty,[data-wired-new-divider]) {
+  color:var(--wired-message-own-accent)!important;
+  border-color:var(--wired-message-own-accent)!important;
+}
+:root body #view .chat-window .message-bubble :is(button,a):focus-visible {
+  outline:2px solid var(--wired-bubble-accent);outline-offset:2px;
+}
+:root body #wiredFriendGiftPopup {
+  --wired-gift-accent:var(--neon-gold,#ffd43b);
+  background:rgba(0,0,0,.88)!important;
+}
+:root body #wiredFriendGiftPopup .wired-gift-dialog {
+  background:#080808!important;color:#f7f7f8!important;
+  border:1px solid var(--wired-gift-accent)!important;border-radius:16px!important;box-shadow:none!important;
+}
+:root body #wiredFriendGiftPopup .wired-gift-dialog::before {display:none!important;}
+:root body #wiredFriendGiftPopup .wired-gift-big-emoji {
+  background:#000!important;border:1px solid var(--wired-gift-accent)!important;box-shadow:none!important;
+}
+:root body #wiredFriendGiftPopup .wired-gift-dialog h2 {
+  display:block;background:transparent!important;color:var(--wired-gift-accent)!important;
+  border:0!important;box-shadow:none!important;text-shadow:none!important;
+  font-style:normal;text-transform:none;letter-spacing:normal;
+}
+:root body #wiredFriendGiftPopup .wired-gift-dialog :is(p,strong) {
+  color:#f7f7f8!important;
+}
+:root body #wiredFriendGiftPopup .wired-gift-points {
+  background:#000!important;border:1px solid var(--wired-gift-accent)!important;box-shadow:none!important;
+}
+:root body #wiredFriendGiftPopup :is(#acceptWiredGift,#rejectWiredGift) {
+  margin:0!important;min-height:48px;width:100%;background:#000!important;
+  border:1px solid var(--wired-gift-accent)!important;color:var(--wired-gift-accent)!important;
+  border-radius:10px!important;box-shadow:none!important;text-shadow:none!important;
+}
+:root body #wiredFriendGiftPopup #rejectWiredGift {
+  border-color:var(--neon-pink,#ff36b5)!important;color:var(--neon-pink,#ff36b5)!important;
+}
+:root body #wiredFriendGiftPopup :is(#acceptWiredGift,#rejectWiredGift):disabled {opacity:.5;cursor:wait;}
