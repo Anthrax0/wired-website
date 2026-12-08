@@ -13356,7 +13356,7 @@ function mountWiredWatchParty(){
    <button type="button" class="ghost small" data-watch-voice hidden>Voice chat</button>
   </div>
   <div data-watch-voice-slot></div>
-  <div data-watch-feedback hidden style="display:flex;gap:5px;flex-wrap:wrap;align-items:center;padding:4px 0" role="group" aria-label="Live party reactions">
+  <div data-watch-feedback hidden style="display:none;gap:5px;flex-wrap:wrap;align-items:center;padding:4px 0" role="group" aria-label="Live party reactions">
   <button type="button" class="ghost small" data-watch-react="❤️" aria-label="Love">❤️</button><button type="button" class="ghost small" data-watch-react="😂" aria-label="Laugh">😂</button><button type="button" class="ghost small" data-watch-react="🔥" aria-label="Fire">🔥</button><button type="button" class="ghost small" data-watch-react="😱" aria-label="Surprised">😱</button><button type="button" class="ghost small" data-watch-react="👏" aria-label="Applause">👏</button><button type="button" class="ghost small" data-watch-react="😢" aria-label="Sad">😢</button>
   <button type="button" class="ghost small" data-watch-vote>Vote to skip</button><span data-watch-vote-count class="meta" role="status"></span>
   </div>
