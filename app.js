@@ -1192,32 +1192,25 @@ async function mountOnlineVisibilitySetting(host){
  if(!owner)return;
  const form=document.createElement('form');
  form.className='settings-form';
- form.innerHTML='<label class="field">Online visibility<select name="visibility" disabled><option value="visible">Show online status</option><option value="hidden">Hide online status</option></select></label><p class="hint">Hiding your status shows your account as offline and removes you from community online lists and automatic online duel matching.</p><button type="submit" class="primary" disabled>Save visibility</button><p role="status" class="hint">Loading online visibility…</p>';
+ form.innerHTML='<h3>Privacy &amp; availability</h3><label class="field">Availability<select name="availability" disabled><option value="online">Online</option><option value="away">Away</option><option value="busy">Busy</option><option value="invisible">Invisible</option></select></label><p class="hint">Away and Busy display while you are active. Invisible appears offline to other members and removes you from online lists and automatic online duel matching.</p><label><input type="checkbox" name="links" disabled> Show linked communities on my global profile</label><button type="submit" class="primary" disabled>Save privacy settings</button><p role="status" class="hint">Loading preferences…</p>';
  host.append(form);
- const select=form.elements.visibility,save=form.querySelector('button'),status=form.querySelector('[role="status"]');
+ const select=form.elements.availability,links=form.elements.links,save=form.querySelector('button'),status=form.querySelector('[role="status"]');
  const current=()=>form.isConnected&&state.user?.id===owner;
- async function update(visible){
-  select.disabled=save.disabled=true;
-  status.textContent=visible===undefined?'Loading online visibility…':'Saving online visibility…';
-  let ready=visible!==undefined;
+ let ready=false;
+ async function update(write=false){
+  select.disabled=links.disabled=save.disabled=true;
+  status.textContent=write?'Saving preferences…':'Loading preferences…';
   try{
-   const {data,error}=await sb.rpc('my_online_visibility',visible===undefined?{}:{p_visible:visible});
+   const {data,error}=await sb.rpc('wired_my_profile_preferences',write?{p_status:select.value,p_show_links:links.checked}:{});
    if(error)throw error;
    if(!current())return;
-   if(visible!==undefined)queueAccountPresenceRefresh();
-   select.value=data?'visible':'hidden';
-   status.textContent=visible===undefined?'':data?'Online status is visible.':'Online status is hidden.';
-   ready=true;
-  }catch(error){
-   if(current())status.textContent=errorText(error)+(visible===undefined?' Reopen Settings to try again.':'');
-  }finally{
-   if(current())select.disabled=save.disabled=!ready;
-  }
+   select.value=data.status;links.checked=!!data.show_links;ready=true;
+   if(write)queueAccountPresenceRefresh();
+   status.textContent=write?'Privacy preferences saved.':'';
+  }catch(error){if(current())status.textContent=errorText(error)+(ready?'':' Reopen Settings to try again.');}
+  finally{if(current())select.disabled=links.disabled=save.disabled=!ready;}
  }
- form.addEventListener('submit',event=>{
-  event.preventDefault();
-  if(current()&&!save.disabled)void update(select.value==='visible');
- });
+ form.addEventListener('submit',event=>{event.preventDefault();if(current()&&!save.disabled)void update(true);});
  await update();
 }
 
@@ -2447,6 +2440,7 @@ function compactMemberAvatarMarkup(url,userId,name){
 const accountPresenceSelector='[data-account-presence]';
 let accountPresenceViewer,accountPresenceTimer,accountPresenceRequest;
 const accountPresenceStatuses=new Map();
+const accountAvailabilityStatuses=new Map();
 const profileStaffEmblemRoles=new Map();
 function paintProfileStaffEmblems(){
  for(const badge of document.querySelectorAll('[data-wired-profile-staff-emblem]')){
@@ -2476,8 +2470,11 @@ function paintAccountPresence(){
   const online=accountPresenceStatuses.get(badge.dataset.accountPresence);
   badge.hidden=typeof online!=='boolean';
   if(badge.hidden)continue;
-  const label=online?'Online':'Offline';
+  const availability=accountAvailabilityStatuses.get(badge.dataset.accountPresence);
+  const label=online?(availability==='away'?'Away':availability==='busy'?'Busy':'Online'):'Offline';
   badge.dataset.online=String(online);
+  badge.dataset.availability=online?(availability||'online'):'offline';
+  badge.style.backgroundColor=online&&availability==='away'?'#f4c542':online&&availability==='busy'?'#ef4444':'';
   badge.setAttribute('aria-label',label);
   badge.title=label;
  }
@@ -2488,6 +2485,7 @@ async function refreshAccountPresence(){
  if(accountPresenceViewer!==viewer){
   accountPresenceViewer=viewer;
   accountPresenceStatuses.clear();
+  accountAvailabilityStatuses.clear();
   profileStaffEmblemRoles.clear();
   paintAccountPresence();
   paintProfileStaffEmblems();
@@ -2504,15 +2502,16 @@ async function refreshAccountPresence(){
  if(!batches.length)batches.push([]);
  try{
   const results=await Promise.allSettled(batches.map(async (batch,index)=>{
-   const {data,error}=await sb.rpc('wired_account_presence',{p_members:batch,p_heartbeat:index===0});
+   const {data,error}=await sb.rpc('wired_account_availability',{p_members:batch,p_heartbeat:index===0});
    if(error)throw error;
    return Object.entries(data||{});
   }));
   if(state.user?.id!==viewer||accountPresenceViewer!==viewer)return;
   accountPresenceStatuses.clear();
+  accountAvailabilityStatuses.clear();
   for(const result of results){
    if(result.status==='fulfilled'){
-    for(const [id,online] of result.value)accountPresenceStatuses.set(id,online);
+    for(const [id,availability] of result.value){accountAvailabilityStatuses.set(id,availability);accountPresenceStatuses.set(id,['online','away','busy'].includes(availability));}
    }
   }
   paintAccountPresence();
