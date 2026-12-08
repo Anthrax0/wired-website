@@ -9134,10 +9134,24 @@ function wikiTileMarkup(post){
  return '<button type="button" class="wiki-tile" data-open-wiki="'+escapeHTML(post.id)+'">'+wikiCoverMarkup(post)+
   '<strong>'+escapeHTML(post.title||'Untitled wiki')+'</strong></button>';
 }
+function communityStaffMemberLink(member,dialog=false){
+ const id=member.user_id||member.id,name=member.username||member.name||member.profiles?.username||'WIRED member';
+ const avatar=member.avatar_url||member.profiles?.avatar_url;
+ return id?'<button type="button" class="profile-member-link wired-staff-member-link" '+(dialog?'data-staff-profile':'data-profile-id')+'="'+escapeHTML(id)+'">'+compactMemberAvatarMarkup(avatar,id,name)+'<span>'+escapeHTML(name)+'</span></button>':escapeHTML(name);
+}
+function bindStaffMemberLinks(dialog,community){
+ dialog.addEventListener('click',event=>{
+  const link=event.target.closest('[data-staff-profile]');
+  if(!link||!dialog.open||state.activeCommunity?.id!==community.id||!state.user)return;
+  dialog.close();
+  void openCommunityMemberProfile(link.dataset.staffProfile,community.id);
+ });
+}
 function openCommunityCurators(community){
  const dialog=openProfileReportDialog('Manage Curators','<p role="status">Loading Curators…</p><div data-curator-list></div>');
  const status=dialog.querySelector('[role="status"]'),list=dialog.querySelector('[data-curator-list]');
  const members=state.moderationMembers.filter(member=>member.role==='member'&&!member.banned);
+ bindStaffMemberLinks(dialog,community);
  async function update(button){
   status.textContent='Loading Curators…';
   try{
@@ -9147,8 +9161,8 @@ function openCommunityCurators(community){
    if(error)throw error;
    if(!dialog.open)return;
    const assigned=new Set(data||[]);
-   list.innerHTML=members.map(member=>'<div class="moderation-row"><b>'+escapeHTML(member.username||'WIRED member')+
-    '</b><button class="ghost small" type="button" data-curator-user="'+escapeHTML(member.user_id)+'" data-grant="'+
+   list.innerHTML=members.map(member=>'<div class="moderation-row">'+communityStaffMemberLink(member,true)+
+    '<button class="ghost small" type="button" data-curator-user="'+escapeHTML(member.user_id)+'" data-grant="'+
     !assigned.has(member.user_id)+'">'+(assigned.has(member.user_id)?'Remove Curator':'Make Curator')+'</button></div>').join('')||
     '<p>No active members available.</p>';
    status.textContent=button?'Curator role updated.':'';
@@ -10229,7 +10243,7 @@ function renderCommunity(){
    if(c.owner_id===state.user?.id)html+='<section class="card"><h3>Community navigation</h3><div class="card-actions"><button type="button" class="ghost" id="manageCommunityIdentity">Edit name and tagline</button><button type="button" class="ghost" id="manageCommunityCurators">Manage Curators</button><button type="button" class="ghost" id="manageCommunityModules">Customize navigation</button></div></section>';
    html+='<section class="card"><div class="section-head"><h3>Community Rank Titles</h3></div><p class="hint">Rename each level range to fit your community theme. Levels and XP requirements stay the same.</p><form id="communityRankForm" class="manager-settings">'+COMMUNITY_RANKS.map(rank=>'<label class="field">Levels '+rank.min+'–'+(COMMUNITY_RANKS.find(next=>next.min>rank.min)?.min-1||99)+'<input id="communityRankTitle'+rank.min+'" maxlength="32" required value="'+escapeHTML(state.communityRankTitles?.[rank.min]||rank.name)+'"></label>').join('')+'<div class="card-actions"><button type="submit" class="primary">Save rank titles</button><button type="button" class="ghost" id="resetCommunityRanks">Restore defaults</button></div></form></section>';
   }
-  if(state.managerOpen){html+='<div class="section-head"><h2 id="communityManagerRequests" tabindex="-1">Join Requests ('+state.joinRequests.length+')</h2></div>';if(state.joinRequests.length){html+=state.joinRequests.map(r=>'<article class="card"><b>'+escapeHTML(r.username||'WIRED member')+'</b><p class="muted">Requested '+new Date(r.created_at).toLocaleDateString()+'</p><div class="card-actions"><button class="primary small" data-approve-request="'+escapeHTML(r.id)+'">Approve</button><button class="ghost" data-decline-request="'+escapeHTML(r.id)+'">Decline</button></div></article>').join('');}else html+='<div class="empty">No pending join requests.</div>';}
+  if(state.managerOpen){html+='<div class="section-head"><h2 id="communityManagerRequests" tabindex="-1">Join Requests ('+state.joinRequests.length+')</h2></div>';if(state.joinRequests.length){html+=state.joinRequests.map(r=>'<article class="card">'+communityStaffMemberLink(r)+'<p class="muted">Requested '+new Date(r.created_at).toLocaleDateString()+'</p><div class="card-actions"><button class="primary small" data-approve-request="'+escapeHTML(r.id)+'">Approve</button><button class="ghost" data-decline-request="'+escapeHTML(r.id)+'">Decline</button></div></article>').join('');}else html+='<div class="empty">No pending join requests.</div>';}
  }
  if(manager&&state.managerOpen){
   html+='<section class="manager-panel moderation-panel"><div class="manager-heading"><div><span class="eyebrow">COMMUNITY SAFETY</span><h2 id="communityModerationHeading" tabindex="-1">Moderation Tools</h2><p class="muted">Manage members, review reports, and remove posts that break your rules.</p></div></div>';
@@ -10237,7 +10251,7 @@ function renderCommunity(){
   html+=state.moderationMembers.map(m=>'<article class="moderation-row"><div class="member-identity">'+communityAvatarWithBadge(m.avatar_url,m)+'<button class="profile-member-link" type="button" data-profile-id="'+escapeHTML(m.user_id)+'">'+escapeHTML(m.username||'WIRED member')+'</button>'+communityLevelBadge(m)+'<p class="hint">'+escapeHTML(m.role==='mod'?'Leader':m.role||'member')+(m.banned?' · Banned':'')+'</p></div><div class="card-actions">'+(m.role!=='owner'?'<button class="ghost small" data-member-role="'+escapeHTML(m.user_id)+'" data-next-role="'+(m.role==='mod'?'member':'mod')+'">'+(m.role==='mod'?'Remove Leader':'Make Leader')+'</button>'+(m.user_id!==state.user?.id&&(m.role!=='mod'||c.owner_id===state.user?.id)?'<button class="ghost small" data-member-ban="'+escapeHTML(m.user_id)+'" data-banned="'+(m.banned?'true':'false')+'">'+(m.banned?'Unban':'Temporary / permanent ban')+'</button>':'')+'<button class="ghost small" data-member-warning="'+escapeHTML(m.user_id)+'">Issue warning</button>':'<span class="pill">Owner</span>')+'</div></article>').join('')||'<div class="empty">No members found.</div>';
   const bans=state.moderationBans||[];
   html+='<div class="section-head"><h3 id="communityManagerBans" tabindex="-1">Banned Members ('+bans.length+')</h3></div>';
-  html+=bans.map(ban=>'<article class="moderation-row"><div><button type="button" class="profile-member-link" data-profile-id="'+escapeHTML(ban.user_id)+'">'+escapeHTML(ban.profiles?.username||'WIRED member')+'</button><p class="hint">'+(ban.expires_at?'Until '+escapeHTML(new Date(ban.expires_at).toLocaleString()):'Permanent ban')+'</p></div>'+
+  html+=bans.map(ban=>'<article class="moderation-row"><div>'+communityStaffMemberLink(ban)+'<p class="hint">'+(ban.expires_at?'Until '+escapeHTML(new Date(ban.expires_at).toLocaleString()):'Permanent ban')+'</p></div>'+
    (ban.former_role!=='mod'||c.owner_id===state.user?.id?'<button type="button" class="ghost small" data-member-ban="'+escapeHTML(ban.user_id)+'" data-banned="true">Lift ban</button>':'')+'</article>').join('')||'<p class="empty">No active bans.</p>';
   html+='<button type="button" class="ghost" id="communityMemberReports">Community Reports</button> <button type="button" class="ghost" id="communitySlowMode">Slow Mode</button>';
   html+='<div class="section-head"><h3>Open Reports ('+state.moderationReports.length+')</h3></div>';
@@ -10558,7 +10572,7 @@ async function loadModerationData(communityId,isCurrent=()=>state.activeCommunit
  if(memberError)throw memberError;
  if(!isCurrent())return;
  state.moderationMembers=(members||[]).map(m=>({user_id:m.user_id,role:m.role,banned:!!m.banned&&(!m.banned_until||new Date(m.banned_until)>new Date()),banned_until:m.banned_until,username:m.profiles?.username||'WIRED member',avatar_url:m.profiles?.avatar_url||null}));const [warnings,actions]=await Promise.all([sb.from('moderation_warnings').select('id,user_id,reason,created_at').eq('community_id',communityId).order('created_at',{ascending:false}).limit(30),sb.from('moderation_actions').select('id,actor_id,target_user_id,action,details,created_at').eq('community_id',communityId).order('created_at',{ascending:false}).limit(40)]);if(warnings.error)throw warnings.error;if(actions.error)throw actions.error;if(!isCurrent())return;state.moderationWarnings=warnings.data||[];state.moderationActions=actions.data||[];
- const {data:bans,error:banError}=await sb.from('community_bans').select('user_id,former_role,expires_at,profiles!community_bans_user_id_fkey(username)')
+ const {data:bans,error:banError}=await sb.from('community_bans').select('user_id,former_role,expires_at,profiles!community_bans_user_id_fkey(username,avatar_url)')
   .eq('community_id',communityId).or('expires_at.is.null,expires_at.gt.'+new Date().toISOString());
  if(banError)throw banError;
  if(!isCurrent())return;
@@ -15255,6 +15269,7 @@ function openCommunityInvitations(mode,community=null){
   ${mode==='redeem'?'<form><label class="field">Invite code<input name="code" required maxlength="36" autocomplete="off" autocapitalize="none" spellcheck="false"></label><button type="submit" class="primary">Join Community</button></form>':''}
   <p role="status"></p><div data-community-invite-list></div>`);
  const status=dialog.querySelector('[role="status"]'),list=dialog.querySelector('[data-community-invite-list]');
+ if(staff&&community)bindStaffMemberLinks(dialog,community);
  const form=dialog.querySelector('form');
  const current=()=>dialog.open&&state.user?.id===actor&&(!community||state.activeCommunity?.id===community.id);
  let busy=false;
@@ -15272,7 +15287,7 @@ function openCommunityInvitations(mode,community=null){
   if(!current())return;
   status.textContent=rows.length?'':codes?'No active invite codes.':'No pending staff invitations.';
   list.innerHTML=rows.map(row=>{
-   const label=codes?'<label class="field">Invite code<input readonly value="'+escapeHTML(row.code)+'"></label>':'<strong>'+escapeHTML(row.name||'WIRED member')+'</strong>';
+   const label=codes?'<label class="field">Invite code<input readonly value="'+escapeHTML(row.code)+'"></label>':staff?communityStaffMemberLink(candidates.find(m=>m.user_id===row.member)||{user_id:row.member,username:row.name},true):'<strong>'+escapeHTML(row.name||'WIRED member')+'</strong>';
    const actions=staff?button('staff-cancel',row.member,'Cancel Invitation')
     :codes?button('copy',row.code,'Copy Code')+button('code-revoke',row.code,'Revoke Code')
     :button('accept',row.community,'Accept')+button('decline',row.community,'Decline');

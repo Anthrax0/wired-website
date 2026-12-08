@@ -1874,3 +1874,8 @@ body .profile-portrait.pink-pig-frame {
  --frame-inset:-20%;
  --frame-clearance:25px;
 }
+
+/* Consistent avatar/name links in community staff lists. */
+body .wired-staff-member-link{display:inline-flex!important;align-items:center;justify-content:flex-start;gap:.45rem;min-width:0;text-align:left;white-space:normal;overflow-wrap:anywhere;font-weight:700;border:0;background:transparent;box-shadow:none;padding:.25rem;}
+body .wired-staff-member-link .wired-compact-avatar{flex-shrink:0;width:36px;height:36px;}
+body .wired-staff-member-link>span:last-child{min-width:0;}
