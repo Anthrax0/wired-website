@@ -9476,6 +9476,7 @@ function openCommunityWiki(entries,id,onPostChange){
   pinInfo=data;
   const button=dialog.querySelector('[data-wiki-pin]');
   button.hidden=!data.approved;button.disabled=false;
+  const copy=dialog.querySelector('[data-wiki-copy]');copy.hidden=!data.approved;copy.disabled=!data.approved;
   button.textContent=data.pinned?'Unpin from profile':'Pin to profile';button.setAttribute('aria-pressed',String(!!data.pinned));
   const related=dialog.querySelector('[data-wiki-related]');
   related.innerHTML=(data.related||[]).length?'<h3>Related approved wikis</h3>'+data.related.map(item=>'<button type="button" class="ghost small" data-wiki-related-id="'+escapeHTML(item.id)+'">'+escapeHTML(item.title||'Wiki')+'</button>').join(''):'';
@@ -9496,7 +9497,7 @@ function openCommunityWiki(entries,id,onPostChange){
    '<button class="ghost small" type="button" data-wiki-like aria-pressed="'+!!liked+'">♡ Like · '+likes+'</button>'+
    '<button class="ghost small" type="button" data-wiki-save '+(saved?'aria-pressed="'+saved.has(post.id)+'"':'disabled')+'>'+
    (saved?.has(post.id)?'Unsave':'Save')+'</button>'+
-   '<button type="button" class="ghost small" data-wiki-pin hidden disabled>Pin to profile</button>'+communityPostFeatureButton(post)+'<button class="ghost small" type="button" data-wiki-next '+(selected+1>=entries.length?'disabled':'')+'>Next entry →</button></footer>';
+   '<button type="button" class="ghost small" data-wiki-pin hidden disabled>Pin to profile</button><button type="button" class="ghost small" data-wiki-copy hidden disabled>Create editable copy</button>'+communityPostFeatureButton(post)+'<button class="ghost small" type="button" data-wiki-next '+(selected+1>=entries.length?'disabled':'')+'>Next entry →</button></footer>';
   bindCommunityPostComments(dialog.querySelector('.profile-comments'),post,async ()=>{
    const posts=await loadCommunityFeed(communityId);
    const updated=posts.find(item=>item.id===post.id);
@@ -9565,7 +9566,24 @@ function openCommunityWiki(entries,id,onPostChange){
   busy=true;
   button.disabled=true;
   try{
-   if(button.hasAttribute('data-wiki-pin')&&pinInfo?.approved){
+   if(button.hasAttribute('data-wiki-copy')&&pinInfo?.approved){
+    const key='wired:community-drafts:'+userId+':'+communityId;
+    const drafts=JSON.parse(localStorage.getItem(key)||'{}')||{};
+    if(drafts.wiki){toast('You already have a wiki draft. Finish or remove it before creating a copy.');return;}
+    if(!await wiredDialog('Create an editable text-only draft with credit to the original author? Images will not be copied.',{danger:false}))return;
+    if(!dialog.open||state.user?.id!==userId||state.activeCommunity?.id!==communityId)return;
+    const latest=JSON.parse(localStorage.getItem(key)||'{}')||{};
+    if(latest.wiki){toast('A wiki draft already exists. It has not been replaced.');return;}
+    const url=new URL(location.pathname,location.origin);url.searchParams.set('community',communityId);url.searchParams.set('wiki',post.id);
+    const credit='Adapted from "'+(post.title||'Wiki')+'" by '+(post.authorName||post.username||'WIRED member')+'. Original: '+url.href+'\n\n';
+    if(credit.length+String(post.body||'').length>10000){toast('This wiki is too long to copy into a single draft.');return;}
+    latest.wiki={postTitle:('Copy of '+(post.title||'Wiki')).slice(0,120),postBody:credit+String(post.body||''),pollOptions:'',questions:[]};
+    localStorage.setItem(key,JSON.stringify(latest));
+    localStorage.setItem(key+':active','wiki');
+    dialog.close();
+    toast('Editable wiki draft created on this device.');
+    await openCommunitySection('compose');
+   }else if(button.hasAttribute('data-wiki-pin')&&pinInfo?.approved){
     const {error}=await pinRpc(pinInfo.pinned?'unpin':'pin',post.id);
     if(error)throw error;
     await refreshPins();
