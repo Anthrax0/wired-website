@@ -1,5 +1,5 @@
-const CACHE = "wired-pwa-theme-sets-1";
-const FILES = ["./","./assets/profile/thorn-garden/chat-bubble.webp","./assets/profile/glitched/chat-bubble.webp","./assets/profile/emo-kitty/chat-bubble.webp","./index.html","./styles.css?v=staff-emblem-shadow-2","./app.js?v=theme-sets-1","./wired-layout.css?v=profile-background-9","./wired-social.css?v=theme-sets-1","./manifest.webmanifest?v=electric-3","./assets/wired-electric-w.webp?v=electric-3","./assets/wired-electric-ired.webp?v=electric-3","./assets/wired-electric-icon.svg?v=electric-3"];
+const CACHE = "wired-pwa-profile-frame-fit-1";
+const FILES = ["./","./assets/profile/thorn-garden/chat-bubble.webp","./assets/profile/glitched/chat-bubble.webp","./assets/profile/emo-kitty/chat-bubble.webp","./index.html","./profile-frame-fit.js?v=1","./styles.css?v=staff-emblem-shadow-2","./app.js?v=theme-sets-1","./wired-layout.css?v=profile-background-9","./wired-social.css?v=theme-sets-1","./manifest.webmanifest?v=electric-3","./assets/wired-electric-w.webp?v=electric-3","./assets/wired-electric-ired.webp?v=electric-3","./assets/wired-electric-icon.svg?v=electric-3"];
 
 self.addEventListener("install", event => {
   event.waitUntil(caches.open(CACHE).then(cache => cache.addAll(FILES)).then(() => self.skipWaiting()));
@@ -16,7 +16,7 @@ self.addEventListener("fetch", event => {
   // Never cache authenticated or cross-origin API responses. Old cached /pets
   // responses caused released yokai to reappear in the owner's collection.
   if (url.origin !== self.location.origin || !url.href.startsWith(self.registration.scope) || request.headers.has("Authorization") || url.pathname.includes("/functions/v1/")) return;
-  const isAppAsset = /\/(?:index\.html|app\.js|styles\.css|wired-social\.css|wired-layout\.css|manifest\.webmanifest)$/.test(url.pathname);
+  const isAppAsset = /\/(?:index\.html|app\.js|profile-frame-fit\.js|styles\.css|wired-social\.css|wired-layout\.css|manifest\.webmanifest)$/.test(url.pathname);
   if (request.mode === "navigate" || isAppAsset) {
     event.respondWith(fetch(request, {cache: 'no-cache'}).then(response => {
       if (response && response.ok) {
