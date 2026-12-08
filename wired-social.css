@@ -1799,7 +1799,7 @@ body .profile-portrait.watermelon-frame {
  --frame-clearance:25px;
 }
 body :is(h2,h3,.store-preview-nameplate).watermelon-nameplate {
- --nameplate-art:url("assets/profile/watermelon/nameplate.webp");
+ --nameplate-art:url("assets/profile/watermelon/nameplate-fixed.svg");
  background:var(--nameplate-art) center / contain no-repeat!important;
  color:#baff54!important;text-shadow:0 1px 2px #000!important;
  border:0!important;box-shadow:none!important;
@@ -1899,3 +1899,30 @@ body .wired-staff-member-link>span:last-child{min-width:0;}
 :root body #view .wired-shop-mode {grid-template-columns:repeat(2,minmax(0,1fr));}
 :root body #view .wired-shop-filters {width:100%;overflow-x:auto;overscroll-behavior-inline:contain;}
 :root body #view .wired-shop-filters > button {flex:0 0 auto;}
+
+/* Universal illustrated portrait geometry: identical circular photo aperture and
+   reserved layout space; measure each art file's transparent opening, not its
+   outside silhouette. Decorations may extend outside the photo without resizing it. */
+:root body .profile-portrait:is(.glitched-frame,.emo-kitty-frame,.thorn-garden-frame,.citrus-frame,.red-tech-frame,.neon-punk-frame,.crimson-bloom-frame,.neon-splatter-frame,.watermelon-frame,.black-serpent-frame,.green-iguana-frame,.pink-pig-frame),
+:root body .profile-portrait[data-wired-frame-fit] {
+ --frame-clearance:32px;
+ --portrait-rim:transparent;
+ box-sizing:border-box;
+ border:0!important;
+ box-shadow:none!important;
+ overflow:visible!important;
+}
+:root body .profile-portrait:is(.glitched-frame,.emo-kitty-frame,.thorn-garden-frame,.citrus-frame,.red-tech-frame,.neon-punk-frame,.crimson-bloom-frame,.neon-splatter-frame,.watermelon-frame,.black-serpent-frame,.green-iguana-frame,.pink-pig-frame) > .profile-portrait-photo,
+:root body .profile-portrait[data-wired-frame-fit] > .profile-portrait-photo {
+ width:100%!important;height:100%!important;box-sizing:border-box;border:0!important;box-shadow:none!important;aspect-ratio:1;object-fit:cover;
+}
+/* Calibrated fallback alignment until the shared aperture measurement resolves. */
+:root body .profile-portrait.watermelon-frame {--frame-inset:-8%;--frame-offset-y:3%;}
+:root body .profile-portrait.black-serpent-frame {--frame-inset:-12%;--frame-offset-y:-4%;}
+:root body .profile-portrait[data-wired-frame-fit]::after {
+ inset:auto!important;
+ left:var(--wired-fit-left)!important;top:var(--wired-fit-top)!important;
+ width:var(--wired-fit-size)!important;height:var(--wired-fit-size)!important;
+ transform:none!important;background-size:100% 100%!important;
+}
+body .wired-nameplate-watermelon > img {content:url("assets/profile/watermelon/nameplate-fixed.svg");}
