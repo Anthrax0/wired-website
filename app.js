@@ -13171,6 +13171,51 @@ function toggleWiredRoomInfo(forceOpen=false){
  $('wiredChatRoomTitle')?.setAttribute('aria-expanded',String(info.open));
  if(info.open)info.querySelector('summary')?.focus({preventScroll:true});
 }
+function wiredChatDisplayPrefs(){
+ const defaults={size:'normal',density:'comfortable',media:'auto'};
+ try{
+  const saved=JSON.parse(localStorage.getItem('wired:chat-display:'+state.user?.id)||'null');
+  return {size:['small','normal','large','extra'].includes(saved?.size)?saved.size:defaults.size,density:saved?.density==='compact'?'compact':'comfortable',media:saved?.media==='manual'?'manual':'auto'};
+ }catch{return defaults;}
+}
+function applyWiredChatDisplayPrefs(){
+ const log=$('chatLog');if(!log)return;
+ if(!$('wiredChatDisplayStyle')){
+  const style=document.createElement('style');style.id='wiredChatDisplayStyle';
+  style.textContent=`
+   :root body #view .chat-window .chat-log[data-chat-density="compact"]{gap:6px!important;padding-block:8px!important}
+   :root body #view .chat-window .chat-log[data-chat-density="compact"] .message-bubble{padding-block:6px!important}
+   :root body #view .chat-window .chat-log[data-chat-font] .message-bubble :is(p,.profile-chat-text){font-size:var(--wired-chat-font,16px)!important;line-height:1.45}
+   :root body #view .chat-window .chat-log[data-chat-font] .message-bubble .profile-chat-text :is(a,span,strong,em,li,code){font-size:inherit!important}
+  `;document.head.append(style);
+ }
+ const prefs=wiredChatDisplayPrefs(),nearBottom=log.scrollHeight-log.scrollTop-log.clientHeight<80;
+ const bounds=log.getBoundingClientRect(),anchor=[...log.querySelectorAll('[data-chat-message-id]')].find(node=>node.getBoundingClientRect().bottom>bounds.top);
+ const offset=anchor?anchor.getBoundingClientRect().top-bounds.top:0;
+ log.dataset.chatDensity=prefs.density;
+ if(prefs.size==='normal'){delete log.dataset.chatFont;log.style.removeProperty('--wired-chat-font');}
+ else{log.dataset.chatFont=prefs.size;log.style.setProperty('--wired-chat-font',({small:'14px',large:'19px',extra:'22px'})[prefs.size]);}
+ if(nearBottom)log.scrollTop=log.scrollHeight;
+ else if(anchor)log.scrollTop+=anchor.getBoundingClientRect().top-log.getBoundingClientRect().top-offset;
+ log.dispatchEvent(new Event('chat-images-rendered'));updateWiredJumpLatest(log);
+}
+function openWiredChatDisplaySettings(){
+ const user=state.user?.id,thread=state.activeThread;if(!user||!thread||$('wiredChatDisplaySettings'))return;
+ const dialog=document.createElement('dialog');dialog.id='wiredChatDisplaySettings';dialog.setAttribute('aria-labelledby','wiredChatDisplayTitle');
+ dialog.style.cssText='width:min(92vw,390px);max-height:80dvh;overflow:auto;background:#111;color:#fff;border:1px solid var(--neon-pink,#ff36b5);border-radius:16px;padding:16px';
+ dialog.innerHTML='<h2 id="wiredChatDisplayTitle">Chat display</h2><p class="hint">Your preferences on this device apply to global and community conversations. They do not change anyone’s chat cosmetics.</p><form><label class="field">Message text size<select name="size"><option value="small">Small</option><option value="normal">Default</option><option value="large">Large</option><option value="extra">Extra large</option></select></label><label class="field">Message spacing<select name="density"><option value="comfortable">Comfortable</option><option value="compact">Compact</option></select></label><label class="field">Chat photos and GIFs<select name="media"><option value="auto">Load visible images automatically</option><option value="manual">Tap to load images</option></select></label><button type="submit" class="primary">Save preferences</button> <button type="button" class="ghost" data-reset>Reset defaults</button> <button type="button" class="ghost" data-close>Cancel</button><p role="status" class="hint"></p></form>';
+ const form=dialog.querySelector('form'),prefs=wiredChatDisplayPrefs();
+ for(const key of ['size','density','media'])form.elements[key].value=prefs[key];
+ dialog.querySelector('[data-reset]').onclick=()=>{form.elements.size.value='normal';form.elements.density.value='comfortable';form.elements.media.value='auto';};
+ dialog.querySelector('[data-close]').onclick=()=>dialog.close();
+ form.onsubmit=event=>{
+  event.preventDefault();if(state.user?.id!==user||state.activeThread!==thread){dialog.close();return;}
+  try{localStorage.setItem('wired:chat-display:'+user,JSON.stringify({size:form.elements.size.value,density:form.elements.density.value,media:form.elements.media.value}));}
+  catch{dialog.querySelector('[role="status"]').textContent='Could not save preferences on this device.';return;}
+  applyWiredChatDisplayPrefs();dialog.close();toast('Chat preferences saved.');
+ };
+ dialog.addEventListener('close',()=>dialog.remove(),{once:true});document.body.append(dialog);dialog.showModal();
+}
 function openWiredSharedMedia(){
  const threadId=state.activeThread,userId=state.user?.id,log=$('chatLog');
  if(!threadId||!userId||!log||$('wiredSharedMedia'))return;
@@ -13259,6 +13304,7 @@ function wiredChatMediaMenu(){
  details.append(summary,menu);actions.append(details);
  for(const id of ['openChatMessageSearch','inviteFollowersBtn','leaveChatBtn']){const button=$(id);if(button)menu.append(button);}
  const gallery=document.createElement('button');gallery.type='button';gallery.className='ghost small';gallery.textContent='Shared media';gallery.onclick=openWiredSharedMedia;menu.append(gallery);
+ const display=document.createElement('button');display.type='button';display.className='ghost small';display.textContent='Chat display';display.onclick=openWiredChatDisplaySettings;menu.append(display);
  mountThreadMuteButton(menu);
  const room=state.threads.find(t=>t.id===state.activeThread);
  if(room&&['group','community'].includes(room.kind)){
@@ -15033,6 +15079,7 @@ function attachChatImages(panel,log,thread){
  },{root:log});
  log.addEventListener('chat-images-rendered',()=>{
   visible.disconnect();
+  if(wiredChatDisplayPrefs().media==='manual'){queue.clear();return;}
   log.querySelectorAll('[data-chat-image] button:not(:disabled)').forEach(button=>{
    if(!button.dataset.attempted)visible.observe(button.parentElement);
   });
@@ -15588,7 +15635,7 @@ function renderThread(){updateCommunitySidebar();const v=$("view");const thread=
  if(isWiredInboxRoute(wiredRouteHistory.at(-1))){void wiredGoBack();return;}
  if(state.page==='community')void openCommunitySection('chats');
  else nav("chats",{chatSection:state.globalChatSection});
-});v.querySelectorAll('[data-ai-consent]').forEach(btn=>btn.addEventListener('click',async()=>{const enable=btn.dataset.aiConsent==='on';const panel=btn.closest('#wiredAiReplyControls');const status=panel?.querySelector('[data-ai-consent-status]');if(await sendChatBody(enable?'/ai on':'/ai off',btn,()=>{if(status)status.textContent=enable?'AI replies enabled for your next messages.':'AI replies disabled for your messages.';})){if(enable)toast('AI replies enabled. Send a new message to chat.');else toast('AI replies disabled.');}}));$('openChatMessageSearch').onclick=openChatMessageSearch;updateChatRejoinButton();$("inviteFollowersBtn")?.addEventListener("click",toggleFollowerInvitePanel);$("leaveChatBtn")?.addEventListener("click",async()=>{const tid=state.activeThread,cid=thread?.community_id;if(!confirm("Leave this chat? You will no longer receive its messages."))return;const btn=$("leaveChatBtn");btn.disabled=true;try{await api("/threads/"+encodeURIComponent(tid)+"/leave","POST",{});state.activeThread=null;try{sessionStorage.removeItem("wired:lastThread");}catch(e){}await loadThreads();if(cid&&state.activeCommunity)openCommunitySection("chats");else nav("chats",{chatSection:thread?.kind==="group"?"groups":"direct"});toast("You left the chat.");}catch(e){toast(errorText(e));btn.disabled=false;}});if(!thread?.direct_archived){$("messageForm").addEventListener("submit",sendMessage);bindChatDraft($("messageBody"),state.user?.id,state.activeThread);bindChatStickerPicker($("messageForm"));attachMessageActions($('chatLog'));renderChatReplyTarget();attachVoiceRecorder($('chatVoiceTools'),$('chatLog'),state.activeThread);attachChatImages($('chatImageTools'),$('chatLog'),state.activeThread);mountChatComposerShortcuts(v);mountWiredMentionSuggestions(v,thread);}renderThreadMessages();mountWiredJumpLatest($('chatLog'));
+});v.querySelectorAll('[data-ai-consent]').forEach(btn=>btn.addEventListener('click',async()=>{const enable=btn.dataset.aiConsent==='on';const panel=btn.closest('#wiredAiReplyControls');const status=panel?.querySelector('[data-ai-consent-status]');if(await sendChatBody(enable?'/ai on':'/ai off',btn,()=>{if(status)status.textContent=enable?'AI replies enabled for your next messages.':'AI replies disabled for your messages.';})){if(enable)toast('AI replies enabled. Send a new message to chat.');else toast('AI replies disabled.');}}));$('openChatMessageSearch').onclick=openChatMessageSearch;updateChatRejoinButton();$("inviteFollowersBtn")?.addEventListener("click",toggleFollowerInvitePanel);$("leaveChatBtn")?.addEventListener("click",async()=>{const tid=state.activeThread,cid=thread?.community_id;if(!confirm("Leave this chat? You will no longer receive its messages."))return;const btn=$("leaveChatBtn");btn.disabled=true;try{await api("/threads/"+encodeURIComponent(tid)+"/leave","POST",{});state.activeThread=null;try{sessionStorage.removeItem("wired:lastThread");}catch(e){}await loadThreads();if(cid&&state.activeCommunity)openCommunitySection("chats");else nav("chats",{chatSection:thread?.kind==="group"?"groups":"direct"});toast("You left the chat.");}catch(e){toast(errorText(e));btn.disabled=false;}});if(!thread?.direct_archived){$("messageForm").addEventListener("submit",sendMessage);bindChatDraft($("messageBody"),state.user?.id,state.activeThread);bindChatStickerPicker($("messageForm"));attachMessageActions($('chatLog'));renderChatReplyTarget();attachVoiceRecorder($('chatVoiceTools'),$('chatLog'),state.activeThread);attachChatImages($('chatImageTools'),$('chatLog'),state.activeThread);mountChatComposerShortcuts(v);mountWiredMentionSuggestions(v,thread);}renderThreadMessages();mountWiredJumpLatest($('chatLog'));applyWiredChatDisplayPrefs();
  const roomTitle=$('wiredChatRoomTitle'),roomInfo=$('wiredChatRoomInfo');
  if(roomTitle&&roomInfo){roomTitle.onclick=()=>toggleWiredRoomInfo();roomInfo.addEventListener('toggle',()=>roomTitle.setAttribute('aria-expanded',String(roomInfo.open)));}
  else if(roomTitle){roomTitle.removeAttribute('aria-controls');roomTitle.removeAttribute('aria-expanded');roomTitle.disabled=true;roomTitle.querySelector('small').textContent='Conversation';}
