@@ -1,5 +1,5 @@
-const CACHE = "wired-pwa-boneyard-1";
-const FILES = ["./","./assets/profile/thorn-garden/chat-bubble.webp","./assets/profile/glitched/chat-bubble.webp","./assets/profile/emo-kitty/chat-bubble.webp","./index.html","./profile-frame-fit.js?v=1","./styles.css?v=staff-emblem-shadow-2","./app.js?v=boneyard-1","./wired-layout.css?v=drawer-sections-1","./wired-social.css?v=boneyard-1","./manifest.webmanifest?v=electric-3","./assets/wired-electric-w.webp?v=electric-3","./assets/wired-electric-ired.webp?v=electric-3","./assets/wired-electric-icon.svg?v=electric-3"];
+const CACHE = "wired-pwa-cosmetic-assets-2";
+const FILES = ["./","./assets/profile/thorn-garden/chat-bubble.webp","./assets/profile/glitched/chat-bubble.webp","./assets/profile/emo-kitty/chat-bubble.webp","./index.html","./profile-frame-fit.js?v=1","./styles.css?v=staff-emblem-shadow-2","./app.js?v=tech-fox-boneyard-1","./wired-layout.css?v=drawer-sections-1","./wired-social.css?v=tech-fox-1","./manifest.webmanifest?v=electric-3","./assets/wired-electric-w.webp?v=electric-3","./assets/wired-electric-ired.webp?v=electric-3","./assets/wired-electric-icon.svg?v=electric-3"];
 
 self.addEventListener("install", event => {
   event.waitUntil(caches.open(CACHE).then(cache => cache.addAll(FILES)).then(() => self.skipWaiting()));
@@ -25,6 +25,22 @@ self.addEventListener("fetch", event => {
       }
       return response;
     }).catch(() => caches.open(CACHE).then(cache => cache.match(request).then(cached => cached || (request.mode === "navigate" ? cache.match("./index.html") : Response.error())))));
+    return;
+  }
+  // Cosmetic artwork can change independently of the app shell. Revalidate
+  // online and never cache an HTML error page as a profile image.
+  const profileAssetPath = new URL("./assets/profile/", self.registration.scope).pathname;
+  if (url.pathname.startsWith(profileAssetPath) && /\.(?:webp|png|jpe?g|gif|svg|avif)$/i.test(url.pathname)) {
+    const isImage = response => response && response.ok &&
+      /^image\//i.test(response.headers.get("Content-Type") || "");
+    const cachedImage = () => caches.open(CACHE).then(cache => cache.match(request))
+      .then(response => isImage(response) ? response : Response.error());
+    event.respondWith(fetch(request, {cache: "no-cache"}).then(response => {
+      if (!isImage(response)) return cachedImage();
+      const copy = response.clone();
+      event.waitUntil(caches.open(CACHE).then(cache => cache.put(request, copy)).catch(() => {}));
+      return response;
+    }).catch(cachedImage));
     return;
   }
   if (!FILES.some(file => new URL(file, self.registration.scope).href === url.href) && !url.pathname.startsWith(new URL("./assets/", self.registration.scope).pathname)) return;
