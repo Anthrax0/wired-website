@@ -4717,7 +4717,7 @@ function renderGlobalStore(){
  const v=$('view');
  if(!state.user){v.innerHTML='<div class="section-head"><h2>Global Store</h2></div><div class="card"><p>Log in to browse the WIRED-wide store and use your points.</p><button class="primary" id="storeLoginBtn">Log in</button></div>';v.querySelector('#storeLoginBtn')?.addEventListener('click',openAuth);return;}
  const showProfile=wiredStoreSection==='profile';
- const cosmeticKinds=[['all','All'],['frame','Frames'],['chat-bubble','Chat bubbles'],['nameplate','Nameplates'],['banner','Banners'],['background','Backgrounds'],['theme-set','Theme Sets'],['theme','Themes'],['other','Other']];
+ const cosmeticKinds=[['all','All'],['frame','Frames'],['chat-bubble','Chat bubbles'],['nameplate','Nameplates'],['banner','Banners'],['background','Backgrounds'],['theme-set','Theme Sets'],['other','Other']];
  const cosmeticKind=item=>{
   if(item?.theme_set)return 'theme-set';
   const key=String((item?.sku||'')+' '+(item?.name||'')+' '+(item?.category||'')).toLowerCase();
@@ -4725,7 +4725,8 @@ function renderGlobalStore(){
   for(const kind of ['frame','nameplate','banner','background','theme'])if(key.includes(kind))return kind;
   return 'other';
  };
- const allCosmetics=[...wiredThemeSets(),...state.globalStoreItems.filter(x=>!String(x.category||"").startsWith("Yokai "))];
+ if(wiredShopKind==='theme')wiredShopKind='theme-set';
+ const allCosmetics=[...wiredThemeSets(),...state.globalStoreItems.filter(x=>!String(x.category||"").startsWith("Yokai ")&&cosmeticKind(x)!=='theme')];
  const sectionTab=(id,label)=>'<button type="button" data-store-section="'+id+'" aria-pressed="'+String(wiredStoreSection===id)+'">'+label+'</button>';
  const storeTabs='<nav class="wired-shop-tabs" aria-label="Store categories">'+sectionTab('home','Explore')+sectionTab('profile','Cosmetics')+sectionTab('yokai','Yokai')+sectionTab('gifts','Gifts')+'</nav>';
  const showYokai=wiredStoreSection==='yokai';
