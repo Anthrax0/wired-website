@@ -13298,9 +13298,46 @@ function wiredChatMediaMenu(){
  details.addEventListener('focusout',e=>{if(e.relatedTarget&&!details.contains(e.relatedTarget))details.open=false;});
  return menu;
 }
+let wiredWatchReturn=null;
+function clearWiredWatchReturn(){
+ if(!wiredWatchReturn)return;
+ wiredWatchReturn.bar.remove();clearInterval(wiredWatchReturn.timer);wiredWatchReturn=null;
+}
+function showWiredWatchReturn(user,thread,route,source,title){
+ if(state.user?.id!==user||!route||route.userId!==user)return;
+ clearWiredWatchReturn();
+ const bar=document.createElement('section');
+ bar.setAttribute('aria-label','Return to watch party');
+ bar.style.cssText='position:fixed;inset-inline:8px;top:calc(68px + env(safe-area-inset-top,0px));z-index:9000;display:flex;align-items:center;gap:8px;padding:6px 10px;background:#090909;color:#fff;border:1px solid #22d3ee;border-radius:12px;box-shadow:0 4px 18px #000b;max-width:520px;margin-inline:auto';
+ const resume=document.createElement('button');resume.type='button';resume.className='ghost small';resume.style.cssText='flex:1;min-width:0;text-align:left;overflow-wrap:anywhere;color:#22d3ee';resume.textContent='▶ Resume watch party · '+title;
+ const dismiss=document.createElement('button');dismiss.type='button';dismiss.className='ghost small';dismiss.textContent='×';dismiss.setAttribute('aria-label','Dismiss watch party shortcut');
+ bar.append(resume,dismiss);document.body.append(bar);
+ const key='wired:watch-party:'+user+':'+thread;
+ dismiss.onclick=()=>{try{sessionStorage.removeItem(key);}catch{}clearWiredWatchReturn();};
+ const entry={bar,user,thread,timer:null};
+ wiredWatchReturn=entry;
+ resume.onclick=async()=>{
+  if(state.user?.id!==user||wiredWatchReturn!==entry)return;
+  resume.disabled=true;
+  try{
+   try{sessionStorage.setItem(key,source);}catch{}
+   await restoreWiredRoute(route);
+   if(state.activeThread===thread&&document.getElementById('wiredWatchParty'))clearWiredWatchReturn();
+   else{try{sessionStorage.removeItem(key);}catch{}clearWiredWatchReturn();toast('This watch party is no longer accessible.');}
+  }catch(error){toast(errorText(error));}
+  finally{resume.disabled=false;}
+ };
+ entry.timer=setInterval(()=>{if(state.user?.id!==user)clearWiredWatchReturn();},1000);
+}
 function mountWiredWatchParty(){
  const thread=state.activeThread,user=state.user?.id,header=document.querySelector('.chat-window-header');
  if(!thread||!user||!header||document.getElementById('wiredWatchParty'))return;
+ const partyRoute=state.page==='community'&&state.activeCommunity?.id
+  ?{userId:user,page:'community',communityId:state.activeCommunity.id,communitySection:'chats',communityThreadId:thread}
+  :{userId:user,page:'chats',threadId:thread,globalChatSection:state.globalChatSection};
+ const partyThread=state.threads.find(item=>item.id===thread);
+ const partyTitle=partyThread?.room_name||partyThread?.public_chat_name||partyThread?.title||'Conversation';
+ if(wiredWatchReturn?.user===user&&wiredWatchReturn.thread===thread)clearWiredWatchReturn();
  const panel=document.createElement('section');panel.id='wiredWatchParty';panel.className='card';
  panel.innerHTML=`
   <button type="button" class="ghost small" data-watch-open>Watch Party</button>
@@ -13550,6 +13587,14 @@ function mountWiredWatchParty(){
  },30000);
  const observer=new MutationObserver(()=>{
   if(valid())return;
+  const sharedBrowser=!q('hyperbeam').hidden&&browser.hasRoom()&&!browser.isPrivate()&&browser.isStreaming();
+  const joinedVideo=!q('youtube').hidden&&joined&&!!row?.video_id;
+  const sameThread=state.activeThread===thread&&document.getElementById('wiredWatchParty');
+  if(state.user?.id===user&&!sameThread&&!q('panel').hidden&&(sharedBrowser||joinedVideo)){
+   showWiredWatchReturn(user,thread,partyRoute,sharedBrowser?'hyperbeam':'youtube',partyTitle);
+  }else if(!q('hyperbeam').hidden&&browser.isPrivate()){
+   try{sessionStorage.removeItem(restoreKey);}catch{}
+  }
   clearInterval(viewerCountTimer);
   document.removeEventListener('visibilitychange',refreshViewerCount);
   clearInterval(activityTimer);
