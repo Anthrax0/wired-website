@@ -10770,7 +10770,7 @@ function renderCommunity(){
  button.onclick=async()=>{const cid=state.activeCommunity.id;const old=state.activeCommunity.owner_id;const candidates=(state.moderationMembers||[]).filter(m=>m.role!=='owner'&&m.user_id!==old&&!m.banned);if(!candidates.length)return toast('No eligible replacement members.');const overlay=document.createElement('div');overlay.className='yokai-acquisition-overlay';const box=document.createElement('div');box.className='yokai-acquisition-box';overlay.appendChild(box);box.innerHTML='<h2>Ban & Transfer Ownership</h2><form><label>New owner<select required></select></label><label>Ban reason<textarea required maxlength="500"></textarea></label><button type="submit" class="primary">Confirm permanent ban and transfer</button><button type="button" class="ghost">Cancel</button></form>';const form=box.querySelector('form'),select=form.querySelector('select');if(!old){box.querySelector('h2').textContent='Assign New Owner';form.querySelector('textarea').required=false;form.querySelector('textarea').closest('label').hidden=true;form.querySelector('[type="submit"]').textContent='Assign owner';}for(const m of candidates){const opt=document.createElement('option');opt.value=m.user_id;opt.textContent=m.username;select.appendChild(opt);}form.querySelector('[type="button"]').onclick=()=>overlay.remove();form.onsubmit=async e=>{e.preventDefault();const btn=form.querySelector('[type="submit"]');btn.disabled=true;try{const {error}=old?await sb.rpc('app_owner_transfer_and_ban',{p_community_id:cid,p_new_owner:select.value,p_reason:form.querySelector('textarea').value.trim()}):await sb.rpc('app_owner_assign_vacant_community',{p_community_id:cid,p_new_owner:select.value});if(error)throw error;overlay.remove();toast(old?'Ownership transferred and former owner banned.':'New owner assigned.');await openCommunity(cid);}catch(err){toast(errorText(err));btn.disabled=false;}};document.body.appendChild(overlay);};
  }
  }
- v.querySelectorAll('[data-member-ban]').forEach(b=>b.addEventListener('click',()=>setMemberBanned(b.dataset.memberBan,b.dataset.banned!=='true')));v.querySelectorAll('[data-member-warning]').forEach(b=>b.addEventListener('click',async()=>{const reason=await wiredDialog('Enter the reason for this member warning:',{input:true,danger:false});if(reason?.trim())try{await issueMemberWarning(b.dataset.memberWarning,reason.trim())}catch(e){toast(errorText(e))}}));
+ v.querySelectorAll('[data-member-ban]').forEach(b=>b.addEventListener('click',()=>setMemberBanned(b.dataset.memberBan,b.dataset.banned!=='true')));v.querySelectorAll('[data-member-warning]').forEach(b=>b.addEventListener('click',()=>void warnCommunityMember(c,b.dataset.memberWarning)));
  $('communityMemberReports')?.addEventListener('click',()=>openMemberProfileReports(c));
  $('communitySlowMode')?.addEventListener('click',()=>openCommunitySlowMode(c));
  $('openCommunityTopics')?.addEventListener('click',()=>openCommunityCategories(c,'topic'));
@@ -10986,12 +10986,9 @@ async function logModerationAction(action,targetUserId=null,details=''){const {e
 async function setMemberBanned(userId,banned){
  const community=state.activeCommunity;
  if(!community)return;
- const until=null;
- if(banned&&!await wiredDialog('Permanently ban this member from this community? They cannot rejoin until the ban is lifted. Use a warning or timed strike for less serious violations.',{danger:true}))return;
- const reason=await wiredDialog(banned?'Reason for the ban':'Reason for lifting the ban',{
-  input:true,multiline:true,maxLength:500,danger:banned
- });
- if(reason===null||state.page!=='community'||state.activeCommunity!==community)return;
+ const until=null,actor=state.user?.id;
+ const reason=banned?(await selectCommunityViolation('ban'))?.reason:await wiredDialog('Reason for lifting the ban',{input:true,multiline:true,maxLength:500,danger:false});
+ if(reason==null||state.user?.id!==actor||state.page!=='community'||state.activeCommunity!==community)return;
  if(!reason.trim()){toast('Enter a reason to record this action.');return;}
  try{
   const {error}=await sb.rpc('set_community_member_ban',{
@@ -11869,7 +11866,7 @@ function openMemberModeration(panel,community,userId,name){
   trigger?.focus();
   if(action==='hide-profile'||action==='restore-profile')void changeCommunityProfileVisibility(community,userId,action==='hide-profile');
   if(action==='strike')void strikeCommunityMember(community,userId);
-  if(action==='warning')void (async()=>{const reason=await wiredDialog('Reason for the warning',{input:true,multiline:true,maxLength:500,danger:false});if(reason?.trim()&&current())try{await issueMemberWarning(userId,reason.trim());}catch(error){toast(errorText(error));}})();
+  if(action==='warning')void warnCommunityMember(community,userId);
   if(action==='ban'||action==='unban')void setMemberBanned(userId,action==='ban');
  },{once:true});
  dialog.addEventListener('click',event=>{if(event.target===dialog)dialog.close();});
@@ -11936,13 +11933,54 @@ async function changeCommunityProfileVisibility(community,userId,hide){
   if(current()&&state.communityProfileId===userId)await openCommunityMemberProfile(userId,community.id);
  }catch(error){toast(errorText(error));}
 }
-function strikeCommunityMember(community,userId){
- const actor=state.user?.id;
- const current=()=>state.page==='community'&&state.activeCommunity?.id===community.id&&state.user?.id===actor;
- if(!current())return;
- const dialog=openProfileReportDialog('Issue community strike','<p class="hint">A strike places this member in read-only mode in this community. Other communities remain unaffected. Use a warning first for ordinary violations; serious violations may justify immediate action.</p><form><label class="field">Read-only duration<select name="hours"><option value="1">1 hour</option><option value="3">3 hours</option><option value="6">6 hours</option><option value="12">12 hours</option><option value="24" selected>24 hours</option></select></label><label class="field">Reason<textarea name="reason" required maxlength="500" rows="4"></textarea></label><p role="status"></p><button type="submit" class="primary">Issue strike</button></form>');
- const form=dialog.querySelector('form'),status=form.querySelector('[role="status"]'),button=form.querySelector('button');
- form.addEventListener('submit',async e=>{e.preventDefault();if(!current()||button.disabled)return;const f=new FormData(form),reason=String(f.get('reason')||'').trim();if(!reason){status.textContent='Enter a reason.';return;}button.disabled=true;try{const {error}=await sb.rpc('issue_timed_community_strike',{p_community_id:community.id,p_user_id:userId,p_reason:reason,p_hours:Number(f.get('hours'))});if(error)throw error;dialog.close();toast('Strike issued. Read-only restriction activated.');}catch(error){status.textContent=errorText(error);}finally{button.disabled=false;}});
+const WIRED_VIOLATION_REASONS=[
+ ['spam','Spam or unauthorized advertising','Repeated, unsolicited, or unauthorized promotional content disrupted the community.'],
+ ['harassment','Harassment or bullying','Targeted harassment, bullying, or unwanted contact violated community rules.'],
+ ['hate','Hate speech or discrimination','Hateful or discriminatory content or conduct violated community rules.'],
+ ['sexual_harassment','Sexual harassment or misconduct','Unwanted sexual remarks, advances, or other sexual misconduct violated community rules.'],
+ ['inappropriate','Prohibited or inappropriate content','Content violated the applicable community or WIRED content rules.'],
+ ['threats','Threats or unsafe conduct','Threatening, intimidating, or dangerous conduct violated community rules.'],
+ ['privacy','Privacy violation or doxxing','Private information was shared or solicited without permission.'],
+ ['scams','Scams, impersonation or deception','Fraudulent, deceptive, or impersonating conduct violated community rules.'],
+ ['copyright','Copyright or stolen content','Content was shared in violation of intellectual property or attribution rules.'],
+ ['disruption','Disruptive or off-topic behavior','Activity disrupted the community or violated its topic and participation rules.'],
+ ['evasion','Ban or restriction evasion','An existing moderation restriction was deliberately bypassed.'],
+ ['rules','Other community rule violation','A published community rule was violated. Identify the applicable rule and incident below.']
+];
+function selectCommunityViolation(action){
+ return new Promise(resolve=>{
+  const strike=action==='strike',ban=action==='ban';
+  const verb=strike?'Issue strike':ban?'Ban member':'Issue warning';
+  const description=strike?'This places the member in read-only mode for the selected duration.':ban?'This permanently removes the member from the community until the ban is lifted.':'This sends a formal warning without restricting community access.';
+  const choices=WIRED_VIOLATION_REASONS.map(([id,label])=>'<option value="'+id+'">'+escapeHTML(label)+'</option>').join('');
+  const dialog=openProfileReportDialog(verb,'<p class="hint">'+description+' Select only a violation supported by the incident.</p><form data-violation-form>'+(strike?'<label class="field">Read-only duration<select name="hours"><option value="1">1 hour</option><option value="3">3 hours</option><option value="6">6 hours</option><option value="12">12 hours</option><option value="24" selected>24 hours</option></select></label>':'')+'<label class="field">Violation<select name="violation" required><option value="">Select a violation…</option>'+choices+'<option value="custom">Custom reason</option></select></label><p class="hint" data-violation-description hidden></p><label class="field"><span data-violation-label>Additional details (optional)</span><textarea name="details" rows="4" maxlength="500" placeholder="Explain the specific incident or applicable rule"></textarea></label><p class="hint">Member-facing explanation</p><div class="card" data-violation-preview style="white-space:pre-wrap;overflow-wrap:anywhere;user-select:text">Select a violation to preview the message.</div><p class="hint" data-violation-count>0 / 500</p><p role="status"></p><button type="submit" class="primary" disabled>'+verb+'</button></form>');
+  const form=dialog.querySelector('[data-violation-form]'),select=form.elements.violation,details=form.elements.details,preview=form.querySelector('[data-violation-preview]'),descriptionBox=form.querySelector('[data-violation-description]'),label=form.querySelector('[data-violation-label]'),count=form.querySelector('[data-violation-count]'),button=form.querySelector('[type="submit"]');
+  let result=null,reason='';
+  function update(){
+   const custom=select.value==='custom',preset=WIRED_VIOLATION_REASONS.find(x=>x[0]===select.value),base=preset?preset[1]+': '+preset[2]:'',extra=details.value.trim();
+   reason=custom?extra:base+(base&&extra?' Details: '+extra:'');
+   details.required=custom||select.value==='rules';
+   details.maxLength=base?Math.max(0,500-base.length-10):500;
+   label.textContent=custom?'Custom reason (required)':select.value==='rules'?'Specific rule and incident (required)':'Additional details (optional)';
+   descriptionBox.hidden=!preset;descriptionBox.textContent=preset?.[2]||'';
+   preview.textContent=reason||'Select a violation to preview the message.';
+   count.textContent=reason.length+' / 500';
+   button.disabled=!select.value||!reason||reason.length>500||(details.required&&!extra);
+  }
+  select.addEventListener('change',update);details.addEventListener('input',update);
+  form.addEventListener('submit',event=>{event.preventDefault();update();if(button.disabled||!form.reportValidity())return;result={reason,hours:strike?Number(form.elements.hours.value):null};dialog.close();});
+  dialog.addEventListener('close',()=>resolve(result),{once:true});update();
+ });
+}
+async function warnCommunityMember(community,userId){
+ const actor=state.user?.id,choice=await selectCommunityViolation('warning');
+ if(!choice||state.user?.id!==actor||state.page!=='community'||state.activeCommunity?.id!==community.id)return;
+ try{await issueMemberWarning(userId,choice.reason);}catch(error){toast(errorText(error));}
+}
+async function strikeCommunityMember(community,userId){
+ const actor=state.user?.id,choice=await selectCommunityViolation('strike');
+ if(!choice||state.user?.id!==actor||state.page!=='community'||state.activeCommunity?.id!==community.id)return;
+ try{const {error}=await sb.rpc('issue_timed_community_strike',{p_community_id:community.id,p_user_id:userId,p_reason:choice.reason,p_hours:choice.hours});if(error)throw error;toast('Strike issued. Read-only restriction activated.');}catch(error){toast(errorText(error));}
 }
 
 function manageCommunityProfileTitles(badges,cid,userId,name,titles,canAssign=true) {
