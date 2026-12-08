@@ -15672,14 +15672,25 @@ function renderThread(){updateCommunitySidebar();const v=$("view");const thread=
  if(!thread?.community_id&&window.matchMedia('(pointer:fine)').matches)$("messageBody")?.focus({preventScroll:true});
 }
 async function toggleFollowerInvitePanel(){const panel=$("inviteFollowersPanel");if(!panel)return;if(!panel.hidden){panel.hidden=true;return;}panel.hidden=false;const tid=state.activeThread,communityChat=!!state.threads.find(t=>String(t.id)===String(tid))?.community_id;panel.textContent="Loading followers…";try{const d=await api("/threads/"+encodeURIComponent(tid)+"/followers");const people=d.items||[],selected=new Set();for(let i=0;i<people.length;i+=100){const {data}=await sb.from("profiles").select("id,avatar_url").in("id",people.slice(i,i+100).map(p=>p.id));for(const p of data||[]){const target=people.find(x=>x.id===p.id);if(target)target.avatar_url=p.avatar_url;}}panel.innerHTML='<div class="chat-invite-heading"><strong>Invite '+(communityChat?'community':'global')+' followers</strong><button type="button" class="chat-invite-close" id="closeFollowerInvite" aria-label="Close">×</button></div><input type="search" id="chatInviteSearch" placeholder="Search followers"><div id="chatInviteChoices" style="max-height:280px;overflow:auto"></div><p class="hint" id="chatInviteCount">0 selected</p><button type="button" class="primary" id="sendSelectedInvites" disabled>Send chat requests</button>';const sent=new Set(),draw=()=>{const q=$("chatInviteSearch").value.toLowerCase();$("chatInviteChoices").innerHTML=people.filter(p=>String(p.username).toLowerCase().includes(q)).map(p=>'<label style="display:flex;align-items:center;gap:12px;padding:10px 4px"><span class="wired-presence-avatar" style="width:36px;height:36px;border-radius:50%;overflow:hidden;display:grid;place-items:center;background:#38234e">'+(p.avatar_url?'<img loading="lazy" decoding="async" style="width:100%;height:100%;object-fit:cover" src="'+escapeHTML(p.avatar_url)+'" alt="">':'W')+accountPresenceMarkup(p.id)+'</span><strong style="flex:1">'+escapeHTML(p.username)+'</strong>'+(sent.has(p.id)?'Invited':'<input type="checkbox" style="width:20px;height:20px;accent-color:var(--neon-pink,#ff36b5)" data-invite-choice="'+escapeHTML(p.id)+'" '+(selected.has(p.id)?'checked':'')+'>')+'</label>').join('')||'<p class="hint">No matching followers.</p>';panel.querySelectorAll('[data-invite-choice]').forEach(c=>c.onchange=()=>{if(c.checked)selected.add(c.dataset.inviteChoice);else selected.delete(c.dataset.inviteChoice);update();});};const update=()=>{$("chatInviteCount").textContent=selected.size+" selected";$("sendSelectedInvites").disabled=!selected.size;};$("closeFollowerInvite").onclick=()=>panel.hidden=true;$("chatInviteSearch").oninput=draw;$("sendSelectedInvites").onclick=async()=>{const btn=$("sendSelectedInvites");btn.disabled=true;let count=0;for(const id of [...selected]){try{const result=await api("/threads/"+encodeURIComponent(tid)+"/invite","POST",{user_id:id});sent.add(id);selected.delete(id);if(result.pending)toast("Chat request already pending.");else count++;}catch(e){toast(errorText(e));}}if(state.activeThread!==tid||!$("chatInviteChoices"))return;draw();update();if(count)toast(count+" chat request(s) sent.");};draw();update();}catch(e){panel.textContent=errorText(e);}}
-async function sendChatBody(body,button,afterSend,reply=null){
+async function sendChatBody(body,button,afterSend,reply=null,sendId=null){
  const thread=state.activeThread;
  const userId=state.user?.id;
  if(!body||!thread||!userId||button.disabled||chatSlowModePreventsSend(thread))return false;
  button.disabled=true;
  try{
   let sent;
-  if(reply){
+  if(sendId){
+   const lookup=()=>sb.from('messages').select('id,thread_id,author_id,body,created_at,reply_to_id,unsent_at,edited_at,client_send_id').eq('thread_id',thread).eq('author_id',userId).eq('client_send_id',sendId).maybeSingle();
+   const prior=await lookup();if(prior.error)throw prior.error;
+   if(prior.data)sent=prior.data;
+   else{
+    const {data,error}=await sb.from('messages').insert({thread_id:thread,author_id:userId,body,reply_to_id:reply?.id||null,client_send_id:sendId}).select('id,thread_id,author_id,body,created_at,reply_to_id,client_send_id').single();
+    if(error){
+     const recovered=await lookup();if(recovered.error||!recovered.data)throw error;
+     sent=recovered.data;
+    }else sent=data;
+   }
+  }else if(reply){
    const {data,error}=await sb.from('messages').insert({thread_id:thread,author_id:userId,body,reply_to_id:reply.id})
     .select('id,thread_id,author_id,body,created_at,reply_to_id').single();
    if(error)throw error;
@@ -15727,26 +15738,25 @@ async function sendMessage(e){
  const show=message=>{if(status&&current()){status.hidden=!message;status.textContent=message;}};
  if(!navigator.onLine){show('Offline. Message saved as a draft. Tap Send when connected.');return;}
  if(chatSlowModePreventsSend(thread))return;
- if(form.failedChatSend&&form.failedChatSend.body===body&&form.failedChatSend.replyId===String(reply?.id||'')){
-  const attempt=form.failedChatSend;form.dataset.sendChecking='1';button.disabled=true;show('Checking whether your previous message arrived…');
-  try{
-   const recent=await loadThreadMessages(thread,attempt.after);
-   if(!current())return;
-   const possible=recent.find(m=>messageIsMine(m)&&!m.unsent_at&&m.body===body&&String(m.reply_to_id||'')===attempt.replyId);
-   if(possible){mergeThreadMessages(recent);renderThreadMessages();show('A matching message is already in the conversation. Check it before sending again.');void jumpToChatReply($('chatLog'),String(possible.id));}
-   if(!await wiredDialog(possible?'A matching message already arrived. Send another copy anyway?':'Delivery of the previous attempt could not be confirmed. Retry sending?',{danger:false}))return;
-  }catch(error){show('Could not check delivery. Your draft is safe; try again when connected.');return;}
-  finally{button.disabled=false;delete form.dataset.sendChecking;}
-  if(!current()||input.value!==original||chatReplyTarget!==reply)return;
+ const pendingKey=key+':pending-send';
+ let attempt=form.failedChatSend;
+ if(!attempt){try{attempt=JSON.parse(localStorage.getItem(pendingKey)||'null');}catch{}}
+ const replyId=String(reply?.id||'');
+ if(attempt?.body!==body||attempt?.replyId!==replyId||!/^[0-9a-f-]{36}$/i.test(attempt?.id||'')){
+  attempt={id:crypto.randomUUID(),body,replyId};
  }
- const after=state.messages.at(-1)?.id||0;
+ form.failedChatSend=attempt;
+ try{localStorage.setItem(pendingKey,JSON.stringify(attempt));}catch{}
  show('Sending…');
  const sent=await sendChatBody(body,button,()=>{
   if(input.value===original)input.value='';
   if(chatReplyTarget===reply){chatReplyTarget=null;renderChatReplyTarget();}
- },reply);
- if(sent){delete form.failedChatSend;show('');if(readChatDraft(key)===original)writeChatDraft(key,'');}
- else if(current()){form.failedChatSend={body,replyId:String(reply?.id||''),after};show('Send not confirmed. Draft retained. Tap Send to check delivery and retry.');}
+ },reply,attempt.id);
+ if(sent){
+  delete form.failedChatSend;show('');
+  try{if(JSON.parse(localStorage.getItem(pendingKey)||'null')?.id===attempt.id)localStorage.removeItem(pendingKey);}catch{}
+  if(readChatDraft(key)===original)writeChatDraft(key,'');
+ }else if(current())show('Send not confirmed. Draft retained. Tap Send to retry safely.');
 }
 function openAuth(mode="login"){const dialog=$("authDialog");if(!dialog)return;const register=mode==="register";$("authStatus").textContent="";$("loginForm").hidden=register;$("registerForm").hidden=!register;$("authTitle").textContent=register?"Create account":"Log in";if(!dialog.open){if(typeof dialog.showModal==="function")dialog.showModal();else dialog.setAttribute("open","");}}
 $("accountBtn").addEventListener("click",()=>state.user?nav("profile"):openAuth());
