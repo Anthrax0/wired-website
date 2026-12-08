@@ -13046,6 +13046,7 @@ async function openThread(id,{replaceInboxCommunityEntry=false,restoring=false}=
   ++messageReactionRequest;
   wiredOlderMessages={thread:id,more:messages.length===100,busy:false};
   renderThread();
+  const connectionLog=$('chatLog');
   await markGlobalThreadRead(id);
   if(!current())return;
   let refreshing=false,requested=false;
@@ -13069,9 +13070,24 @@ async function openThread(id,{replaceInboxCommunityEntry=false,restoring=false}=
      }
      if(fresh.length===100)requested=true;
     }
-   }catch(error){console.warn('Message refresh failed',error);}
+   }catch(error){console.warn('Message refresh failed',error);if(current()&&connectionLog?.isConnected)paintWiredChatConnection('reconnecting');}
    finally{refreshing=false;}
   }
+  const alive=()=>current()&&connectionLog?.isConnected&&$('chatLog')===connectionLog;
+  let subscribed=false;
+  const connectionChanged=()=>{
+   if(!alive())return;
+   paintWiredChatConnection(navigator.onLine?(subscribed?'connected':'reconnecting'):'offline');
+   if(navigator.onLine&&!document.hidden)void refresh();
+  };
+  const connectionAbort=new AbortController();
+  for(const event of ['online','offline'])window.addEventListener(event,connectionChanged,{signal:connectionAbort.signal});
+  document.addEventListener('visibilitychange',connectionChanged,{signal:connectionAbort.signal});
+  const fallback=setInterval(()=>{if(!alive()){cleanupConnection();return;}if(navigator.onLine&&!document.hidden)void refresh();},15000);
+  const observer=new MutationObserver(()=>{if(!alive())cleanupConnection();});
+  function cleanupConnection(){clearInterval(fallback);connectionAbort.abort();observer.disconnect();}
+  observer.observe($('view'),{childList:true});
+  paintWiredChatConnection(navigator.onLine?'reconnecting':'offline');
   const filter={schema:'public',table:'messages',filter:'thread_id=eq.'+id};
   state.realtimeChannel=sb.channel('wired-thread-'+id+'-'+sequence)
    .on('postgres_changes',{event:'INSERT',...filter},payload=>{
@@ -13086,7 +13102,12 @@ async function openThread(id,{replaceInboxCommunityEntry=false,restoring=false}=
      const current=state.messages.find(message=>String(message.id)===String(incoming.id));
      if(current){mergeThreadMessages([{...current,...incoming}]);renderThreadMessages();}
     }
-   }).subscribe(status=>{if(status==='SUBSCRIBED'&&current())void refresh();});
+   }).subscribe(status=>{
+    if(!alive())return;
+    subscribed=status==='SUBSCRIBED';
+    paintWiredChatConnection(!navigator.onLine?'offline':subscribed?'connected':'reconnecting');
+    if(subscribed)void refresh();
+   });
  }catch(error){
   if(restoring&&sequence===wiredThreadOpenSequence&&state.user?.id===userId&&state.activeThread===id&&!$('backChats')){
    state.activeThread=null;
@@ -15618,7 +15639,7 @@ function mountChatComposerShortcuts(view){
  resizeInput();paint();
 }
 function renderThread(){updateCommunitySidebar();const v=$("view");const thread=state.threads.find(t=>t.id===state.activeThread);v.innerHTML=`<section class="chat-window${thread?.community_id?" community-chat-window":""}"><header class="chat-window-header"><button type="button" class="chat-back" id="backChats" aria-label="Back to messages">‹</button><div class="chat-window-title">${directChatIdentity(thread)||`<button type="button" id="wiredChatRoomTitle" aria-expanded="false" aria-controls="wiredChatRoomInfo" style="display:flex;align-items:center;gap:8px;min-width:0;background:transparent;border:0;padding:0;color:inherit;text-align:left;font:inherit;cursor:pointer"><span class="chat-window-avatar">W</span><span style="min-width:0"><strong style="display:block;overflow-wrap:anywhere">${escapeHTML(thread?.room_name||thread?.public_chat_name||thread?.title||"Conversation")}</strong><small style="color:#aaa">${thread?.kind==='community'?'Public chat':thread?.kind==='group'?'Group chat':'Conversation'} · Room info ›</small></span></button>`}</div>${thread?.direct_archived?'':`<div class="chat-window-actions"><button type="button" class="chat-invite-button" id="inviteFollowersBtn">Invite ${thread?.community_id?'community ':''}followers</button><button type="button" class="ghost small" id="leaveChatBtn">Leave chat</button></div>`}</header>${thread&&['community','group'].includes(thread.kind)?'<details class="chat-room-info" id="wiredChatRoomInfo" hidden><summary>Room information</summary><img class="wired-chat-room-cover" data-room-cover alt="Chat room cover" hidden><p class="wired-chat-room-description" data-room-description hidden></p><p class="hint" data-room-info-empty>No room description or cover has been set.</p></details>':''}<section class="chat-invite-panel" id="inviteFollowersPanel" hidden></section>${thread?.direct_archived?'<p class="hint">Archived conversation · Read-only</p>':'<button type="button" class="chat-invite-button" id="invitePeerBtn" hidden>Invite to chat</button>'}<button type="button" class="ghost small" id="openChatMessageSearch">Search messages</button>${thread&&!thread.direct_archived&&(thread.id==='ea97b71a-f726-422d-8503-33dff77bfe41'||(isGlobalThread(thread)&&thread.directPeer?.is_test_bot))?
- '<details class="hint" open id="wiredAiReplyControls"><summary>AI chat replies'+(thread.community_id?' · enabled by default':' · optional')+'</summary><p>'+(thread.community_id?'This public bot room uses OpenAI to respond to new messages by default. Up to 24 recent eligible text messages may be processed. Disable AI replies at any time to exclude your messages.':'Enable AI replies to let the labeled bot respond to future messages. OpenAI receives up to six recent opted-in text messages. Disable at any time.')+'</p><div class="card-actions"><button type="button" class="primary small" data-ai-consent="on">'+(thread.community_id?'Re-enable AI replies':'Enable AI replies')+'</button><button type="button" class="ghost small" data-ai-consent="off">Disable AI replies</button></div><p role="status" data-ai-consent-status></p></details>':''}<div class="chat-log" id="chatLog" tabindex="-1" aria-label="Chat messages"></div><div style="position:relative;flex:none;height:0;z-index:2"><button type="button" id="wiredJumpLatest" class="ghost small" hidden style="position:absolute;bottom:8px;right:12px;border:1px solid var(--neon-pink,#ff36b5);border-radius:999px;background:#111;color:#fff;min-height:40px;box-shadow:0 2px 10px #0009">↓ Jump to latest</button></div><p id="chatSlowMode" class="hint" hidden></p>${thread&&isGlobalThread(thread)&&!thread.direct_archived&&thread.directPeer?.is_test_bot?'<div id="wiredBotTyping" hidden role="status" style="color:var(--neon-pink,#ff36b5);padding:4px 12px;font-size:12px"><span aria-hidden="true" class="wired-typing-dots">● ● ●</span> <span data-typing-name></span></div>':''}${thread?.direct_archived?'':`<form id="messageForm" class="chat-composer"><textarea id="messageBody" required maxlength="4000" rows="1" placeholder="Write a message…" aria-label="Write a message"></textarea><button class="primary" type="submit" aria-label="Send message">Send</button></form><details class="chat-attachments"><summary>＋ <span>Attachments</span></summary>${chatStickerPickerMarkup()}<div class="chat-image-tools" id="chatImageTools">
+ '<details class="hint" open id="wiredAiReplyControls"><summary>AI chat replies'+(thread.community_id?' · enabled by default':' · optional')+'</summary><p>'+(thread.community_id?'This public bot room uses OpenAI to respond to new messages by default. Up to 24 recent eligible text messages may be processed. Disable AI replies at any time to exclude your messages.':'Enable AI replies to let the labeled bot respond to future messages. OpenAI receives up to six recent opted-in text messages. Disable at any time.')+'</p><div class="card-actions"><button type="button" class="primary small" data-ai-consent="on">'+(thread.community_id?'Re-enable AI replies':'Enable AI replies')+'</button><button type="button" class="ghost small" data-ai-consent="off">Disable AI replies</button></div><p role="status" data-ai-consent-status></p></details>':''}<p id="wiredChatConnection" class="hint" role="status" hidden style="flex:none;padding:5px 12px;margin:0"></p><div class="chat-log" id="chatLog" tabindex="-1" aria-label="Chat messages"></div><div style="position:relative;flex:none;height:0;z-index:2"><button type="button" id="wiredJumpLatest" class="ghost small" hidden style="position:absolute;bottom:8px;right:12px;border:1px solid var(--neon-pink,#ff36b5);border-radius:999px;background:#111;color:#fff;min-height:40px;box-shadow:0 2px 10px #0009">↓ Jump to latest</button></div><p id="chatSlowMode" class="hint" hidden></p>${thread&&isGlobalThread(thread)&&!thread.direct_archived&&thread.directPeer?.is_test_bot?'<div id="wiredBotTyping" hidden role="status" style="color:var(--neon-pink,#ff36b5);padding:4px 12px;font-size:12px"><span aria-hidden="true" class="wired-typing-dots">● ● ●</span> <span data-typing-name></span></div>':''}${thread?.direct_archived?'':`<form id="messageForm" class="chat-composer"><textarea id="messageBody" required maxlength="4000" rows="1" placeholder="Write a message…" aria-label="Write a message"></textarea><button class="primary" type="submit" aria-label="Send message">Send</button></form><details class="chat-attachments"><summary>＋ <span>Attachments</span></summary>${chatStickerPickerMarkup()}<div class="chat-image-tools" id="chatImageTools">
  <button type="button" class="ghost small" data-pick-chat-image>Photo / GIF</button>
  <input type="file" accept="image/jpeg,image/png,image/webp,image/gif" hidden>
  <span class="hint" role="status"></span>
@@ -15635,7 +15656,7 @@ function renderThread(){updateCommunitySidebar();const v=$("view");const thread=
  if(isWiredInboxRoute(wiredRouteHistory.at(-1))){void wiredGoBack();return;}
  if(state.page==='community')void openCommunitySection('chats');
  else nav("chats",{chatSection:state.globalChatSection});
-});v.querySelectorAll('[data-ai-consent]').forEach(btn=>btn.addEventListener('click',async()=>{const enable=btn.dataset.aiConsent==='on';const panel=btn.closest('#wiredAiReplyControls');const status=panel?.querySelector('[data-ai-consent-status]');if(await sendChatBody(enable?'/ai on':'/ai off',btn,()=>{if(status)status.textContent=enable?'AI replies enabled for your next messages.':'AI replies disabled for your messages.';})){if(enable)toast('AI replies enabled. Send a new message to chat.');else toast('AI replies disabled.');}}));$('openChatMessageSearch').onclick=openChatMessageSearch;updateChatRejoinButton();$("inviteFollowersBtn")?.addEventListener("click",toggleFollowerInvitePanel);$("leaveChatBtn")?.addEventListener("click",async()=>{const tid=state.activeThread,cid=thread?.community_id;if(!confirm("Leave this chat? You will no longer receive its messages."))return;const btn=$("leaveChatBtn");btn.disabled=true;try{await api("/threads/"+encodeURIComponent(tid)+"/leave","POST",{});state.activeThread=null;try{sessionStorage.removeItem("wired:lastThread");}catch(e){}await loadThreads();if(cid&&state.activeCommunity)openCommunitySection("chats");else nav("chats",{chatSection:thread?.kind==="group"?"groups":"direct"});toast("You left the chat.");}catch(e){toast(errorText(e));btn.disabled=false;}});if(!thread?.direct_archived){$("messageForm").addEventListener("submit",sendMessage);bindChatDraft($("messageBody"),state.user?.id,state.activeThread);bindChatStickerPicker($("messageForm"));attachMessageActions($('chatLog'));renderChatReplyTarget();attachVoiceRecorder($('chatVoiceTools'),$('chatLog'),state.activeThread);attachChatImages($('chatImageTools'),$('chatLog'),state.activeThread);mountChatComposerShortcuts(v);mountWiredMentionSuggestions(v,thread);}renderThreadMessages();mountWiredJumpLatest($('chatLog'));applyWiredChatDisplayPrefs();
+});v.querySelectorAll('[data-ai-consent]').forEach(btn=>btn.addEventListener('click',async()=>{const enable=btn.dataset.aiConsent==='on';const panel=btn.closest('#wiredAiReplyControls');const status=panel?.querySelector('[data-ai-consent-status]');if(await sendChatBody(enable?'/ai on':'/ai off',btn,()=>{if(status)status.textContent=enable?'AI replies enabled for your next messages.':'AI replies disabled for your messages.';})){if(enable)toast('AI replies enabled. Send a new message to chat.');else toast('AI replies disabled.');}}));$('openChatMessageSearch').onclick=openChatMessageSearch;updateChatRejoinButton();$("inviteFollowersBtn")?.addEventListener("click",toggleFollowerInvitePanel);$("leaveChatBtn")?.addEventListener("click",async()=>{const tid=state.activeThread,cid=thread?.community_id;if(!confirm("Leave this chat? You will no longer receive its messages."))return;const btn=$("leaveChatBtn");btn.disabled=true;try{await api("/threads/"+encodeURIComponent(tid)+"/leave","POST",{});state.activeThread=null;try{sessionStorage.removeItem("wired:lastThread");}catch(e){}await loadThreads();if(cid&&state.activeCommunity)openCommunitySection("chats");else nav("chats",{chatSection:thread?.kind==="group"?"groups":"direct"});toast("You left the chat.");}catch(e){toast(errorText(e));btn.disabled=false;}});if(!thread?.direct_archived){$("messageForm").addEventListener("submit",sendMessage);bindChatDraft($("messageBody"),state.user?.id,state.activeThread);bindChatStickerPicker($("messageForm"));attachMessageActions($('chatLog'));renderChatReplyTarget();attachVoiceRecorder($('chatVoiceTools'),$('chatLog'),state.activeThread);attachChatImages($('chatImageTools'),$('chatLog'),state.activeThread);mountChatComposerShortcuts(v);mountWiredMentionSuggestions(v,thread);mountWiredChatSendStatus($('messageForm'));}renderThreadMessages();mountWiredJumpLatest($('chatLog'));applyWiredChatDisplayPrefs();
  const roomTitle=$('wiredChatRoomTitle'),roomInfo=$('wiredChatRoomInfo');
  if(roomTitle&&roomInfo){roomTitle.onclick=()=>toggleWiredRoomInfo();roomInfo.addEventListener('toggle',()=>roomTitle.setAttribute('aria-expanded',String(roomInfo.open)));}
  else if(roomTitle){roomTitle.removeAttribute('aria-controls');roomTitle.removeAttribute('aria-expanded');roomTitle.disabled=true;roomTitle.querySelector('small').textContent='Conversation';}
@@ -15687,17 +15708,44 @@ async function sendChatBody(body,button,afterSend,reply=null){
  }finally{button.disabled=false;void refreshChatSlowMode(thread);}
 }
 
+function paintWiredChatConnection(status){
+ const node=$('wiredChatConnection');if(!node)return;
+ node.hidden=status==='connected';node.textContent=status==='offline'?'Offline · drafts are kept on this device':'Reconnecting · checking for new messages…';
+}
+function mountWiredChatSendStatus(form){
+ if(!form)return;
+ const status=document.createElement('div');status.id='wiredChatSendStatus';status.hidden=true;status.style.cssText='padding:6px 12px;flex:none;font-size:12px;color:#ffc0c0;overflow-wrap:anywhere';status.setAttribute('role','status');form.before(status);
+}
 async function sendMessage(e){
  e.preventDefault();
- const input=$('messageBody'),button=e.currentTarget.querySelector('button[type="submit"]');
- const body=input.value.trim();
- const key=chatDraftKey(state.user?.id,state.activeThread),original=input.value;
- const reply=chatReplyTarget;
+ const form=e.currentTarget,input=$('messageBody'),button=form.querySelector('button[type="submit"]'),status=$('wiredChatSendStatus');
+ const body=input.value.trim(),user=state.user?.id,thread=state.activeThread;
+ if(!body||button.disabled||form.dataset.sendChecking||!user||!thread)return;
+ const key=chatDraftKey(user,thread),original=input.value,reply=chatReplyTarget;
+ const current=()=>form.isConnected&&state.user?.id===user&&state.activeThread===thread;
+ const show=message=>{if(status&&current()){status.hidden=!message;status.textContent=message;}};
+ if(!navigator.onLine){show('Offline. Message saved as a draft. Tap Send when connected.');return;}
+ if(chatSlowModePreventsSend(thread))return;
+ if(form.failedChatSend&&form.failedChatSend.body===body&&form.failedChatSend.replyId===String(reply?.id||'')){
+  const attempt=form.failedChatSend;form.dataset.sendChecking='1';button.disabled=true;show('Checking whether your previous message arrived…');
+  try{
+   const recent=await loadThreadMessages(thread,attempt.after);
+   if(!current())return;
+   const possible=recent.find(m=>messageIsMine(m)&&!m.unsent_at&&m.body===body&&String(m.reply_to_id||'')===attempt.replyId);
+   if(possible){mergeThreadMessages(recent);renderThreadMessages();show('A matching message is already in the conversation. Check it before sending again.');void jumpToChatReply($('chatLog'),String(possible.id));}
+   if(!await wiredDialog(possible?'A matching message already arrived. Send another copy anyway?':'Delivery of the previous attempt could not be confirmed. Retry sending?',{danger:false}))return;
+  }catch(error){show('Could not check delivery. Your draft is safe; try again when connected.');return;}
+  finally{button.disabled=false;delete form.dataset.sendChecking;}
+  if(!current()||input.value!==original||chatReplyTarget!==reply)return;
+ }
+ const after=state.messages.at(-1)?.id||0;
+ show('Sending…');
  const sent=await sendChatBody(body,button,()=>{
   if(input.value===original)input.value='';
   if(chatReplyTarget===reply){chatReplyTarget=null;renderChatReplyTarget();}
  },reply);
- if(sent&&readChatDraft(key)===original)writeChatDraft(key,'');
+ if(sent){delete form.failedChatSend;show('');if(readChatDraft(key)===original)writeChatDraft(key,'');}
+ else if(current()){form.failedChatSend={body,replyId:String(reply?.id||''),after};show('Send not confirmed. Draft retained. Tap Send to check delivery and retry.');}
 }
 function openAuth(mode="login"){const dialog=$("authDialog");if(!dialog)return;const register=mode==="register";$("authStatus").textContent="";$("loginForm").hidden=register;$("registerForm").hidden=!register;$("authTitle").textContent=register?"Create account":"Log in";if(!dialog.open){if(typeof dialog.showModal==="function")dialog.showModal();else dialog.setAttribute("open","");}}
 $("accountBtn").addEventListener("click",()=>state.user?nav("profile"):openAuth());
