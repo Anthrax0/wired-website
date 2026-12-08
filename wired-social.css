@@ -2101,7 +2101,7 @@ body .profile-chat-text.tech-fox-chat-text {border:1px solid transparent;border-
 :root body #view .wired-cosmetic-art-button {display:flex;position:relative;flex-direction:column;align-items:stretch;width:100%;min-width:0;padding:0;border:0;border-radius:9px;background:transparent;color:inherit;text-align:center;overflow:hidden;}
 :root body #view .wired-cosmetic-art-button .store-item-art {height:112px;min-height:0;width:100%;padding:4px;margin:0;border-radius:8px;overflow:hidden;}
 :root body #view .wired-cosmetic-art-button .store-item-art img {object-fit:contain;max-width:100%;max-height:100%;}
-:root body #view .wired-cosmetic-try {position:absolute;bottom:4px;right:4px;background:#000e;border:1px solid #666;border-radius:6px;padding:3px 6px;font-size:.67rem;color:#fff;}
+:root body #view .wired-cosmetic-try {position:static;display:flex;align-items:center;justify-content:center;box-sizing:border-box;flex:none;width:100%;min-height:44px;margin-top:5px;background:#000;border:1px solid var(--neon-gold,#ffdb32);border-radius:8px;padding:5px 4px;font-size:.85rem;font-weight:700;color:var(--neon-gold,#ffdb32);line-height:1.15;}
 :root body #view .wired-compact-cosmetic h3 {font-size:.79rem;line-height:1.25;margin:1px 0;min-height:2.5em;}
 :root body #view .wired-cosmetic-price {font-size:.78rem;font-weight:700;color:var(--neon-gold);display:flex;align-items:center;justify-content:space-between;gap:4px;flex-wrap:wrap;}
 :root body #view .wired-cosmetic-price span {color:var(--neon-lime);font-size:.68rem;}
@@ -2120,3 +2120,8 @@ body .profile-chat-text.tech-fox-chat-text {border:1px solid transparent;border-
  :root body #view .wired-cosmetic-art-button .store-item-art {height:91px;}
 }
 @media(max-width:350px){:root body #view .wired-cosmetics-catalog .store-grid {grid-template-columns:repeat(2,minmax(0,1fr));}}
+
+/* Keep all five theme-set artworks visible on compact mobile cards. */
+:root body #view .wired-cosmetic-art-button .store-item-art:has(.wired-theme-set-art){height:112px;}
+:root body #view .wired-cosmetic-art-button .wired-theme-set-art{min-height:0;}
+:root body #view .wired-cosmetic-art-button:focus-visible {outline:2px solid var(--neon-gold,#ffdb32);outline-offset:2px;}
