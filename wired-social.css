@@ -1903,7 +1903,7 @@ body .wired-staff-member-link>span:last-child{min-width:0;}
 /* Universal illustrated portrait geometry: identical circular photo aperture and
    reserved layout space; measure each art file's transparent opening, not its
    outside silhouette. Decorations may extend outside the photo without resizing it. */
-:root body .profile-portrait:is(.glitched-frame,.emo-kitty-frame,.thorn-garden-frame,.citrus-frame,.red-tech-frame,.neon-punk-frame,.crimson-bloom-frame,.neon-splatter-frame,.watermelon-frame,.black-serpent-frame,.green-iguana-frame,.pink-pig-frame,.boneyard-frame),
+:root body .profile-portrait:is(.glitched-frame,.emo-kitty-frame,.thorn-garden-frame,.citrus-frame,.red-tech-frame,.neon-punk-frame,.crimson-bloom-frame,.neon-splatter-frame,.watermelon-frame,.black-serpent-frame,.green-iguana-frame,.pink-pig-frame,.boneyard-frame,.electric-aura-frame),
 :root body .profile-portrait[data-wired-frame-fit] {
  --frame-clearance:32px;
  --portrait-rim:transparent;
@@ -1912,7 +1912,7 @@ body .wired-staff-member-link>span:last-child{min-width:0;}
  box-shadow:none!important;
  overflow:visible!important;
 }
-:root body .profile-portrait:is(.glitched-frame,.emo-kitty-frame,.thorn-garden-frame,.citrus-frame,.red-tech-frame,.neon-punk-frame,.crimson-bloom-frame,.neon-splatter-frame,.watermelon-frame,.black-serpent-frame,.green-iguana-frame,.pink-pig-frame,.boneyard-frame) > .profile-portrait-photo,
+:root body .profile-portrait:is(.glitched-frame,.emo-kitty-frame,.thorn-garden-frame,.citrus-frame,.red-tech-frame,.neon-punk-frame,.crimson-bloom-frame,.neon-splatter-frame,.watermelon-frame,.black-serpent-frame,.green-iguana-frame,.pink-pig-frame,.boneyard-frame,.electric-aura-frame) > .profile-portrait-photo,
 :root body .profile-portrait[data-wired-frame-fit] > .profile-portrait-photo {
  width:100%!important;height:100%!important;box-sizing:border-box;border:0!important;box-shadow:none!important;aspect-ratio:1;object-fit:cover;
 }
@@ -1971,3 +1971,13 @@ body .profile-chat-text.boneyard-chat-text {
 }
 :root body .profile-chat-text.boneyard-chat-text,
 :root body .profile-chat-text.boneyard-chat-text :is(p,a,span,strong,em,li,code){color:#21150b!important;text-shadow:none!important;}
+
+/* Electric Aura: shared aperture calibration with transparent WebP art. */
+body .profile-portrait.electric-aura-frame {--frame-overlay-content:"";--frame-art:url("assets/profile/electric-aura/frame.webp");--frame-clearance:32px;--portrait-rim:transparent;--frame-inset:-21.3%;}
+body :is(.profile-unified-card,.profile-custom-card,.community-local-profile-detail).electric-aura-profile-background {background:#080419 url("assets/profile/electric-aura/background.webp") center top / 100% auto no-repeat!important;}
+body :is(h2,h3,.store-preview-nameplate).electric-aura-nameplate {--nameplate-art:url("assets/profile/electric-aura/nameplate.webp");background:var(--nameplate-art) center / contain no-repeat!important;color:#fff!important;text-shadow:0 1px 2px #080419!important;border:0!important;box-shadow:none!important;}
+body .profile-person :is(h2,h3).equipped-nameplate.electric-aura-nameplate,:root body #view .wired-shared-global-profile .profile-person .equipped-nameplate.electric-aura-nameplate {display:grid!important;place-items:center!important;width:min(100%,17rem)!important;max-width:100%!important;aspect-ratio:3/1;padding:0!important;min-height:0!important;height:auto!important;}
+body .electric-aura-nameplate::before,body .electric-aura-nameplate::after {content:none!important;}
+:root body .electric-aura-nameplate .profile-nameplate-label > span:first-child,body .wired-nameplate-electric-aura > span {color:#fff!important;text-shadow:0 1px 2px #080419!important;}
+body .profile-chat-text.electric-aura-chat-text {border:1px solid transparent;border-image:url("assets/profile/electric-aura/chat-bubble.webp") 100 135 110 145 fill / 24px 30px 26px 34px / 0 stretch;padding:22px 28px 24px 32px;overflow-wrap:anywhere;min-height:72px;}
+:root body .profile-chat-text.electric-aura-chat-text,:root body .profile-chat-text.electric-aura-chat-text :is(p,a,span,strong,em,li,code){color:#fff!important;text-shadow:0 1px 2px #080419!important;}
