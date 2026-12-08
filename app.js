@@ -13351,6 +13351,11 @@ function mountWiredWatchParty(){
   <button type="button" class="ghost small" data-watch-chat-view aria-pressed="false">Chat view</button>
   <button type="button" data-watch-leave aria-label="Close Watch Party" title="Close Watch Party">×</button>
   </div>
+  <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;padding:6px 0">
+   <label style="display:flex;align-items:center;gap:6px;flex:1;min-width:140px">Movie volume <input type="range" min="0" max="100" value="100" data-watch-volume aria-label="Movie volume" style="width:100%"></label>
+   <button type="button" class="ghost small" data-watch-voice hidden>Voice chat</button>
+  </div>
+  <div data-watch-voice-slot></div>
   <div data-watch-hyperbeam hidden>
   <div data-watch-browser-setup>
   <div class="watch-party-field"><label for="wiredHyperbeamSite">Start the browser on</label>
@@ -13466,12 +13471,24 @@ function mountWiredWatchParty(){
  function setWatchPartyOpen(open){
   q('panel').hidden=!open;
   if(mediaMenu)panel.hidden=!open;
-  if(!open)stop();
+  if(!open){q('voice-slot').querySelector('dialog[open]')?.close();stop();}
   applyChatView();
   rememberWatchParty();
  }
  const browser=mountWiredHyperbeam(q,thread,valid);
  const closeBrowser=browser.close;
+ const voiceButton=q('voice'),volume=q('volume');
+ voiceButton.hidden=!['group','community'].includes(partyThread?.kind)&&!partyThread?.community_id;
+ voiceButton.onclick=()=>{
+  const existing=q('voice-slot').querySelector('dialog[open]');
+  if(existing){existing.querySelector('button')?.focus();return;}
+  if(document.querySelector('dialog[data-group-media-room]')){toast('Close the current live room before joining watch party voice chat.');return;}
+  openWiredGroupMedia(thread,{watchSlot:q('voice-slot')});
+ };
+ volume.oninput=()=>{
+  if(ready&&player)player.setVolume(Number(volume.value));
+  browser.setVolume(Number(volume.value)/100);
+ };
  const shareBrowser=q('browser-share');
  shareBrowser.onclick=async()=>{
   if(!valid()||shareBrowser.disabled)return;
@@ -13598,6 +13615,7 @@ function mountWiredWatchParty(){
   clearInterval(viewerCountTimer);
   document.removeEventListener('visibilitychange',refreshViewerCount);
   clearInterval(activityTimer);
+  q('voice-slot').querySelector('dialog[open]')?.close();
   stop();
   observer.disconnect();
   window.removeEventListener('resize',clampPop);
@@ -13797,6 +13815,7 @@ function mountWiredWatchParty(){
     onReady:()=>{
      if(!valid()||token!==generation)return;
      ready=true;
+     player.setVolume(Number(volume.value));
      applyWatchAudio();
      q('pop').hidden=false;
      synchronize();
@@ -14010,7 +14029,8 @@ function mountWiredHyperbeam(q,thread,valid){
   applyZoom();
  },{capture:true,passive:false});
  for(const type of ['touchend','touchcancel'])player.addEventListener(type,()=>{pinch=null;},{capture:true});
- let request=null,expiry=null,expiresAt=0,currentUrl=null,client=null,needsReconnect=false,sessionId=null,streaming=false,setupPrivate=false;
+ let request=null,expiry=null,expiresAt=0,currentUrl=null,client=null,needsReconnect=false,sessionId=null,streaming=false,setupPrivate=false,movieVolume=1;
+ function setVolume(value){movieVolume=Math.min(1,Math.max(0,value));player.firstElementChild?.shadowRoot?.querySelectorAll('video,audio').forEach(media=>{try{media.volume=movieVolume;}catch{}});}
  const roles=q('browser-roles'),manage=q('browser-manage'),members=q('browser-members');
  const manageStatus=q('browser-manage-status');
  function renderRoles(room){
@@ -14176,6 +14196,7 @@ function mountWiredHyperbeam(q,thread,valid){
        if(!isMounted())return;
        streaming=connectionState==='playing';
        applyWiredHyperbeamAudio(surface);
+       setVolume(movieVolume);
        needsReconnect=connectionState==='failed';
        if(connectionState==='playing')status.textContent=setupPrivate?'Private setup. Finish signing in and close any account or payment screens before sharing.':'Shared browser connected.';
        if(connectionState==='reconnecting')status.textContent='Reconnecting the in-chat player…';
@@ -14189,6 +14210,7 @@ function mountWiredHyperbeam(q,thread,valid){
     if(!current()||!isMounted()||Date.now()>=expiresAt){connection.destroy();return;}
     client=connection;
     applyWiredHyperbeamAudio(surface);
+    setVolume(movieVolume);
     currentUrl=url.href;
     view.hidden=shell.hidden=false;
    }
@@ -14247,7 +14269,7 @@ function mountWiredHyperbeam(q,thread,valid){
  };
  start.onclick=()=>connect(sessionId&&!setupPrivate?'switch':'start');
  join.onclick=()=>connect('join');
- return {close,connect,dock:()=>setCompact(false),isPrivate:()=>setupPrivate,hasRoom:()=>Date.now()<expiresAt,
+ return {close,connect,setVolume,dock:()=>setCompact(false),isPrivate:()=>setupPrivate,hasRoom:()=>Date.now()<expiresAt,
   isStreaming:()=>streaming&&!!client&&Date.now()<expiresAt};
 }
 function wiredYouTubeId(value){
@@ -16688,21 +16710,25 @@ function mountWiredGroupMediaButton(thread){
  menu.prepend(button);
 }
 
-function openWiredGroupMedia(threadId){
+function openWiredGroupMedia(threadId,{watchSlot=null}={}){
  const uid=state.user?.id;
  if(!uid||state.activeThread!==threadId||document.querySelector('dialog[data-group-media-room]'))return;
  const dialog=document.createElement('dialog');
  dialog.className='wired-dialog';
  dialog.dataset.groupMediaRoom='';
- dialog.setAttribute('aria-label','Group voice and livestream');
+ dialog.setAttribute('aria-label',watchSlot?'Watch party voice chat':'Group voice and livestream');
  dialog.innerHTML='<h2>Group voice &amp; live</h2><p role="status">Checking for a room…</p>'+
   '<div data-room-media></div><div class="card-actions" data-room-controls></div>'+
   '<button type="button" class="ghost" data-exit-room>Close</button>';
  const status=dialog.querySelector('[role="status"]'),media=dialog.querySelector('[data-room-media]');
  const controls=dialog.querySelector('[data-room-controls]'),exit=dialog.querySelector('[data-exit-room]');
+ if(watchSlot){
+  dialog.querySelector('h2').textContent='Watch party voice chat';
+  dialog.style.cssText='position:relative;inset:auto;width:100%;max-width:100%;max-height:none;margin:6px 0;padding:10px;background:#090909;color:#fff;border:1px solid #22d3ee;border-radius:10px';
+ }
  const peers=new Map();
  let session=null,stream=null,timer=null,cursor=0,polling=false,disposed=false,hostPreview=null;
- const alive=()=>!disposed&&dialog.open&&state.user?.id===uid&&state.activeThread===threadId;
+ const alive=()=>!disposed&&dialog.isConnected&&dialog.open&&state.user?.id===uid&&state.activeThread===threadId;
  const request=async(action,args={})=>{
   const {data,error}=await sb.rpc('chat_media_room',{p_thread:threadId,p_action:action,...args});
   if(error)throw error;
@@ -16825,7 +16851,7 @@ function openWiredGroupMedia(threadId){
    if(publishing){
     if(!navigator.mediaDevices?.getUserMedia)throw new Error('This browser cannot access your microphone or camera.');
     status.textContent='Requesting media permission…';
-    stream=await navigator.mediaDevices.getUserMedia({audio:true,video:mode==='live'});
+    stream=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:true,noiseSuppression:true,autoGainControl:true},video:mode==='live'});
     if(!alive()){stream.getTracks().forEach(track=>track.stop());return;}
    }
    session=await request(action,{p_mode:mode});
@@ -16865,16 +16891,17 @@ function openWiredGroupMedia(threadId){
  }
  dialog.addEventListener('close',cleanup,{once:true});
  exit.onclick=()=>dialog.close();
- document.body.append(dialog);dialog.showModal();
+ if(watchSlot){watchSlot.append(dialog);dialog.show();}else{document.body.append(dialog);dialog.showModal();}
  void request('status').then(room=>{
   if(!alive())return;
   if(room){
+   if(watchSlot&&room.mode!=='voice'){status.textContent='A livestream is already active in this chat. Voice chat is unavailable until it ends.';return;}
    status.textContent=room.mode==='live'?'A livestream is running.':'A group voice chat is open.';
    button(room.mode==='voice'?'Join voice chat':room.host===uid?'Resume livestream':'Watch livestream',()=>void enter('join',room.mode,room.host));
   }else{
    status.textContent='Start voice chat or go live in this chat.';
    button('Start voice chat',()=>void enter('start','voice'));
-   button('Start livestream',()=>void enter('start','live'));
+   if(!watchSlot)button('Start livestream',()=>void enter('start','live'));
   }
  }).catch(error=>{if(alive())status.textContent=errorText(error);});
 }
