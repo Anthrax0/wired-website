@@ -14242,6 +14242,22 @@ function mountWiredWatchParty(){
    void queueMemberName(item.added_by).then(name=>{if(name)added.textContent='Added by '+name;});
    if(active){const duration=document.createElement('span');duration.dataset.currentDuration='';meta.append(duration);}
    entry.append(meta);
+   if(!active&&typeof item.voted==='boolean'){
+    const votes=Math.max(0,Number(item.votes)||0);
+    const vote=button((item.voted?'Voted ✓':'▲ Vote')+' · '+votes,async()=>{
+     vote.disabled=true;
+     try{
+      const {data,error}=await sb.rpc('wired_watch_queue_vote',{tid:thread,queue_item:item.id,desired:!item.voted});
+      if(error)throw error;
+      if(reading)await reading.catch(()=>{});
+      if(youtubeVisible())await refresh();
+      if(data!==true&&valid())toast('This video is no longer available for voting.');
+     }finally{vote.disabled=false;}
+    });
+    vote.setAttribute('aria-pressed',String(item.voted));
+    vote.setAttribute('aria-label',(item.voted?'Remove vote for ':'Vote for ')+(item.title||'queued video')+', '+votes+' votes');
+    entry.append(vote);
+   }
    if(operator){
     const actions=document.createElement('div');actions.style.cssText='display:flex;gap:6px;flex-wrap:wrap';
     if(!active&&index>(row.current_item?1:0))actions.append(button('↑ Move up',()=>command('reorder',{item:item.id,direction:-1})));
