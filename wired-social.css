@@ -2230,3 +2230,131 @@ body #app > .tabs [data-page="home"] {--tab-neon:var(--neon-pink);}
 :root body #wiredGlobalMenu .wired-drawer-header {background:#17171e!important;border-color:#363640;}
 :root body #wiredGlobalMenu .wired-drawer-scroll {background:#111117;}
 :root body :is(button,a,input,select,textarea,summary):focus-visible {outline-color:var(--section-neon,var(--neon-pink))!important;}
+
+/* Underground Internet v2 — bold, shared app chrome only.
+   Preserve member cosmetics, community artwork, navigation behavior and media. */
+:root {
+  --wired-acid:#cbff00;
+  --wired-hot:#ff408f;
+  --wired-signal:#00bfff;
+  --wired-live:#ff784b;
+  --wired-display:"Arial Narrow","Helvetica Neue",system-ui,sans-serif;
+  --wired-terminal:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;
+}
+:root body:not(.wired-community-space):not(.wired-inside-community) {
+  --bg:#09090b;--panel:#121216;--panel2:#1b1b21;
+  --wired-surface:#121216;--wired-divider:#383842;--wired-row-hover:#ffffff0d;
+  --social-page:#09090b;--social-accent:var(--wired-acid);
+  --neon-pink:var(--wired-hot);--neon-cyan:var(--wired-signal);
+  --neon-lime:var(--wired-acid);--neon-orange:var(--wired-live);
+}
+:root body:not(.wired-community-space):not(.wired-inside-community):has(#app > .tabs [data-page="home"].active) {
+  --section-neon:var(--wired-acid);
+}
+:root body:not(.wired-community-background):not(.wired-community-space):not(.wired-inside-community) {
+  background:#09090b!important;
+}
+/* A cable-striped masthead, retaining the existing recognizable W artwork. */
+:root body .topbar {
+  background:linear-gradient(105deg,#15151c 0%,#09090b 56%)!important;
+  border-bottom:2px solid transparent!important;
+  border-image:linear-gradient(90deg,#cbff00 0 32%,#00bfff 32% 65%,#ff408f 65% 88%,#ff784b 88%) 1!important;
+  box-shadow:0 4px 0 #0008!important;
+}
+:root body .topbar :is(#notificationsBtn,#wiredGlobalMenuButton,#wiredBackButton,#accountBtn) {
+  border-radius:4px!important;
+  background:#15151c!important;
+  border-color:#4a4a54!important;
+}
+:root body #app > .tabs {
+  background:#0e0e12!important;
+  border-color:#454550!important;
+}
+:root body #app > .tabs [data-page="home"] {--tab-neon:var(--wired-acid);}
+:root body #app > .tabs [data-page="chats"] {--tab-neon:var(--wired-hot);}
+:root body #app > .tabs [data-page="pets"] {--tab-neon:var(--wired-signal);}
+:root body #app > .tabs [data-page="store"] {--tab-neon:var(--wired-live);}
+:root body #app > .tabs [data-page="profile"] {--tab-neon:#c4a5ff;}
+:root body #app > .tabs .tab {
+  font-family:var(--wired-terminal)!important;
+  font-weight:750!important;letter-spacing:.025em!important;
+  border-radius:0!important;min-height:44px;
+}
+:root body #app > .tabs .tab.active {
+  color:var(--tab-neon,var(--wired-acid))!important;
+  background:repeating-linear-gradient(135deg,transparent 0 7px,#ffffff06 7px 8px),color-mix(in srgb,var(--tab-neon,var(--wired-acid)) 12%,#09090b)!important;
+  box-shadow:inset 0 3px 0 var(--tab-neon,var(--wired-acid))!important;
+}
+:root body #app > .hero {
+  background:radial-gradient(ellipse at 100% 75%,#00bfff24,transparent 50%),radial-gradient(ellipse at 60% 0%,#ff408f16,transparent 45%),#121216!important;
+  border:1px solid #565660!important;border-left:5px solid var(--wired-acid)!important;
+  border-radius:4px!important;box-shadow:5px 5px 0 #cbff0030!important;
+  padding:clamp(22px,5vw,48px)!important;
+}
+:root body #app > .hero::after {
+  opacity:1!important;
+  background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 640 240'%3E%3Cg fill='none' stroke-linecap='round'%3E%3Cpath stroke='%2300bfff' stroke-width='5' d='M650 19H564Q526 19 526 57V113Q526 148 561 148H650'/%3E%3Cpath stroke='%23ff408f' stroke-width='3' d='M650 42H575Q551 42 551 66V108Q551 123 575 123H650'/%3E%3Cpath stroke='%23cbff00' stroke-width='2' d='M640 192H530L506 216H440'/%3E%3Ccircle stroke='%23cbff00' stroke-width='2' cx='435' cy='216' r='5'/%3E%3Cpath stroke='%23ff784b' stroke-width='2' d='M0 218H42L62 198H92'/%3E%3C/g%3E%3C/svg%3E") right center/auto 100% no-repeat,repeating-linear-gradient(0deg,transparent 0 5px,#ffffff05 5px 6px)!important;
+}
+:root body #app > .hero .eyebrow {
+  display:inline-block;background:var(--wired-acid)!important;color:#09090b!important;
+  padding:4px 8px;letter-spacing:.075em;font-family:var(--wired-terminal);
+  font-size:clamp(9px,2.3vw,11px);font-weight:800;
+}
+:root body #app > .hero h1 {
+  font:950 clamp(30px,7vw,66px)/.98 var(--wired-display)!important;
+  text-transform:uppercase!important;letter-spacing:-.055em!important;
+  font-style:italic!important;text-shadow:2px 2px #09090b!important;
+  max-width:18ch;margin-block:15px!important;
+}
+:root body #app > .hero h1 span {color:var(--wired-acid)!important;}
+:root body #app > .hero p {color:#e1e1e8!important;max-width:39ch;}
+:root body #app > .hero #homeExploreCommunities {
+  background:var(--wired-acid)!important;color:#09090b!important;
+  border:1px solid var(--wired-acid)!important;border-radius:3px!important;
+  box-shadow:3px 3px 0 #00bfff!important;min-height:44px;
+  font-weight:800;
+}
+/* Poster-like global community discovery, without replacing cover art. */
+:root body:not(.wired-community-space):not(.wired-inside-community) #view :is(#wiredHomeFeatured,#wiredHomeShortcuts,#wiredHomeCommunityResults) {
+  --poster-accent:var(--wired-signal);
+}
+:root body:not(.wired-community-space):not(.wired-inside-community) #view #wiredHomeFeatured {--poster-accent:var(--wired-hot);}
+:root body:not(.wired-community-space):not(.wired-inside-community) #view #wiredHomeShortcuts {--poster-accent:var(--wired-acid);}
+:root body:not(.wired-community-space):not(.wired-inside-community) #view :is(#wiredHomeFeatured,#wiredHomeShortcuts,#wiredHomeCommunityResults) .amino-community-card {
+  background-color:#121216!important;border:1px solid #44444d!important;
+  border-top:3px solid var(--poster-accent)!important;border-radius:4px!important;
+}
+:root body:not(.wired-community-space):not(.wired-inside-community) #view :is(#wiredHomeFeatured,#wiredHomeShortcuts,#wiredHomeCommunityResults) .amino-card-content h3 {
+  font-weight:850!important;letter-spacing:-.025em!important;
+}
+:root body:not(.wired-community-space):not(.wired-inside-community):has(#app > .tabs [data-page="home"].active) #view :is(.section-head h2,.discovery-topline h2,.home-community-group h2) {
+  font:900 clamp(16px,4vw,23px)/1.15 var(--wired-display)!important;
+  text-transform:uppercase!important;letter-spacing:.025em!important;
+  color:#f2f2f2!important;border-left:4px solid var(--wired-acid)!important;
+  padding-left:9px!important;
+}
+/* Keep ordinary chat text readable; never repaint equipped bubble artwork. */
+:root body:not(.wired-community-space):not(.wired-inside-community) #view .chat-window .chat-log:not(.has-room-artwork) {background:#09090b!important;}
+:root body:not(.wired-community-space):not(.wired-inside-community) #view .chat-window .message-bubble:not(.message-own):not(:has(.profile-chat-text)):not(.profile-chat-text) {
+  background:#1b1b21!important;border-color:#454550!important;
+}
+:root body:not(.wired-community-space):not(.wired-inside-community) #view .chat-window .message-bubble.message-own:not(:has(.profile-chat-text)):not(.profile-chat-text) {
+  background:#262032!important;border-color:#9b5f99!important;
+}
+:root body:not(.wired-community-space):not(.wired-inside-community) #view .chat-window .chat-composer textarea {background:#121216!important;border-color:#666674!important;}
+:root body #view .chat-window #wiredWatchParty:not([data-floating],.wired-watch-floating) {
+  background:#0d0d11!important;border-color:#565660!important;
+}
+:root body #wiredWatchParty .watch-party-header {border-bottom:2px solid #ff408f;}
+:root body #wiredGlobalMenu .wired-drawer-header {background:#09090b!important;border-bottom:2px solid var(--wired-acid)!important;}
+:root body #wiredGlobalMenu .wired-drawer-scroll {background:#121216!important;}
+:root body #wiredGlobalMenu .wired-drawer-group > summary {font-family:var(--wired-terminal);font-weight:750;}
+:root body :is(button,a,input,select,textarea,summary):focus-visible {
+  outline:2px solid var(--section-neon,var(--wired-acid))!important;
+  outline-offset:2px;
+}
+@media(max-width:480px) {
+  :root body #app > .hero {padding:18px 14px!important;}
+  :root body #app > .hero::after {background-size:auto 74%,auto!important;opacity:.45!important;}
+  :root body #app > .tabs .tab {letter-spacing:0!important;}
+}
