@@ -13061,7 +13061,7 @@ let wiredThreadOpenSequence=0;
 let chatReplyTarget=null;
 function chatReplyLabel(message){
  if(!message||message.unsent_at)return 'Original message unavailable';
- const text=message.image_path?'Photo / GIF':message.voice_path?'Voice clip':String(message.body||'').trim().slice(0,110);
+ const text=message.image_path?'Photo / GIF':message.voice_path?'Voice clip':wiredWatchSpoilerBody(message.body)!==null?'Hidden Watch Party spoiler':String(message.body||'').trim().slice(0,110);
  return (message.display_name||message.profiles?.display_name||message.username||message.profiles?.username||'Member')+': '+text;
 }
 function renderChatReplyTarget(){
@@ -13600,6 +13600,7 @@ function mountWiredWatchParty(){
   <button type="button" class="ghost small" data-watch-react="❤️" aria-label="Love">❤️</button><button type="button" class="ghost small" data-watch-react="😂" aria-label="Laugh">😂</button><button type="button" class="ghost small" data-watch-react="🔥" aria-label="Fire">🔥</button><button type="button" class="ghost small" data-watch-react="😱" aria-label="Surprised">😱</button><button type="button" class="ghost small" data-watch-react="👏" aria-label="Applause">👏</button><button type="button" class="ghost small" data-watch-react="😢" aria-label="Sad">😢</button>
   <button type="button" class="ghost small" data-watch-vote>Vote to skip</button><span data-watch-vote-count class="meta" role="status"></span>
   <details data-watch-reaction-options><summary class="meta">Reaction options</summary><label class="meta" style="display:flex;align-items:center;gap:6px"><input type="checkbox" data-watch-hide-reactions> Hide live reactions</label><div data-watch-timed-reaction hidden><label class="meta">React at current time <select data-watch-timed-emoji aria-label="Choose a timestamped reaction"><option>❤️</option><option>😂</option><option>🔥</option><option>😱</option><option>👏</option><option>😢</option></select></label> <button type="button" class="ghost small" data-watch-post-reaction>Post to chat</button></div></details>
+  <details data-watch-spoiler-options><summary class="meta">Send spoiler</summary><form data-watch-spoiler-form style="display:flex;gap:6px;flex-wrap:wrap;margin:6px 0"><input data-watch-spoiler-text type="text" maxlength="500" required placeholder="Write a hidden spoiler" aria-label="Spoiler message" style="flex:1;min-width:120px"><button type="submit" class="ghost small">Send hidden</button></form><p class="hint">Others choose whether to reveal it in chat.</p></details>
   </div>
   <div data-watch-hyperbeam hidden>
   <div data-watch-browser-setup>
@@ -13826,6 +13827,14 @@ function mountWiredWatchParty(){
  const hideReactionsKey=`wired:watch-hide-reactions:${user}`,hideReactions=q('hide-reactions');
  try{hideReactions.checked=localStorage.getItem(hideReactionsKey)==='on';}catch{}
  hideReactions.onchange=()=>{try{localStorage.setItem(hideReactionsKey,hideReactions.checked?'on':'off');}catch{}if(hideReactions.checked){reactionOverlay?.remove();reactionOverlay=null;}};
+ const spoilerForm=q('spoiler-form'),spoilerText=q('spoiler-text');
+ spoilerForm.onsubmit=async event=>{
+  event.preventDefault();
+  if(!valid()||!feedbackSession())return;
+  const body=spoilerText.value.trim(),button=spoilerForm.querySelector('button');
+  if(!body||body.length>500||button.disabled)return;
+  if(await sendChatBody(WIRED_WATCH_SPOILER_PREFIX+body,button)){spoilerText.value='';q('spoiler-options').open=false;}
+ };
  const postReaction=q('post-reaction');
  postReaction.onclick=async()=>{
   if(postReaction.disabled||!valid()||feedbackSession()?.provider!=='youtube'||!ready||!player||loadedItem!==row?.current_item)return;
@@ -14829,6 +14838,8 @@ function bindWiredYouTube(log,{playOnClick=false,autoplayProfileMusic=false}={})
 }
 const WIRED_YOUTUBE_PARTY_INVITE='WIRED Watch Party invitation';
 const WIRED_SHARED_BROWSER_INVITE='WIRED shared browser invitation';
+const WIRED_WATCH_SPOILER_PREFIX='[WIRED Watch Party spoiler] ';
+function wiredWatchSpoilerBody(body){return typeof body==='string'&&body.startsWith(WIRED_WATCH_SPOILER_PREFIX)?body.slice(WIRED_WATCH_SPOILER_PREFIX.length):null;}
 const chatBubbleStyles=[
  {sku:'tech-fox-chat-bubble',id:'aab25272-055d-420d-ad15-180256c60a2c',family:'tech-fox'},
  {sku:'electric-aura-chat-bubble',id:'e6c7b861-903c-4245-ae9d-4dfb3921b77f',family:'electric-aura'},
@@ -14846,6 +14857,12 @@ const chatBubbleStyles=[
 ];
 function chatStickerMarkup(message){
  const body=message.body||'';
+ const spoiler=wiredWatchSpoilerBody(body);
+ if(spoiler!==null){
+  const family=chatBubbleStyles.find(style=>style.id===message.chatBubbleItemId)?.family;
+  const markup='<details data-watch-chat-spoiler><summary>Watch Party spoiler · Tap to reveal</summary><p style="white-space:pre-wrap;overflow-wrap:anywhere">'+escapeHTML(spoiler)+'</p></details>';
+  return family?'<div class="profile-chat-text '+family+'-chat-text">'+markup+'</div>':markup;
+ }
  if(body===WIRED_YOUTUBE_PARTY_INVITE){
   return '<p>Watch together in this chat</p><button type="button" class="ghost small" data-wired-join-watch="youtube">Join Watch Party</button>';
  }
@@ -15041,6 +15058,7 @@ function renderThreadMessages(mode){
  const playing=new Map(Array.from(log.querySelectorAll('audio[data-voice-message]'),audio=>[audio.dataset.voiceMessage,audio]));
  const images=new Map(Array.from(log.querySelectorAll('[data-chat-image]'),node=>[node.dataset.chatImage,node]));
  const youtubePlayers=new Map(Array.from(log.querySelectorAll('[data-wired-youtube] iframe'),frame=>[frame.closest('[data-chat-message-id]').dataset.chatMessageId,frame]));
+ const revealedSpoilers=new Set(Array.from(log.querySelectorAll('[data-watch-chat-spoiler][open]'),node=>node.closest('[data-chat-message-id]')?.dataset.chatMessageId));
  log.innerHTML=state.messages.map(message=>{
   const own=messageIsMine(message);
   const canReact=reactionsEnabled&&!message.unsent_at;
@@ -15075,6 +15093,7 @@ function renderThreadMessages(mode){
   const button=log.querySelector('[data-chat-message-id="'+CSS.escape(id)+'"] [data-load-youtube]');
   if(button&&frame.dataset.wiredYoutubeId===button.closest('[data-wired-youtube]').dataset.wiredYoutube)button.replaceWith(frame);
  }
+ for(const node of log.querySelectorAll('[data-watch-chat-spoiler]'))if(revealedSpoilers.has(node.closest('[data-chat-message-id]')?.dataset.chatMessageId))node.open=true;
  bindChatProfiles(log);
  bindWiredYouTube(log);
  if(mode==='prepend')log.scrollTop=oldTop+log.scrollHeight-oldHeight;
