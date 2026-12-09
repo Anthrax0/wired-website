@@ -13791,6 +13791,8 @@ function mountWiredWatchParty(){
   }
   clearInterval(viewerCountTimer);
   document.removeEventListener('visibilitychange',refreshViewerCount);
+  document.removeEventListener('visibilitychange',recoverWatchPlayback);
+  window.removeEventListener('online',recoverWatchPlayback);
   clearInterval(activityTimer);clearInterval(feedbackTimer);resetFeedback();
   q('voice-slot').querySelector('dialog[open]')?.close();
   stop();
@@ -13904,8 +13906,8 @@ function mountWiredWatchParty(){
  }
  function position(snapshot){
   const elapsed=snapshot.playing?Math.max(0,(performance.now()-snapshot.playbackAnchor)/1000):0;
-  const duration=ready?player.getDuration():0;
-  return Math.min(duration||86400,Number(snapshot.position_seconds)+elapsed);
+  const duration=ready&&loadedItem===snapshot.current_item&&player.getVideoData?.()?.video_id===snapshot.video_id?player.getDuration():0;
+  return Math.min(duration||86400,Math.max(0,Number(snapshot.position_seconds)||0)+elapsed);
  }
  function synchronize(){
   if(!ready||!joined||!row)return;
@@ -13921,7 +13923,7 @@ function mountWiredWatchParty(){
    playedItem=null;
    appliedRevision=row.revision;
    q('resume').hidden=true;
-   const media={videoId:row.video_id,startSeconds:Number(row.position_seconds)+(row.playing?Math.max(0,(performance.now()-row.playbackAnchor)/1000):0)};
+   const media={videoId:row.video_id,startSeconds:target};
    if(row.playing)player.loadVideoById(media);
    else player.cueVideoById(media);
    return;
@@ -13939,6 +13941,11 @@ function mountWiredWatchParty(){
    }
   }else if(row.playing&&stateCode===1&&Math.abs(player.getCurrentTime()-target)>2.5){
    player.seekTo(target,true);
+  }else if(!row.playing&&stateCode===1){
+   player.pauseVideo();
+   if(Math.abs(player.getCurrentTime()-target)>.35)player.seekTo(target,true);
+  }else if(row.playing&&stateCode===2){
+   q('resume').hidden=false;
   }
  }
  async function refresh(){
@@ -13952,7 +13959,7 @@ function mountWiredWatchParty(){
    row=data;
    if(row){
     const received=performance.now();
-    const age=Math.max(0,Date.parse(row.server_time)-Date.parse(row.updated_at));
+    const age=Math.max(0,Date.parse(row.server_time)-Date.parse(row.updated_at))||0;
     row.playbackAnchor=received-age-(received-before)/2;
    }else if(joined)close();
    synchronize();
@@ -14025,6 +14032,13 @@ function mountWiredWatchParty(){
   }catch(error){if(token===generation)close();throw error;}
  }
  const poll=action(refresh);
+ function recoverWatchPlayback(){
+  if(!valid()||q('panel').hidden||document.visibilityState!=='visible')return;
+  if(youtubeVisible())void poll();
+  else browser.recover();
+ }
+ document.addEventListener('visibilitychange',recoverWatchPlayback);
+ window.addEventListener('online',recoverWatchPlayback);
  function startYouTubePolling(){
   if(!youtubeVisible()||interval!==null)return;
   interval=setInterval(poll,2000);
@@ -14465,7 +14479,13 @@ function mountWiredHyperbeam(q,thread,valid){
  };
  start.onclick=()=>connect(sessionId&&!setupPrivate?'switch':'start');
  join.onclick=()=>connect('join');
- return {close,connect,setVolume,dock:()=>setCompact(false),isPrivate:()=>setupPrivate,hasRoom:()=>Date.now()<expiresAt,
+ function recover(){
+  if(!valid()||!client||!needsReconnect||request||Date.now()>=expiresAt)return;
+  status.textContent='Reconnecting the in-chat player…';
+  try{Promise.resolve(client.reconnect()).catch(()=>{if(valid()&&needsReconnect)status.textContent='Connection lost. Tap Enable playback to reconnect.';});}
+  catch{if(valid())status.textContent='Connection lost. Tap Enable playback to reconnect.';}
+ }
+ return {close,connect,recover,setVolume,dock:()=>setCompact(false),isPrivate:()=>setupPrivate,hasRoom:()=>Date.now()<expiresAt,
   sessionId:()=>sessionId,isStreaming:()=>streaming&&!!client&&Date.now()<expiresAt};
 }
 function wiredYouTubeId(value){
