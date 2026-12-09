@@ -2172,3 +2172,61 @@ body .profile-chat-text.tech-fox-chat-text {border:1px solid transparent;border-
 :root body :is(#view,dialog) :is(.profile-unified-card,.profile-custom-card,.community-local-profile-detail) .profile-person .equipped-nameplate {
  margin-block-start:0!important;
 }
+
+
+/* Electric Underground v1 — shared WIRED identity, not member-owned artwork.
+   Reversible trial: remove this section to restore the prior shared palette. */
+:root {
+  --bg:#0b0b0f;--panel:#17171e;--panel2:#202027;--line:#363640;
+  --wired-surface:#17171e;--wired-divider:#363640;--wired-row-hover:#ffffff0a;
+  --social-page:#0b0b0f;--social-accent:#ff258f;
+  --comic-panel:#17171e;--comic-line:#363640;
+  --text:#f7f7fa;--muted:#bfc0cd;
+  --neon-cyan:#00dfff;--neon-pink:#ff258f;--neon-lime:#ccff00;
+  --neon-violet:#b48aff;--neon-gold:#ffd43b;--neon-orange:#ff9860;
+  --section-neon:var(--neon-pink);
+}
+body:not(.wired-community-space):not(.wired-inside-community):has(#app > .tabs [data-page="home"].active) {--section-neon:var(--neon-pink);}
+:root body:not(.wired-community-background) {background:#0b0b0f!important;}
+:root body .topbar {background:#101016!important;border-bottom:1px solid #363640!important;box-shadow:none!important;}
+:root body .topbar .brand small {color:#f7f7fa!important;letter-spacing:.09em;}
+:root body .topbar :is(#notificationsBtn,#wiredGlobalMenuButton,#wiredBackButton,#accountBtn) {background:#202027!important;border-color:#363640!important;}
+:root body #app > .tabs {background:#111117!important;border-color:#363640!important;}
+body #app > .tabs [data-page="home"] {--tab-neon:var(--neon-pink);}
+:root body #app > .tabs .tab:not(.active) {color:#bfc0cd!important;background:transparent!important;box-shadow:none!important;}
+:root body #app > .tabs .tab.active {color:var(--tab-neon,var(--neon-pink))!important;background:color-mix(in srgb,var(--tab-neon,var(--neon-pink)) 9%,#111117)!important;box-shadow:inset 0 2px 0 var(--tab-neon,var(--neon-pink))!important;}
+/* A restrained retro connection motif: wired paths and signal terminals. */
+:root body #app > .hero {
+  background:
+    radial-gradient(circle at 88% 22%,#00dfff0c,transparent 45%),
+    radial-gradient(circle at 10% 95%,#ff258f15,transparent 45%),
+    #17171e!important;
+  border:1px solid #4d3043!important;border-top-color:#ff258f!important;border-bottom-color:#363640!important;
+  border-radius:14px!important;position:relative;isolation:isolate;overflow:hidden;
+}
+:root body #app > .hero::after {
+  content:"";position:absolute;inset:0;z-index:-1;pointer-events:none;opacity:.65!important;
+  background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 600 180'%3E%3Cg fill='none' stroke-width='1.5'%3E%3Cpath stroke='%2300dfff' d='M600 20H530L510 40H470M600 158H558L530 130H500'/%3E%3Cpath stroke='%23ff258f' d='M0 156H38L58 136H92M600 72H565L549 88H524'/%3E%3C/g%3E%3Cg fill='%2300dfff'%3E%3Ccircle cx='470' cy='40' r='3'/%3E%3Ccircle cx='500' cy='130' r='3'/%3E%3C/g%3E%3Cg fill='%23ff258f'%3E%3Ccircle cx='92' cy='136' r='3'/%3E%3Ccircle cx='524' cy='88' r='3'/%3E%3C/g%3E%3C/svg%3E") center/100% 100% no-repeat!important;
+}
+:root body #app > .hero h1 {color:#f7f7fa!important;text-shadow:none!important;font-style:italic;letter-spacing:-.035em;}
+:root body #app > .hero h1 span {color:var(--neon-pink)!important;-webkit-text-fill-color:currentColor!important;}
+/* Scope global surfaces away from communities and user-customized profiles. */
+:root body:not(.wired-community-space):not(.wired-inside-community) #view :is(.global-chat-hub-panel,.manager-panel,.manager-tile,.discovery-tools,.discovery-hub-panel,.notification-item,.store-purchase-row,.bug-report-form,.bug-report-entry,.wired-shop-heading .store-wallet,.wired-store-choice,.pet-hero,.pet-card,.pet-adopt-card):not(:is(.equipped-profile-theme,.store-preview-profile,.profile-custom-card,.profile-unified-card,[class*="-profile-background"],[class*="-theme"]) *) {
+  background-color:#17171e!important;border-color:#363640!important;box-shadow:none!important;
+}
+:root body:not(.wired-community-space):not(.wired-inside-community) #view :is(#wiredHomeFeatured,#wiredHomeShortcuts,#wiredHomeCommunityResults) .amino-community-card {background-color:#17171e!important;border-color:#363640!important;}
+:root body:not(.wired-community-space):not(.wired-inside-community) :is(#view,.topbar,dialog) button.primary:not(.link,.danger,.destructive,[data-profile-action="block"]):not(:is(.equipped-profile-theme,[class*="-theme"],[class*="-background"],.store-preview-profile,.profile-chat-text,.profile-custom-card,.profile-unified-card,.community-local-profile-detail) *) {
+  background:var(--section-neon,var(--neon-pink))!important;color:#0b0b0f!important;border-color:var(--section-neon,var(--neon-pink))!important;box-shadow:none!important;
+}
+:root body:not(.wired-community-space):not(.wired-inside-community) :is(#view,.topbar,dialog) button.primary:not(.link,.danger,.destructive,[data-profile-action="block"]):not(:is(.equipped-profile-theme,[class*="-theme"],[class*="-background"],.store-preview-profile,.profile-chat-text,.profile-custom-card,.profile-unified-card,.community-local-profile-detail) *):hover:not(:disabled) {background:color-mix(in srgb,var(--section-neon,var(--neon-pink)) 85%,white)!important;}
+:root body:not(.wired-community-space):not(.wired-inside-community) :is(#view,.topbar,dialog) button.ghost:not(.danger,.destructive,[data-profile-action="block"],[value="unsend"],[value="flag"],[value="delete"]):not(:is(.equipped-profile-theme,[class*="-theme"],[class*="-background"],.store-preview-profile,.profile-chat-text,.profile-custom-card,.profile-unified-card,.community-local-profile-detail) *) {background:#202027!important;border-color:#474751!important;color:#f7f7fa!important;}
+:root body:not(.wired-community-space):not(.wired-inside-community) :is(dialog,.wired-dialog,.wired-points-dialog,.wired-gift-dialog,.toast):not(:has(.profile-custom-card,.profile-unified-card,.store-preview-profile)) {background:#17171e!important;border-color:#474751!important;box-shadow:0 14px 48px #0009!important;}
+:root body:not(.wired-community-space):not(.wired-inside-community) #view .chat-window .chat-log:not(.has-room-artwork) {background:#0b0b0f!important;}
+:root body:not(.wired-community-space):not(.wired-inside-community) #view .chat-window .message-bubble:not(.message-own):not(:has(.profile-chat-text)):not(.profile-chat-text) {background:#202027!important;border-color:#363640!important;}
+:root body:not(.wired-community-space):not(.wired-inside-community) #view .chat-window .message-bubble.message-own:not(:has(.profile-chat-text)):not(.profile-chat-text) {background:#321a2a!important;border-color:#82405f!important;}
+:root body:not(.wired-community-space):not(.wired-inside-community) #view .chat-window .chat-composer textarea {background:#17171e!important;border-color:#474751!important;}
+:root body #view .chat-window #wiredWatchParty:not([data-floating],.wired-watch-floating) {background:#17171e!important;border-color:#474751!important;}
+:root body #wiredWatchParty .watch-party-header {border-bottom:1px solid #363640;padding-bottom:6px;}
+:root body #wiredGlobalMenu .wired-drawer-header {background:#17171e!important;border-color:#363640;}
+:root body #wiredGlobalMenu .wired-drawer-scroll {background:#111117;}
+:root body :is(button,a,input,select,textarea,summary):focus-visible {outline-color:var(--section-neon,var(--neon-pink))!important;}
