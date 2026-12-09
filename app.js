@@ -12546,14 +12546,28 @@ async function openProfileAesthetic(cid=null){
    return choices;
   };
   const itemButtons=[...form.querySelectorAll('[data-aesthetic-item-preview],[data-aesthetic-item-equip]')];
-  const saveChoices=async (choices,saveSlots=slotNames)=>{
+  const saveChoices=async (choices,saveSlots=slotNames,themeFamily=null,actionButton=null)=>{
    if(!current()||button.disabled)return;
    button.disabled=previewButton.disabled=close.disabled=true;
    itemButtons.forEach(b=>b.disabled=true);
    const status=form.querySelector(':scope > [role="status"]');
-   status.textContent='';
+   status.textContent='Equipping…';
+   const originalLabel=actionButton?.textContent;
+   if(actionButton)actionButton.textContent='Equipping…';
    try{
-    for(const slot of saveSlots){
+    if(!cid&&themeFamily){
+     const {data,error}=await sb.rpc('equip_my_profile_theme_set',{p_family:themeFamily});
+     if(error)throw error;
+     if(!data?.username)throw new Error('Theme set update was not confirmed.');
+     if(state.user?.id!==userId)return;
+     for(const key of slotNames){equipped[key]=data[key]||null;if(state.profile)state.profile[field(key)]=equipped[key];}
+     // A complete set replaces legacy whole-profile theme art as well.
+     if(equipped.theme){
+      const {data:cleared,error:clearError}=await sb.rpc('set_my_profile_cosmetic',{p_item_id:equipped.theme,p_equip:false});
+      if(clearError)throw clearError;
+      for(const key of slotNames){equipped[key]=cleared[key]||null;if(state.profile)state.profile[field(key)]=equipped[key];}
+     }
+    }else for(const slot of saveSlots){
      if(!current())return;
      const purchaseId=choices.get(slot);
      const itemId=items.get(purchaseId)?.id||null;
@@ -12581,20 +12595,21 @@ async function openProfileAesthetic(cid=null){
     if(cid)await openCommunityMemberProfile(userId,cid);
     else render();
     toast(cid?'Community aesthetic saved.':'Global aesthetic saved.');
-   }catch(error){status.textContent=errorText(error);syncChoices();}
-   finally{button.disabled=previewButton.disabled=close.disabled=false;itemButtons.forEach(b=>b.disabled=false);}
+   }catch(error){status.textContent=errorText(error);toast(status.textContent);syncChoices();}
+   finally{button.disabled=previewButton.disabled=close.disabled=false;itemButtons.forEach(b=>b.disabled=false);if(actionButton)actionButton.textContent=originalLabel;}
   };
   form.onsubmit=event=>{event.preventDefault();void saveChoices(new FormData(form));};
   for(const action of itemButtons){
    const tile=action.closest('.wired-aesthetic-item').querySelector('[data-aesthetic-set],[data-aesthetic-choice]');
    action.onclick=()=>{
-    if(!current()||button.disabled)return;
+    if(button.disabled)return;
+    if(!current()){toast('Reopen your profile customization panel and try again.');return;}
     const equip=action.hasAttribute('data-aesthetic-item-equip');
     const choices=itemChoices(tile,equip);
     if(!choices)return;
     if(equip){
      const saveSlots=tile.hasAttribute('data-aesthetic-set')?['theme',...Object.keys(setSlots)]:[tile.dataset.choiceSlot];
-     void saveChoices(choices,saveSlots);
+     void saveChoices(choices,saveSlots,tile.dataset.aestheticSet||null,action);
     }else previewChoices(choices);
    };
   }
