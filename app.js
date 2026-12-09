@@ -4070,6 +4070,7 @@ function renderWiredHome(view){
   (joinedCommunities.length||shortcuts?'<section class="wired-home-shortcuts" id="wiredHomeShortcuts" aria-labelledby="wiredHomeJoinedHeading"><h2 id="wiredHomeJoinedHeading"><button type="button" id="openYourCommunities" style="font:inherit;color:inherit;background:none;border:0;padding:0;box-shadow:none;text-align:left;cursor:pointer">Your Communities ›</button></h2>'+
    (joinedCommunities.length?communityCards(joinedCommunities):'')+shortcuts+'</section>':'')+
   '<section id="wiredHomeWatchParties"><div class="wired-community-section-heading"><h2>Live Watch Parties</h2><button type="button" class="ghost small" data-watch-directory-refresh>Refresh</button></div><p class="hint">Find something to watch together. No invitation needed in public rooms.</p><div data-watch-directory-list aria-live="polite"><p class="hint">Finding live parties…</p></div></section>'+
+  '<section id="wiredHomeWatchSchedule"><div class="wired-community-section-heading"><h2>Upcoming Movie Nights</h2><button type="button" class="ghost small" data-watch-schedule-refresh>Refresh</button></div><div data-watch-schedule-list aria-live="polite"><p class="hint">Finding upcoming parties…</p></div></section>'+
   '<div class="wired-home-discovery" id="wiredHomeDiscovery">'+
    '<section id="wiredHomeCommunities"><div class="wired-community-section-heading"><h2><button type="button" id="openDiscoverCommunities" style="font:inherit;color:inherit;background:none;border:0;padding:0;box-shadow:none;text-align:left;cursor:pointer">Discover Communities ›</button></h2>'+
     '<button type="button" class="ghost small" id="homeCreateCommunity">Create Community</button></div>'+
@@ -4080,6 +4081,7 @@ function renderWiredHome(view){
     '<button type="button" class="ghost small wired-home-directory" id="viewAllGlobalMembers">View All Members →</button></section></div>';
  $('openWiredHomeSearch').addEventListener('click',openWiredHomeSearch);
  mountHomeWatchDirectory($('wiredHomeWatchParties'),userId);
+ mountHomeWatchSchedule($('wiredHomeWatchSchedule'),userId,joinedCommunities);
  const results=homeDiscoveryCommunities(state.communities,'',userId);
  $('wiredHomeCommunityResults').innerHTML=results.length?communityCards(results):'<p class="hint">No communities to show yet.</p>';
  renderDiscoverPeople();
@@ -4101,6 +4103,52 @@ function renderWiredHome(view){
   render();
   void loadGlobalMemberDirectory(true);
  };
+}
+function mountHomeWatchSchedule(panel,userId,communities){
+ if(!panel)return;
+ const list=panel.querySelector('[data-watch-schedule-list]'),refresh=panel.querySelector('[data-watch-schedule-refresh]');
+ const valid=()=>panel.isConnected&&state.page==='home'&&state.user?.id===userId;
+ const names=new Map(communities.map(c=>[c.id,c.name]));
+ let loading=false;
+ async function load(){
+  if(!valid()||loading)return;
+  if(!names.size){list.textContent='Join a community to discover its scheduled movie nights.';return;}
+  loading=true;refresh.disabled=true;
+  try{
+   const {data,error}=await sb.from('community_events').select('id,community_id,title,starts_at').in('community_id',[...names.keys()]).eq('category','watch-party').is('cancelled_at',null).gte('starts_at',new Date().toISOString()).order('starts_at').limit(12);
+   if(error)throw error;if(!valid())return;
+   const rows=data||[],ids=rows.map(e=>e.id);
+   const response=ids.length?await sb.from('community_event_rsvps').select('event_id,status').eq('user_id',userId).in('event_id',ids):{data:[],error:null};
+   if(!valid())return;
+   const rsvps=new Map((response.data||[]).map(e=>[e.event_id,e.status]));
+   list.replaceChildren();
+   if(!rows.length){list.textContent='No upcoming movie nights in your communities yet.';return;}
+   for(const event of rows){
+    const card=document.createElement('article');card.className='card';card.style.cssText='display:grid;gap:5px;padding:10px;margin:6px 0';
+    const when=new Date(event.starts_at).toLocaleString(undefined,{weekday:'short',month:'short',day:'numeric',hour:'numeric',minute:'2-digit'});
+    card.innerHTML='<small class="hint">'+escapeHTML(names.get(event.community_id)||'Community')+' · '+escapeHTML(when)+' (local time)</small><strong>'+escapeHTML(event.title)+'</strong>';
+    const actions=document.createElement('div');actions.className='card-actions';
+    const open=document.createElement('button');open.type='button';open.className='ghost small';open.textContent='Event details';
+    open.onclick=async()=>{if(!valid())return;open.disabled=true;try{await openCommunity(event.community_id,'events');if(state.user?.id===userId&&isCommunitySection(event.community_id,'events'))$('communityEventsPanel')?.dispatchEvent(new CustomEvent('wired-reveal-event',{detail:event}));}catch(e){toast(errorText(e));}finally{open.disabled=false;}};
+    actions.append(open);
+    if(!response.error){
+     const going=document.createElement('button');going.type='button';going.className='primary small';
+     const paint=()=>{const active=rsvps.get(event.id)==='going';going.textContent=active?'Going ✓ · Withdraw':'RSVP Going';going.setAttribute('aria-pressed',String(active));};
+     paint();going.onclick=async()=>{if(!valid()||going.disabled)return;going.disabled=true;
+      try{
+       const prior=rsvps.get(event.id),base=sb.from('community_event_rsvps');
+       const result=prior==='going'?await base.delete().eq('event_id',event.id).eq('user_id',userId).select('event_id'):prior?await base.update({status:'going'}).eq('event_id',event.id).eq('user_id',userId).select('event_id'):await base.insert({event_id:event.id,user_id:userId,status:'going'}).select('event_id');
+       if(result.error)throw result.error;if(!result.data?.length)throw new Error('RSVP was not updated.');
+       if(!valid())return;if(prior==='going')rsvps.delete(event.id);else rsvps.set(event.id,'going');paint();toast(prior==='going'?'RSVP withdrawn.':'Going confirmed. Reminder 15 minutes before the event.');
+      }catch(e){if(valid())toast(errorText(e));}finally{going.disabled=false;}
+     };actions.append(going);
+    }
+    card.append(actions);list.append(card);
+   }
+  }catch(e){if(valid())list.textContent='Upcoming movie nights unavailable. Tap Refresh to retry.';}
+  finally{loading=false;refresh.disabled=false;}
+ }
+ refresh.onclick=()=>void load();void load();
 }
 function mountHomeWatchDirectory(panel,userId){
  if(!panel)return;
