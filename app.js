@@ -14010,7 +14010,7 @@ function mountWiredWatchParty(){
   else if(wiredAppAudioEnabled()&&appMutedPlayer===player){appMutedPlayer=null;player.unMute();}
  }
  panel.addEventListener('wired-app-audio-change',applyWatchAudio);
- let loadedItem=null,playedItem=null,appliedRevision=null,busy=false,reading=null,renderedQueue='',renderedMembers='';
+ let loadedItem=null,playedItem=null,appliedRevision=null,busy=false,reading=null,renderedQueue='',renderedMembers='',recoveryPending=false;
  const canControl=()=>!!row&&(row.host_id===user||row.cohosts.includes(user));
  const titles=new Map(),queueNames=new Map();
  function queueMemberName(id){
@@ -14326,6 +14326,11 @@ function mountWiredWatchParty(){
     const age=Math.max(0,Date.parse(row.server_time)-Date.parse(row.updated_at))||0;
     row.playbackAnchor=received-age-(received-before)/2;
    }else if(joined)close();
+   if(recoveryPending){
+    recoveryPending=false;
+    // Reapply the fresh host snapshot once, even when its revision has not changed.
+    if(ready&&joined&&row?.video_id&&player.getPlayerState()!==0)appliedRevision=null;
+   }
    synchronize();
    render();
    if(ready&&canControl()&&row?.playing&&player.getPlayerState()===0)void advance();
@@ -14349,7 +14354,7 @@ function mountWiredWatchParty(){
   }finally{busy=false;}
  }
  const advance=action(async()=>{
-  if(!canControl()||!ready||!row?.playing||loadedItem!==row.current_item||playedItem!==loadedItem||
+  if(recoveryPending||!navigator.onLine||!canControl()||!ready||!row?.playing||loadedItem!==row.current_item||playedItem!==loadedItem||
      player.getPlayerState()!==0||player.getVideoData?.()?.video_id!==row.video_id)return;
   await command('advance');
  });
@@ -14399,12 +14404,13 @@ function mountWiredWatchParty(){
  let snapshotFailures=0;
  const poll=async()=>{
   if(!youtubeVisible())return;
+  if(!navigator.onLine){recoveryPending=true;status('Offline — waiting to reconnect…');return;}
   try{await refresh();snapshotFailures=0;}
-  catch{if(youtubeVisible()){snapshotFailures++;if(snapshotFailures>=2)status('Connection interrupted — reconnecting…');}}
+  catch{if(youtubeVisible()){recoveryPending=true;snapshotFailures++;if(snapshotFailures>=2)status('Connection interrupted — reconnecting…');}}
  };
  function recoverWatchPlayback(){
   if(!valid()||q('panel').hidden||document.visibilityState!=='visible')return;
-  if(youtubeVisible())void poll();
+  if(youtubeVisible()){recoveryPending=true;void poll();}
   else browser.recover();
  }
  document.addEventListener('visibilitychange',recoverWatchPlayback);
