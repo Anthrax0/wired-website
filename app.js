@@ -13855,15 +13855,26 @@ function mountWiredWatchParty(){
   if(document.querySelector('dialog[data-group-media-room]')){toast('Close the current live room before joining watch party voice chat.');return;}
   openWiredGroupMedia(thread,{watchSlot:q('voice-slot')});
  };
- let voiceDucking=false;
- function effectiveMovieVolume(){return Math.round(Number(volume.value)*(voiceDucking?.35:1));}
+ let movieGain=1,movieRecoveryTimer=null;
+ function effectiveMovieVolume(){return Math.round(Number(volume.value)*movieGain);}
  function updateMovieVolume(){
   const effective=effectiveMovieVolume();
   if(ready&&player){try{player.setVolume(effective);}catch{}}
   browser.setVolume(effective/100);
  }
+ function stopMovieRecovery(){if(movieRecoveryTimer!==null){clearInterval(movieRecoveryTimer);movieRecoveryTimer=null;}}
  q('voice-slot').addEventListener('wired-watch-voice-speaking',event=>{
-  voiceDucking=event.detail===true;updateMovieVolume();
+  stopMovieRecovery();
+  if(event.detail===true){movieGain=.35;updateMovieVolume();return;}
+  if(!valid()||q('panel').hidden||movieGain>=1){movieGain=1;updateMovieVolume();return;}
+  const initialGain=movieGain,start=performance.now();
+  movieRecoveryTimer=setInterval(()=>{
+   if(!valid()||q('panel').hidden){stopMovieRecovery();movieGain=1;return;}
+   const progress=Math.min(1,(performance.now()-start)/400);
+   movieGain=initialGain+(1-initialGain)*progress;
+   updateMovieVolume();
+   if(progress===1)stopMovieRecovery();
+  },80);
  });
  volume.oninput=()=>{
   try{localStorage.setItem(movieVolumeKey,volume.value);}catch{}
