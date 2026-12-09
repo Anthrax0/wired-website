@@ -17297,6 +17297,7 @@ function openWiredGroupMedia(threadId,{watchSlot=null}={}){
  }
  const peers=new Map(),tiles=new Map();
  const voiceVolumeKey=`wired:watch-voice-volume:${uid}`,duckKey=`wired:watch-voice-ducking:${uid}`;let voiceVolume=1,duckEnabled=true,duckActive=false,lastVoiceAt=-Infinity;
+ const bandwidthKey=`wired:watch-voice-data-saver:${uid}`;let lowBandwidth=false;try{if(watchSlot)lowBandwidth=localStorage.getItem(bandwidthKey)==='on';}catch{}
  const individualKey=`wired:watch-individual-volume:${uid}`,pttKey=`wired:watch-push-to-talk:${uid}`;let individualVolumes={},pushToTalk=false,pttRelease=null;
  if(watchSlot){try{const saved=JSON.parse(localStorage.getItem(individualKey)||'{}');if(saved&&typeof saved==='object'&&!Array.isArray(saved))individualVolumes=saved;pushToTalk=localStorage.getItem(pttKey)==='on';}catch{}}
  function memberVolume(entry){const n=individualVolumes[entry.userId];return typeof n==='number'&&Number.isFinite(n)?Math.max(0,Math.min(1,n)):1;}
@@ -17315,6 +17316,8 @@ function openWiredGroupMedia(threadId,{watchSlot=null}={}){
   const duckLabel=document.createElement('label');duckLabel.className='meta';duckLabel.style.cssText='display:flex;align-items:center;gap:6px;padding:4px 0';
   const duckToggle=document.createElement('input');duckToggle.type='checkbox';duckToggle.checked=duckEnabled;duckLabel.append(duckToggle,document.createTextNode('Lower movie volume when people speak'));dialog.insertBefore(duckLabel,media);
   duckToggle.onchange=()=>{duckEnabled=duckToggle.checked;try{localStorage.setItem(duckKey,duckEnabled?'on':'off');}catch{}if(!duckEnabled){lastVoiceAt=-Infinity;publishDucking(false);}};
+  const dataLabel=document.createElement('label');dataLabel.className='meta';dataLabel.style.cssText='display:flex;align-items:center;gap:6px;padding:4px 0';const dataToggle=document.createElement('input');dataToggle.type='checkbox';dataToggle.checked=lowBandwidth;dataLabel.append(dataToggle,document.createTextNode('Voice data saver'));dialog.insertBefore(dataLabel,media);
+  dataToggle.onchange=()=>{lowBandwidth=dataToggle.checked;try{localStorage.setItem(bandwidthKey,lowBandwidth?'on':'off');}catch{}for(const peer of peers.values())void applyVoiceBandwidth(peer);};
  }
  media.style.cssText='display:grid;grid-template-columns:repeat(auto-fit,minmax(min(140px,100%),1fr));gap:8px;align-items:start';
  let session=null,stream=null,timer=null,cursor=0,polling=false,disposed=false,hostPreview=null,voiceContext=null,speakerTimer=null,screenStream=null,cameraTrack=null,sharing=false,mini=false,micControl=null,roomFailures=0;
@@ -17417,7 +17420,7 @@ function openWiredGroupMedia(threadId,{watchSlot=null}={}){
   disposed=true;
   pttRelease?.();
   publishDucking(false);
-  document.removeEventListener('wired-stop-live-media',cleanup);barObserver.disconnect();bar.remove();window.removeEventListener('online',recoverRoom);clearInterval(timer);clearInterval(speakerTimer);void voiceContext?.close().catch(()=>{});
+  document.removeEventListener('wired-stop-live-media',cleanup);barObserver.disconnect();bar.remove();window.removeEventListener('online',recoverRoom);document.removeEventListener('visibilitychange',recoverRoom);clearInterval(timer);clearInterval(speakerTimer);void voiceContext?.close().catch(()=>{});
   for(const id of peers.keys())dropPeer(id);removeTile('self');screenStream?.getTracks().forEach(track=>track.stop());cameraTrack?.stop();
   stream?.getTracks().forEach(track=>track.stop());
   if(hostPreview)hostPreview.srcObject=null;
@@ -17435,6 +17438,15 @@ function openWiredGroupMedia(threadId,{watchSlot=null}={}){
  async function signal(peer,kind,payload){
   if(alive()&&peers.get(peer.id)===peer)await roomRequest('signal',{p_peer:peer.id,p_kind:kind,p_payload:payload});
  }
+ async function applyVoiceBandwidth(peer){
+  if(!watchSlot||!alive()||peers.get(peer.id)!==peer)return;
+  for(const sender of peer.pc.getSenders()){
+   if(sender.track?.kind!=='audio'||!sender.setParameters)continue;
+   try{const params=sender.getParameters();if(!params.encodings?.length)continue;for(const encoding of params.encodings){if(lowBandwidth)encoding.maxBitrate=20000;else delete encoding.maxBitrate;}await sender.setParameters(params);}catch{}
+  }
+ }
+ function peerConnected(peer){return peer.pc.connectionState==='connected'||(['connected','completed'].includes(peer.pc.iceConnectionState)&&peer.pc.connectionState!=='failed');}
+ function peerInterrupted(peer){return ['failed','disconnected'].includes(peer.pc.connectionState)||['failed','disconnected'].includes(peer.pc.iceConnectionState);}
  async function connect(person){
   const pc=new RTCPeerConnection({iceServers:[{urls:'stun:stun.cloudflare.com:3478'}]});
   const entry=tileFor(person.id,person.name||'WIRED member',person.user);
@@ -17454,11 +17466,11 @@ function openWiredGroupMedia(threadId,{watchSlot=null}={}){
    }
    watchSpeaker(entry,peer.player.srcObject);void peer.player.play().catch(()=>{});
   };
-  pc.onconnectionstatechange=()=>{
+  const connectionChanged=()=>{
    if(!alive()||peers.get(peer.id)!==peer)return;
-   if(pc.connectionState==='connected'){clearTimeout(peer.retryTimer);peer.retryTimer=null;peer.retries=0;}
-   else if(['failed','disconnected'].includes(pc.connectionState))schedulePeerRecovery(peer);
-  };
+   if(peerConnected(peer)){clearTimeout(peer.retryTimer);peer.retryTimer=null;peer.retries=0;void applyVoiceBandwidth(peer);}
+   else if(peerInterrupted(peer))schedulePeerRecovery(peer);
+  };pc.onconnectionstatechange=connectionChanged;pc.oniceconnectionstatechange=connectionChanged;
   stream?.getTracks().forEach(track=>pc.addTrack(track,stream));
   if(offers){
    await pc.setLocalDescription(await pc.createOffer());
@@ -17469,17 +17481,19 @@ function openWiredGroupMedia(threadId,{watchSlot=null}={}){
   if(!alive()||peers.get(peer.id)!==peer||peer.retryTimer!==null||!peer.offers)return;
   peer.retryTimer=setTimeout(async()=>{
    peer.retryTimer=null;
-   if(!alive()||peers.get(peer.id)!==peer||peer.pc.connectionState==='connected')return;
-   if(peer.retries>=2){status.textContent='A peer connection failed. Leave and rejoin if needed.';return;}
-   if(peer.restarting||peer.pc.signalingState!=='stable'){peer.retries++;schedulePeerRecovery(peer,8000);return;}
+   if(!alive()||peers.get(peer.id)!==peer||peerConnected(peer))return;
+   if(peer.retries>=3){status.textContent='A peer connection failed. Try reconnecting voice.';return;}
+   if(peer.restarting){schedulePeerRecovery(peer,4000);return;}
+   if(peer.pc.signalingState!=='stable'){try{if(peer.pc.signalingState==='have-local-offer')await peer.pc.setLocalDescription({type:'rollback'});}catch{}if(peer.pc.signalingState!=='stable'){peer.retries++;schedulePeerRecovery(peer,8000);return;}}
    peer.restarting=true;peer.retries++;
    try{const offer=await peer.pc.createOffer({iceRestart:true});if(!alive()||peers.get(peer.id)!==peer)return;await peer.pc.setLocalDescription(offer);await signal(peer,'offer',peer.pc.localDescription.toJSON());}
    catch{}finally{peer.restarting=false;}
-   if(alive()&&peer.pc.connectionState!=='connected')schedulePeerRecovery(peer,15000);
+   if(alive()&&!peerConnected(peer))schedulePeerRecovery(peer,15000);
   },delay);
  }
- function recoverRoom(){if(alive()&&session){void poll();for(const peer of peers.values())if(peer.pc.connectionState!=='connected')schedulePeerRecovery(peer,0);}}
- window.addEventListener('online',recoverRoom);
+ let lastRecovery=-Infinity;
+ function recoverRoom(){if(!alive()||!session||document.hidden||!navigator.onLine)return;const now=performance.now();if(now-lastRecovery<4000)return;lastRecovery=now;void poll();for(const peer of peers.values())if(!peerConnected(peer)){peer.retries=0;clearTimeout(peer.retryTimer);peer.retryTimer=null;schedulePeerRecovery(peer,0);}}
+ window.addEventListener('online',recoverRoom);document.addEventListener('visibilitychange',recoverRoom);
  async function poll(){
   if(!alive()){cleanup();return;}
   if(polling)return;
@@ -17518,9 +17532,9 @@ function openWiredGroupMedia(threadId,{watchSlot=null}={}){
      }
     }catch(error){if(alive())status.textContent=errorText(error);}
    }
-   const interrupted=[...peers.values()].some(peer=>['failed','disconnected'].includes(peer.pc.connectionState));
-   const exhausted=[...peers.values()].some(peer=>peer.offers&&peer.retries>=2&&peer.pc.connectionState!=='connected');
-   status.textContent=exhausted?'A peer connection failed — rejoin if needed':interrupted?'Connection interrupted — reconnecting…':session.mode==='live'?
+   const interrupted=[...peers.values()].some(peerInterrupted);
+   const exhausted=[...peers.values()].some(peer=>peer.offers&&peer.retries>=3&&!peerConnected(peer));
+   status.textContent=exhausted?'A peer connection failed — try reconnecting voice':interrupted?'Connection interrupted — reconnecting…':session.mode==='live'?
     (session.host===uid?'Live · '+visible.length+' watching':'Watching livestream'):
     (visible.length+1)+' in voice chat';
   }catch(error){
@@ -17555,6 +17569,7 @@ function openWiredGroupMedia(threadId,{watchSlot=null}={}){
    controls.replaceChildren();
    exit.textContent=session.host===uid?'End room':'Leave room';
    if(!watchSlot)button('Minimize',minimize);
+   if(watchSlot)button('Reconnect voice',()=>{lastRecovery=-Infinity;recoverRoom();if(voiceContext?.state==='suspended')void voiceContext.resume().catch(()=>{});for(const entry of tiles.values())if(entry.player&&!entry.self)void entry.player.play().catch(()=>{});});
    if(stream){
     const self=tileFor('self','You',uid);watchSpeaker(self,stream);
     const audio=stream.getAudioTracks()[0];
