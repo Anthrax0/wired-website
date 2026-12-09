@@ -17575,8 +17575,8 @@ function openWiredGroupMedia(threadId,{watchSlot=null}={}){
       talk.oncontextmenu=e=>e.preventDefault();
       talk.onkeydown=e=>{if((e.key===' '||e.key==='Enter')&&pushToTalk){e.preventDefault();if(!e.repeat&&!held){keyHeld=e.key;start();}}};
       talk.onkeyup=e=>{if(e.key===keyHeld){e.preventDefault();release();}};talk.onblur=release;
-      window.addEventListener('blur',release);window.addEventListener('pagehide',release);document.addEventListener('visibilitychange',visibility);
-      pttRelease=()=>{release();window.removeEventListener('blur',release);window.removeEventListener('pagehide',release);document.removeEventListener('visibilitychange',visibility);};
+      window.addEventListener('pointerup',pointerEnd);window.addEventListener('pointercancel',pointerEnd);window.addEventListener('blur',release);window.addEventListener('pagehide',release);document.addEventListener('visibilitychange',visibility);
+      pttRelease=()=>{release();window.removeEventListener('pointerup',pointerEnd);window.removeEventListener('pointercancel',pointerEnd);window.removeEventListener('blur',release);window.removeEventListener('pagehide',release);document.removeEventListener('visibilitychange',visibility);};
       paint();
      }
     }
