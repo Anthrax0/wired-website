@@ -3480,7 +3480,7 @@ function handleCommunityNavigation(page){
  }
  return false;
 }
-function goGlobalHome(){if(state.page==='community'){state.page='home';try{sessionStorage.removeItem('wired:lastCommunityProfile');}catch{}}nav('home');window.scrollTo({top:0,behavior:'smooth'});}
+function goGlobalHome(){wiredCommunityOpening=null;nav('home',{forceGlobal:true,discoveryMode:''});window.scrollTo({top:0,behavior:'smooth'});}
 document.querySelector('.brand')?.addEventListener('click',event=>{event.preventDefault();goGlobalHome();});
 function nav(page,{chatSection=state.globalChatSection,loadChatInbox=true,storeSection="home",giftTarget=null,sanctuaryView="home",sanctuaryCompanionId=null,discoveryMode="",forceGlobal=false}={}){closeGlobalProfilePreview();try{sessionStorage.removeItem("wired:openedMember");sessionStorage.removeItem("wired:sanctuaryView");}catch(e){}if(page==="discover")page="home";if(page==="home")state.discoveryMode=discoveryMode;if(page==="chats"){state.globalChatSection=chatSection;try{sessionStorage.setItem("wired:globalChatSection",chatSection);}catch(e){}}if(page==="pets"){state.yokaiSanctuaryView=sanctuaryView;state.yokaiListingCompanionId=sanctuaryCompanionId;}if(page==="store"){wiredGiftTarget=storeSection==="gifts"?giftTarget:null;wiredStoreSection=storeSection;try{sessionStorage.setItem("wired:storeSection",storeSection);}catch(e){}}if(!forceGlobal&&!wiredBackBusy&&!wiredRestoringRoute&&handleCommunityNavigation(page))return;if((page==="bugs"||page==="features")&&!wiredStaffAccess)return;if(page==="notifications"){openNotifications();return;}state.page=page;state.activeCommunity=null;state.communityProfileId=null;state.activeThread=null;updateCommunityNavigation();try{sessionStorage.setItem("wired:lastPage",page);sessionStorage.removeItem("wired:lastCommunity");sessionStorage.removeItem('wired:lastCommunityProfile');}catch(e){}document.querySelectorAll(".tab").forEach(b=>b.classList.toggle("active",b.dataset.page===page));saveWiredRoute();render();if(page==="home")void refreshCommunityChatUnread();if(page==="home"||page==="communities"||page==="all-communities"||page==="your-communities")loadCommunities().then(render).catch(e=>toast(errorText(e)));if(page==="chats"&&loadChatInbox)loadThreads();if(page==="pets")loadPetParadise().then(render).catch(e=>toast(errorText(e)));if(page==="store"&&state.user){
  const userId=state.user.id;
@@ -16873,7 +16873,7 @@ function installWiredGlobalDrawer(){
  drawer.addEventListener('close',()=>button.setAttribute('aria-expanded','false'));
  drawer.addEventListener('click',event=>{
   const target=event.target.closest('[data-wired-drawer-page]');
-  if(target){drawer.close();nav(target.dataset.wiredDrawerPage);return;}
+  if(target){drawer.close();if(target.dataset.wiredDrawerPage==='home'){goGlobalHome();return;}nav(target.dataset.wiredDrawerPage);return;}
   if(event.target.closest('[data-wired-community-manager]')){drawer.close();void openGlobalCommunityManager();return;}
    if(event.target.closest('[data-wired-maintenance]')){drawer.close();openWiredMaintenanceSettings();return;}
   if(event.target.closest('[data-wired-changelog]')){drawer.close();openWiredChangelog(button);return;}
