@@ -2072,7 +2072,7 @@ function openFlagCenter(community=null){
   try{
    const {data,error}=await sb.rpc('wired_flag_center',{p_community:community?.id||null,p_status:filters[0].value,p_category:filters[1].value,p_days:Number(filters[2].value),p_offset:page*20});
    if(!current())return;if(error)throw error;rows=data.slice(0,20);
-   list.innerHTML=rows.map((r,i)=>'<article class="card"><strong>'+escapeHTML(WIRED_FLAG_KIND_LABELS[r.kind]||r.kind)+'</strong><p class="hint">'+escapeHTML(new Date(r.created_at).toLocaleString())+'</p><p>'+escapeHTML(r.reason)+'</p>'+(r.excerpt?'<blockquote class="wired-profile-report-reason">'+escapeHTML(r.excerpt)+'</blockquote>':'')+'<p class="hint">Target: '+escapeHTML(r.target_id)+'</p><div class="card-actions"><button type="button" class="ghost" data-flag-profile="'+i+'">View member</button>'+(r.has_screenshot?'<button type="button" class="ghost" data-flag-evidence="'+i+'" data-report-screenshot="'+escapeHTML(r.report_id)+'">View screenshot</button>':'')+(r.report_status==='open'?'<button type="button" class="ghost" data-flag-resolve="'+i+'">Resolve</button>'+(community?'<button type="button" class="ghost" data-flag-escalate="'+i+'">Escalate Report</button>':''): '')+(!community?'<button type="button" class="ghost" data-flag-escalation-details="'+i+'">Escalation Details</button>':'')+'</div></article>').join('');
+   list.innerHTML=rows.map((r,i)=>'<article class="card"><strong>'+escapeHTML(WIRED_FLAG_KIND_LABELS[r.kind]||r.kind)+'</strong><p class="hint">'+escapeHTML(new Date(r.created_at).toLocaleString())+'</p><p>'+escapeHTML(r.reason)+'</p>'+(r.excerpt?'<blockquote class="wired-profile-report-reason">'+escapeHTML(r.excerpt)+'</blockquote>':'')+'<p class="hint">Target: '+escapeHTML(r.target_id)+'</p><div class="card-actions"><button type="button" class="ghost" data-flag-profile="'+i+'">View member</button>'+(r.has_screenshot?'<button type="button" class="ghost" data-flag-evidence="'+i+'" data-report-screenshot="'+escapeHTML(r.report_id)+'">View screenshot</button>':'')+(r.report_status==='open'?(!community&&['watch_youtube','watch_hyperbeam'].includes(r.kind)?'<button type="button" class="ghost" style="color:#ff6079" data-flag-shutdown="'+i+'">Emergency stop</button>':'')+'<button type="button" class="ghost" data-flag-resolve="'+i+'">Resolve</button>'+(community?'<button type="button" class="ghost" data-flag-escalate="'+i+'">Escalate Report</button>':''): '')+(!community?'<button type="button" class="ghost" data-flag-escalation-details="'+i+'">Escalation Details</button>':'')+'</div></article>').join('');
    status.textContent=rows.length?'Page '+(page+1):'No matching flags.';next.hidden=data.length<=20;
   }catch(e){if(current()){status.textContent=errorText(e);next.hidden=true;}}
   finally{busy=false;if(current()){prev.hidden=page===0;[...filters,prev,next,refresh].forEach(b=>b.disabled=false);}}
@@ -2081,10 +2081,18 @@ function openFlagCenter(community=null){
  prev.onclick=()=>{if(page>0&&!busy){page--;void load();}};next.onclick=()=>{if(!busy){page++;void load();}};refresh.onclick=()=>void load();
  list.onclick=async event=>{
   if(!current()||busy)return;
-  const button=event.target.closest('[data-flag-profile],[data-flag-evidence],[data-flag-resolve],[data-flag-escalate],[data-flag-escalation-details]');
+  const button=event.target.closest('[data-flag-profile],[data-flag-evidence],[data-flag-resolve],[data-flag-escalate],[data-flag-escalation-details],[data-flag-shutdown]');
   if(!button||button.disabled)return;
-  const r=rows[Number(button.dataset.flagProfile??button.dataset.flagEvidence??button.dataset.flagResolve??button.dataset.flagEscalate??button.dataset.flagEscalationDetails)];
+  const r=rows[Number(button.dataset.flagProfile??button.dataset.flagEvidence??button.dataset.flagResolve??button.dataset.flagEscalate??button.dataset.flagEscalationDetails??button.dataset.flagShutdown)];
   if(!r)return;
+  if(button.hasAttribute('data-flag-shutdown')){
+   if(community||!wiredStaffAccess||!['watch_youtube','watch_hyperbeam'].includes(r.kind))return;
+   if(!await wiredDialog('Emergency stop this reported Watch Party? Everyone will be disconnected. The report will remain open for investigation.')||!current())return;
+   button.disabled=true;status.textContent='Stopping reported party…';
+   try{const {data,error}=await sb.functions.invoke('wired-watch-shutdown',{body:{report:r.report_id}});if(error)throw error;if(data?.state!=='stopped')throw new Error(data?.error||'Shutdown was not confirmed.');if(current()){toast('Reported Watch Party stopped.');void load();}}
+   catch(e){if(current()){let message=errorText(e);try{const payload=await e.context?.json();if(payload?.error)message=payload.error;}catch{}status.textContent=message;}}
+   finally{button.disabled=false;}return;
+  }
   if(button.hasAttribute('data-flag-escalate')){openReportEscalation(r.source,r.report_id,community,load);return;}
   if(button.hasAttribute('data-flag-escalation-details')){await showReportEscalationDetails(r.source,r.report_id);return;}
   if(button.hasAttribute('data-flag-evidence')){await viewReportScreenshot(button,r.source);return;}
