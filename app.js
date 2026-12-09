@@ -1979,7 +1979,7 @@ async function viewReportScreenshot(button,table){
  }finally{button.disabled=false;}
 }
 
-const WIRED_FLAG_CATEGORIES=['Harassment or Bullying','Hate Speech','Sexual Harassment/Misconduct','Inappropriate Content','Threats or Violence','Spam or Scams','Impersonation','Privacy Violation','Other Violation'];
+const WIRED_FLAG_CATEGORIES=['Harassment or Bullying','Hate Speech','Sexual Harassment/Misconduct','Inappropriate Content','Threats or Violence','Spam or Scams','Impersonation','Privacy Violation','Child Sexual Abuse or Exploitation','Animal Sexual Abuse or Exploitation','Nonconsensual Intimate Imagery','Other Illegal Content','Other Violation'];
 function flagReasonMarkup(){
  return '<fieldset class="wired-flag-reasons"><legend>Why are you flagging this?</legend>'+WIRED_FLAG_CATEGORIES.map(category=>'<label><input type="radio" name="category" value="'+escapeHTML(category)+'" required><span>'+escapeHTML(category)+'</span></label>').join('')+'</fieldset><label class="field">Additional details (optional)<textarea name="details" maxlength="1400" rows="3" placeholder="Tell the reviewing team what happened…"></textarea></label>';
 }
@@ -2031,7 +2031,7 @@ function openExtendedFlag(kind,id,label){
   finally{button.disabled=false;}
  };
 }
-const WIRED_FLAG_KIND_LABELS={post_comment:'Post comment',profile_comment:'Profile comment',community_profile_comment:'Community profile comment',chat_room:'Chat room',community:'Community',chat_message:'Chat message',member_profile:'Member profile',community_post:'Community post'};
+const WIRED_FLAG_KIND_LABELS={watch_youtube:'YouTube Watch Party',watch_hyperbeam:'Shared browser Watch Party',post_comment:'Post comment',profile_comment:'Profile comment',community_profile_comment:'Community profile comment',chat_room:'Chat room',community:'Community',chat_message:'Chat message',member_profile:'Member profile',community_post:'Community post'};
 function openReportEscalation(source,id,community,onSuccess){
  const user=state.user?.id;
  if(!user||!community?.id||!id||$('wiredReportEscalation'))return;
@@ -13439,6 +13439,7 @@ function mountWiredWatchParty(){
   <button type="button" class="ghost small" data-watch-options aria-expanded="true" aria-label="Watch Party options">Options ▴</button>
   <button type="button" class="ghost small" data-watch-chat-view aria-pressed="false">Chat view</button>
   <button type="button" class="ghost small" data-watch-theater aria-pressed="false">Full screen</button>
+  <button type="button" class="ghost small" data-watch-report>Report party</button>
   <button type="button" data-watch-leave aria-label="Close Watch Party" title="Close Watch Party">×</button>
   </div>
   <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;padding:6px 0">
@@ -13620,6 +13621,22 @@ function mountWiredWatchParty(){
  volume.oninput=()=>{
   try{localStorage.setItem(movieVolumeKey,volume.value);}catch{}
   updateMovieVolume();
+ };
+ q('report').onclick=()=>{
+  const isYouTube=!q('youtube').hidden;
+  const session=isYouTube?row?.current_item:(!browser.isPrivate()&&browser.sessionId());
+  if(!session){toast('Join an active shared Watch Party before reporting it.');return;}
+  const kind=isYouTube?'watch_youtube':'watch_hyperbeam';
+  const dialog=openProfileReportDialog('Report Watch Party','<p>Reports go privately to WIRED app administrators. Describe what happened; do not download, screenshot or redistribute suspected illegal material. You can leave the party immediately.</p><form>'+flagReasonMarkup()+'<p role="status"></p><button type="submit" class="primary">Send report</button></form>');
+  const form=dialog.querySelector('form'),feedback=form.querySelector('[role="status"]'),submit=form.querySelector('[type="submit"]');
+  form.onsubmit=async event=>{
+   event.preventDefault();if(submit.disabled||state.user?.id!==user)return;
+   const reason=flagReasonValue(form);if(!reason)return;
+   submit.disabled=true;feedback.textContent='Sending report…';
+   try{const {error}=await sb.rpc('wired_submit_extended_flag',{p_kind:kind,p_id:session,p_reason:reason,p_screenshot:null});if(error)throw error;dialog.close();toast('Watch Party reported to WIRED administrators.');if(valid())setWatchPartyOpen(false);}
+   catch(error){if(dialog.open)feedback.textContent=error.code==='23505'?'You already reported this party content.':errorText(error);}
+   finally{submit.disabled=false;}
+  };
  };
  const shareBrowser=q('browser-share');
  shareBrowser.onclick=async()=>{
