@@ -13732,6 +13732,7 @@ function mountWiredWatchParty(){
  panel.innerHTML=`
   <button type="button" class="ghost small" data-watch-open>Watch Party</button>
   <div data-watch-panel hidden>
+  <button type="button" class="ghost small" data-watch-fold hidden aria-expanded="true">Hide Watch Party ▴</button>
   <div class="watch-party-header">
   <div data-watch-sources role="group" aria-label="Watch Party source">
   <button type="button" class="primary" aria-pressed="true" data-watch-source-youtube>YouTube</button>
@@ -13848,6 +13849,15 @@ function mountWiredWatchParty(){
  const theaterButton=q('theater');
  const theaterStyle=document.createElement('style');
  theaterStyle.textContent=`#wiredWatchParty[data-theater] {position:fixed!important;inset:0!important;width:100%!important;max-width:none!important;height:100dvh!important;max-height:none!important;z-index:12000!important;margin:0!important;padding:calc(8px + env(safe-area-inset-top,0px)) 8px calc(8px + env(safe-area-inset-bottom,0px))!important;background:#090909!important;overflow:auto!important;box-sizing:border-box} #wiredWatchParty[data-theater] [data-watch-video] iframe {width:100%!important;height:min(65dvh,56.25vw)!important;min-height:160px} #wiredWatchParty[data-theater] [data-watch-browser-player] {height:65dvh!important;max-height:none!important} #wiredWatchParty [data-watch-timeline][hidden]{display:none!important}`;
+ theaterStyle.textContent+=`
+:root body #view #wiredWatchParty [data-watch-fold][hidden]{display:none!important}
+:root body #view #wiredWatchParty [data-watch-fold]:not([hidden]){display:block;width:100%;margin:0}
+:root body #view .chat-window #wiredWatchParty[data-watch-folded]{position:relative!important;flex:none!important;width:100%!important;min-height:0!important;max-height:none!important;overflow:visible!important;padding:4px 8px!important;margin:0!important;box-sizing:border-box}
+#wiredWatchParty[data-watch-folded] [data-watch-panel] > :not([data-watch-fold],[data-watch-hyperbeam],[data-watch-youtube]),#wiredWatchParty[data-watch-folded] [data-watch-hyperbeam] > :not([data-watch-browser-shell]),#wiredWatchParty[data-watch-folded] [data-watch-youtube] > :not([data-watch-player-shell]){display:none!important}
+#wiredWatchParty[data-watch-folded][data-watch-native-pip] [data-watch-browser-shell]{position:fixed!important;inset:0 auto auto 0!important;width:min(310px,90vw)!important;clip-path:inset(50%);pointer-events:none!important}
+#wiredWatchParty[data-watch-folded][data-watch-native-pip] [data-watch-browser-toolbar]{display:none!important}
+#wiredWatchParty[data-watch-folded][data-watch-native-pip] [data-watch-browser-shell] .wired-hyperbeam-surface{height:180px!important}
+`;
  panel.append(theaterStyle);
  function setTheater(open){
   if(open){setPop(false);browser.dock();}
@@ -13873,10 +13883,27 @@ function mountWiredWatchParty(){
  const restoreKey=`wired:watch-party:${user}:${thread}`;
  const layoutKey=`wired:watch-party-layout:${user}:${thread}`;
  const chat=panel.closest('.chat-window'),layoutButton=q('chat-view');
- let chatView=false;
+ let chatView=false,floatingMode='';
+ const foldButton=q('fold');
+ function setFolded(folded){
+  if(folded&&(!floatingMode||q('panel').hidden))return;
+  if(folded&&panel.hasAttribute('data-theater'))setTheater(false);
+  panel.toggleAttribute('data-watch-folded',folded);
+  foldButton.setAttribute('aria-expanded',String(!folded));
+  foldButton.textContent=folded?'▾ Show Watch Party · '+(floatingMode==='pip'?'Picture in Picture':'Pop out'):'Hide Watch Party ▴';
+  applyChatView();
+ }
+ function syncFloatingMode(){
+  const mode=panel.hasAttribute('data-watch-native-pip')?'pip':(q('browser-shell').hasAttribute('data-floating')||q('player-shell').classList.contains('wired-watch-floating'))?'pop':'';
+  if(mode===floatingMode)return;
+  floatingMode=mode;foldButton.hidden=!mode;
+  setFolded(!!mode&&!q('panel').hidden);
+ }
+ foldButton.onclick=()=>setFolded(!panel.hasAttribute('data-watch-folded'));
+ panel.addEventListener('wired-watch-floating-change',syncFloatingMode);
  try{chatView=localStorage.getItem(layoutKey)==='chat';}catch{}
  function applyChatView(){
-  chat.toggleAttribute('data-watch-chat-view',chatView&&!q('panel').hidden);
+  chat.toggleAttribute('data-watch-chat-view',chatView&&!q('panel').hidden&&!panel.hasAttribute('data-watch-folded'));
   layoutButton.setAttribute('aria-pressed',String(chatView));
   layoutButton.textContent=chatView?'Expand video':'Chat view';
   updateChatKeyboard();
@@ -13898,7 +13925,7 @@ function mountWiredWatchParty(){
  function setWatchPartyOpen(open){
   q('panel').hidden=!open;
   if(mediaMenu)panel.hidden=!open;
-  if(!open){setTheater(false);q('voice-slot').querySelector('dialog[open]')?.close();stop();}
+  if(!open){setFolded(false);setTheater(false);q('voice-slot').querySelector('dialog[open]')?.close();stop();}
   applyChatView();
   rememberWatchParty();
  }
@@ -14101,6 +14128,7 @@ function mountWiredWatchParty(){
     shell.setAttribute('popover','manual');
     try{shell.showPopover();}catch{shell.removeAttribute('popover');}
    }
+   syncFloatingMode();
    clampPop();
    return;
   }
@@ -14110,6 +14138,7 @@ function mountWiredWatchParty(){
   }
   drag=null;
   for(const key of ['left','top','right','bottom'])shell.style.removeProperty(key);
+  syncFloatingMode();
  }
  grip.addEventListener('pointerdown',e=>{if(!shell.classList.contains('wired-watch-floating')||!e.isPrimary||e.button!==0)return;const r=shell.getBoundingClientRect();drag={id:e.pointerId,x:e.clientX-r.left,y:e.clientY-r.top};grip.setPointerCapture(e.pointerId);e.preventDefault();});
  grip.addEventListener('pointermove',e=>{if(drag?.id===e.pointerId)place(e.clientX-drag.x,e.clientY-drag.y);});
@@ -14711,6 +14740,7 @@ function mountWiredHyperbeam(q,thread,valid){
    shell.style.removeProperty('top');
    if(!chat.classList.contains('community-chat-window'))chat.classList.remove('chat-keyboard-open');
   }
+  panel.dispatchEvent(new Event('wired-watch-floating-change'));
   updateChatKeyboard();
   clampPlayer();
  }
@@ -14836,6 +14866,7 @@ function mountWiredHyperbeam(q,thread,valid){
   }
  };
  function clearPlayer(){
+  panel.removeAttribute('data-watch-native-pip');
   setCompact(false);
   shell.hidden=true;
   client?.destroy();
@@ -14952,6 +14983,7 @@ function mountWiredHyperbeam(q,thread,valid){
     }
     if(!current()||!isMounted()||Date.now()>=expiresAt){connection.destroy();return;}
     client=connection;
+    bindPictureInPicture(surface.shadowRoot?.querySelector('video'));
     applyWiredHyperbeamAudio(surface);
     setVolume(movieVolume);
     currentUrl=url.href;
@@ -14968,6 +15000,18 @@ function mountWiredHyperbeam(q,thread,valid){
    }
   }
  }
+ const pipVideos=new WeakSet();
+ function bindPictureInPicture(video){
+  if(!video||pipVideos.has(video))return;
+  pipVideos.add(video);
+  const sync=()=>{
+   if(!valid()||player.firstElementChild?.shadowRoot?.querySelector('video')!==video)return;
+   const active=video.webkitPresentationMode==='picture-in-picture'||document.pictureInPictureElement===video;
+   panel.toggleAttribute('data-watch-native-pip',!!active);
+   panel.dispatchEvent(new Event('wired-watch-floating-change'));
+  };
+  for(const type of ['webkitpresentationmodechanged','enterpictureinpicture','leavepictureinpicture'])video.addEventListener(type,sync);
+ }
  q('browser-pip').onclick=async()=>{
   const video=player.firstElementChild?.shadowRoot?.querySelector('video');
   if(!valid()||!client||Date.now()>=expiresAt)return;
@@ -14975,6 +15019,7 @@ function mountWiredHyperbeam(q,thread,valid){
    toast('Enable playback before opening Picture in Picture.');
    return;
   }
+  bindPictureInPicture(video);
   try{
    if(video.webkitSupportsPresentationMode?.('picture-in-picture')&&typeof video.webkitSetPresentationMode==='function'){
     video.webkitSetPresentationMode(video.webkitPresentationMode==='picture-in-picture'?'inline':'picture-in-picture');
