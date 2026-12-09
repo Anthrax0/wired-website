@@ -13892,7 +13892,7 @@ function mountWiredWatchParty(){
   q('controls').hidden=!(joined&&operator);
   for(const key of ['play','pause','seek','skip','seconds'])q(key).disabled=!row?.video_id||!ready;
   const members=row?.members||[];
-  const memberKey=JSON.stringify([original,row?.host_id,row?.cohosts,members]);
+  const memberKey=JSON.stringify([original,row?.host_id,row?.host_active,row?.cohosts,members]);
   if(memberKey!==renderedMembers){
    renderedMembers=memberKey;
    q('members').replaceChildren();
@@ -13908,9 +13908,11 @@ function mountWiredWatchParty(){
     if(!original||host)continue;
     const entry=document.createElement('p');
     entry.append(document.createTextNode(member.name+' '),
-     button(cohost?'Remove co-host':'Make co-host',()=>command(cohost?'revoke':'appoint',{item:member.id})));
+     button(cohost?'Remove co-host':'Make co-host',()=>command(cohost?'revoke':'appoint',{item:member.id})),
+     button('Transfer host',()=>{if(window.confirm('Transfer Watch Party hosting to '+member.name+'? Playback and the queue will continue.'))return command('transfer_host',{item:member.id});}));
     q('members').append(entry);
    }
+   if(!original&&operator&&row?.host_active===false)q('roles').append(button('Take over as host',()=>command('claim_host')));
    if(original&&!q('members').children.length)q('members').textContent='No other eligible chat members.';
   }
 
