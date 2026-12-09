@@ -2976,6 +2976,7 @@ function renderMemberProfile(p=state.viewingProfile,v=$('view'),preview=false){
  const coverMarkup=profileBannerMarkup(p.cover_url,p.equipped_banner_item_id,theme,'profile-cover');
  const avatar=profilePortraitMarkup(p.avatar_url,p.equipped_frame_item_id,'Profile photo',p.id);
  v.innerHTML='<div class="wired-global-profile-toolbar"><button type="button" class="link" id="backMemberProfile">← Back</button></div><section class="card profile-custom-card profile-unified-card wired-shared-global-profile '+(p.equipped_theme_item_id?'equipped-profile-theme ':'')+theme+' '+profileBackgroundClass(p.equipped_background_item_id)+'">'+coverMarkup+'<div class="profile-unified-content"><div class="wired-global-profile-card-actions">'+profileActionsMarkup(false,false,false,p)+'</div><div class="profile-person">'+avatar+'<div class="wired-member-identity">'+profileMemberNameMarkup(p)+publicUserIdMarkup(p)+relationshipSubtitleMarkup(p.displayRelationship,false)+'</div></div>'+relationshipMarkup(p)+profileYokaiMarkup(p.companion,false,true)+'<section class="profile-about"><h3>About Me</h3><p>'+escapeHTML(p.bio||'This member hasn’t added a biography yet.')+'</p></section>'+profileMusicMarkup(p.music_youtube_id,p.music_audio_path,p.music_video_path,p.hide_profile_audio_player)+profileCommentsMarkup(p.id,p.comments,'profile',{profile:p,preview})+'</div></section>';
+ bindProfilePhotoViewer(v,{userId:p.id,editable:!preview&&p.id===state.user?.id});
  void paintProfileBackground(v.querySelector('.profile-custom-card'),profileBackgroundClass(p.equipped_background_item_id)?null:p.background_image_path);
  bindWiredYouTube(v,{playOnClick:true,autoplayProfileMusic:true});
  void mountProfileMedia(v);
@@ -4527,6 +4528,57 @@ function profilePortraitMarkup(avatarUrl, frameItemId, alt = '', userId){
   ? '<img class="profile-portrait-photo" src="'+escapeHTML(avatarUrl)+'" alt="'+escapeHTML(alt)+'">'
   : '<span class="profile-portrait-photo" aria-hidden="true">W</span>';
  return '<span class="profile-portrait '+frame+'">'+photo+accountPresenceMarkup(userId)+(userId?'<span class="wired-profile-staff-emblem" data-wired-profile-staff-emblem="'+escapeHTML(userId)+'" role="img" hidden></span>':'')+'</span>';
+}
+function bindProfilePhotoViewer(root,{userId,communityId=null,editable=false}={}){
+ const portrait=root?.querySelector('.profile-person .profile-portrait');
+ if(!portrait||(!editable&&!portrait.querySelector('img.profile-portrait-photo')))return;
+ portrait.setAttribute('role','button');
+ portrait.setAttribute('tabindex','0');
+ portrait.setAttribute('aria-label',editable?'View or change profile image':'View full profile image');
+ portrait.style.cursor='pointer';
+ const open=()=>{
+  if(document.querySelector('dialog[data-profile-photo-viewer][open]'))return;
+  const canEdit=editable&&!!userId&&state.user?.id===userId;
+  const currentUrl=portrait.querySelector('img.profile-portrait-photo')?.getAttribute('src')||'';
+  if(!currentUrl&&!canEdit)return;
+  const dialog=openProfileReportDialog('Profile Image',
+   '<div data-photo-display style="display:grid;place-items:center;min-height:72px"><img alt="Full profile image" style="display:block;width:auto;height:auto;max-width:100%;max-height:58vh;object-fit:contain;border-radius:0" hidden><p class="hint" data-photo-empty>No profile image uploaded.</p></div>'+
+   (canEdit?'<details data-photo-edit><summary class="ghost" style="cursor:pointer">Upload New Profile Image</summary><div data-photo-editor><p role="status">Loading upload options…</p></div></details>':''));
+  dialog.dataset.profilePhotoViewer='';
+  dialog.style.width='min(92vw, 760px)';
+  dialog.style.maxHeight='90dvh';
+  dialog.style.overflowY='auto';
+  const image=dialog.querySelector('[data-photo-display] img'),empty=dialog.querySelector('[data-photo-empty]');
+  const display=url=>{image.hidden=!url;image.style.display=url?'block':'none';empty.hidden=!!url;if(url)image.src=url;else image.removeAttribute('src');};
+  display(currentUrl);
+  if(!canEdit)return;
+  const editor=dialog.querySelector('[data-photo-editor]');
+  const load=async()=>{
+   try{
+    let query=sb.from(communityId?'community_profiles':'profiles').select('avatar_url');
+    query=communityId?query.eq('community_id',communityId).eq('user_id',userId):query.eq('id',userId);
+    const {data,error}=await query.maybeSingle();
+    if(error)throw error;
+    if(!dialog.open||state.user?.id!==userId)return;
+    mountAestheticAvatarEditor(editor,userId,communityId,data?.avatar_url||null,url=>{
+     if(state.user?.id!==userId)return;
+     if(!communityId&&state.profile)state.profile.avatar_url=url;
+     if(dialog.open)display(url);
+     if(portrait.isConnected){
+      const photo=portrait.querySelector('.profile-portrait-photo');
+      if(photo?.tagName==='IMG')photo.src=url;
+      else if(photo){const img=document.createElement('img');img.className='profile-portrait-photo';img.alt='Profile photo';img.src=url;photo.replaceWith(img);}
+     }
+     toast('Profile image saved.');
+    });
+   }catch(error){if(dialog.open)editor.textContent=errorText(error);}
+  };
+  dialog.querySelector('[data-photo-edit]').addEventListener('toggle',event=>{
+   if(event.currentTarget.open&&!editor.dataset.loaded){editor.dataset.loaded='true';void load();}
+  });
+ };
+ portrait.addEventListener('click',event=>{event.stopPropagation();open();});
+ portrait.addEventListener('keydown',event=>{if(event.key==='Enter'||event.key===' '){event.preventDefault();event.stopPropagation();open();}});
 }
 function storeCosmeticArt(type){
  if(type==='citrus-frame')return '<div class="store-preview-avatar citrus-frame" role="img" aria-label="Citrus profile frame"></div>';
@@ -8362,6 +8414,7 @@ function render(){
   const avatar=state.profile?.avatar_url||"";
   const theme=profileThemeClass(state.profile?.equipped_theme_item_id);
   v.innerHTML=`<div class="section-head wired-profile-heading"><h2>My Profile</h2>${state.user?'<button type="button" class="ghost" data-global-aesthetic>Add Profile Aesthetic</button> <button type="button" class="ghost" id="globalProfilePreview">Preview profile</button> <button type="button" class="ghost" id="copyOwnGlobalMemberId">Copy User ID</button>':''}</div><section class="card profile-summary-card profile-unified-card wired-shared-global-profile ${state.profile?.equipped_theme_item_id?"equipped-profile-theme":""} ${theme} ${profileBackgroundClass(state.profile?.equipped_background_item_id)}">${state.user?profileBannerMarkup(state.profile?.cover_url,state.profile?.equipped_banner_item_id,theme):""}<div class="profile-unified-content">${state.user?'<button type="button" class="ghost wired-profile-menu-button" id="profileMenuBtn" aria-label="Open profile menu"><span aria-hidden="true"></span></button>':""}<div class="profile-person">${profilePortraitMarkup(avatar,state.profile?.equipped_frame_item_id,'Your profile photo',state.user?.id)}<div class="wired-member-identity">${profileMemberNameMarkup(state.user?state.profile:null,state.user?"Loading profile…":"Welcome to WIRED")}${publicUserIdMarkup(state.user?state.profile:null)}${state.user?relationshipSubtitleMarkup(state.activeRelationship,true):""}${state.user?"":'<p class="muted">Log in or create an account to set up your profile.</p>'}</div></div>${state.user?'<button type="button" class="ghost" id="globalEditProfile">Edit Profile</button>':""}${state.user?profileSocialMarkup():""}${state.user?myRelationshipMarkup():""}${state.user?profileYokaiMarkup(state.profile?.companion,true):""}${state.user?'<section class="profile-about profile-about-own"><h2>About Me</h2><p class="profile-about-text">'+escapeHTML(state.profile?.bio||"Tell the WIRED community a little about yourself.")+'</p><form id="bioForm" class="profile-bio-form"><label class="field">Biography / About me<textarea id="profileBio" maxlength="1000" rows="4" placeholder="Share your interests, hobbies, and a little about yourself…">'+escapeHTML(state.profile?.bio||"")+'</textarea></label><div class="profile-bio-footer"><span class="hint">Up to 1,000 characters. Visible on your public profile.</span><button class="primary" type="submit">Save biography</button></div></form></section>':''}${profileMusicMarkup(state.user&&state.profile?.music_youtube_id,state.user&&state.profile?.music_audio_path,state.user&&state.profile?.music_video_path,state.profile?.hide_profile_audio_player)}${state.user?'':'<div class="profile-auth-actions"><button class="primary" id="profileLogin" type="button">Log in</button><button class="ghost" id="profileSignup" type="button">Sign up</button></div>'}${state.user?`${profileCommentsMarkup(state.user.id,state.profileComments)}<div class="profile-account-settings"><button class="primary" id="editAccountBtn" type="button" aria-expanded="${state.editAccountOpen?"true":"false"}">${state.editAccountOpen?"Close account settings":"Edit account"}</button><div id="accountSettingsPanel" ${state.editAccountOpen?"":"hidden"}><div class="section-head"><h2>Account Settings</h2></div>${profileAccountForms()}</div></div>`:""}</div></section>`;
+  if(state.user)bindProfilePhotoViewer(v,{userId:state.user.id,editable:true});
   void paintProfileBackground(v.querySelector(".profile-unified-card"),profileBackgroundClass(state.profile?.equipped_background_item_id)?null:state.profile?.background_image_path);
   $("globalEditProfile")?.addEventListener("click",()=>openProfilePage("profile-edit"));
   $("profileMenuBtn")?.addEventListener("click",()=>openProfilePage("profile-menu"));
@@ -12795,6 +12848,7 @@ async function openCommunityMemberProfile(userId,cid=state.activeCommunity?.id,s
    <div id="communityProfileComments" hidden><p class="hint">Loading comments…</p></div>
   </div>
   </div>`;
+  bindProfilePhotoViewer(panel,{userId,communityId:cid,editable:own});
   void paintProfileBackground(panel,profileBackgroundClass(cosmetics.background)?null:draft?draft.background:local?.background_image_path);
   if(!own)panel.querySelector('.wired-local-profile-body .card-actions').insertAdjacentHTML('beforeend','<button type="button" class="ghost small" id="communitySendGiftBtn">Send Gift</button>');
   const manageTitles=()=>manageCommunityProfileTitles(panel.querySelector('.community-profile-titles'),cid,userId,name,titles,canManageTitles);
