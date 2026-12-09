@@ -2745,9 +2745,9 @@ body dialog[data-profile-aesthetic] .wired-aesthetic-form > [role="status"]:not(
 @media(max-width:500px){body dialog[data-profile-aesthetic] .wired-aesthetic-grid{grid-template-columns:repeat(2,minmax(0,1fr));}body dialog[data-profile-aesthetic] .wired-aesthetic-art{height:90px;}}
 
 /* WIRED staff-exclusive aesthetic: common profile geometry. */
-body .profile-portrait.wired-staff-frame {--frame-overlay-content:"";--frame-art:url("assets/profile/wired-staff/frame-fit.svg");--frame-clearance:32px;--portrait-rim:transparent;--frame-inset:-21.3%;}
+body .profile-portrait.wired-staff-frame {--frame-overlay-content:"";--frame-art:url("assets/profile/wired-staff/frame-fit.svg?v=2");--frame-clearance:32px;--portrait-rim:transparent;--frame-inset:-21.3%;}
 body :is(.profile-unified-card,.profile-custom-card,.community-local-profile-detail).wired-staff-profile-background {background:#030909 url("assets/profile/wired-staff/background.webp") center top / 100% auto no-repeat!important;}
-body :is(h2,h3,.store-preview-nameplate).wired-staff-nameplate {--nameplate-art:url("assets/profile/wired-staff/nameplate-fit.svg");background:var(--nameplate-art) center / contain no-repeat!important;color:#fff!important;text-shadow:0 1px 2px #030909!important;border:0!important;box-shadow:none!important;}
+body :is(h2,h3,.store-preview-nameplate).wired-staff-nameplate {--nameplate-art:url("assets/profile/wired-staff/nameplate-fit.svg?v=2");background:var(--nameplate-art) center / contain no-repeat!important;color:#fff!important;text-shadow:0 1px 2px #030909!important;border:0!important;box-shadow:none!important;}
 body .profile-person :is(h2,h3).equipped-nameplate.wired-staff-nameplate,:root body #view .wired-shared-global-profile .profile-person .equipped-nameplate.wired-staff-nameplate {display:grid!important;place-items:center!important;width:min(100%,17rem)!important;max-width:100%!important;aspect-ratio:3/1;padding:0!important;min-height:0!important;height:auto!important;}
 body .wired-staff-nameplate::before,body .wired-staff-nameplate::after {content:none!important;}
 :root body .wired-staff-nameplate .profile-nameplate-label > span:first-child,body .wired-nameplate-wired-staff > span {color:#fff!important;text-shadow:0 1px 2px #030909!important;}
