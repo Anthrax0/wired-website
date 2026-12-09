@@ -4069,6 +4069,7 @@ function renderWiredHome(view){
    (featuredCommunities.length?communityCards(featuredCommunities):'')+'</section>':'')+
   (joinedCommunities.length||shortcuts?'<section class="wired-home-shortcuts" id="wiredHomeShortcuts" aria-labelledby="wiredHomeJoinedHeading"><h2 id="wiredHomeJoinedHeading"><button type="button" id="openYourCommunities" style="font:inherit;color:inherit;background:none;border:0;padding:0;box-shadow:none;text-align:left;cursor:pointer">Your Communities ›</button></h2>'+
    (joinedCommunities.length?communityCards(joinedCommunities):'')+shortcuts+'</section>':'')+
+  '<section id="wiredHomeWatchParties"><div class="wired-community-section-heading"><h2>Live Watch Parties</h2><button type="button" class="ghost small" data-watch-directory-refresh>Refresh</button></div><p class="hint">Find something to watch together. No invitation needed in public rooms.</p><div data-watch-directory-list aria-live="polite"><p class="hint">Finding live parties…</p></div></section>'+
   '<div class="wired-home-discovery" id="wiredHomeDiscovery">'+
    '<section id="wiredHomeCommunities"><div class="wired-community-section-heading"><h2><button type="button" id="openDiscoverCommunities" style="font:inherit;color:inherit;background:none;border:0;padding:0;box-shadow:none;text-align:left;cursor:pointer">Discover Communities ›</button></h2>'+
     '<button type="button" class="ghost small" id="homeCreateCommunity">Create Community</button></div>'+
@@ -4078,6 +4079,7 @@ function renderWiredHome(view){
     '<div id="discoverPeopleResults" aria-live="polite"></div>'+
     '<button type="button" class="ghost small wired-home-directory" id="viewAllGlobalMembers">View All Members →</button></section></div>';
  $('openWiredHomeSearch').addEventListener('click',openWiredHomeSearch);
+ mountHomeWatchDirectory($('wiredHomeWatchParties'),userId);
  const results=homeDiscoveryCommunities(state.communities,'',userId);
  $('wiredHomeCommunityResults').innerHTML=results.length?communityCards(results):'<p class="hint">No communities to show yet.</p>';
  renderDiscoverPeople();
@@ -4099,6 +4101,45 @@ function renderWiredHome(view){
   render();
   void loadGlobalMemberDirectory(true);
  };
+}
+function mountHomeWatchDirectory(panel,userId){
+ if(!panel)return;
+ const list=panel.querySelector('[data-watch-directory-list]'),refresh=panel.querySelector('[data-watch-directory-refresh]');
+ const valid=()=>panel.isConnected&&state.page==='home'&&state.user?.id===userId;
+ let loading=false,joining=false,lastSignature='';
+ async function load(){
+  if(!valid()||loading||joining||document.hidden)return;
+  loading=true;refresh.disabled=true;
+  try{
+   const {data,error}=await sb.rpc('wired_public_watch_directory');
+   if(error)throw error;if(!valid())return;
+   const rows=Array.isArray(data)?data:[];
+   const signature=JSON.stringify(rows);
+   if(signature===lastSignature)return;lastSignature=signature;list.replaceChildren();
+   if(!rows.length){list.innerHTML='<p class="hint">No public parties live right now. Start one in a public chat room!</p>';return;}
+   const grid=document.createElement('div');grid.style.cssText='display:grid;grid-template-columns:repeat(auto-fit,minmax(min(160px,100%),1fr));gap:8px';
+   for(const room of rows){
+    const card=document.createElement('button');card.type='button';card.className='ghost';card.style.cssText='text-align:left;display:grid;gap:5px;padding:10px;min-width:0';
+    card.innerHTML='<small style="color:#22d3ee">● LIVE · '+(room.provider==='youtube'?'YouTube':'Shared browser')+'</small><strong>'+escapeHTML(room.room_name)+'</strong><small>Join Watch Party ›</small>';
+    card.onclick=async()=>{
+     if(!valid()||joining)return;joining=true;card.disabled=true;
+     try{
+      const {data:id,error:joinError}=await sb.rpc('join_member_chat_room',{p_thread_id:room.thread_id});
+      if(joinError)throw joinError;if(!valid())return;
+      nav('chats',{forceGlobal:true,loadChatInbox:false});await loadThreads();
+      if(state.user?.id!==userId||state.page!=='chats'||state.activeThread)return;
+      await openThread(id);
+      if(state.user?.id===userId&&state.activeThread===id)document.querySelector('#wiredWatchParty')?.dispatchEvent(new CustomEvent('wired-open-live-party',{detail:room.provider}));
+     }catch(e){if(state.user?.id===userId)toast(errorText(e));}
+     finally{joining=false;card.disabled=false;}
+    };grid.append(card);
+   }list.append(grid);
+  }catch(e){if(valid()){lastSignature='';list.innerHTML='<p class="hint">Live parties unavailable. Tap Refresh to retry.</p>';}}
+  finally{loading=false;refresh.disabled=false;}
+ }
+ refresh.onclick=()=>void load();
+ const timer=setInterval(()=>{if(!valid()){clearInterval(timer);return;}void load();},15000);
+ void load();
 }
 function openHomeCommunity(event){
  const button=event.target.closest('[data-open-community]');
