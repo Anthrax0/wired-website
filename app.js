@@ -13438,6 +13438,7 @@ function mountWiredWatchParty(){
   </div>
   <button type="button" class="ghost small" data-watch-options aria-expanded="true" aria-label="Watch Party options">Options ▴</button>
   <button type="button" class="ghost small" data-watch-chat-view aria-pressed="false">Chat view</button>
+  <button type="button" class="ghost small" data-watch-theater aria-pressed="false">Full screen</button>
   <button type="button" data-watch-leave aria-label="Close Watch Party" title="Close Watch Party">×</button>
   </div>
   <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;padding:6px 0">
@@ -13499,6 +13500,7 @@ function mountWiredWatchParty(){
   <button type="button" class="ghost small" data-watch-pop hidden aria-pressed="false">↗ Pop out</button>
   <div data-watch-video>
   </div>
+  <div data-watch-timeline hidden style="display:flex;align-items:center;gap:8px;padding:4px 0"><span class="meta" data-watch-clock>0:00 / 0:00</span><input type="range" data-watch-scrub min="0" max="1" step="1" value="0" aria-label="Playback position" style="flex:1;min-width:0"></div>
   <button type="button" class="ghost small" data-watch-resume hidden>Tap to resume playback</button>
   </div>
   <p role="status" data-watch-status></p>
@@ -13535,6 +13537,24 @@ function mountWiredWatchParty(){
  queueMicrotask(()=>void refreshWiredLiveList());
  const openButton=panel.querySelector('[data-watch-open]'),mediaMenu=wiredChatMediaMenu();if(mediaMenu){mediaMenu.insertBefore(openButton,mediaMenu.querySelector('#leaveChatBtn'));panel.hidden=true;}
  const q=k=>k==='open'?openButton:panel.querySelector('[data-watch-'+k+']'),status=t=>q('status').textContent=t;
+ const theaterButton=q('theater');
+ const theaterStyle=document.createElement('style');
+ theaterStyle.textContent=`#wiredWatchParty[data-theater] {position:fixed!important;inset:0!important;width:100%!important;max-width:none!important;height:100dvh!important;max-height:none!important;z-index:12000!important;margin:0!important;padding:calc(8px + env(safe-area-inset-top,0px)) 8px calc(8px + env(safe-area-inset-bottom,0px))!important;background:#090909!important;overflow:auto!important;box-sizing:border-box} #wiredWatchParty[data-theater] [data-watch-video] iframe {width:100%!important;height:min(65dvh,56.25vw)!important;min-height:160px} #wiredWatchParty[data-theater] [data-watch-browser-player] {height:65dvh!important;max-height:none!important} #wiredWatchParty [data-watch-timeline][hidden]{display:none!important}`;
+ panel.append(theaterStyle);
+ function setTheater(open){
+  if(open){setPop(false);browser.dock();}
+  panel.toggleAttribute('data-theater',open);
+  theaterButton.setAttribute('aria-pressed',String(open));
+  theaterButton.textContent=open?'Back to chat':'Full screen';
+  if(open&&typeof panel.showPopover==='function'){
+   panel.setAttribute('popover','manual');try{panel.showPopover();}catch{panel.removeAttribute('popover');}
+  }else if(panel.hasAttribute('popover')){
+   try{if(panel.matches(':popover-open'))panel.hidePopover();}catch{}panel.removeAttribute('popover');
+  }
+ }
+ theaterButton.onclick=()=>setTheater(!panel.hasAttribute('data-theater'));
+ const theaterEscape=event=>{if(event.key==='Escape'&&panel.hasAttribute('data-theater'))setTheater(false);};
+ document.addEventListener('keydown',theaterEscape);
  const optionsButton=q('options');
  optionsButton.onclick=()=>{
   const collapsed=panel.toggleAttribute('data-options-collapsed');
@@ -13570,13 +13590,16 @@ function mountWiredWatchParty(){
  function setWatchPartyOpen(open){
   q('panel').hidden=!open;
   if(mediaMenu)panel.hidden=!open;
-  if(!open){q('voice-slot').querySelector('dialog[open]')?.close();stop();}
+  if(!open){setTheater(false);q('voice-slot').querySelector('dialog[open]')?.close();stop();}
   applyChatView();
   rememberWatchParty();
  }
  const browser=mountWiredHyperbeam(q,thread,valid);
  const closeBrowser=browser.close;
  const voiceButton=q('voice'),volume=q('volume');
+ const movieVolumeKey=`wired:watch-movie-volume:${user}`;
+ try{const stored=localStorage.getItem(movieVolumeKey);if(stored!==null&&Number.isFinite(Number(stored)))volume.value=String(Math.max(0,Math.min(100,Number(stored))));}catch{}
+ browser.setVolume(Number(volume.value)/100);
  voiceButton.hidden=!['group','community'].includes(partyThread?.kind);
  voiceButton.onclick=()=>{
   const existing=q('voice-slot').querySelector('dialog[open]');
@@ -13585,6 +13608,7 @@ function mountWiredWatchParty(){
   openWiredGroupMedia(thread,{watchSlot:q('voice-slot')});
  };
  volume.oninput=()=>{
+  try{localStorage.setItem(movieVolumeKey,volume.value);}catch{}
   if(ready&&player)player.setVolume(Number(volume.value));
   browser.setVolume(Number(volume.value)/100);
  };
@@ -13737,6 +13761,7 @@ function mountWiredWatchParty(){
   try{player?.destroy();}catch{}
   player=null;
   q('video').replaceChildren();
+  q('timeline').hidden=true;
  }
  function stop(){
   resetFeedback();closeBrowser();
@@ -13781,6 +13806,9 @@ function mountWiredWatchParty(){
  const observer=new MutationObserver(()=>{
   if(valid())return;
   document.removeEventListener('wired-stop-live-media',logoutWatch);
+  document.removeEventListener('keydown',theaterEscape);
+  setTheater(false);
+  clearInterval(timelineTimer);
   const sharedBrowser=!q('hyperbeam').hidden&&browser.hasRoom()&&!browser.isPrivate()&&browser.isStreaming();
   const joinedVideo=!q('youtube').hidden&&joined&&!!row?.video_id;
   const sameThread=state.activeThread===thread&&document.getElementById('wiredWatchParty');
@@ -13821,7 +13849,24 @@ function mountWiredWatchParty(){
   }
   return titles.get(id);
  }
+ const scrub=q('scrub');let scrubbing=false;
+ const formatWatchTime=value=>{const n=Math.max(0,Math.floor(Number(value)||0)),h=Math.floor(n/3600),m=Math.floor(n%3600/60),s=String(n%60).padStart(2,'0');return h?h+':'+String(m).padStart(2,'0')+':'+s:m+':'+s;};
+ function updateTimeline(){
+  const active=ready&&joined&&!!row?.video_id&&loadedItem===row.current_item&&player?.getVideoData?.()?.video_id===row.video_id;
+  q('timeline').hidden=!active;
+  if(!active)return;
+  const duration=Number(player.getDuration())||0;
+  scrub.disabled=!canControl()||duration<=0;
+  scrub.max=String(Math.max(1,Math.floor(duration)));
+  if(!scrubbing)scrub.value=String(Math.min(duration,Math.max(0,player.getCurrentTime()||0)));
+  q('clock').textContent=formatWatchTime(scrub.value)+' / '+formatWatchTime(duration);
+ }
+ scrub.oninput=()=>{scrubbing=true;q('clock').textContent=formatWatchTime(scrub.value)+' / '+formatWatchTime(scrub.max);};
+ scrub.onchange=()=>{const at_seconds=Number(scrub.value);scrubbing=false;if(canControl()&&ready&&row?.video_id)void action(()=>command('playback',{should_play:row.playing,at_seconds}))();};
+ scrub.onpointercancel=()=>{scrubbing=false;};scrub.onblur=()=>{scrubbing=false;};
+ const timelineTimer=setInterval(updateTimeline,500);
  function render(){
+  updateTimeline();
   q('share').hidden=!row?.video_id;
   const original=row?.host_id===user,operator=canControl();
   status(row?(row.video_id?'Watch Party available':'Queue finished. Add or select a video to continue.'):'No active Watch Party');
@@ -17008,6 +17053,13 @@ function openWiredGroupMedia(threadId,{watchSlot=null}={}){
   dialog.style.cssText='position:relative;inset:auto;width:100%;max-width:100%;max-height:none;margin:6px 0;padding:10px;background:#090909;color:#fff;border:1px solid #22d3ee;border-radius:10px';
  }
  const peers=new Map(),tiles=new Map();
+ const voiceVolumeKey=`wired:watch-voice-volume:${uid}`;let voiceVolume=1;
+ if(watchSlot){
+  try{const v=localStorage.getItem(voiceVolumeKey);if(v!==null&&Number.isFinite(Number(v)))voiceVolume=Math.max(0,Math.min(1,Number(v)));}catch{}
+  const label=document.createElement('label');label.style.cssText='display:flex;align-items:center;gap:8px;padding:4px 0';label.textContent='Voice volume';
+  const slider=document.createElement('input');slider.type='range';slider.min='0';slider.max='100';slider.value=String(Math.round(voiceVolume*100));slider.setAttribute('aria-label','Voice volume');slider.style.flex='1';label.append(slider);dialog.insertBefore(label,media);
+  slider.oninput=()=>{voiceVolume=Number(slider.value)/100;try{localStorage.setItem(voiceVolumeKey,String(voiceVolume));}catch{}for(const entry of tiles.values())if(entry.player){try{entry.player.volume=voiceVolume;entry.player.muted=voiceVolume===0;}catch{}}};
+ }
  media.style.cssText='display:grid;grid-template-columns:repeat(auto-fit,minmax(min(140px,100%),1fr));gap:8px;align-items:start';
  let session=null,stream=null,timer=null,cursor=0,polling=false,disposed=false,hostPreview=null,voiceContext=null,speakerTimer=null,screenStream=null,cameraTrack=null,sharing=false,mini=false,micControl=null,roomFailures=0;
  const bar=document.createElement('section');bar.setAttribute('aria-label','Active group room');bar.style.cssText='position:fixed;inset-inline:8px;bottom:calc(76px + env(safe-area-inset-bottom,0px));z-index:10000;display:none;align-items:center;gap:8px;padding:8px 12px;background:#090909;color:#fff;border:1px solid #22d3ee;border-radius:14px;box-shadow:0 4px 18px #000b;max-width:520px;margin-inline:auto';
@@ -17106,6 +17158,7 @@ function openWiredGroupMedia(threadId,{watchSlot=null}={}){
  function addPlayer(video,label,entry){
   const player=document.createElement(video?'video':'audio');
   player.autoplay=true;player.playsInline=true;player.controls=true;
+  if(watchSlot){try{player.volume=voiceVolume;player.muted=voiceVolume===0;}catch{}}
   player.setAttribute('aria-label',label);
   player.style.cssText='display:block;width:100%;max-height:45dvh;margin:8px 0';
   entry.player=player;entry.tile.append(player);return player;
