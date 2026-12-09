@@ -4813,6 +4813,62 @@ async function wiredTransaction_purchaseFriendGift(event){
   if(button)button.disabled=false;
  }
 }
+function mountGiftRecipientPicker(view){
+ const select=view.querySelector('#giftFriendRecipient');
+ if(!select)return;
+ const members=new Map(wiredGiftFriends.map(member=>[String(member.id),member]));
+ if(wiredGiftTarget&&!members.has(String(wiredGiftTarget.id)))members.set(String(wiredGiftTarget.id),wiredGiftTarget);
+ const picker=document.createElement('details');
+ picker.className='wired-gift-recipient-picker';
+ picker.innerHTML='<summary aria-label="Choose a gift recipient"><span data-recipient-selected></span><span aria-hidden="true">⌄</span></summary><div class="wired-gift-recipient-panel"><input type="search" placeholder="Search members…" aria-label="Search gift recipients"><div data-recipient-results role="group" aria-label="Gift recipients"></div></div>';
+ const style=document.createElement('style');
+ style.textContent=`
+ .wired-gift-recipient-picker{min-width:0;width:100%}
+ .wired-gift-recipient-picker>summary{display:flex!important;align-items:center;justify-content:space-between;gap:8px;min-height:48px;padding:9px 12px;border:1px solid var(--section-neon,#ff408f);border-radius:10px;background:#09090b;cursor:pointer;list-style:none}
+ .wired-gift-recipient-picker>summary::-webkit-details-marker{display:none}
+ .wired-gift-recipient-panel{padding:8px;border:1px solid #454550;border-radius:10px;background:#121216;margin-top:4px}
+ .wired-gift-recipient-panel>input{width:100%;font-size:16px;margin:0 0 8px}
+ .wired-gift-recipient-picker [data-recipient-results]{display:grid;gap:4px;max-height:min(42dvh,320px);overflow:auto;overscroll-behavior:contain}
+ .wired-gift-recipient-picker [data-recipient-results]>button{display:flex!important;align-items:center;gap:10px;text-align:left;min-height:48px;width:100%;padding:6px 9px;border:1px solid #454550;background:#09090b;border-radius:8px;color:var(--text,#f7f7f8)}
+ .wired-gift-recipient-picker [data-recipient-results]>button[aria-pressed="true"]{border-color:var(--section-neon,#ff408f)!important}
+ .wired-gift-recipient-picker :is([data-recipient-selected],.gift-recipient-identity){display:flex;align-items:center;gap:10px;min-width:0;overflow-wrap:anywhere}
+ .wired-gift-recipient-picker .gift-recipient-avatar{display:grid;place-items:center;flex:0 0 36px;width:36px;height:36px;overflow:hidden;border-radius:50%;background:#25252c;color:#fff;font-weight:700;border:1px solid #454550}
+ .wired-gift-recipient-picker .gift-recipient-avatar img{width:100%;height:100%;object-fit:cover;border-radius:50%}
+ `;
+ picker.append(style);
+ const selected=picker.querySelector('[data-recipient-selected]'),results=picker.querySelector('[data-recipient-results]'),search=picker.querySelector('input');
+ function identity(member){
+  const row=document.createElement('span');row.className='gift-recipient-identity';
+  const label=member?.username||'WIRED member';
+  const avatar=document.createElement('span');avatar.className='gift-recipient-avatar';avatar.setAttribute('aria-hidden','true');
+  const fallback=()=>{avatar.textContent=Array.from(label)[0]?.toUpperCase()||'W';};
+  if(member?.avatar_url){const img=document.createElement('img');img.alt='';img.loading='lazy';img.onerror=fallback;img.src=member.avatar_url;avatar.append(img);}else fallback();
+  const name=document.createElement('span');name.textContent=label;row.append(avatar,name);return row;
+ }
+ function paintSelected(){
+  const member=members.get(select.value);
+  selected.replaceChildren(member?identity(member):document.createTextNode('Choose a recipient'));
+ }
+ function choose(id){
+  select.value=id;select.dispatchEvent(new Event('change',{bubbles:true}));picker.open=false;picker.querySelector('summary').focus({preventScroll:true});
+ }
+ function draw(){
+  const query=search.value.trim().toLowerCase();
+  results.replaceChildren();
+  if(!query){const clear=document.createElement('button');clear.type='button';clear.textContent='Choose a recipient';clear.setAttribute('aria-pressed',String(!select.value));clear.onclick=()=>choose('');results.append(clear);}
+  let count=0;
+  for(const [id,member] of members){
+   if(!String(member.username||'').toLowerCase().includes(query))continue;
+   const button=document.createElement('button');button.type='button';button.setAttribute('aria-pressed',String(id===select.value));button.append(identity(member));button.onclick=()=>choose(id);results.append(button);count++;
+  }
+  if(!count){const empty=document.createElement('p');empty.className='hint';empty.textContent='No matching members.';results.append(empty);}
+ }
+ search.addEventListener('input',draw);
+ picker.addEventListener('toggle',()=>{if(picker.open){search.value='';draw();}});
+ picker.addEventListener('keydown',event=>{if(event.key==='Escape'&&picker.open){event.stopPropagation();picker.open=false;picker.querySelector('summary').focus();}});
+ select.addEventListener('change',()=>{paintSelected();if(picker.open)draw();});
+ select.after(picker);select.hidden=true;select.style.setProperty('display','none','important');paintSelected();draw();
+}
 function mountGiftWishlists(view){
  const owner=view.querySelector("#myGiftWishlist");
  const recipientList=view.querySelector("#recipientGiftWishlist");
@@ -5065,7 +5121,7 @@ function renderGlobalStore(){
  const back='<button type="button" class="ghost wired-store-back" data-store-section="home">← All Shop Categories</button>';
  const inventoryProfile='<section class="store-purchases"><div class="section-head"><h2>✨ My Profile Purchases</h2><span>Your account inventory</span></div>'+profileInventory+'</section>';
  const inventoryYokai='<section class="store-purchases"><div class="section-head"><div><h2>🐾 Yokai Wardrobe</h2><span>Choose a companion to equip each item to.</span></div></div>'+petInventory+'</section>';
- const giftShop=showGifts?('<section class="card wired-gift-shop"><div class="section-head"><h2>🎁 Gifts</h2></div><p>Purchase gifts first and save them in your gift inventory. Send gifts to any WIRED member, without following or friendship requirements. Recipients receive the gift value plus a 10% bonus when accepted.</p><form id="purchaseFriendGiftForm"><label class="field">Choose a gift<select id="giftTypeSelect" required>'+WIRED_FRIEND_GIFTS.map(g=>'<option value="'+g[0]+'">'+g[1]+' '+g[2]+' · '+g[3]+' points</option>').join('')+'</select></label><div class="wired-gift-grid">'+WIRED_FRIEND_GIFTS.map(g=>'<button type="button" class="wired-gift-tile" data-select-gift="'+g[0]+'"><span>'+g[1]+'</span><strong>'+g[2]+'</strong><small>'+g[3]+' points</small></button>').join('')+'</div><p class="hint" id="friendGiftPrice"></p><button type="submit" class="primary">Purchase gift</button></form><details id="myGiftWishlist"><summary>My Gift Wishlist</summary><p class="hint">Members who can send you gifts can see your picks.</p><div class="wired-gift-grid" data-gift-wishes></div><p class="hint" role="status"></p></details><section class="wired-returned-gifts"><h3>🎁 My Gift Inventory</h3><p class="hint">Purchased and rejected gifts are stored here. Sending a gift costs no additional points.</p><label class="field">Send inventory gift to member<select id="giftFriendRecipient"><option value="">Choose a recipient</option>'+(wiredGiftTarget&&!wiredGiftFriends.some(f=>f.id===wiredGiftTarget.id)?'<option value="'+escapeHTML(wiredGiftTarget.id)+'">'+escapeHTML(wiredGiftTarget.username)+' (selected profile)</option>':'')+wiredGiftFriends.map(f=>'<option value="'+escapeHTML(f.id)+'">'+escapeHTML(f.username)+'</option>').join('')+'</select></label><section id="recipientGiftWishlist" hidden></section><div class="wired-gift-grid">'+(wiredGiftInventory.map(g=>'<article class="wired-gift-tile"><span>'+escapeHTML(g.gift_emoji)+'</span><strong>'+escapeHTML(g.gift_name)+'</strong><small>Purchased for '+Number(g.base_points)+' points</small><button type="button" class="ghost" data-resend-gift="'+escapeHTML(g.id)+'">Send gift</button><button type="button" class="ghost" data-recycle-gift="'+escapeHTML(g.id)+'">Recycle · +'+giftRecycleRefund(g).toLocaleString()+' points</button></article>').join('')||'<p class="hint">Your gift inventory is empty.</p>')+'</div></section></section>'):'';
+ const giftShop=showGifts?('<section class="card wired-gift-shop"><div class="section-head"><h2>🎁 Gifts</h2></div><p>Purchase gifts first and save them in your gift inventory. Send gifts to any WIRED member, without following or friendship requirements. Recipients receive the gift value plus a 10% bonus when accepted.</p><form id="purchaseFriendGiftForm"><label class="field">Choose a gift<select id="giftTypeSelect" required>'+WIRED_FRIEND_GIFTS.map(g=>'<option value="'+g[0]+'">'+g[1]+' '+g[2]+' · '+g[3]+' points</option>').join('')+'</select></label><div class="wired-gift-grid">'+WIRED_FRIEND_GIFTS.map(g=>'<button type="button" class="wired-gift-tile" data-select-gift="'+g[0]+'"><span>'+g[1]+'</span><strong>'+g[2]+'</strong><small>'+g[3]+' points</small></button>').join('')+'</div><p class="hint" id="friendGiftPrice"></p><button type="submit" class="primary">Purchase gift</button></form><details id="myGiftWishlist"><summary>My Gift Wishlist</summary><p class="hint">Members who can send you gifts can see your picks.</p><div class="wired-gift-grid" data-gift-wishes></div><p class="hint" role="status"></p></details><section class="wired-returned-gifts"><h3>🎁 My Gift Inventory</h3><p class="hint">Purchased and rejected gifts are stored here. Sending a gift costs no additional points.</p><div class="field"><span>Send inventory gift to member</span><select id="giftFriendRecipient" aria-label="Choose a gift recipient"><option value="">Choose a recipient</option>'+(wiredGiftTarget&&!wiredGiftFriends.some(f=>f.id===wiredGiftTarget.id)?'<option value="'+escapeHTML(wiredGiftTarget.id)+'">'+escapeHTML(wiredGiftTarget.username)+' (selected profile)</option>':'')+wiredGiftFriends.map(f=>'<option value="'+escapeHTML(f.id)+'">'+escapeHTML(f.username)+'</option>').join('')+'</select></div><section id="recipientGiftWishlist" hidden></section><div class="wired-gift-grid">'+(wiredGiftInventory.map(g=>'<article class="wired-gift-tile"><span>'+escapeHTML(g.gift_emoji)+'</span><strong>'+escapeHTML(g.gift_name)+'</strong><small>Purchased for '+Number(g.base_points)+' points</small><button type="button" class="ghost" data-resend-gift="'+escapeHTML(g.id)+'">Send gift</button><button type="button" class="ghost" data-recycle-gift="'+escapeHTML(g.id)+'">Recycle · +'+giftRecycleRefund(g).toLocaleString()+' points</button></article>').join('')||'<p class="hint">Your gift inventory is empty.</p>')+'</div></section></section>'):'';
  const contents=showProfile?profileTools+'<div data-shop-browse>'+(profileShop||'<div class="empty">No profile cosmetics available yet.</div>')+'<div class="empty" data-shop-empty hidden>No matching cosmetics.</div></div><div data-shop-inventory hidden>'+inventoryProfile+'</div>':showYokai?(petShop||'<div class="empty">No yokai backgrounds available yet.</div>')+yokaiBackgroundInventory(backgroundPurchases)+(petPurchases.length?inventoryYokai:''):showGifts?giftShop:storeHome;
  v.innerHTML='<div class="store-heading wired-shop-heading"><div class="section-head"><div><h2>WIRED Store</h2><p class="hint">Make it yours.</p></div><button type="button" class="store-wallet store-wallet-history" aria-label="View points transaction history" title="View points earned and spent"><span>Your points</span><b>◉ '+Number(state.globalStoreBalance||0)+'</b></button></div></div>'+storeTabs+'<div class="wired-shop-content">'+contents+'</div>';
  v.querySelector('#purchaseFriendGiftForm')?.addEventListener('submit',purchaseFriendGift);
@@ -5074,7 +5130,7 @@ function renderGlobalStore(){
  v.querySelectorAll('[data-resend-gift]').forEach(button=>button.addEventListener('click',()=>resendReturnedGift(button.dataset.resendGift)));
  v.querySelector('#giftTypeSelect')?.addEventListener('change',updateGiftPrice);
  v.querySelectorAll('[data-select-gift]').forEach(button=>button.addEventListener('click',()=>{const select=v.querySelector('#giftTypeSelect');if(select){select.value=button.dataset.selectGift;updateGiftPrice();}v.querySelectorAll('[data-select-gift]').forEach(tile=>tile.classList.toggle('selected',tile===button));}));
- if(wiredStoreSection==='gifts'){updateGiftPrice();mountGiftWishlists(v);}
+ if(wiredStoreSection==='gifts'){updateGiftPrice();mountGiftRecipientPicker(v);mountGiftWishlists(v);}
  v.querySelector('.store-wallet-history')?.addEventListener('click',()=>void openPointsHistory());
  v.querySelectorAll('[data-shop-home-preview]').forEach(button=>button.addEventListener('click',()=>{const item=allCosmetics.find(x=>String(x.id)===button.dataset.shopHomePreview);if(item)openStoreCosmeticPreview(item);}));
  v.querySelectorAll('[data-store-section]').forEach(b=>b.addEventListener('click',()=>{wiredShopKind=b.dataset.shopOpenKind||'all';wiredShopMode=b.hasAttribute('data-shop-open-inventory')?'inventory':'browse';wiredShopSearch='';const openItem=b.dataset.shopOpenItem;wiredStoreSection=b.dataset.storeSection;if(wiredStoreSection!=='gifts')wiredGiftTarget=null;try{sessionStorage.setItem('wired:storeSection',wiredStoreSection);}catch(e){}saveWiredRoute();if(wiredStoreSection==='gifts')Promise.all([loadGiftFriends(),loadReturnedGiftInventory()]).then(()=>{if(state.page==='store'&&wiredStoreSection==='gifts')renderGlobalStore()}).catch(e=>toast(errorText(e)));renderGlobalStore();if(openItem){const target=Array.from(v.querySelectorAll('[data-store-buy]')).find(el=>el.dataset.storeBuy===openItem)?.closest('.store-item');target?.scrollIntoView({block:'nearest'});}}));
