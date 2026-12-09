@@ -10110,6 +10110,64 @@ async function shareCommunityPost(communityId,post,kind='post'){
  toast(kind==='wiki'?'Wiki link copied.':'Post link copied.');
 }
 
+function wiredWatchInviteUrl(thread,provider,base=location.href){
+ const uuid=/^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
+ if(!uuid.test(thread)||!['youtube','hyperbeam'].includes(provider))return null;
+ const source=new URL(base),url=new URL(source.pathname,source.origin);
+ url.searchParams.set('watch',thread);url.searchParams.set('provider',provider);
+ return url.href;
+}
+async function shareWiredWatchLink(thread,provider){
+ const url=wiredWatchInviteUrl(thread,provider);
+ if(!url)return;
+ if(navigator.share){
+  try{await navigator.share({title:'Join a WIRED Watch Party',url});return;}
+  catch(error){if(error.name==='AbortError')return;}
+ }
+ await navigator.clipboard.writeText(url);
+ toast('Watch Party link copied.');
+}
+async function openSharedWatchParty(){
+ const url=new URL(location.href),thread=url.searchParams.get('watch'),provider=url.searchParams.get('provider');
+ if(!wiredWatchInviteUrl(thread,provider,url.href))return false;
+ if(!state.user){openAuth();return true;}
+ const userId=state.user.id;
+ const current=()=>state.user?.id===userId&&location.href===url.href;
+ const consume=()=>{url.searchParams.delete('watch');url.searchParams.delete('provider');history.replaceState(history.state,'',url);};
+ try{
+  await loadThreads({throwOnError:true});
+  if(!current())return true;
+  let target=state.threads.find(t=>t.id===thread&&!t.direct_archived);
+  if(!target){
+   const {data,error}=await sb.rpc('wired_public_watch_directory');
+   if(error)throw error;
+   if(!current())return true;
+   const available=Array.isArray(data)&&data.some(room=>room.thread_id===thread&&room.provider===provider);
+   if(available&&window.confirm('Join this public chat to watch together?')){
+    const result=await sb.rpc('join_member_chat_room',{p_thread_id:thread});
+    if(result.error)throw result.error;
+    if(!current())return true;
+    await loadThreads({throwOnError:true});
+    if(!current())return true;
+    target=state.threads.find(t=>t.id===thread&&!t.direct_archived);
+   }
+  }
+  if(!target){consume();nav('home');toast('This Watch Party is unavailable or requires chat access.');return true;}
+  const community=target.community_id||target.communityId;
+  if(community)await openCommunity(community,'chats',{restoreThreadId:thread});
+  else if(isGlobalThread(target)){
+   nav('chats',{forceGlobal:true,loadChatInbox:false});
+   await openThread(thread);
+  }
+  if(!current())return true;
+  consume();
+  const party=document.querySelector('#wiredWatchParty');
+  if(state.activeThread===thread&&party&&(!community||state.activeCommunityRole)){
+   party.dispatchEvent(new CustomEvent('wired-open-live-party',{detail:provider}));
+  }else toast('This Watch Party is unavailable or requires chat access.');
+ }catch(error){if(current()){consume();nav('home');toast('Could not open this Watch Party. Try the invitation again.');}}
+ return true;
+}
 async function openSharedCommunityPost(){
  const url=new URL(location.href);
  const communityId=url.searchParams.get('community');
@@ -13710,7 +13768,7 @@ function mountWiredWatchParty(){
   <div data-watch-browser-options>
   <p data-watch-browser-roles hidden></p>
   <div class="watch-party-actions">
-  <button type="button" class="ghost small" data-watch-browser-share>Share with chat</button>
+  <button type="button" class="ghost small" data-watch-browser-share>Share with chat</button> <button type="button" class="ghost small" data-watch-browser-link hidden>Share link</button>
   <details data-watch-browser-manage hidden><summary>Manage Co-hosts</summary>
   <div data-watch-browser-members>
   </div>
@@ -13761,7 +13819,7 @@ function mountWiredWatchParty(){
   </div>
   <div class="watch-party-actions">
   <button type="button" data-watch-add disabled>Add to Up Next</button>
-  <button type="button" data-watch-start>Start party</button> <button type="button" data-watch-join>Join party</button> <button type="button" class="ghost small" data-watch-share hidden>Invite this chat</button>
+  <button type="button" data-watch-start>Start party</button> <button type="button" data-watch-join>Join party</button> <button type="button" class="ghost small" data-watch-share hidden>Invite this chat</button> <button type="button" class="ghost small" data-watch-link hidden>Share link</button>
   </div>
   <div data-watch-controls hidden>
   <button type="button" data-watch-play>Play</button> <button type="button" data-watch-pause>Pause</button> <span class="watch-party-seek"><input type="number" min="0" max="86400" placeholder="Seconds" aria-label="Seek seconds" data-watch-seconds>
@@ -14172,6 +14230,7 @@ function mountWiredWatchParty(){
  function render(){
   updateTimeline();
   q('share').hidden=!row?.video_id;
+  q('link').hidden=!row?.video_id;
   const original=row?.host_id===user,operator=canControl();
   const playbackState=ready&&joined?player?.getPlayerState?.():null;
   status(row?(row.video_id?(!joined?'Watch Party available':!ready?'Connecting player…':playbackState===3?'Buffering…':row.playing?(playbackState===1?'Watching together':'Ready to resume'):'Paused by host'):'Queue finished. Add or select a video to continue.'):'No active Watch Party');
@@ -14478,6 +14537,8 @@ function mountWiredWatchParty(){
    if(row?.video_id)await join();else status('This watch party has ended.');
   }
  }));
+ q('link').onclick=action(async()=>{if(youtubeVisible()&&row?.video_id)await shareWiredWatchLink(thread,'youtube');});
+ q('browser-link').onclick=action(async()=>{if(valid()&&browser.hasRoom()&&!browser.isPrivate())await shareWiredWatchLink(thread,'hyperbeam');});
  q('share').onclick=action(async()=>{
   if(!youtubeVisible()||!row?.video_id)return;
   await sendChatBody(WIRED_YOUTUBE_PARTY_INVITE,q('share'),()=>toast('Watch Party invitation posted in chat.'));
@@ -14691,6 +14752,7 @@ function mountWiredHyperbeam(q,thread,valid){
   const share=q('browser-share');
   share.hidden=setupPrivate&&!room?.can_manage;
   share.textContent=setupPrivate?'Share with chat':'Invite this chat';
+  q('browser-link').hidden=!room||setupPrivate;
   start.textContent=!room?'Open private browser':setupPrivate?'Open site privately':'Open site in shared browser';
   manage.hidden=!room?.can_manage||setupPrivate;
   if(manage.hidden)manage.open=false;
@@ -16451,7 +16513,7 @@ $("accountBtn").addEventListener("click",()=>{if(!state.user){openAuth();return;
 $("showRegister").addEventListener("click",()=>{$("loginForm").hidden=true;$("registerForm").hidden=false;$("authTitle").textContent="Create account"});
 $("showLogin").addEventListener("click",()=>{$("registerForm").hidden=true;$("loginForm").hidden=false;$("authTitle").textContent="Log in"});
 $("resendConfirm").addEventListener("click",async()=>{const email=$("regEmail").value.trim();if(!email||!email.includes("@")){$("authStatus").textContent="Enter your registration email address first.";return;}const {error}=await sb.auth.resend({type:"signup",email,options:{emailRedirectTo:window.location.origin+window.location.pathname}});$("authStatus").textContent=error?error.message:"If this account is awaiting confirmation, a fresh verification email has been requested. Check your inbox.";});
-$("loginSubmit").addEventListener("click",async()=>{if(!$("loginAdult").checked){$("authStatus").textContent="WIRED is for adults aged 18 or older.";return;}const email=$("loginName").value.trim();if(!email.includes("@")){$("authStatus").textContent="Please sign in with the email address on your WIRED account.";return;}const {error}=await sb.auth.signInWithPassword({email,password:$("loginPassword").value});if(error){$("authStatus").textContent=error.message;return;}$("authDialog").close();toast("Welcome back to WIRED.");await refreshUser();if(!wiredMaintenancePaused())await openSharedCommunityPost().catch(error=>toast(errorText(error)))});
+$("loginSubmit").addEventListener("click",async()=>{if(!$("loginAdult").checked){$("authStatus").textContent="WIRED is for adults aged 18 or older.";return;}const email=$("loginName").value.trim();if(!email.includes("@")){$("authStatus").textContent="Please sign in with the email address on your WIRED account.";return;}const {error}=await sb.auth.signInWithPassword({email,password:$("loginPassword").value});if(error){$("authStatus").textContent=error.message;return;}$("authDialog").close();toast("Welcome back to WIRED.");await refreshUser();if(!wiredMaintenancePaused())await (async()=>{if(!await openSharedWatchParty())await openSharedCommunityPost();})().catch(error=>toast(errorText(error)))});
 $("registerSubmit").addEventListener("click",async()=>{const dob=$("regDob").value;if(!$("regConfirm").checked||!dob){$("authStatus").textContent="Enter your date of birth and confirm it.";return;}const birth=new Date(dob+"T00:00:00");const cutoff=new Date();cutoff.setHours(0,0,0,0);cutoff.setFullYear(cutoff.getFullYear()-18);if(birth>cutoff){$("authStatus").textContent="You must be at least 18 to join WIRED.";return;}const display_name=$("regDisplayName").value.trim();if(!display_name||display_name.length>20){$("authStatus").textContent="Enter a username of 1–20 characters.";return;}const username=$("regUser").value.trim().toLowerCase();if(!/^[a-z0-9_]{3,20}$/.test(username)){$("authStatus").textContent="User ID must be 3–20 characters (letters, numbers, underscores).";return;}const {data,error}=await sb.auth.signUp({email:$("regEmail").value.trim(),password:$("regPassword").value,options:{data:{username,display_name,date_of_birth:dob},emailRedirectTo:window.location.origin+window.location.pathname}});if(error){$("authStatus").textContent=error.message;return;}if(data.session){$("authDialog").close();toast("Your WIRED account is ready.");await refreshUser();}else{$("authStatus").textContent="Check your email for the confirmation link, then log in to WIRED.";}});
 async function saveBiography(e){
  e.preventDefault();if(!state.user)return;
@@ -16773,7 +16835,7 @@ async function init(){
   if(wiredMaintenancePaused())return;
   updateCommunityNavigation();
   const userId=state.user?.id||null;
-  if(!await openSharedCommunityPost()){
+  if(!await openSharedWatchParty()&&!await openSharedCommunityPost()){
    const entry=wiredBrowserEntry(userId);
    if(await restoreWiredRoute(entry?.route||route)){
     if(entry){
