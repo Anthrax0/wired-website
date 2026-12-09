@@ -2441,3 +2441,104 @@ body #app > .tabs [data-page="home"] {--tab-neon:var(--neon-pink);}
     width:20px!important;height:20px!important;flex-basis:20px!important;
   }
 }
+
+/* Underground Internet v4 — instant messenger and underground cinema.
+   Presentation only: retain room art, equipped bubbles, media, and keyboard/floating layouts. */
+:root body:not(.wired-community-space):not(.wired-inside-community) #view .chat-window {
+  --wired-message-accent:#72d9ff;
+  --wired-message-own-accent:#ff83b5;
+  --wired-chat-line:#454550;
+}
+:root body:not(.wired-community-space):not(.wired-inside-community) #view .chat-window .chat-window-header {
+  background-color:#14141b!important;
+  border-radius:4px 4px 0 0!important;
+  border-bottom:2px solid var(--wired-hot)!important;
+  box-shadow:inset 0 2px 0 #ffffff0b!important;
+}
+:root body:not(.wired-community-space):not(.wired-inside-community) #view .chat-window .chat-window-title h2 {
+  color:#f2f2f2!important;font-family:var(--wired-terminal)!important;
+  font-weight:800!important;letter-spacing:-.035em!important;text-shadow:none!important;
+}
+:root body:not(.wired-community-space):not(.wired-inside-community) #view .chat-window :is(.chat-back,.chat-window-actions summary) {
+  background-color:#202027!important;color:var(--wired-hot)!important;
+  border:1px solid var(--wired-chat-line)!important;border-radius:4px!important;
+}
+:root body:not(.wired-community-space):not(.wired-inside-community) #view .chat-window .chat-log:not(.has-room-artwork) {
+  background:radial-gradient(circle at 0 0,#00bfff0b,transparent 40%),#09090b!important;
+}
+:root body:not(.wired-community-space):not(.wired-inside-community) #view .chat-window .message-bubble:not(.message-own):not(.profile-chat-text):not(:has(.profile-chat-text)) {
+  background:#171a20!important;border:1px solid #414a53!important;
+  border-inline-start:3px solid #72d9ff!important;
+  border-radius:3px 9px 9px 9px!important;
+}
+:root body:not(.wired-community-space):not(.wired-inside-community) #view .chat-window .message-bubble.message-own:not(.profile-chat-text):not(:has(.profile-chat-text)) {
+  background:#281b29!important;border:1px solid #634158!important;
+  border-inline-end:3px solid #ff83b5!important;
+  border-radius:9px 3px 9px 9px!important;
+}
+:root body:not(.wired-community-space):not(.wired-inside-community) #view .chat-window .message-bubble:not(.profile-chat-text):not(:has(.profile-chat-text)) > .meta {
+  font-family:var(--wired-terminal);font-size:.75rem;
+}
+:root body:not(.wired-community-space):not(.wired-inside-community) #view .chat-window .chat-composer {
+  background:#14141b!important;border-top:1px solid #454550!important;
+}
+:root body:not(.wired-community-space):not(.wired-inside-community) #view .chat-window .chat-composer textarea {
+  background:#09090b!important;border:1px solid #71717f!important;border-radius:4px!important;
+}
+:root body:not(.wired-community-space):not(.wired-inside-community) #view .chat-window .chat-composer textarea:focus {
+  border-color:var(--wired-hot)!important;
+}
+:root body:not(.wired-community-space):not(.wired-inside-community) #view .chat-window .chat-composer .wired-chat-shortcut {
+  color:#72d9ff!important;background:#14141b!important;border-radius:4px!important;
+}
+:root body:not(.wired-community-space):not(.wired-inside-community) #view .chat-window .chat-composer :is(.wired-chat-send,.primary) {
+  background:var(--wired-hot)!important;color:#09090b!important;
+  border:1px solid var(--wired-hot)!important;border-radius:4px!important;
+}
+:root body:not(.wired-community-space):not(.wired-inside-community) #view .chat-window .chat-composer .wired-chat-shortcut[aria-expanded="true"] {
+  background:#263a43!important;color:#a4ebff!important;
+}
+/* Cinema frame, not a player overlay. No positioning or iframe size changes. */
+:root body #view .chat-window #wiredWatchParty:not([data-floating],.wired-watch-floating,[data-browser-compact]) {
+  --wired-cinema-accent:#ff83b5;
+  background:linear-gradient(180deg,#211320 0%,#0e0e12 100px,#0e0e12 100%)!important;
+  border:1px solid #654258!important;border-top:3px solid var(--wired-hot)!important;
+  border-radius:4px!important;
+}
+:root body #view .chat-window #wiredWatchParty:not([data-floating],.wired-watch-floating,[data-browser-compact]) .watch-party-header {
+  border-bottom:1px solid #654258!important;
+}
+:root body #view #wiredWatchParty:not([data-browser-compact]) .watch-party-header :is(h2,h3,strong) {
+  font-family:var(--wired-display)!important;font-weight:900!important;
+  letter-spacing:.025em!important;color:#f2f2f2!important;
+}
+:root body #view #wiredWatchParty [data-watch-sources] {
+  background:#09090b!important;border:1px solid #565660!important;border-radius:4px!important;
+}
+:root body #view .chat-window #wiredWatchParty [data-watch-sources] button[aria-pressed="true"],
+:root body #view .chat-window #wiredWatchParty :is([data-watch-start],[data-watch-browser-start],[data-watch-browser-share]) {
+  background:var(--wired-acid)!important;color:#09090b!important;
+  border-color:var(--wired-acid)!important;border-radius:4px!important;
+}
+:root body #view #wiredWatchParty [data-watch-player-shell]:not(.wired-watch-floating,[data-floating]) [data-watch-video]:has(iframe),
+:root body #view #wiredWatchParty [data-watch-browser-shell]:not([data-floating]) [data-watch-browser-player] {
+  background-color:#000!important;
+  box-shadow:0 0 0 1px #41414c;
+}
+:root body #view #wiredWatchParty [data-watch-queue] > summary {
+  color:#f2f2f2!important;font-family:var(--wired-terminal);
+  border-top:1px solid #565660;
+}
+:root body #view #wiredWatchParty [data-watch-queue-count] {color:#c8c8d1!important;}
+:root body #view #wiredWatchParty :is(.watch-party-display-options,[data-watch-controls]) {
+  border-color:#565660!important;
+}
+:root body #view #wiredWatchParty .watch-party-display-options {
+  background:#15151c!important;border-radius:4px!important;
+}
+:root body #view #wiredWatchParty :is([data-watch-status],[data-watch-browser-status],[data-watch-roles],[data-watch-browser-roles]) {
+  color:#c8c8d1!important;
+}
+:root body #view #wiredWatchParty :is([data-watch-chat-view],[data-watch-options]):focus-visible {
+  outline-color:var(--wired-acid)!important;
+}
