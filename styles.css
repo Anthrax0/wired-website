@@ -3259,7 +3259,7 @@ body .wired-member-quick-actions > button.small:enabled:hover{
   transform: translateX(-50%);
   z-index: 30;
   pointer-events: none;
-  background: url("assets/profile/wired-staff-emblem.svg") center / contain no-repeat;
+  background: url("assets/wired-electric-w-pink.svg?v=1") center / contain no-repeat;
   filter: drop-shadow(0 0 1px #000) drop-shadow(0 1px 2px #000) drop-shadow(0 2px 4px rgba(0,0,0,.9));
 }
 .profile-portrait > .wired-profile-staff-emblem[hidden] { display: none !important; }
