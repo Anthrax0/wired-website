@@ -2756,6 +2756,6 @@ body .profile-chat-text.wired-staff-chat-text {border:1px solid transparent;bord
 
 /* Staff artwork: clean cropped assets, standard portrait aperture, safe text area. */
 :root body :is(#view,dialog) :is(.profile-unified-card,.profile-custom-card,.community-local-profile-detail) .wired-staff-banner > img {object-fit:cover!important;}
-:root body .wired-staff-nameplate .profile-nameplate-label {position:relative;left:14%;max-width:56%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
-:root body .wired-nameplate-wired-staff > span {position:relative;left:14%;max-width:56%;overflow:hidden;text-overflow:ellipsis;}
+:root body .wired-staff-nameplate .profile-nameplate-label {position:relative;left:8%;max-width:62%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+:root body .wired-nameplate-wired-staff > span {position:relative;left:8%;max-width:62%;overflow:hidden;text-overflow:ellipsis;}
 :root body .profile-chat-text.wired-staff-chat-text {border-image:url("assets/profile/wired-staff/chat-bubble-fit.svg") 55 270 155 135 fill / 11px 54px 31px 27px / 0 stretch!important;padding:14px min(54px,24%) 30px min(27px,15%);min-height:72px;overflow-wrap:anywhere;--chat-text-color:#fff;}
