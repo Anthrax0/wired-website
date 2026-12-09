@@ -13599,6 +13599,7 @@ function mountWiredWatchParty(){
   <div data-watch-feedback hidden style="display:none;gap:5px;flex-wrap:wrap;align-items:center;padding:4px 0" role="group" aria-label="Live party reactions">
   <button type="button" class="ghost small" data-watch-react="❤️" aria-label="Love">❤️</button><button type="button" class="ghost small" data-watch-react="😂" aria-label="Laugh">😂</button><button type="button" class="ghost small" data-watch-react="🔥" aria-label="Fire">🔥</button><button type="button" class="ghost small" data-watch-react="😱" aria-label="Surprised">😱</button><button type="button" class="ghost small" data-watch-react="👏" aria-label="Applause">👏</button><button type="button" class="ghost small" data-watch-react="😢" aria-label="Sad">😢</button>
   <button type="button" class="ghost small" data-watch-vote>Vote to skip</button><span data-watch-vote-count class="meta" role="status"></span>
+  <details data-watch-reaction-options><summary class="meta">Reaction options</summary><label class="meta" style="display:flex;align-items:center;gap:6px"><input type="checkbox" data-watch-hide-reactions> Hide live reactions</label><div data-watch-timed-reaction hidden><label class="meta">React at current time <select data-watch-timed-emoji aria-label="Choose a timestamped reaction"><option>❤️</option><option>😂</option><option>🔥</option><option>😱</option><option>👏</option><option>😢</option></select></label> <button type="button" class="ghost small" data-watch-post-reaction>Post to chat</button></div></details>
   </div>
   <div data-watch-hyperbeam hidden>
   <div data-watch-browser-setup>
@@ -13822,6 +13823,17 @@ function mountWiredWatchParty(){
  const feedbackPanel=q('feedback'),voteButton=q('vote'),voteCount=q('vote-count');
  const emojis=new Set(['❤️','😂','🔥','😱','👏','😢']);
  let feedbackKey='',feedbackBusy=false,feedbackVoted=false,seenReactions=new Set(),reactionOverlay=null,lastReaction=0;
+ const hideReactionsKey=`wired:watch-hide-reactions:${user}`,hideReactions=q('hide-reactions');
+ try{hideReactions.checked=localStorage.getItem(hideReactionsKey)==='on';}catch{}
+ hideReactions.onchange=()=>{try{localStorage.setItem(hideReactionsKey,hideReactions.checked?'on':'off');}catch{}if(hideReactions.checked){reactionOverlay?.remove();reactionOverlay=null;}};
+ const postReaction=q('post-reaction');
+ postReaction.onclick=async()=>{
+  if(postReaction.disabled||!valid()||feedbackSession()?.provider!=='youtube'||!ready||!player||loadedItem!==row?.current_item)return;
+  let seconds;try{seconds=Math.floor(player.getCurrentTime());}catch{return;}
+  const emoji=q('timed-emoji').value;if(!emojis.has(emoji)||!Number.isFinite(seconds)||seconds<0||seconds>86400)return;
+  const stamp=seconds>=3600?Math.floor(seconds/3600)+':'+String(Math.floor(seconds/60)%60).padStart(2,'0')+':'+String(seconds%60).padStart(2,'0'):Math.floor(seconds/60)+':'+String(seconds%60).padStart(2,'0');
+  await sendChatBody('Watch Party · '+stamp+' '+emoji,postReaction);
+ };
  function feedbackSession(){
   if(!valid()||q('panel').hidden||document.visibilityState!=='visible')return null;
   if(!q('youtube').hidden&&joined&&ready&&row?.current_item)return {provider:'youtube',session:row.current_item};
@@ -13833,7 +13845,7 @@ function mountWiredWatchParty(){
   feedbackPanel.hidden=true;feedbackPanel.style.display='none';voteCount.textContent='';voteButton.disabled=false;voteButton.textContent='Vote to skip';
  }
  function showReaction(emoji,provider){
-  if(!emojis.has(emoji))return;
+  if(!emojis.has(emoji)||hideReactions.checked)return;
   const surface=q(provider==='youtube'?'video':'browser-player');
   if(!surface)return;
   if(!reactionOverlay||reactionOverlay.parentNode!==surface){
@@ -13857,6 +13869,7 @@ function mountWiredWatchParty(){
   if(key!==feedbackKey){resetFeedback();feedbackKey=key;}
   feedbackPanel.hidden=false;feedbackPanel.style.display='flex';
   voteButton.hidden=current.provider!=='youtube';voteCount.hidden=voteButton.hidden;
+  q('timed-reaction').hidden=current.provider!=='youtube';
   if(feedbackBusy||actionName==='vote'&&feedbackVoted)return;
   if(actionName==='react'){if(Date.now()-lastReaction<2000)return;lastReaction=Date.now();}
   feedbackBusy=true;
@@ -13866,7 +13879,7 @@ function mountWiredWatchParty(){
    if(!latest||latest.provider+':'+latest.session!==key||feedbackKey!==key)return;
    if(error||!data){if(actionName!=='poll')toast('Party reactions are temporarily unavailable.');return;}
    feedbackVoted=!!data.voted;voteButton.disabled=feedbackVoted;voteButton.textContent=feedbackVoted?'Voted ✓':'Vote to skip';
-   if(current.provider==='youtube')voteCount.textContent=data.votes+' of '+data.viewers+' voted to skip';
+   if(current.provider==='youtube'){const votes=Number(data.votes),viewers=Number(data.viewers);voteCount.textContent=Number.isFinite(votes)&&Number.isFinite(viewers)?votes+' of '+viewers+' voted to skip'+(viewers>0?' ('+Math.min(100,Math.round(votes/viewers*100))+'%)':''):'';}
    for(const reaction of (data.reactions||[])){
     if(!reaction.id||seenReactions.has(reaction.id))continue;
     seenReactions.add(reaction.id);showReaction(reaction.emoji,current.provider);
