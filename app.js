@@ -2896,7 +2896,7 @@ function globalProfileBannerMarkup(url,classes="profile-cover"){
 function profileBannerMarkup(cover,bannerId,theme,classes='profile-cover'){
  const artwork=profileArtworkUrl(bannerId,'banner');
  const image=artwork||cover;
- if(image)return globalProfileBannerMarkup(image,classes+(artwork?' wired-standard-cosmetic-banner':''));
+ if(image)return globalProfileBannerMarkup(image,classes+(artwork?' wired-standard-cosmetic-banner':'')+(artwork?.includes('/wired-staff/')?' wired-staff-banner':''));
  if(theme==='orange-fruit-theme')return orangeGroveBanner(classes);
  const themedCover={
   'emo-kitty-theme':'emo-kitty-cover',
@@ -4440,7 +4440,7 @@ function profileArtworkFamily(item,slot){
 }
 function profileArtworkUrl(item,slot){
  const family=profileArtworkFamily(item,slot);
- return family?'assets/profile/'+family+'/'+slot+'.webp'+(family==='neon-splatter'&&slot==='background'?'?v=hd-2':''):'';
+ return family?'assets/profile/'+family+'/'+(family==='wired-staff'&&slot==='banner'?'banner-fit.svg':slot+'.webp')+(family==='neon-splatter'&&slot==='background'?'?v=hd-2':''):'';
 }
 function profileBackgroundClass(item){
  const family=profileArtworkFamily(item,'background');
@@ -4469,17 +4469,17 @@ function storeCosmeticType(item){
 function storeItemArt(item){
  if(item?.theme_set)return '<div class="wired-theme-set-art" aria-label="Five matching cosmetic previews">'+item.pieces.map((piece,i)=>'<div class="wired-theme-set-piece piece-'+i+'">'+storeItemArt(piece)+'</div>').join('')+'</div>';
  const bubble=chatBubbleStyles.find(style=>style.sku===item?.sku);
- if(bubble)return '<img class="store-cosmetic-image store-cosmetic-bubble" src="assets/profile/'+bubble.family+'/chat-bubble.webp" alt="" loading="lazy">';
+ if(bubble)return '<img class="store-cosmetic-image store-cosmetic-bubble" src="assets/profile/'+bubble.family+'/'+(bubble.family==='wired-staff'?'chat-bubble-fit.svg':'chat-bubble.webp')+'" alt="" loading="lazy">';
  const type=storeCosmeticType(item);
  const illustratedNameplate=/^(thorn-garden|glitched|emo-kitty|citrus|red-tech|neon-punk|crimson-bloom|neon-splatter|watermelon|black-serpent|boneyard|electric-aura|tech-fox|wired-staff)-nameplate$/.exec(type);
  if(illustratedNameplate){
   const family=illustratedNameplate[1];
-  return '<span class="wired-nameplate-sample wired-nameplate-'+family+'"><img src="assets/profile/'+family+'/'+(family==='black-serpent'?'nameplate-fixed.svg':'nameplate.webp')+'" alt="" loading="lazy"><span>Username</span></span>';
+  return '<span class="wired-nameplate-sample wired-nameplate-'+family+'"><img src="assets/profile/'+family+'/'+(family==='black-serpent'?'nameplate-fixed.svg':family==='wired-staff'?'nameplate-fit.svg':'nameplate.webp')+'" alt="" loading="lazy"><span>Username</span></span>';
  }
  const banner=profileArtworkUrl(item,'banner');
  if(type==='green-iguana-frame'||type==='pink-pig-frame')return '<img class="store-cosmetic-image" src="assets/profile/'+type.replace(/-frame$/,'')+'/frame.webp" alt="" loading="lazy">';
  if(type==='black-serpent-frame')return '<img class="store-cosmetic-image" src="assets/profile/black-serpent/frame.webp" alt="" loading="lazy">';
- if(type==='wired-staff-frame')return '<img class="store-cosmetic-image" src="assets/profile/wired-staff/frame.webp" alt="" loading="lazy">';
+ if(type==='wired-staff-frame')return '<img class="store-cosmetic-image" src="assets/profile/wired-staff/frame-fit.svg" alt="" loading="lazy">';
  if(type==='tech-fox-frame')return '<img class="store-cosmetic-image" src="assets/profile/tech-fox/frame.webp" alt="" loading="lazy">';
  if(type==='electric-aura-frame')return '<img class="store-cosmetic-image" src="assets/profile/electric-aura/frame.webp" alt="" loading="lazy">';
  if(type==='boneyard-frame')return '<img class="store-cosmetic-image" src="assets/profile/boneyard/frame.webp" alt="" loading="lazy">';

@@ -2745,11 +2745,17 @@ body dialog[data-profile-aesthetic] .wired-aesthetic-form > [role="status"]:not(
 @media(max-width:500px){body dialog[data-profile-aesthetic] .wired-aesthetic-grid{grid-template-columns:repeat(2,minmax(0,1fr));}body dialog[data-profile-aesthetic] .wired-aesthetic-art{height:90px;}}
 
 /* WIRED staff-exclusive aesthetic: common profile geometry. */
-body .profile-portrait.wired-staff-frame {--frame-overlay-content:"";--frame-art:url("assets/profile/wired-staff/frame.webp");--frame-clearance:32px;--portrait-rim:transparent;--frame-inset:-21.3%;}
+body .profile-portrait.wired-staff-frame {--frame-overlay-content:"";--frame-art:url("assets/profile/wired-staff/frame-fit.svg");--frame-clearance:32px;--portrait-rim:transparent;--frame-inset:-21.3%;}
 body :is(.profile-unified-card,.profile-custom-card,.community-local-profile-detail).wired-staff-profile-background {background:#030909 url("assets/profile/wired-staff/background.webp") center top / 100% auto no-repeat!important;}
-body :is(h2,h3,.store-preview-nameplate).wired-staff-nameplate {--nameplate-art:url("assets/profile/wired-staff/nameplate.webp");background:var(--nameplate-art) center / contain no-repeat!important;color:#fff!important;text-shadow:0 1px 2px #030909!important;border:0!important;box-shadow:none!important;}
+body :is(h2,h3,.store-preview-nameplate).wired-staff-nameplate {--nameplate-art:url("assets/profile/wired-staff/nameplate-fit.svg");background:var(--nameplate-art) center / contain no-repeat!important;color:#fff!important;text-shadow:0 1px 2px #030909!important;border:0!important;box-shadow:none!important;}
 body .profile-person :is(h2,h3).equipped-nameplate.wired-staff-nameplate,:root body #view .wired-shared-global-profile .profile-person .equipped-nameplate.wired-staff-nameplate {display:grid!important;place-items:center!important;width:min(100%,17rem)!important;max-width:100%!important;aspect-ratio:3/1;padding:0!important;min-height:0!important;height:auto!important;}
 body .wired-staff-nameplate::before,body .wired-staff-nameplate::after {content:none!important;}
 :root body .wired-staff-nameplate .profile-nameplate-label > span:first-child,body .wired-nameplate-wired-staff > span {color:#fff!important;text-shadow:0 1px 2px #030909!important;}
-body .profile-chat-text.wired-staff-chat-text {border:1px solid transparent;border-image:url("assets/profile/wired-staff/chat-bubble.webp") 100 135 110 145 fill / 24px 30px 26px 34px / 0 stretch;padding:22px 28px 24px 32px;overflow-wrap:anywhere;min-height:72px;}
+body .profile-chat-text.wired-staff-chat-text {border:1px solid transparent;border-image:url("assets/profile/wired-staff/chat-bubble-fit.svg") 100 135 110 145 fill / 24px 30px 26px 34px / 0 stretch;padding:22px 28px 24px 32px;overflow-wrap:anywhere;min-height:72px;}
 :root body .profile-chat-text.wired-staff-chat-text,:root body .profile-chat-text.wired-staff-chat-text :is(p,a,span,strong,em,li,code){color:#ffffff!important;text-shadow:0 1px 2px #030909!important;}
+
+/* Staff artwork: clean cropped assets, standard portrait aperture, safe text area. */
+:root body :is(#view,dialog) :is(.profile-unified-card,.profile-custom-card,.community-local-profile-detail) .wired-staff-banner > img {object-fit:cover!important;}
+:root body .wired-staff-nameplate .profile-nameplate-label {position:relative;left:14%;max-width:56%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+:root body .wired-nameplate-wired-staff > span {position:relative;left:14%;max-width:56%;overflow:hidden;text-overflow:ellipsis;}
+:root body .profile-chat-text.wired-staff-chat-text {border-image:url("assets/profile/wired-staff/chat-bubble-fit.svg") 55 270 155 135 fill / 11px 54px 31px 27px / 0 stretch!important;padding:14px min(54px,24%) 30px min(27px,15%);min-height:72px;overflow-wrap:anywhere;--chat-text-color:#fff;}
