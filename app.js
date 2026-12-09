@@ -4174,6 +4174,7 @@ function mountHomeTheaters(panel,userId){
   await openThread(id);
   if(state.user?.id===userId&&state.activeThread===id){
    const party=document.querySelector('#wiredWatchParty');
+   if(genre==='music')party?.dispatchEvent(new Event('wired-listening-mode'));
    if(provider)party?.dispatchEvent(new CustomEvent('wired-open-live-party',{detail:provider}));
    else if(party){const open=document.querySelector('[data-watch-open]');if(open&&party.querySelector('[data-watch-panel]')?.hidden)open.click();}
   }
@@ -13812,7 +13813,8 @@ function mountWiredWatchParty(){
   <div data-watch-members>
   </div>
   </details>
-  <details data-watch-search-box><summary>Find a video</summary>
+  <details data-watch-search-box><summary data-watch-search-heading>Find a video</summary>
+  <button type="button" class="ghost small" data-watch-music aria-pressed="false">Music search: Off</button>
   <form data-watch-search-form style="display:flex;gap:6px;flex-wrap:wrap;margin:8px 0"><input type="search" data-watch-search-input required minlength="2" maxlength="100" placeholder="Search YouTube" aria-label="Search YouTube" style="flex:1;min-width:100px"><button type="submit" class="primary small">Search</button></form>
   <p class="hint" data-watch-search-status role="status"></p><div data-watch-search-results></div><a data-watch-search-external href="https://www.youtube.com/" target="_blank" rel="noopener noreferrer">Open YouTube in a new tab</a></details>
   <div class="watch-party-field"><input type="url" placeholder="YouTube link" aria-label="YouTube link" data-watch-url>
@@ -13823,7 +13825,7 @@ function mountWiredWatchParty(){
   </div>
   <div data-watch-controls hidden>
   <button type="button" data-watch-play>Play</button> <button type="button" data-watch-pause>Pause</button> <span class="watch-party-seek"><input type="number" min="0" max="86400" placeholder="Seconds" aria-label="Seek seconds" data-watch-seconds>
-  <button type="button" data-watch-seek>Seek</button></span> <button type="button" data-watch-skip>Skip</button> <button type="button" data-watch-end>End party</button>
+  <button type="button" data-watch-seek>Seek</button></span> <button type="button" data-watch-skip>Skip</button> <button type="button" class="ghost small" data-watch-restart-track hidden>Restart track</button> <button type="button" class="ghost small" data-watch-shuffle-next hidden>Shuffle next</button> <button type="button" data-watch-end>End party</button>
   </div>
   <details data-watch-queue hidden><summary>Up Next <span data-watch-queue-count aria-hidden="true"></span></summary>
   <section data-watch-now-playing hidden style="border:1px solid #22d3ee;border-radius:10px;padding:8px;margin:8px 0"></section>
@@ -14246,7 +14248,8 @@ function mountWiredWatchParty(){
   q('pop').hidden=!row?.video_id&&!joined;
   q('end').hidden=!original;
   q('controls').hidden=!(joined&&operator);
-  for(const key of ['play','pause','seek','skip','seconds'])q(key).disabled=!row?.video_id||!ready;
+  for(const key of ['play','pause','seek','skip','seconds','restart-track'])q(key).disabled=!row?.video_id||!ready;
+  q('shuffle-next').disabled=!row?.queue?.some(item=>item.id!==row.current_item)||!ready;
   const members=row?.members||[];
   const memberKey=JSON.stringify([original,row?.host_id,row?.host_active,row?.cohosts,members]);
   if(memberKey!==renderedMembers){
@@ -14556,16 +14559,40 @@ function mountWiredWatchParty(){
   if(await command(operation,{media:id,label},operation!=='add'))q('url').value='';
  }
  const searchForm=q('search-form'),searchInput=q('search-input'),searchStatus=q('search-status'),searchResults=q('search-results'),externalSearch=q('search-external');
- let searching=false;
- searchInput.oninput=()=>{externalSearch.href='https://www.youtube.com/results?search_query='+encodeURIComponent(searchInput.value.trim());};
+ let searching=false,musicMode=false;
+ const musicModeKey='wired:watch-music-mode:'+user+':'+thread;
+ try{musicMode=localStorage.getItem(musicModeKey)==='on';}catch{}
+ function musicSearchQuery(value,music){const query=value.trim();return music&&query?query.slice(0,94)+' music':query;}
+ function paintMusicMode(){
+  q('music').textContent='Music search: '+(musicMode?'On':'Off');
+  q('music').setAttribute('aria-pressed',String(musicMode));
+  q('search-heading').textContent=musicMode?'Find a song':'Find a video';
+  searchInput.placeholder=musicMode?'Search songs or artists':'Search YouTube';
+  searchInput.setAttribute('aria-label',searchInput.placeholder);
+  searchInput.maxLength=musicMode?94:100;
+  q('restart-track').hidden=q('shuffle-next').hidden=!musicMode;
+  externalSearch.href='https://www.youtube.com/results?search_query='+encodeURIComponent(musicSearchQuery(searchInput.value,musicMode));
+ }
+ function setMusicMode(enabled){
+  if(musicMode===enabled)return;
+  musicMode=enabled;
+  try{localStorage.setItem(musicModeKey,enabled?'on':'off');}catch{}
+  searchResults.replaceChildren();searchStatus.textContent='';
+  paintMusicMode();
+ }
+ q('music').onclick=()=>setMusicMode(!musicMode);
+ panel.addEventListener('wired-listening-mode',()=>{setMusicMode(true);q('search-box').open=true;});
+ paintMusicMode();
+ searchInput.oninput=()=>{externalSearch.href='https://www.youtube.com/results?search_query='+encodeURIComponent(musicSearchQuery(searchInput.value,musicMode));};
  searchForm.onsubmit=async event=>{
   event.preventDefault();if(searching||!valid()||!youtubeVisible())return;
-  const query=searchInput.value.trim();if(query.length<2)return;
+  const rawQuery=searchInput.value.trim();if(rawQuery.length<2)return;
+  const searchMode=musicMode,query=musicSearchQuery(rawQuery,searchMode);
   searching=true;const submitButton=searchForm.querySelector('button');submitButton.disabled=true;searchStatus.textContent='Searching…';searchResults.replaceChildren();
   externalSearch.href='https://www.youtube.com/results?search_query='+encodeURIComponent(query);
   try{
    const {data,error}=await sb.functions.invoke('wired-youtube-search',{body:{query}});
-   if(error)throw error;if(!valid()||!youtubeVisible())return;
+   if(error)throw error;if(!valid()||!youtubeVisible()||searchMode!==musicMode)return;
    const results=Array.isArray(data?.videos)?data.videos:[];
    searchStatus.textContent=results.length?'Select a video to add or play.':'No matching embeddable videos found.';
    for(const video of results){
@@ -14616,6 +14643,14 @@ function mountWiredWatchParty(){
  q('pause').onclick=action(()=>command('playback',{should_play:false,at_seconds:player.getCurrentTime()}));
  q('seek').onclick=action(()=>command('playback',{should_play:row.playing,at_seconds:Math.min(player.getDuration()||86400,Math.max(0,Number(q('seconds').value)))}));
  q('skip').onclick=action(()=>command('advance'));
+ q('restart-track').onclick=action(()=>{if(youtubeVisible()&&canControl()&&ready&&row?.video_id)return command('playback',{should_play:true,at_seconds:0});});
+ q('shuffle-next').onclick=action(()=>{
+  if(!youtubeVisible()||!canControl()||!ready||busy)return;
+  const upcoming=(row?.queue||[]).filter(item=>item.id!==row.current_item);
+  if(!upcoming.length)return;
+  const item=upcoming[Math.floor(Math.random()*upcoming.length)];
+  return command('select',{item:item.id},true);
+ });
  q('end').onclick=action(()=>command('end'));
  q('leave').onclick=()=>setWatchPartyOpen(false);
 
