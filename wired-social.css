@@ -2729,3 +2729,11 @@ body #app > .tabs [data-page="home"] {--tab-neon:var(--neon-pink);}
 :root body #app > .tabs :is([data-page="chats"],[data-page="store"],[data-page="features"],[data-page="bugs"]) {--tab-neon:var(--wired-hot);}
 :root body #app > .tabs .tab:not(.active) {color:var(--tab-neon,var(--wired-signal))!important;}
 :root body:not(.wired-community-space):not(.wired-inside-community):has(#app > .tabs [data-page="profile"].active) {--section-neon:var(--wired-signal);}
+
+/* Keep the owned cosmetics dialog within the mobile viewport. */
+body dialog[data-profile-aesthetic] {box-sizing:border-box;width:min(720px,calc(100% - 20px))!important;max-width:calc(100% - 20px)!important;overflow-x:hidden;}
+body dialog[data-profile-aesthetic] .wired-aesthetic-form {grid-template-columns:minmax(0,1fr);min-width:0;}
+body dialog[data-profile-aesthetic] :is([data-aesthetic-pane],[data-aesthetic-category],.wired-aesthetic-slots,.wired-aesthetic-grid,.wired-aesthetic-item-actions) {min-width:0;max-width:100%;}
+body dialog[data-profile-aesthetic] .wired-aesthetic-item-actions button {min-width:0;white-space:normal;overflow-wrap:anywhere;}
+body dialog[data-profile-aesthetic] .wired-aesthetic-form > [role="status"]:not(:empty) {position:sticky;bottom:0;z-index:3;background:#111116;color:#fff;border:1px solid var(--neon-pink);padding:8px;border-radius:6px;}
+@media(max-width:500px){body dialog[data-profile-aesthetic] .wired-aesthetic-grid{grid-template-columns:repeat(2,minmax(0,1fr));}body dialog[data-profile-aesthetic] .wired-aesthetic-art{height:90px;}}
