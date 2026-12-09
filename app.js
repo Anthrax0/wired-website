@@ -13607,10 +13607,19 @@ function mountWiredWatchParty(){
   if(document.querySelector('dialog[data-group-media-room]')){toast('Close the current live room before joining watch party voice chat.');return;}
   openWiredGroupMedia(thread,{watchSlot:q('voice-slot')});
  };
+ let voiceDucking=false;
+ function effectiveMovieVolume(){return Math.round(Number(volume.value)*(voiceDucking?.35:1));}
+ function updateMovieVolume(){
+  const effective=effectiveMovieVolume();
+  if(ready&&player){try{player.setVolume(effective);}catch{}}
+  browser.setVolume(effective/100);
+ }
+ q('voice-slot').addEventListener('wired-watch-voice-speaking',event=>{
+  voiceDucking=event.detail===true;updateMovieVolume();
+ });
  volume.oninput=()=>{
   try{localStorage.setItem(movieVolumeKey,volume.value);}catch{}
-  if(ready&&player)player.setVolume(Number(volume.value));
-  browser.setVolume(Number(volume.value)/100);
+  updateMovieVolume();
  };
  const shareBrowser=q('browser-share');
  shareBrowser.onclick=async()=>{
@@ -14051,7 +14060,7 @@ function mountWiredWatchParty(){
     onReady:()=>{
      if(!valid()||token!==generation)return;
      ready=true;
-     player.setVolume(Number(volume.value));
+     updateMovieVolume();
      applyWatchAudio();
      q('pop').hidden=false;
      synchronize();
@@ -17053,12 +17062,20 @@ function openWiredGroupMedia(threadId,{watchSlot=null}={}){
   dialog.style.cssText='position:relative;inset:auto;width:100%;max-width:100%;max-height:none;margin:6px 0;padding:10px;background:#090909;color:#fff;border:1px solid #22d3ee;border-radius:10px';
  }
  const peers=new Map(),tiles=new Map();
- const voiceVolumeKey=`wired:watch-voice-volume:${uid}`;let voiceVolume=1;
+ const voiceVolumeKey=`wired:watch-voice-volume:${uid}`,duckKey=`wired:watch-voice-ducking:${uid}`;let voiceVolume=1,duckEnabled=true,duckActive=false,lastVoiceAt=-Infinity;
+ function publishDucking(active){
+  if(!watchSlot||active===duckActive)return;
+  duckActive=active;watchSlot.dispatchEvent(new CustomEvent('wired-watch-voice-speaking',{detail:active}));
+ }
  if(watchSlot){
+  try{duckEnabled=localStorage.getItem(duckKey)!=='off';}catch{}
   try{const v=localStorage.getItem(voiceVolumeKey);if(v!==null&&Number.isFinite(Number(v)))voiceVolume=Math.max(0,Math.min(1,Number(v)));}catch{}
   const label=document.createElement('label');label.style.cssText='display:flex;align-items:center;gap:8px;padding:4px 0';label.textContent='Voice volume';
   const slider=document.createElement('input');slider.type='range';slider.min='0';slider.max='100';slider.value=String(Math.round(voiceVolume*100));slider.setAttribute('aria-label','Voice volume');slider.style.flex='1';label.append(slider);dialog.insertBefore(label,media);
   slider.oninput=()=>{voiceVolume=Number(slider.value)/100;try{localStorage.setItem(voiceVolumeKey,String(voiceVolume));}catch{}for(const entry of tiles.values())if(entry.player){try{entry.player.volume=voiceVolume;entry.player.muted=voiceVolume===0;}catch{}}};
+  const duckLabel=document.createElement('label');duckLabel.className='meta';duckLabel.style.cssText='display:flex;align-items:center;gap:6px;padding:4px 0';
+  const duckToggle=document.createElement('input');duckToggle.type='checkbox';duckToggle.checked=duckEnabled;duckLabel.append(duckToggle,document.createTextNode('Lower movie volume when people speak'));dialog.insertBefore(duckLabel,media);
+  duckToggle.onchange=()=>{duckEnabled=duckToggle.checked;try{localStorage.setItem(duckKey,duckEnabled?'on':'off');}catch{}if(!duckEnabled){lastVoiceAt=-Infinity;publishDucking(false);}};
  }
  media.style.cssText='display:grid;grid-template-columns:repeat(auto-fit,minmax(min(140px,100%),1fr));gap:8px;align-items:start';
  let session=null,stream=null,timer=null,cursor=0,polling=false,disposed=false,hostPreview=null,voiceContext=null,speakerTimer=null,screenStream=null,cameraTrack=null,sharing=false,mini=false,micControl=null,roomFailures=0;
@@ -17109,7 +17126,8 @@ function openWiredGroupMedia(threadId,{watchSlot=null}={}){
  }
  function updateSpeakers(){
   if(!alive())return;
-  for(const entry of tiles.values()){
+  let someoneSpeaking=false;
+  for(const [id,entry] of tiles){
    let level=0;
    if(entry.analyser&&voiceContext?.state==='running'&&entry.track?.enabled&&!entry.track.muted){
     entry.analyser.getByteTimeDomainData(entry.samples);
@@ -17118,9 +17136,11 @@ function openWiredGroupMedia(threadId,{watchSlot=null}={}){
    }
    entry.peak=Math.max(level,entry.peak*.72);
    const speaking=entry.peak>.025;
+   if(speaking&&entry.track?.enabled&&!entry.track.muted&&(id==='self'||(voiceVolume>0&&!entry.player?.muted)))someoneSpeaking=true;
    entry.tile.style.borderColor=speaking?'#a3e635':'#333';
    entry.indicator.textContent=entry.track&&!entry.track.enabled?'Mic off':speaking?'Speaking':entry.track?'Connected':entry.player?'Connected':'Connecting…';
   }
+  if(watchSlot){const now=performance.now();if(duckEnabled&&someoneSpeaking)lastVoiceAt=now;publishDucking(duckEnabled&&now-lastVoiceAt<850);}
  }
  function removeTile(id){
   const entry=tiles.get(id);if(!entry)return;
@@ -17148,6 +17168,7 @@ function openWiredGroupMedia(threadId,{watchSlot=null}={}){
  function cleanup(){
   if(disposed)return;
   disposed=true;
+  publishDucking(false);
   document.removeEventListener('wired-stop-live-media',cleanup);barObserver.disconnect();bar.remove();window.removeEventListener('online',recoverRoom);clearInterval(timer);clearInterval(speakerTimer);void voiceContext?.close().catch(()=>{});
   for(const id of peers.keys())dropPeer(id);removeTile('self');screenStream?.getTracks().forEach(track=>track.stop());cameraTrack?.stop();
   stream?.getTracks().forEach(track=>track.stop());
