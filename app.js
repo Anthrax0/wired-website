@@ -5274,6 +5274,7 @@ function yokaiPortraitUrl(name,slug,level=1){
   if((keys.includes("kodama") || keys.includes("mossling")) && !(level>=15)) return base+"kodama-stage-1.webp?v=1";
   if((keys.includes("kodama") || keys.includes("mossling")) && level>=15 && level<45) return base+"Kodama_expanded_motion.gif?v=1";
   if((keys.includes("kodama") || keys.includes("mossling")) && level>=45 && level<90) return base+"kodama-stage-3.gif?v=1";
+  if((keys.includes("kodama") || keys.includes("mossling")) && level>=90) return base+"Kodama_Stage4_Head_Shake_and_Leaves.gif?v=1";
   if(keys.includes("kappa") || keys.includes("emberpup")){
     const stage=level>=90?4:level>=45?3:level>=15?2:1;
     return base+["kappa-stage-1.gif","kappa-stage-2-snarl.gif","kappa-stage-3-transparent.gif","kappa-stage-4-fixed-tongue.gif"][stage-1];
@@ -5471,7 +5472,7 @@ function yokaiEvolutionForm(species, index) {
 function yokaiEvolutionStill(species, level) {
   const url = yokaiPortraitUrl(species.name, species.slug, level);
   const filename = decodeURIComponent(url.split('?')[0].split('/').pop());
-  if (filename === "kodama-stage-1.webp" || filename === "Kodama_expanded_motion.gif" || filename === "kodama-stage-3.gif") return `<img class="yokai-evolution-animated-portrait" src="${escapeHTML(url)}" alt="">`;
+  if (filename === "kodama-stage-1.webp" || filename === "Kodama_expanded_motion.gif" || filename === "kodama-stage-3.gif" || filename === "Kodama_Stage4_Head_Shake_and_Leaves.gif") return `<img class="yokai-evolution-animated-portrait" src="${escapeHTML(url)}" alt="">`;
   if (/^(?:aka-manto-[234]|nuppeppo-[134]|yanari-[234]|kappa-stage-(?:1|2-snarl|3-transparent|4-fixed-tongue))\.gif$/.test(filename)) {
     const stillUrl = url.replace(/\.gif(?=\?|$)/, '.webp');
     return `<img class="yokai-evolution-animated-portrait" src="${escapeHTML(stillUrl)}" alt="">`;
