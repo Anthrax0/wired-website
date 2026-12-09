@@ -2648,3 +2648,93 @@ body #app > .tabs [data-page="home"] {--tab-neon:var(--neon-pink);}
   :root body #authDialog .dialog-head {gap:8px;}
   :root body #authDialog #authTitle {font-size:clamp(24px,7vw,36px)!important;}
 }
+
+/* Underground Internet v6 — shared surfaces audit.
+   Scope changes to default global chrome; keep rarity, status, staff, and member art. */
+:root body:not(.wired-community-space):not(.wired-inside-community) {
+  --neon-violet:#c4a5ff;--neon-gold:#ffd43b;
+  --comic-panel:#121216;--comic-line:#454550;--comic-paper:#f2f2f2;
+}
+:root body:not(.wired-community-space):not(.wired-inside-community):has(#app > .tabs [data-page="pets"].active) {--section-neon:var(--wired-signal);}
+:root body:not(.wired-community-space):not(.wired-inside-community):has(#app > .tabs [data-page="store"].active) {--section-neon:var(--wired-live);}
+:root body:not(.wired-community-space):not(.wired-inside-community):has(#app > .tabs [data-page="profile"].active) {--section-neon:var(--neon-violet);}
+/* Notifications: distinguish unread and selected states; keep swipe mechanics. */
+:root body:not(.wired-community-space):not(.wired-inside-community) #view :is(#global-notifications-heading,#community-notifications-heading) {
+  font:900 clamp(16px,4vw,23px)/1.2 var(--wired-display)!important;
+  text-transform:uppercase!important;letter-spacing:.025em!important;color:#f2f2f2!important;
+  border-inline-start:4px solid var(--wired-live)!important;padding-inline-start:9px!important;
+}
+:root body:not(.wired-community-space):not(.wired-inside-community) #view .notification-item {
+  background:#121216!important;border-color:#454550!important;border-radius:4px!important;
+}
+:root body:not(.wired-community-space):not(.wired-inside-community) #view .notification-item .notification-open.notification-swipe {
+  background:#121216!important;
+}
+:root body:not(.wired-community-space):not(.wired-inside-community) #view .notification-item.unread {
+  border-inline-start:3px solid var(--wired-live)!important;
+}
+:root body:not(.wired-community-space):not(.wired-inside-community) #view .notification-item.unread .notification-open.notification-swipe {
+  background:#211a19!important;
+}
+:root body:not(.wired-community-space):not(.wired-inside-community) #view .notification-open[aria-pressed="true"] {
+  box-shadow:inset 0 0 0 2px var(--wired-signal)!important;
+}
+:root body:not(.wired-community-space):not(.wired-inside-community) #view .notification-copy time {
+  color:#c8c8d1;font-family:var(--wired-terminal);
+}
+/* Moderation and reports: neutral panels, preserve destructive/status styling. */
+:root body:not(.wired-community-space):not(.wired-inside-community) :is(#view,dialog) :is(.manager-panel,.manager-tile,.bug-report-form,.bug-report-entry,.moderation-row):not(:is(.profile-custom-card,.profile-unified-card,.store-preview-profile,.equipped-profile-theme,[class*="-profile-background"],[class*="-theme"]) *) {
+  background-color:#121216!important;border-color:#454550!important;border-radius:4px!important;
+}
+:root body:not(.wired-community-space):not(.wired-inside-community) #view .manager-panel h2 {
+  font-family:var(--wired-display)!important;font-weight:900!important;
+  letter-spacing:.015em!important;color:#f2f2f2!important;
+  border-inline-start:3px solid var(--wired-live);padding-inline-start:8px;
+}
+/* Default global profiles only. Never paint an equipped or uploaded background. */
+:root body:not(.wired-community-space):not(.wired-inside-community) :is(#view,dialog) :is(.profile-unified-card,.profile-custom-card):not(.equipped-profile-theme,[class*="-theme"],[class*="-profile-background"],[data-profile-background]:not([data-profile-background=""]),[style*="background"]):not(:is(.store-preview-profile,.equipped-profile-theme,[class*="-theme"],[class*="-profile-background"]) *) {
+  background-color:#121216!important;border-color:#565660!important;border-radius:4px!important;
+}
+:root body:not(.wired-community-space):not(.wired-inside-community) :is(#view,dialog) :is(.profile-unified-card,.profile-custom-card):not(.equipped-profile-theme,[class*="-theme"],[class*="-profile-background"],[data-profile-background]:not([data-profile-background=""]),[style*="background"]) :is(.profile-about,.profile-comments,.profile-yokai-card,.wired-linked-communities):not([style*="background"],[class*="-theme"],[class*="-profile-background"]) {
+  border-radius:4px!important;
+}
+:root body:not(.wired-community-space):not(.wired-inside-community) :is(#view,dialog) :is(.profile-unified-card,.profile-custom-card):not(.equipped-profile-theme,[class*="-theme"],[class*="-profile-background"],[data-profile-background]:not([data-profile-background=""]),[style*="background"]) .profile-person .wired-profile-member-name:not(.equipped-nameplate,[class*="-nameplate"]) {
+  font-weight:850!important;letter-spacing:-.025em!important;
+}
+/* Yokai: signal-blue catalog chrome, leave art and rarity labels intact. */
+:root body:not(.wired-community-space):not(.wired-inside-community) #view .pet-hero {
+  background:radial-gradient(ellipse at 95% 15%,#00bfff20,transparent 55%),#121216!important;
+  border:1px solid #454550!important;border-inline-start:5px solid var(--wired-signal)!important;
+  border-radius:4px!important;box-shadow:4px 4px 0 #00bfff24!important;
+}
+:root body:not(.wired-community-space):not(.wired-inside-community) #view .pet-hero h2 {
+  font:950 clamp(25px,6vw,42px)/1.05 var(--wired-display)!important;
+  letter-spacing:-.04em!important;text-transform:uppercase!important;color:#f2f2f2!important;
+}
+:root body:not(.wired-community-space):not(.wired-inside-community) #view .pet-hero .pet-kicker {
+  color:#89e3ff!important;font-family:var(--wired-terminal)!important;
+}
+:root body:not(.wired-community-space):not(.wired-inside-community) #view .pet-hero-count {
+  border-color:var(--wired-signal)!important;background:#09090b!important;
+}
+:root body:not(.wired-community-space):not(.wired-inside-community) #view .pet-hero-count b {color:#89e3ff!important;}
+:root body:not(.wired-community-space):not(.wired-inside-community) #view :is(.pet-card,.pet-adopt-card,.yokai-pound-card,.yokai-duel-card) {
+  background-color:#121216!important;border-color:#454550!important;border-radius:4px!important;
+}
+:root body:not(.wired-community-space):not(.wired-inside-community) #view :is(.pet-card,.pet-adopt-card)::before {
+  background:var(--wired-signal)!important;
+}
+:root body:not(.wired-community-space):not(.wired-inside-community) #view :is(.pet-card,.pet-adopt-card) h3 {
+  color:#f2f2f2;font-weight:850;
+}
+:root body:not(.wired-community-space):not(.wired-inside-community) #view :is(.pet-card,.pet-adopt-card) :is(.pet-action,.yokai-skill-action) {
+  background:#09090b!important;color:#89e3ff!important;border-color:#3c8199!important;
+}
+:root body:not(.wired-community-space):not(.wired-inside-community) #view .pet-card .yokai-whisper {
+  border-inline-start-color:var(--wired-signal);background-color:#09090b;
+}
+:root body:not(.wired-community-space):not(.wired-inside-community) #view :is(.pet-section,.yokai-pound) > .section-head h2 {
+  font:900 clamp(17px,4vw,23px)/1.2 var(--wired-display)!important;
+  text-transform:uppercase!important;color:#f2f2f2!important;
+  border-inline-start:3px solid var(--wired-signal);padding-inline-start:8px;
+}
