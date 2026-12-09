@@ -2542,3 +2542,109 @@ body #app > .tabs [data-page="home"] {--tab-neon:var(--neon-pink);}
 :root body #view #wiredWatchParty :is([data-watch-chat-view],[data-watch-options]):focus-visible {
   outline-color:var(--wired-acid)!important;
 }
+
+/* Underground Internet v5 — entry, drawers, settings and shared dialogs.
+   Keep semantics, native dialog behavior, community colors, and member art intact. */
+:root body #authDialog {
+  background:#121216!important;color:#f2f2f2!important;
+  border:1px solid #565660!important;border-top:4px solid var(--wired-acid)!important;
+  border-radius:4px!important;box-shadow:5px 5px 0 #cbff0030,0 20px 64px #000b!important;
+}
+:root body #authDialog .dialog-head {
+  background:linear-gradient(105deg,#20261a,#121216 65%)!important;
+  border-bottom:1px solid #4d5740!important;
+}
+:root body #authDialog .dialog-head .eyebrow {
+  display:inline-block;background:var(--wired-acid)!important;color:#09090b!important;
+  padding:3px 6px;font:800 .68rem/1.4 var(--wired-terminal)!important;
+  letter-spacing:.075em!important;
+}
+:root body #authDialog #authTitle {
+  font:950 clamp(26px,7vw,40px)/1.05 var(--wired-display)!important;
+  letter-spacing:-.045em!important;text-transform:uppercase!important;
+  color:#f2f2f2!important;text-shadow:none!important;background:none!important;
+}
+:root body #authDialog label {
+  color:#e8e8ed!important;font-weight:650;
+}
+:root body #authDialog input:not([type="checkbox"]) {
+  background:#09090b!important;color:#f2f2f2!important;
+  border:1px solid #71717f!important;border-radius:3px!important;
+  font-size:16px!important;min-height:44px;
+}
+:root body #authDialog input:not([type="checkbox"]):focus {
+  border-color:var(--wired-acid)!important;outline-color:var(--wired-acid)!important;
+}
+:root body #authDialog input[type="checkbox"] {accent-color:var(--wired-acid);}
+:root body #authDialog :is(#loginSubmit,#registerSubmit) {
+  background:var(--wired-acid)!important;color:#09090b!important;
+  border:1px solid var(--wired-acid)!important;border-radius:3px!important;
+  box-shadow:3px 3px 0 var(--wired-signal)!important;
+  min-height:44px;font-weight:850!important;
+}
+:root body #authDialog .switch .link {color:#89e3ff!important;}
+:root body #authDialog .hint {color:#bfc0cd!important;}
+:root body #authDialog .close {
+  border-radius:3px!important;min-width:44px;min-height:44px;
+  background:#202027!important;color:#f2f2f2!important;border:1px solid #565660!important;
+}
+:root body #authDialog::backdrop {background:#050507e8!important;}
+/* Drawer sections remain expandable; preserve their existing scroll containers. */
+:root body #wiredGlobalMenu {
+  background:#121216!important;border-color:#454550!important;
+  border-inline-end:2px solid var(--wired-acid)!important;
+  border-radius:0!important;
+}
+:root body #wiredGlobalMenu .wired-drawer-header {
+  background:repeating-linear-gradient(135deg,transparent 0 8px,#ffffff08 8px 9px),#09090b!important;
+}
+:root body #wiredGlobalMenu .wired-drawer-group {
+  border-bottom:1px solid #383842;
+}
+:root body #wiredGlobalMenu .wired-drawer-group > summary {
+  font-size:.83rem;letter-spacing:.055em;text-transform:uppercase;
+}
+:root body #wiredGlobalMenu .wired-drawer-group[open] > summary {
+  border-inline-start:3px solid var(--drawer-accent);padding-inline-start:8px;
+}
+:root body #wiredGlobalMenu .wired-drawer-items button:not(.danger,.destructive) {
+  border-radius:3px!important;
+}
+:root body #wiredGlobalMenu .wired-drawer-items button:not(.danger,.destructive):is(:hover,:focus-visible) {
+  background:#22222a!important;
+}
+:root body #wiredGlobalMenu .community-side-links button[aria-current="page"] {
+  background:#252b18!important;color:#e3ff8a!important;
+  border-inline-start:3px solid var(--wired-acid)!important;
+}
+:root body #wiredGlobalMenu .wired-drawer-group[data-drawer-section="feedback"] {--drawer-accent:#cbff00;}
+:root body #wiredGlobalMenu .wired-drawer-group[data-drawer-section="moderation"] {--drawer-accent:#ff83b5;}
+:root body #wiredGlobalMenu .wired-drawer-group[data-drawer-section="administration"] {--drawer-accent:#ffc08a;}
+:root body #wiredGlobalMenu .wired-drawer-group[data-drawer-section="account"] {--drawer-accent:#c4a5ff;}
+/* Account settings only; do not alter profile preview or themed community content. */
+:root body:not(.wired-community-space):not(.wired-inside-community) :is(#view,dialog) .profile-account-settings:not(:is(.profile-custom-card,.profile-unified-card,.store-preview-profile,[class*="-theme"]) *) {
+  background-color:#121216!important;border-color:#454550!important;border-radius:4px!important;
+}
+:root body:not(.wired-community-space):not(.wired-inside-community) :is(#view,dialog) .settings-form:not(:is(.profile-custom-card,.profile-unified-card,.store-preview-profile,[class*="-theme"]) *) :is(input:not([type="checkbox"],[type="radio"],[type="range"],[type="color"],[type="file"]),select,textarea) {
+  background:#09090b!important;color:#f2f2f2!important;
+  border:1px solid #71717f!important;border-radius:3px!important;font-size:16px;
+}
+:root body:not(.wired-community-space):not(.wired-inside-community) .settings-form :is(input[type="checkbox"],input[type="radio"],input[type="range"]) {
+  accent-color:var(--wired-acid);
+}
+/* Neutral dialog shell only; no changes to warning text, destructive buttons, or art.
+   Exclude drawers, wiki, gift dialogs, profile previews and custom content. */
+:root body:not(.wired-community-space):not(.wired-inside-community) dialog:not(#authDialog,#wiredGlobalMenu,#communityMenu,.wiki-reader,.wired-gift-dialog,.yokai-evolution-dialog):not(:has(.profile-custom-card,.profile-unified-card,.store-preview-profile,.equipped-profile-theme,.wired-gift-dialog,.yokai-evolution-art,[class*="-profile-background"])) {
+  border-radius:4px!important;box-shadow:0 18px 60px #000a!important;
+}
+:root body:not(.wired-community-space):not(.wired-inside-community) dialog:not(#authDialog,#wiredGlobalMenu,#communityMenu,.wiki-reader,.wired-gift-dialog,.yokai-evolution-dialog):not(:has(.profile-custom-card,.profile-unified-card,.store-preview-profile,.equipped-profile-theme,.wired-gift-dialog,.yokai-evolution-art,[class*="-profile-background"])) > .dialog-head {
+  border-bottom:1px solid #565660;
+}
+:root body .toast {
+  border-radius:3px!important;
+  box-shadow:3px 3px 0 #0008!important;
+}
+@media(max-width:480px){
+  :root body #authDialog .dialog-head {gap:8px;}
+  :root body #authDialog #authTitle {font-size:clamp(24px,7vw,36px)!important;}
+}
