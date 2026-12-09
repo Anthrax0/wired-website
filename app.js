@@ -14194,7 +14194,7 @@ function mountWiredWatchParty(){
   window.visualViewport?.removeEventListener('scroll',clampPop);
  });
  observer.observe(document.getElementById('view'),{childList:true,subtree:true});
- const action=fn=>async()=>{try{await fn();}catch(error){if(valid())status(errorText(error));}};
+ const action=fn=>async(...args)=>{try{await fn(...args);}catch(error){if(valid()){const message=errorText(error);if(!q('hyperbeam').hidden)q('browser-status').textContent=message;else status(message);}}};
  const button=(label,handler)=>{
   const node=document.createElement('button');
   node.type='button';
