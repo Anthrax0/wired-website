@@ -4069,8 +4069,10 @@ function renderWiredHome(view){
    (featuredCommunities.length?communityCards(featuredCommunities):'')+'</section>':'')+
   (joinedCommunities.length||shortcuts?'<section class="wired-home-shortcuts" id="wiredHomeShortcuts" aria-labelledby="wiredHomeJoinedHeading"><h2 id="wiredHomeJoinedHeading"><button type="button" id="openYourCommunities" style="font:inherit;color:inherit;background:none;border:0;padding:0;box-shadow:none;text-align:left;cursor:pointer">Your Communities ›</button></h2>'+
    (joinedCommunities.length?communityCards(joinedCommunities):'')+shortcuts+'</section>':'')+
-  '<section id="wiredHomeWatchParties"><div class="wired-community-section-heading"><h2>Live Watch Parties</h2><button type="button" class="ghost small" data-watch-directory-refresh>Refresh</button></div><p class="hint">Find something to watch together. No invitation needed in public rooms.</p><div data-watch-directory-list aria-live="polite"><p class="hint">Finding live parties…</p></div></section>'+
-  '<section id="wiredHomeWatchSchedule"><div class="wired-community-section-heading"><h2>Upcoming Movie Nights</h2><button type="button" class="ghost small" data-watch-schedule-refresh>Refresh</button></div><div data-watch-schedule-list aria-live="polite"><p class="hint">Finding upcoming parties…</p></div></section>'+
+  '<section id="wiredHomeWatchTogether" class="card"><h2>Watch Together</h2><div class="card-actions" role="group" aria-label="Watch Together navigation"><button type="button" class="primary small" data-watch-tree="live" aria-pressed="true">Live Now</button><button type="button" class="ghost small" data-watch-tree="schedule" aria-pressed="false">Movie Nights</button><button type="button" class="ghost small" data-watch-tree="theaters" aria-pressed="false">Theaters</button></div>'+
+  '<section id="wiredHomeWatchParties"><div class="wired-community-section-heading"><h3>Live Watch Parties</h3><button type="button" class="ghost small" data-watch-directory-refresh>Refresh</button></div><p class="hint">Public parties are open to WIRED members.</p><div data-watch-directory-list aria-live="polite"><p class="hint">Finding live parties…</p></div></section>'+
+  '<section id="wiredHomeWatchSchedule" hidden><div class="wired-community-section-heading"><h3>Upcoming Movie Nights</h3><button type="button" class="ghost small" data-watch-schedule-refresh>Refresh</button></div><div data-watch-schedule-list aria-live="polite"><p class="hint">Finding upcoming parties…</p></div></section>'+
+  '<section id="wiredHomeTheaters" hidden><h3>Browse Theaters</h3><div data-theater-genres></div><div data-theater-rooms hidden><div class="card-actions"><button type="button" class="ghost small" data-theater-back>‹ Categories</button><button type="button" class="primary small" data-theater-create>Start a theater</button></div><h3 data-theater-title></h3><div data-theater-list aria-live="polite"></div></div></section></section>'+
   '<div class="wired-home-discovery" id="wiredHomeDiscovery">'+
    '<section id="wiredHomeCommunities"><div class="wired-community-section-heading"><h2><button type="button" id="openDiscoverCommunities" style="font:inherit;color:inherit;background:none;border:0;padding:0;box-shadow:none;text-align:left;cursor:pointer">Discover Communities ›</button></h2>'+
     '<button type="button" class="ghost small" id="homeCreateCommunity">Create Community</button></div>'+
@@ -4080,6 +4082,10 @@ function renderWiredHome(view){
     '<div id="discoverPeopleResults" aria-live="polite"></div>'+
     '<button type="button" class="ghost small wired-home-directory" id="viewAllGlobalMembers">View All Members →</button></section></div>';
  $('openWiredHomeSearch').addEventListener('click',openWiredHomeSearch);
+ const watchTree=$('wiredHomeWatchTogether');
+ const panes={live:$('wiredHomeWatchParties'),schedule:$('wiredHomeWatchSchedule'),theaters:$('wiredHomeTheaters')};
+ watchTree.querySelectorAll('[data-watch-tree]').forEach(button=>button.onclick=()=>{for(const [key,pane] of Object.entries(panes))pane.hidden=key!==button.dataset.watchTree;watchTree.querySelectorAll('[data-watch-tree]').forEach(b=>{const active=b===button;b.className=(active?'primary':'ghost')+' small';b.setAttribute('aria-pressed',String(active));});});
+ mountHomeTheaters(panes.theaters,userId);
  mountHomeWatchDirectory($('wiredHomeWatchParties'),userId);
  mountHomeWatchSchedule($('wiredHomeWatchSchedule'),userId,joinedCommunities);
  const results=homeDiscoveryCommunities(state.communities,'',userId);
@@ -4102,6 +4108,52 @@ function renderWiredHome(view){
   saveWiredRoute();
   render();
   void loadGlobalMemberDirectory(true);
+ };
+}
+function mountHomeTheaters(panel,userId){
+ if(!panel)return;
+ const genres={movies:'🎬 Movies',horror:'👻 Horror',anime:'🌸 Anime',comedy:'😂 Comedy',tv:'📺 TV Shows',music:'🎵 Music',anything:'🍿 Anything Goes'};
+ const menu=panel.querySelector('[data-theater-genres]'),rooms=panel.querySelector('[data-theater-rooms]'),list=panel.querySelector('[data-theater-list]'),title=panel.querySelector('[data-theater-title]');
+ const valid=()=>panel.isConnected&&state.page==='home'&&state.user?.id===userId;
+ let genre=null,sequence=0,joining=false;
+ menu.style.cssText='display:grid;gap:6px';
+ for(const [key,label] of Object.entries(genres)){const b=document.createElement('button');b.type='button';b.className='ghost';b.style.textAlign='left';b.textContent=label+' ›';b.onclick=()=>{genre=key;menu.hidden=true;rooms.hidden=false;title.textContent=label;void load();};menu.append(b);}
+ panel.querySelector('[data-theater-back]').onclick=()=>{genre=null;sequence++;rooms.hidden=true;menu.hidden=false;};
+ async function enter(id,provider){
+  if(!valid())return;
+  nav('chats',{forceGlobal:true,loadChatInbox:false});await loadThreads();
+  if(state.user?.id!==userId||state.page!=='chats'||state.activeThread)return;
+  await openThread(id);
+  if(state.user?.id===userId&&state.activeThread===id){
+   const party=document.querySelector('#wiredWatchParty');
+   if(provider)party?.dispatchEvent(new CustomEvent('wired-open-live-party',{detail:provider}));
+   else if(party){const open=document.querySelector('[data-watch-open]');if(open&&party.querySelector('[data-watch-panel]')?.hidden)open.click();}
+  }
+ }
+ async function load(){
+  if(!valid()||!genre)return;const seq=++sequence;list.textContent='Loading theaters…';
+  try{
+   const {data,error}=await sb.rpc('wired_theater_directory',{p_genre:genre});if(error)throw error;
+   if(!valid()||seq!==sequence)return;list.replaceChildren();
+   const rows=Array.isArray(data)?data:[];
+   if(!rows.length){list.textContent='No theaters yet. Start one and invite the WIRED community!';return;}
+   for(const room of rows){
+    const card=document.createElement('button');card.type='button';card.className='ghost';card.style.cssText='display:block;width:100%;text-align:left;margin:6px 0';
+    const providers=Array.isArray(room.providers)?room.providers:[];
+    card.innerHTML='<strong>'+escapeHTML(room.room_name)+'</strong><small style="display:block">'+(providers.length?'● LIVE · '+providers.map(p=>p==='youtube'?'YouTube':'Shared browser').join(' / '):'Open theater · Start watching together')+'</small>';
+    card.onclick=async()=>{if(!valid()||joining)return;joining=true;card.disabled=true;try{const {data:id,error}=await sb.rpc('join_member_chat_room',{p_thread_id:room.thread_id});if(error)throw error;if(valid())await enter(id,providers.length===1?providers[0]:null);}catch(e){toast(errorText(e));}finally{joining=false;card.disabled=false;}};
+    list.append(card);
+   }
+  }catch(e){if(valid()&&seq===sequence){list.textContent='Could not load theaters. ';const retry=document.createElement('button');retry.type='button';retry.className='ghost small';retry.textContent='Retry';retry.onclick=()=>void load();list.append(retry);}}
+ }
+ panel.querySelector('[data-theater-create]').onclick=()=>{
+  if(!valid()||!genre)return;const selected=genre;
+  const dialog=openProfileReportDialog('Start a theater','<form><label class="field">Theater name<input name="theaterName" required maxlength="80"></label><p class="hint">This is a public chatroom. Any eligible WIRED member can join.</p><p role="status"></p><button type="submit" class="primary">Create theater</button></form>');
+  const form=dialog.querySelector('form'),submit=form.querySelector('[type="submit"]'),status=form.querySelector('[role="status"]');
+  form.onsubmit=async e=>{e.preventDefault();if(submit.disabled||!valid())return;submit.disabled=true;
+   try{const {data:id,error}=await sb.rpc('wired_create_theater',{p_genre:selected,p_name:form.elements.theaterName.value});if(error)throw error;dialog.close();if(valid())await enter(id,null);}
+   catch(err){if(dialog.open)status.textContent=errorText(err);else toast(errorText(err));}finally{submit.disabled=false;}
+  };
  };
 }
 function mountHomeWatchSchedule(panel,userId,communities){
