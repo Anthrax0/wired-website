@@ -12428,14 +12428,14 @@ async function openProfileAesthetic(cid=null){
    return choices;
   };
   const itemButtons=[...form.querySelectorAll('[data-aesthetic-item-preview],[data-aesthetic-item-equip]')];
-  const saveChoices=async choices=>{
+  const saveChoices=async (choices,saveSlots=slotNames)=>{
    if(!current()||button.disabled)return;
    button.disabled=previewButton.disabled=close.disabled=true;
    itemButtons.forEach(b=>b.disabled=true);
    const status=form.querySelector(':scope > [role="status"]');
    status.textContent='';
    try{
-    for(const slot of slotNames){
+    for(const slot of saveSlots){
      if(!current())return;
      const purchaseId=choices.get(slot);
      const itemId=items.get(purchaseId)?.id||null;
@@ -12474,8 +12474,10 @@ async function openProfileAesthetic(cid=null){
     const equip=action.hasAttribute('data-aesthetic-item-equip');
     const choices=itemChoices(tile,equip);
     if(!choices)return;
-    if(equip)void saveChoices(choices);
-    else previewChoices(choices);
+    if(equip){
+     const saveSlots=tile.hasAttribute('data-aesthetic-set')?['theme',...Object.keys(setSlots)]:[tile.dataset.choiceSlot];
+     void saveChoices(choices,saveSlots);
+    }else previewChoices(choices);
    };
   }
  }catch(error){toast(errorText(error));}
