@@ -2706,20 +2706,22 @@ body #app > .tabs [data-page="home"] {--tab-neon:var(--neon-pink);}
   border-inline-start:3px solid var(--wired-signal);padding-inline-start:8px;
 }
 
-/* WIRED repeating logo wallpaper — identical square tiles, evenly spaced.
-   Preserve member profile art and community-specific backgrounds. */
+/* Faded electricity wallpaper: owner-supplied artwork, optimized for web.
+   Preserve community and profile artwork. */
 :root body:not(.wired-community-background):not(.wired-community-space):not(.wired-inside-community) {
   background-color:#000!important;
-  background-image:url("assets/wired-w-wallpaper.svg?v=1")!important;
-  background-size:144px 144px!important;
-  background-position:center top!important;
-  background-repeat:repeat!important;
-  background-attachment:scroll!important;
+  background-image:url("assets/wired-electric-atmosphere.webp?v=1")!important;
+  background-size:cover!important;
+  background-position:center center!important;
+  background-repeat:no-repeat!important;
+  background-attachment:fixed!important;
 }
 @media(max-width:650px) {
   :root body:not(.wired-community-background):not(.wired-community-space):not(.wired-inside-community) {
-    background-size:calc(100vw / 6) calc(100vw / 6)!important;
-    background-position:left top!important;
+    background-size:100% auto!important;
+    background-position:center top!important;
+    background-repeat:repeat-y!important;
+    background-attachment:scroll!important;
   }
 }
 
