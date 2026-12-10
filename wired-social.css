@@ -2759,3 +2759,103 @@ body .profile-chat-text.wired-staff-chat-text {border:1px solid transparent;bord
 :root body .wired-staff-nameplate .profile-nameplate-label {position:relative;left:8%;max-width:62%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
 :root body .wired-nameplate-wired-staff > span {position:relative;left:8%;max-width:62%;overflow:hidden;text-overflow:ellipsis;}
 :root body .profile-chat-text.wired-staff-chat-text {border-image:url("assets/profile/wired-staff/chat-bubble-fit.svg") 55 270 155 135 fill / 11px 54px 31px 27px / 0 stretch!important;padding:14px min(54px,24%) 30px min(27px,15%);min-height:72px;overflow-wrap:anywhere;--chat-text-color:#fff;}
+
+/* Community identity — owner-selected artwork and accent, independent of global WIRED.
+   Keep layout, room artwork, member cosmetics, moderation states and touch targets intact. */
+:root body.wired-community-space {
+  --community-atmosphere:color-mix(in srgb,var(--community-accent,#ff36b5) 13%,#101014);
+  --community-surface:color-mix(in srgb,var(--community-accent,#ff36b5) 8%,#121216);
+  --community-rule:color-mix(in srgb,var(--community-accent,#ff36b5) 30%,#414149);
+  --community-panel:color-mix(in srgb,var(--community-atmosphere) 83%,transparent);
+}
+:root body.wired-community-space:not(.wired-community-background) {
+  background:radial-gradient(ellipse at 50% 0%,var(--community-atmosphere),#09090b 65%)!important;
+}
+:root body.wired-community-space.wired-community-background {
+  background:linear-gradient(#0003,#0006),var(--wired-community-background) center/cover no-repeat fixed #09090b!important;
+}
+:root body.wired-community-space #communityNavigation:not([hidden]) {
+  background:var(--community-panel)!important;
+  border-block-end:1px solid var(--community-rule)!important;
+  border-radius:12px 12px 0 0;
+}
+:root body.wired-community-space #communityNavigation .community-navigation-identity {
+  background:linear-gradient(110deg,var(--community-atmosphere),var(--community-surface))!important;
+  color:#fff!important;border-inline-start:3px solid var(--community-accent)!important;
+}
+:root body.wired-community-space #communityNavigation :is(#communityNavigationName,#communityMenuButton) {
+  color:var(--community-readable-accent)!important;
+}
+:root body.wired-community-space #communitySectionTabs {
+  background:var(--community-panel)!important;
+}
+:root body.wired-community-space #communityNavigation #communitySectionTabs button[aria-current="page"] {
+  background:color-mix(in srgb,var(--community-accent) 12%,transparent)!important;
+  color:var(--community-readable-accent)!important;
+}
+:root body.wired-community-space #view .wired-community-overview .wired-community-header {
+  border:0!important;border-radius:12px 12px 0 0!important;box-shadow:none!important;
+}
+:root body.wired-community-space #view .wired-community-overview .wired-community-header.has-community-cover {
+  background:var(--community-atmosphere)!important;
+}
+:root body.wired-community-space #view .wired-community-overview .has-community-cover .wired-community-header-glow {
+  background:linear-gradient(0deg,#09090bf5 0%,#09090ba6 24%,#09090b20 56%,transparent 82%)!important;
+}
+:root body.wired-community-space #view .wired-community-overview .wired-community-header.has-community-cover :is(h1,.wired-community-header-subtitle) {
+  color:#fff!important;text-shadow:0 1px 4px #000,0 2px 10px #000!important;
+}
+:root body.wired-community-space #view .wired-community-overview :is(.wired-community-overview-stats,.community-home-about,.community-home-posts,.community-home-links) {
+  background:var(--community-panel)!important;
+  border:0!important;border-block-end:1px solid var(--community-rule)!important;
+  box-shadow:none!important;border-radius:0!important;
+}
+:root body.wired-community-space #view .wired-community-overview :is(.community-home-about h2,.wired-community-section-heading h2) {
+  color:var(--community-readable-accent)!important;
+}
+:root body.wired-community-space #view .wired-community-overview .community-home-post-grid .community-home-post {
+  background-color:var(--community-surface)!important;border-color:var(--community-rule)!important;
+}
+:root body.wired-community-space #view :is(.community-feed,.community-appearance) {
+  background:var(--community-panel)!important;border-color:var(--community-rule)!important;
+}
+:root body.wired-community-space #view .community-feed-posts > .post:not([style*="background"],[class*="-theme"]) {
+  background-color:var(--community-panel)!important;border-color:var(--community-rule)!important;
+  border-inline-start:3px solid var(--community-accent)!important;
+}
+:root body.wired-community-space :is(#communityMenu,#communitySidebar,#communityDrawer) {
+  background-color:var(--community-surface)!important;border-color:var(--community-rule)!important;
+}
+:root body.wired-community-space :is(#communitySidebar,#communityDrawer) .community-side-links button:not(.danger,.destructive)[aria-current="page"] {
+  background:var(--community-atmosphere)!important;color:var(--community-readable-accent)!important;
+  border-inline-start:3px solid var(--community-accent)!important;
+}
+:root body.wired-community-space :is(#communitySidebar,#communityDrawer) .community-side-links button:not(.danger,.destructive):focus-visible,
+:root body.wired-community-space #communityNavigation button:focus-visible {
+  outline:2px solid var(--community-readable-accent)!important;outline-offset:2px;
+}
+:root body.wired-community-space #view .chat-window :is(.chat-window-header,.chat-composer) {
+  background-color:var(--community-surface)!important;border-color:var(--community-rule)!important;
+}
+:root body.wired-community-space #view .chat-window .chat-log:not(.has-room-artwork) {
+  background:var(--community-panel)!important;
+}
+:root body.wired-community-space #view .chat-window .message-bubble:not(.profile-chat-text):not(:has(.profile-chat-text)) {
+  background:var(--community-surface)!important;border-color:var(--community-rule)!important;
+}
+:root body.wired-community-space #view .chat-window .message-bubble.message-own:not(.profile-chat-text):not(:has(.profile-chat-text)) {
+  background:color-mix(in srgb,var(--community-accent) 16%,#101014)!important;
+  border-color:var(--community-rule)!important;border-inline-end:3px solid var(--community-accent)!important;
+}
+:root body.wired-community-space #view .chat-window .chat-composer textarea:focus {
+  outline-color:var(--community-readable-accent)!important;border-color:var(--community-accent)!important;
+}
+:root body.wired-community-space #view button.wired-room-bar {
+  border-color:var(--community-rule)!important;
+}
+:root body.wired-community-space #view button.wired-room-bar small {
+  color:var(--community-readable-accent)!important;
+}
+@media(max-width:650px) {
+  :root body.wired-community-space.wired-community-background {background-attachment:scroll!important;}
+}
