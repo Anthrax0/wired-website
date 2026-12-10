@@ -988,12 +988,23 @@ body #view .chat-window[data-watch-chat-view] .chat-log {flex:1 1 auto;min-heigh
 /* Collapse controls in place so the active player stays mounted. */
 #wiredWatchParty .watch-party-header {flex-wrap:wrap;}
 #wiredWatchParty [data-watch-options] {white-space:nowrap;}
-#wiredWatchParty[data-options-collapsed] :is(
- [data-watch-sources], [data-watch-chat-view],
- [data-watch-browser-setup], [data-watch-browser-view],
- [data-watch-browser-shell]:not([data-floating]) > [data-watch-browser-toolbar],
- [data-watch-youtube] > :is([data-watch-status], [data-watch-roles], [data-watch-manage], .watch-party-field, .watch-party-actions, [data-watch-controls], [data-watch-queue])
+/* Keep setup available until a player exists; never unmount the stream. */
+:root body #view #wiredWatchParty[data-options-collapsed] :is(
+ [data-watch-extra-audio],[data-watch-feedback],[data-watch-report],
+ [data-watch-browser-preview-editor],[data-watch-browser-view],
+ [data-watch-browser-toolbar] .watch-party-display,
+ [data-watch-youtube] > :is([data-watch-roles],[data-watch-manage],[data-watch-queue])
 ) {display:none!important;}
+:root body #view #wiredWatchParty[data-options-collapsed]:has([data-watch-hyperbeam]:not([hidden]) [data-watch-browser-shell]:not([hidden]) .wired-hyperbeam-surface) :is([data-watch-sources],[data-watch-browser-setup]),
+:root body #view #wiredWatchParty[data-options-collapsed]:has([data-watch-youtube]:not([hidden]) [data-watch-video] iframe) :is([data-watch-sources],[data-watch-youtube] > [data-watch-status],[data-watch-youtube] > [data-watch-search-box],[data-watch-youtube] > .watch-party-field,[data-watch-youtube] > .watch-party-actions,[data-watch-youtube] > [data-watch-controls] > :not([data-watch-play],[data-watch-pause])) {
+ display:none!important;
+}
+:root body #view #wiredWatchParty[data-options-collapsed] [data-watch-browser-toolbar] {
+ gap:4px!important;margin:4px 0!important;
+}
+:root body #view #wiredWatchParty[data-options-collapsed] [data-watch-browser-toolbar] > :is([data-watch-browser-visibility],[data-watch-browser-pip]):not([hidden]) {display:none!important;}
+:root body #view #wiredWatchParty[data-options-collapsed] .watch-party-header {gap:5px!important;padding-block:4px!important;}
+/* A hidden voice dialog slot remains mounted; folding options does not stop a call. */
 
 /* Shared surfaces and section dividers across WIRED. */
 :root {
