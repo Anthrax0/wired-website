@@ -3760,3 +3760,76 @@ body .profile-chat-text.wired-staff-anarchy-chat-text {border:1px solid transpar
  text-shadow:0 1px 2px #080808!important;
  opacity:1!important;
 }
+
+
+/* Anarchy visual hierarchy — artwork-safe depth, contrast and icon clarity.
+   No changes to cosmetic geometry, image colors, community palette or user data. */
+:root body :is(#view,dialog) :is(.profile-unified-card,.profile-custom-card,.community-local-profile-detail,.store-preview-profile) .profile-cover,
+:root body :is(#view,dialog) :is(.store-preview-cover,.wired-standard-cosmetic-banner) {
+ box-shadow:inset 0 0 0 1px #f3ead866,0 3px 0 #090909,0 5px 10px #0008!important;
+ outline:1px solid #e3d8c65c;outline-offset:-1px;
+}
+:root body #view .wired-community-overview .wired-community-header,
+:root body #view :is(.amino-community-card,.wired-community-tile) {
+ box-shadow:inset 0 0 0 1px #f3ead84d,0 3px 7px #0009!important;
+}
+:root body #view :is(.wired-community-header-icon,.amino-community-icon,.wired-tile-icon,.wired-community-avatar),
+:root body #communityNavigationIcon:not([hidden]) {
+ outline:1px solid #f3ead899;outline-offset:1px;
+ box-shadow:0 2px 5px #000c!important;
+}
+:root body :is(#view,dialog) .profile-portrait > .wired-profile-staff-emblem:not([hidden]) {
+ filter:drop-shadow(1px 0 0 #080808) drop-shadow(-1px 0 0 #080808) drop-shadow(0 -1px 0 #080808) drop-shadow(0 2px 2px #000) drop-shadow(0 3px 4px #000c);
+}
+:root body :is(#view,dialog) .profile-portrait[data-wired-frame-fit]::after,
+:root body :is(#view,dialog) .profile-portrait[class*="-frame"]::after {
+ filter:drop-shadow(0 1px 1px #000c) drop-shadow(0 2px 3px #0008);
+}
+:root body :is(#view,dialog) .profile-person .equipped-nameplate {
+ filter:drop-shadow(0 2px 2px #000c) drop-shadow(0 3px 5px #0008);
+}
+:root body :is(#view,dialog) .profile-person .wired-profile-member-name > span[style*="color"],
+:root body :is(#view,dialog) .profile-person .profile-nameplate-label > span:first-child {
+ font-weight:750;
+ text-shadow:0 1px 2px #080808,0 2px 4px #000c!important;
+ /* Small contrasting edge retains the chosen foreground ink. */
+ -webkit-text-stroke:.35px #eee6d4a6;paint-order:stroke fill;
+}
+:root body :is(#view,dialog) .community-profile-titles li {
+ background:#151413!important;border:1px solid #d8cebb!important;
+ box-shadow:inset 0 1px 0 #ffffff26,0 2px 0 #080808,0 3px 5px #0008;
+ font-weight:750;text-shadow:0 1px 2px #080808;
+}
+:root body :is(#view,dialog) .community-profile-titles li:not([style*="color"]) {
+ color:#f5ecdb;
+}
+:root body:not(.wired-community-space):not(.wired-inside-community) #view :is(.section-head,.wired-profile-heading,.discovery-topline,.home-community-group,.wired-feed-heading,.store-heading,.wired-community-section-heading) > :is(h2,h3):not(.equipped-nameplate):not(:is(.profile-unified-card,.profile-custom-card,.community-local-profile-detail,.store-preview-profile,.equipped-profile-theme,[class*="-profile-background"],[class*="-theme"],.has-room-artwork) *) {
+ font-weight:800!important;
+ text-shadow:0 1px 0 #080808,0 2px 4px #000a!important;
+ border-block-end:2px solid #9f3a42;
+ padding-block-end:3px;
+}
+:root body.wired-community-space #view .wired-community-header-copy h1 {
+ font-weight:800;text-shadow:0 1px 1px #000,0 2px 5px #000d!important;
+}
+:root body #app > .tabs .tab:not([hidden]) {
+ font-weight:750!important;text-shadow:0 1px 2px #080808!important;
+}
+@supports ((mask-image:url("")) or (-webkit-mask-image:url(""))) {
+ :root body #app > .tabs .tab:is([data-page="home"],[data-page="chats"],[data-page="pets"],[data-page="store"],[data-page="profile"])::before {
+  filter:drop-shadow(0 1px 1px #000) drop-shadow(0 0 .35px currentColor)!important;
+ }
+}
+:root body:not(.wired-community-space):not(.wired-inside-community) #app > .tabs .tab.active {
+ color:#fff7e8!important;
+ box-shadow:inset 0 2px 0 #e7dac9,inset 0 -3px 0 #0b0b0b!important;
+}
+:root body #communitySectionTabs button:is(.active,[aria-selected="true"],[aria-current="page"]) {
+ font-weight:800;box-shadow:inset 0 -2px 0 currentColor;
+}
+:root body #wiredGlobalMenu .wired-drawer-icon {
+ filter:drop-shadow(0 1px 1px #000);font-weight:750;
+}
+:root body :is(#app,dialog) :is(button,a,summary):focus-visible {
+ outline:2px solid currentColor;outline-offset:2px;
+}
