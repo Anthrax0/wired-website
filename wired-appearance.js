@@ -25,6 +25,25 @@
   for(const [key,val] of Object.entries(config))if(key!=='theme')root.setAttribute('data-lw-'+key,val);
  }
  apply(saved);
+ // Never replace a working brand with a missing image. Check each asset independently.
+ const logoPaths={wordmark:'assets/wired-livewire-wordmark.webp?v=1',emblem:'assets/wired-livewire-w.webp?v=1'};
+ const logoReady={wordmark:false,emblem:false};
+ function syncBrand(){
+  for(const key of Object.keys(logoReady))root.toggleAttribute('data-lw-'+key+'-ready',logoReady[key]);
+  const useLivewire=root.dataset.wiredTheme==='livewire'&&logoReady.emblem;
+  const icon=document.querySelector('link[rel="icon"]');
+  if(icon){
+   icon.href=useLivewire?logoPaths.emblem:'assets/wired-anarchy-icon.svg?v=2';
+   icon.type=useLivewire?'image/webp':'image/svg+xml';
+  }
+ }
+ for(const [key,path] of Object.entries(logoPaths)){
+  const img=new Image();
+  img.onload=()=>{logoReady[key]=img.naturalWidth>0;syncBrand();};
+  img.onerror=()=>{logoReady[key]=false;syncBrand();};
+  img.src=path;
+ }
+ new MutationObserver(syncBrand).observe(root,{attributes:true,attributeFilter:['data-wired-theme']});
  let dialog;
  function open(){
   if(dialog?.open||document.querySelector('dialog[open]'))return;

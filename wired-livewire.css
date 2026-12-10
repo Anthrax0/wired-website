@@ -99,3 +99,27 @@
   #wiredAppearanceDialog button[type="submit"]{background:#a51e29!important;border-color:#ff6971!important}
   #wiredAppearanceDialog button:focus-visible,#wiredAppearanceDialog select:focus-visible{outline:2px solid #ff7078!important;outline-offset:2px!important}
 }
+
+/* Approved Livewire raster brand. Scoped to successful image loads and the
+   Livewire theme; Anarchy markup and assets remain intact. */
+@layer wired-livewire-brand {
+ :root[data-wired-theme="livewire"][data-lw-wordmark-ready] body .topbar .brand{
+  gap:0!important;align-items:center!important;min-width:0!important;
+ }
+ :root[data-wired-theme="livewire"][data-lw-wordmark-ready] body .topbar .brand::before{
+  content:""!important;display:block!important;flex:0 1 auto!important;
+  width:clamp(90px,28vw,138px)!important;height:clamp(52px,16.24vw,80px)!important;max-width:100%!important;
+  background:url("assets/wired-livewire-wordmark.webp?v=1") left center / contain no-repeat!important;
+ }
+ :root[data-wired-theme="livewire"][data-lw-wordmark-ready] body .topbar .brand :is(.brand-icon,.brand-lettering){display:none!important}
+ :root[data-wired-theme="livewire"][data-lw-wordmark-ready] body #wiredGlobalMenu .wired-drawer-header .wired-global-menu-brand{
+  background:url("assets/wired-livewire-wordmark.webp?v=1") left center / auto 100% no-repeat!important;
+  min-height:58px!important;color:transparent!important;font-size:0!important;
+ }
+ :root[data-wired-theme="livewire"][data-lw-emblem-ready] body .profile-portrait>.wired-profile-staff-emblem{
+  background-image:url("assets/wired-livewire-w.webp?v=1")!important;
+ }
+ :root[data-wired-theme="livewire"][data-lw-emblem-ready] body.wired-community-space #view .wired-community-header-fallback{
+  background:#101114 url("assets/wired-livewire-w.webp?v=1") center / 84% auto no-repeat!important;
+ }
+}

@@ -7,3 +7,6 @@ Implemented: device-local appearance preferences, live preview, reset, cancel, s
 Not yet implemented: exact approved raster wordmark and W icon ingestion, staff-exclusive cosmetic set, cloud sync, custom community-specific theme storage, realistic cable and electrical background artwork, distinct loading animation. No substitute logo should be generated or deployed as if approved.
 
 Before merge: check iPhone Safari/PWA and desktop, global drawer and account appearance entry, theme reload and cancel, community owner artwork, profile cosmetics, watch party fullscreen and chat bubbles, Yokai rarity colors, contrast, reduced motion, existing service-worker updates. Test both Anarchy and Livewire.
+## Approved logo integration
+
+The app now checks the two Livewire raster assets before applying them to the top bar, global drawer, community fallback image, staff emblem and runtime favicon. Until both respective files are available, the matching Anarchy artwork remains in place. Add `assets/wired-livewire-wordmark.webp` and `assets/wired-livewire-w.webp` from the owner's approved artwork; do not use a redrawn substitute. Static share metadata, install icons and manifest are unchanged until raster assets are committed and verified. Confirm header fit, staff emblem, theme switching and refresh on iPhone and desktop before merge.
