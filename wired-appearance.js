@@ -27,7 +27,7 @@
  apply(saved);
  let dialog;
  function open(){
-  if(dialog?.open)return;
+  if(dialog?.open||document.querySelector('dialog[open]'))return;
   dialog=document.createElement('dialog');dialog.id='wiredAppearanceDialog';dialog.setAttribute('aria-labelledby','wiredAppearanceTitle');
   const form=document.createElement('form');
   form.innerHTML='<h2 id="wiredAppearanceTitle">App Appearance</h2><p>Customize your WIRED experience. Preview changes live, then save or cancel. Preferences stay on this device; community artwork and equipped cosmetics remain unchanged.</p>';
@@ -49,22 +49,52 @@
   actions.querySelector('[data-lw-cancel]').onclick=()=>dialog.close();
   form.addEventListener('submit',e=>{e.preventDefault();const next=values();try{localStorage.setItem(KEY,JSON.stringify(next));}catch{status.textContent='Device storage is unavailable. Changes were not saved.';return;}saved=next;dialog.close();});
   dialog.addEventListener('close',()=>{apply(saved);dialog.remove();dialog=null;},{once:true});
-  dialog.showModal();
+  try{dialog.showModal();}catch(error){apply(saved);dialog.remove();dialog=null;console.error('WIRED appearance dialog could not open',error);}
  }
  function mount(){
-  let observed=null;
-  const attach=()=>{
-   const drawer=document.getElementById('wiredGlobalMenu');if(!drawer||drawer===observed)return;
-   observed=drawer;
-   const inject=()=>{
-    if(drawer.querySelector('[data-wired-appearance]'))return;
-    const account=drawer.querySelector('[data-drawer-section="account"] .wired-drawer-items')||drawer.querySelector('.wired-drawer-scroll');if(!account)return;
-    const button=document.createElement('button');button.type='button';button.dataset.wiredAppearance='';button.textContent='App Appearance';
-    button.addEventListener('click',()=>{drawer.close();open();});account.append(button);
-   };
-   new MutationObserver(inject).observe(drawer,{childList:true,subtree:true});inject();
-  };
-  new MutationObserver(attach).observe(document.body,{childList:true});attach();
+  let observedDrawer=null,observedView=null;
+  const drawerObserver=new MutationObserver(injectDrawer);
+  const viewObserver=new MutationObserver(injectAccount);
+  function makeButton(onClick){
+   const button=document.createElement('button');
+   button.type='button';button.className='ghost';button.dataset.wiredAppearance='';
+   button.textContent='App Appearance';
+   button.addEventListener('click',onClick);
+   return button;
+  }
+  function injectDrawer(){
+   const drawer=observedDrawer;
+   if(!drawer||!drawer.isConnected||drawer.querySelector('[data-wired-appearance]'))return;
+   const target=drawer.querySelector('[data-drawer-section="account"] .wired-drawer-items')||
+    drawer.querySelector('[data-drawer-section="navigation"] .wired-drawer-items')||
+    drawer.querySelector('.wired-drawer-scroll');
+   if(!target)return;
+   target.append(makeButton(()=>{if(drawer.open)drawer.close();open();}));
+  }
+  function injectAccount(){
+   const panel=observedView?.querySelector('#accountSettingsPanel');
+   if(!panel||panel.querySelector('[data-wired-appearance]'))return;
+   const button=makeButton(open);
+   const heading=panel.querySelector('.section-head');
+   if(heading)heading.after(button);else panel.prepend(button);
+  }
+  function attach(){
+   const drawer=document.getElementById('wiredGlobalMenu');
+   if(drawer!==observedDrawer){
+    drawerObserver.disconnect();observedDrawer=drawer;
+    if(drawer)drawerObserver.observe(drawer,{childList:true,subtree:true});
+   }
+   const view=document.getElementById('view');
+   if(view!==observedView){
+    viewObserver.disconnect();observedView=view;
+    if(view)viewObserver.observe(view,{childList:true,subtree:true});
+   }
+   injectDrawer();injectAccount();
+  }
+  new MutationObserver(attach).observe(document.body,{childList:true});
+  const app=document.getElementById('app');
+  if(app)new MutationObserver(attach).observe(app,{childList:true});
+  attach();
  }
  if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',mount,{once:true});else mount();
 })();
