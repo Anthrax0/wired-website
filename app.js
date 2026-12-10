@@ -13952,7 +13952,7 @@ function mountWiredWatchParty(){
   <details data-watch-spoiler-options><summary class="meta">Send spoiler</summary><form data-watch-spoiler-form style="display:flex;gap:6px;flex-wrap:wrap;margin:6px 0"><input data-watch-spoiler-text type="text" maxlength="500" required placeholder="Write a hidden spoiler" aria-label="Spoiler message" style="flex:1;min-width:120px"><button type="submit" class="ghost small">Send hidden</button></form><p class="hint">Others choose whether to reveal it in chat.</p></details>
   </div>
   <div data-watch-hyperbeam hidden>
-  <details data-watch-browser-preview-editor hidden style="margin:8px 0;border:1px solid #756b5d;padding:8px;background:#171615"><summary style="font-weight:800;cursor:pointer;min-height:44px;align-content:center">Edit watch party title &amp; image</summary><form data-watch-browser-title-form><label class="field">What's playing?<input name="title" maxlength="120" placeholder="Movie, episode, or song title"></label><label class="field">Public preview image<input name="cover" type="file" accept="image/jpeg,image/png,image/webp"></label><img data-preview-cover hidden alt="Current public preview" style="width:120px;aspect-ratio:16/9;object-fit:cover"><label><input type="checkbox" name="removeCover"> Remove current image</label><p class="hint">Choose a public-safe picture. Never upload private account or payment screens.</p><button type="submit" class="primary">Save title &amp; image</button><small role="status"></small></form></details>
+  <details data-watch-browser-preview-editor hidden style="margin:8px 0;border:1px solid #756b5d;padding:8px;background:#171615"><summary style="font-weight:800;cursor:pointer;min-height:44px;align-content:center">Edit title &amp; preview image</summary><form data-watch-browser-title-form><label class="field">What's playing?<input name="title" maxlength="120" placeholder="Movie, episode, or song title"></label><label class="field">Public preview image<input name="cover" type="file" accept="image/jpeg,image/png,image/webp"></label><img data-preview-cover hidden alt="Current public preview" style="width:120px;aspect-ratio:16/9;object-fit:cover"><label><input type="checkbox" name="removeCover"> Remove current image</label><p class="hint">Choose a public-safe picture. Never upload private account or payment screens.</p><button type="submit" class="primary">Save title &amp; image</button><button type="button" class="ghost small" data-watch-capture-cover>Capture current frame</button><small role="status" style="display:block"></small></form></details>
   <div data-watch-browser-setup>
   <div class="watch-party-field"><label for="wiredHyperbeamSite">Start the browser on</label>
   <select id="wiredHyperbeamSite" data-watch-browser-site><option value="hbomax">HBO Max</option><option value="hulu">Hulu</option><option value="netflix">Netflix</option><option value="peacock">Peacock</option><option value="prime">Prime Video</option><option value="tubi">Tubi</option><option value="wco">WCO TV</option><option value="search" selected>Web search</option><option value="youtube">YouTube Browser</option>
@@ -15019,7 +15019,7 @@ function mountWiredHyperbeam(q,thread,valid){
   canControlMovie=!!room&&(room.can_manage===true||(room.members||[]).some(m=>m.id===state.user?.id&&['host','cohost'].includes(m.role)));
   mediaToggle.hidden=!canControlMovie;
   const editor=q('browser-preview-editor');editor.hidden=!canControlMovie||setupPrivate||!!state.threads.find(t=>t.id===thread)?.community_id;
-  if(editor.hidden)editor.open=false;
+  if(editor.hidden){editor.open=false;capturedCover=null;}
   const visibility=q('browser-visibility');
   visibility.hidden=!room;
   visibility.toggleAttribute('data-private',setupPrivate);
@@ -15277,7 +15277,10 @@ function mountWiredHyperbeam(q,thread,valid){
  };
  const previewEditor=q('browser-preview-editor'),previewForm=q('browser-title-form');
  const previewImg=previewForm.querySelector('[data-preview-cover]');
+ let capturedCover=null;
+ const captureCover=previewForm.querySelector('[data-watch-capture-cover]');
  function showPublicPreview(data){
+  capturedCover=null;
   previewForm.elements.title.value=data?.title||'';
   previewForm.elements.cover.value='';
   previewForm.elements.removeCover.checked=false;
@@ -15296,6 +15299,25 @@ function mountWiredHyperbeam(q,thread,valid){
   if(button.disabled)return;button.disabled=true;feedback.textContent='Loading current preview…';
   try{await previewRpc(null,null);feedback.textContent='';}catch(err){feedback.textContent=errorText(err);}finally{button.disabled=false;}
  });
+ captureCover.onclick=()=>{
+  if(!valid()||!canControlMovie||setupPrivate||!sessionId||Date.now()>=expiresAt)return;
+  const feedback=previewForm.querySelector('[role="status"]');
+  try{
+   const video=player.firstElementChild?.shadowRoot?.querySelector('video');
+   if(!video||video.readyState<2||!video.videoWidth||!video.videoHeight)throw new Error('Start playing the movie first.');
+   const canvas=document.createElement('canvas');canvas.width=320;canvas.height=180;
+   const ctx=canvas.getContext('2d');ctx.fillStyle='#10100f';ctx.fillRect(0,0,320,180);
+   const scale=Math.min(320/video.videoWidth,180/video.videoHeight),w=video.videoWidth*scale,h=video.videoHeight*scale;
+   ctx.drawImage(video,(320-w)/2,(180-h)/2,w,h);
+   let image=null;
+   for(const quality of [.8,.65,.45,.3]){const data=canvas.toDataURL('image/jpeg',quality);if(data.length<=65536&&data.startsWith('data:image/jpeg;base64,/9j/')){image=data;break;}}
+   if(!image)throw new Error('Could not create a preview.');
+   capturedCover=image;previewForm.elements.cover.value='';previewForm.elements.removeCover.checked=false;
+   previewImg.src=image;previewImg.hidden=false;
+   feedback.textContent='Review the captured image. Save title & image only if it is safe to publish.';
+  }catch{feedback.textContent='Could not capture the current frame. Choose a preview image instead.';}
+ };
+ previewForm.elements.cover.addEventListener('change',()=>{capturedCover=null;});
  async function compressWatchCover(file){
   if(!['image/jpeg','image/png','image/webp'].includes(file.type)||file.size>10*1024*1024)throw new Error('Choose a JPG, PNG or WebP image up to 10 MB.');
   const url=URL.createObjectURL(file);
@@ -15317,7 +15339,7 @@ function mountWiredHyperbeam(q,thread,valid){
   const expected=sessionId;button.disabled=true;feedback.textContent='Saving preview…';
   try{
    const file=previewForm.elements.cover.files[0];
-   const cover=file?await compressWatchCover(file):previewForm.elements.removeCover.checked?'':null;
+   const cover=previewForm.elements.removeCover.checked?'':file?await compressWatchCover(file):capturedCover;
    if(!valid()||expected!==sessionId||!canControlMovie||setupPrivate)return;
    await previewRpc(previewForm.elements.title.value.trim(),cover);
    if(valid()&&expected===sessionId)feedback.textContent='Saved. Your public watch party card will update shortly.';
