@@ -3838,3 +3838,95 @@ body .profile-chat-text.wired-staff-anarchy-chat-text {border:1px solid transpar
  justify-self:start!important;
  max-width:100%!important;
 }
+
+/* Global drawer: match the existing Anarchy home, without changing community menus. */
+:root body #wiredGlobalMenu {
+ background:#10100f!important;
+ border:0!important;
+ border-inline-end:2px solid #a39b89!important;
+ box-shadow:5px 0 12px #000a!important;
+ color:#f3ead8!important;
+}
+:root body #wiredGlobalMenu .wired-drawer-header {
+ background:#10100f!important;
+ border-bottom:5px solid #ded5c1!important;
+ border-image:var(--punk-ripped-edge) 16 / 1 / 0 stretch!important;
+ gap:10px;
+ padding-inline:12px!important;
+}
+:root body #wiredGlobalMenu .wired-drawer-header .wired-global-menu-brand {
+ min-width:0;min-height:54px;
+ border:0!important;border-radius:0!important;box-shadow:none!important;
+ background: url("assets/wired-anarchy-w.svg?v=2") left center / 53px 53px no-repeat,
+ url("assets/wired-anarchy-ired.svg?v=2") 53px 75% / 72px auto no-repeat!important;
+ font-size:0!important;color:transparent!important;
+}
+:root body #wiredGlobalMenu .wired-drawer-scroll {
+ background:linear-gradient(#10100fdf,#10100fe8),url("assets/wired-home-anarchy-background.png?v=1") center top / cover no-repeat #10100f!important;
+ padding-inline:10px!important;
+}
+:root body #wiredGlobalMenu .wired-drawer-group {
+ --drawer-accent:#ded5c1!important;
+ border:0!important;border-image:none!important;
+ margin:0 0 7px!important;padding:0!important;
+}
+:root body #wiredGlobalMenu .wired-drawer-group > summary,
+:root body #wiredGlobalMenu .wired-drawer-group[open] > summary {
+ box-sizing:border-box;
+ min-height:44px!important;
+ background:#1b1816!important;
+ border:4px solid #ded5c1!important;
+ border-image:var(--punk-ripped-edge) 16 / 1 / 0 stretch!important;
+ border-radius:0!important;
+ box-shadow:none!important;
+ color:#f3ead8!important;
+ font-family:var(--punk-type)!important;
+ font-size:1rem!important;
+ text-shadow:0 1px 2px #080808!important;
+ padding:5px 9px!important;
+}
+:root body #wiredGlobalMenu .wired-drawer-items {
+ gap:3px!important;padding:5px 0 7px!important;
+}
+:root body #wiredGlobalMenu .wired-drawer-items button:not(.danger,.destructive) {
+ display:flex!important;justify-content:flex-start!important;align-items:center!important;
+ gap:10px!important;text-align:left!important;
+ min-height:44px!important;padding:8px 10px!important;
+ background:#222220!important;color:#f3ead8!important;
+ border:1px solid #756b5d!important;border-image:none!important;border-radius:0!important;
+ font:650 .95rem/1.3 system-ui,sans-serif!important;
+ box-shadow:none!important;text-shadow:none!important;
+}
+:root body #wiredGlobalMenu .wired-drawer-items button:not(.danger,.destructive):is(:hover,:focus-visible) {
+ background:#35302b!important;color:#fff4e7!important;
+}
+:root body #wiredGlobalMenu .wired-drawer-items button[aria-current="page"] {
+ background:#a51e29 var(--punk-sticker) center / 100% 100% no-repeat!important;
+ border:1px solid #bd5358!important;
+ border-inline-start:3px solid #ded5c1!important;
+ color:#fff4e7!important;font-weight:800!important;
+}
+:root body #wiredGlobalMenu .wired-drawer-icon {
+ display:grid!important;place-items:center;
+ width:20px!important;min-width:20px;height:20px;
+ color:inherit!important;opacity:1!important;filter:none!important;
+ font-size:1.05rem;font-weight:800;
+}
+:root body #wiredGlobalMenu .wired-drawer-header form button {
+ min-width:44px;min-height:44px;
+ background:#222220 var(--punk-dark-sticker) center / 100% 100% no-repeat!important;
+ color:#ded5c1!important;border:2px solid #756b5d!important;border-radius:0!important;
+ box-shadow:none!important;
+}
+#wiredGlobalMenu [data-wired-drawer-page="home"] {--drawer-nav-icon:url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2032%2032%22%3E%3Cpath%20fill%3D%22black%22%20d%3D%22M2%2015L16%202l14%2013-4%204-3-3v13h-7v-9h-5v9H6V16l-2%202z%22%2F%3E%3Cpath%20stroke%3D%22white%22%20stroke-width%3D%221%22%20d%3D%22M9%2010l6-5M23%2020l1%206%22%2F%3E%3C%2Fsvg%3E");}
+#wiredGlobalMenu [data-wired-drawer-page="chats"] {--drawer-nav-icon:url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2032%2032%22%3E%3Cpath%20fill%3D%22black%22%20d%3D%22M2%204h25v19H15l-8%207%201-7H2zm5%205v3h15V9zm0%206v3h11v-3z%22%20fill-rule%3D%22evenodd%22%2F%3E%3Cpath%20stroke%3D%22black%22%20stroke-width%3D%222%22%20fill%3D%22none%22%20d%3D%22M29%208v18h-9%22%2F%3E%3C%2Fsvg%3E");}
+#wiredGlobalMenu [data-wired-drawer-page="pets"] {--drawer-nav-icon:url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2032%2032%22%3E%3Cpath%20fill%3D%22black%22%20fill-rule%3D%22evenodd%22%20d%3D%22M5%207L2%201l11%205h6l11-5-3%2011%202%208-7%205-2%206h-8l-2-6-7-5%202-8zm3%206%206%203-5%204-3-5zm16%200-6%203%205%204%203-5zm-8%207-3%205h6z%22%2F%3E%3C%2Fsvg%3E");}
+#wiredGlobalMenu [data-wired-drawer-page="store"] {--drawer-nav-icon:url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2032%2032%22%3E%3Cpath%20fill%3D%22black%22%20fill-rule%3D%22evenodd%22%20d%3D%22M4%2011L13%202h15v15L15%2030%202%2017zm17-5a3%203%200%201%200%200%206%203%203%200%200%200%200-6zM7%2016l8%208%202-2-8-8z%22%2F%3E%3C%2Fsvg%3E");}
+#wiredGlobalMenu [data-wired-drawer-page="profile"] {--drawer-nav-icon:url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2032%2032%22%3E%3Cpath%20fill%3D%22black%22%20fill-rule%3D%22evenodd%22%20d%3D%22M16%202a8%208%200%201%200%200%2016%208%208%200%200%200%200-16zM3%2029c0-7%204-11%2010-12l3%205%203-5c6%201%2010%205%2010%2012z%22%2F%3E%3Cpath%20stroke%3D%22white%22%20stroke-width%3D%221.4%22%20d%3D%22M7%2026l3-4m10-16%202%204%22%2F%3E%3C%2Fsvg%3E");}
+@supports ((mask-image:url("")) or (-webkit-mask-image:url(""))) {
+ :root body #wiredGlobalMenu :is([data-wired-drawer-page="home"],[data-wired-drawer-page="chats"],[data-wired-drawer-page="pets"],[data-wired-drawer-page="store"],[data-wired-drawer-page="profile"]) .wired-drawer-icon {
+  font-size:0!important;background:currentColor!important;
+  mask:var(--drawer-nav-icon) center / contain no-repeat;
+  -webkit-mask:var(--drawer-nav-icon) center / contain no-repeat;
+ }
+}
