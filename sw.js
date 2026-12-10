@@ -1,5 +1,5 @@
-const CACHE = "wired-pwa-total-anarchy-community-3";
-const FILES = ["./assets/wired-electric-atmosphere.webp?v=1","./","./assets/profile/thorn-garden/chat-bubble.webp","./assets/profile/glitched/chat-bubble.webp","./assets/profile/emo-kitty/chat-bubble.webp","./index.html","./profile-frame-fit.js?v=1","./styles.css?v=staff-emblem-anarchy-2","./app.js?v=total-anarchy-staff-png-1","./wired-layout.css?v=drawer-sections-1","./wired-social.css?v=total-anarchy-community-3","./manifest.webmanifest?v=anarchy-2","./assets/wired-anarchy-w.svg?v=2","./assets/wired-anarchy-ired.svg?v=2","./assets/wired-anarchy-icon.svg?v=2"];
+const CACHE = "wired-pwa-total-anarchy-home-1";
+const FILES = ["./assets/wired-electric-atmosphere.webp?v=1","./","./assets/profile/thorn-garden/chat-bubble.webp","./assets/profile/glitched/chat-bubble.webp","./assets/profile/emo-kitty/chat-bubble.webp","./index.html","./profile-frame-fit.js?v=1","./styles.css?v=staff-emblem-anarchy-2","./app.js?v=total-anarchy-staff-png-1","./wired-layout.css?v=drawer-sections-1","./wired-social.css?v=total-anarchy-home-1","./manifest.webmanifest?v=anarchy-2","./assets/wired-anarchy-w.svg?v=2","./assets/wired-anarchy-ired.svg?v=2","./assets/wired-anarchy-icon.svg?v=2","./assets/wired-home-anarchy-banner.png?v=1","./assets/wired-home-anarchy-background.png?v=1"];
 
 self.addEventListener("install", event => {
   event.waitUntil(caches.open(CACHE).then(cache => cache.addAll(FILES)).then(() => self.skipWaiting()));

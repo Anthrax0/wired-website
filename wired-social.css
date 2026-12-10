@@ -3624,3 +3624,55 @@ body .profile-chat-text.wired-staff-anarchy-chat-text {border:1px solid transpar
  :root body.wired-community-space #view :is(.manager-panel,.manager-acm-dashboard > .card,#communityPostPicker,#communityPostEditor) {min-width:0;max-width:100%;}
  :root body.wired-community-space #view :is(.manager-tile,.wired-post-choices > button) {overflow-wrap:anywhere;min-width:0;}
 }
+
+/* Total Anarchy — home artwork, independent of staff cosmetics and community themes.
+   Use the approved raster material rather than procedural clip-art. */
+:root body:not(.wired-community-space):not(.wired-inside-community):not(.wired-community-background):has(#app > .hero:not([hidden])) {
+ background-color:#0c0c0b!important;
+ background-image:linear-gradient(90deg,#0808089c 0%,#080808c9 48%,#0808089c 100%),url("assets/wired-home-anarchy-background.png?v=1")!important;
+ background-position:center top,center top!important;
+ background-size:100% 100%,max(100%,960px) auto!important;
+ background-repeat:no-repeat,repeat-y!important;
+ background-attachment:scroll!important;
+}
+:root body:not(.wired-community-space):not(.wired-inside-community) #app > .hero:not([hidden]) {
+ background-color:#11100f!important;
+ background-image:linear-gradient(90deg,#0b0b0bf5 0%,#0b0b0be8 34%,#0b0b0b9e 53%,#0b0b0b1c 80%,#0b0b0b16 100%),url("assets/wired-home-anarchy-banner.png?v=1")!important;
+ background-size:100% 100%,cover!important;
+ background-position:center,right center!important;
+ background-repeat:no-repeat!important;
+ border:2px solid #887c6a!important;border-image:none!important;
+ border-inline-start:4px solid #a51e29!important;border-radius:0!important;
+ box-shadow:4px 4px 0 #080808!important;
+ padding:clamp(18px,4vw,32px)!important;
+}
+:root body:not(.wired-community-space):not(.wired-inside-community) #app > .hero .eyebrow {
+ background:#ded5c1!important;color:#181512!important;
+ max-width:min(100%,48ch)!important;text-shadow:none!important;
+}
+:root body:not(.wired-community-space):not(.wired-inside-community) #app > .hero h1 {
+ max-width:68%!important;color:#f0e6d6!important;text-shadow:2px 3px #080808!important;
+}
+:root body:not(.wired-community-space):not(.wired-inside-community) #app > .hero h1 span {
+ color:#f46b6e!important;-webkit-text-fill-color:currentColor!important;
+}
+:root body:not(.wired-community-space):not(.wired-inside-community) #app > .hero p {
+ max-width:min(40ch,68%)!important;color:#f0e6d6!important;text-shadow:0 1px 4px #000!important;
+}
+:root body:not(.wired-community-space):not(.wired-inside-community) #app > .hero #homeExploreCommunities {
+ max-width:100%;background-color:#a51e29!important;color:#fff4e7!important;
+ border:1px solid #bc5358!important;border-radius:0!important;min-height:44px;
+ box-shadow:3px 3px #080808!important;text-shadow:none!important;
+}
+@media(max-width:600px){
+ :root body:not(.wired-community-space):not(.wired-inside-community):not(.wired-community-background):has(#app > .hero:not([hidden])) {
+  background-size:100% 100%,100% auto!important;
+ }
+ :root body:not(.wired-community-space):not(.wired-inside-community) #app > .hero:not([hidden]) {
+  background-image:linear-gradient(90deg,#0b0b0bf2 0%,#0b0b0bdb 37%,#0b0b0b99 62%,#0b0b0b38 100%),url("assets/wired-home-anarchy-banner.png?v=1")!important;
+  background-position:center,right center!important;padding:16px 14px!important;
+ }
+ :root body:not(.wired-community-space):not(.wired-inside-community) #app > .hero .eyebrow {max-width:100%!important;}
+ :root body:not(.wired-community-space):not(.wired-inside-community) #app > .hero h1 {max-width:75%!important;font-size:clamp(25px,7vw,36px)!important;}
+ :root body:not(.wired-community-space):not(.wired-inside-community) #app > .hero p {max-width:76%!important;}
+}
