@@ -4268,10 +4268,18 @@ function mountHomeWatchDirectory(panel,userId){
    const signature=JSON.stringify(rows);
    if(signature===lastSignature)return;lastSignature=signature;list.replaceChildren();
    if(!rows.length){list.innerHTML='<p class="hint">No public parties live right now. Start your own global watch party above!</p>';return;}
-   const grid=document.createElement('div');grid.style.cssText='display:grid;grid-template-columns:repeat(auto-fit,minmax(min(160px,100%),1fr));gap:8px';
+   const grid=document.createElement('div');grid.style.cssText='display:grid;grid-template-columns:1fr;gap:8px';
    for(const room of rows){
     const card=document.createElement('button');card.type='button';card.className='ghost';card.style.cssText='text-align:left;display:grid;gap:5px;padding:10px;min-width:0';
-    card.innerHTML='<small style="color:#22d3ee">● LIVE · '+(room.provider==='youtube'?'YouTube':'Shared browser')+'</small><strong>'+escapeHTML(room.room_name)+'</strong><small>Join Watch Party ›</small>';
+    const youtube=room.provider==='youtube',videoId=youtube&&/^[A-Za-z0-9_-]{11}$/.test(room.video_id||'')?room.video_id:null;
+    const count=Math.max(0,Number(room.viewer_count)||0),mediaTitle=room.media_title||(youtube?'YouTube video':'Shared browser · Title not provided');
+    card.style.cssText='text-align:left;display:grid;grid-template-columns:minmax(92px,36%) minmax(0,1fr);align-items:center;gap:10px;padding:8px;min-width:0';
+    const art=document.createElement('span');art.style.cssText='display:grid;place-items:center;aspect-ratio:16/9;background:#101010;color:#e6dcc9;border:1px solid #756b5d;overflow:hidden;font-size:1.5rem';
+    art.textContent=youtube?'▶':'▣';art.setAttribute('aria-hidden','true');
+    if(videoId){const img=document.createElement('img');img.alt='';img.loading='lazy';img.referrerPolicy='no-referrer';img.style.cssText='width:100%;height:100%;object-fit:cover';img.onerror=()=>img.remove();img.src='https://i.ytimg.com/vi/'+videoId+'/mqdefault.jpg';art.append(img);}
+    const copy=document.createElement('span');copy.style.cssText='display:grid;gap:4px;min-width:0;overflow-wrap:anywhere';
+    copy.innerHTML='<small style="color:#f1dfc9">● LIVE · '+(youtube?'YouTube':'Hyperbeam')+(youtube&&room.playing===false?' · Paused':'')+'</small><strong>'+escapeHTML(mediaTitle)+'</strong><small>'+escapeHTML(room.room_name)+'</small><small>'+count+' watching · Join ›</small>';
+    card.append(art,copy);
     card.onclick=async()=>{
      if(!valid()||joining)return;joining=true;card.disabled=true;
      try{
@@ -13964,7 +13972,7 @@ function mountWiredWatchParty(){
   <p data-watch-browser-manage-status role="status"></p>
   </details>
   </div>
-  <p role="status" data-watch-browser-invite-status></p>
+  <p role="status" data-watch-browser-invite-status></p><form data-watch-browser-title-form hidden><label class="field">Public now-playing title<input name="title" maxlength="120" placeholder="Movie, episode, or song title"></label><button type="submit" class="ghost small">Update public title</button><small role="status"></small></form>
   </div>
   </div>
   <div data-watch-browser-shell hidden>
@@ -15008,6 +15016,7 @@ function mountWiredHyperbeam(q,thread,valid){
   setupPrivate=room?.setup_private===true;
   canControlMovie=!!room&&(room.can_manage===true||(room.members||[]).some(m=>m.id===state.user?.id&&['host','cohost'].includes(m.role)));
   mediaToggle.hidden=!canControlMovie;
+  const titleForm=q('browser-title-form');titleForm.hidden=!canControlMovie||setupPrivate||!!state.threads.find(t=>t.id===thread)?.community_id;
   const visibility=q('browser-visibility');
   visibility.hidden=!room;
   visibility.toggleAttribute('data-private',setupPrivate);
@@ -15262,6 +15271,13 @@ function mountWiredHyperbeam(q,thread,valid){
    status.textContent='Playback could not start. Retry the in-chat player or open the same browser in a new tab.';
    clearPlayer();view.hidden=false;fallback.hidden=false;
   }else status.textContent='Shared browser connected.';
+ };
+ q('browser-title-form').onsubmit=async e=>{
+  e.preventDefault();const form=e.currentTarget,button=form.querySelector('button'),feedback=form.querySelector('[role="status"]');
+  if(!valid()||!canControlMovie||setupPrivate||!sessionId||button.disabled)return;
+  const expected=sessionId;button.disabled=true;
+  try{const {error}=await sb.rpc('wired_set_public_watch_title',{p_thread:thread,p_session:expected,p_title:form.elements.title.value.trim()});if(error)throw error;if(valid()&&expected===sessionId)feedback.textContent='Public title updated.';}
+  catch(err){if(valid())feedback.textContent=errorText(err);}finally{button.disabled=false;}
  };
  start.onclick=()=>connect(sessionId&&!setupPrivate?'switch':'start');
  join.onclick=()=>connect('join');
