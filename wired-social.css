@@ -3357,7 +3357,7 @@ body .profile-chat-text.wired-staff-chat-text {border:1px solid transparent;bord
 
 /* Independent Anarchy Staff variant */
 body .profile-portrait.wired-staff-anarchy-frame {--frame-overlay-content:"";--frame-art:url("assets/profile/wired-staff/anarchy-frame.svg?v=3");--frame-clearance:32px;--portrait-rim:transparent;--frame-inset:-21.3%;}
-body :is(.profile-unified-card,.profile-custom-card,.community-local-profile-detail).wired-staff-anarchy-profile-background {background:#030909 url("assets/profile/wired-staff/anarchy-background.svg?v=2") center top / 100% auto no-repeat!important;}
+body :is(.profile-unified-card,.profile-custom-card,.community-local-profile-detail).wired-staff-anarchy-profile-background {background:#030909 url("assets/profile/wired-staff/anarchy-background-v3.svg?v=3") center top / 100% auto no-repeat!important;}
 body :is(h2,h3,.store-preview-nameplate).wired-staff-anarchy-nameplate {--nameplate-art:url("assets/profile/wired-staff/anarchy-nameplate.svg?v=3");background:var(--nameplate-art) center / contain no-repeat!important;color:#fff!important;text-shadow:0 1px 2px #030909!important;border:0!important;box-shadow:none!important;}
 body .profile-person :is(h2,h3).equipped-nameplate.wired-staff-anarchy-nameplate,:root body #view .wired-shared-global-profile .profile-person .equipped-nameplate.wired-staff-anarchy-nameplate {display:grid!important;place-items:center!important;width:min(100%,17rem)!important;max-width:100%!important;aspect-ratio:3/1;padding:0!important;min-height:0!important;height:auto!important;}
 body .wired-staff-anarchy-nameplate::before,body .wired-staff-anarchy-nameplate::after {content:none!important;}
@@ -3368,7 +3368,7 @@ body .profile-chat-text.wired-staff-anarchy-chat-text {border:1px solid transpar
 :root body .wired-nameplate-wired-staff-anarchy > span {position:relative;left:8%;max-width:62%;overflow:hidden;text-overflow:ellipsis;}
 :root body .profile-chat-text.wired-staff-anarchy-chat-text {border-image:url("assets/profile/wired-staff/anarchy-chat-bubble.svg?v=3") 55 270 155 135 fill / 11px 54px 31px 27px / 0 stretch!important;padding:14px min(54px,24%) 30px min(27px,15%);min-height:72px;overflow-wrap:anywhere;--chat-text-color:#fff;}
 /* Anarchy Staff — keep standardized frame, banner and username safe zones. */
-:root body :is(.profile-unified-card,.profile-custom-card,.community-local-profile-detail).wired-staff-anarchy-profile-background {background:#0c0c0b url("assets/profile/wired-staff/anarchy-background.svg?v=2") center top / 100% auto no-repeat!important;}
+:root body :is(.profile-unified-card,.profile-custom-card,.community-local-profile-detail).wired-staff-anarchy-profile-background {background:#0c0c0b url("assets/profile/wired-staff/anarchy-background-v3.svg?v=3") center top / 100% auto no-repeat!important;}
 :root body .wired-staff-anarchy-nameplate .profile-nameplate-label,:root body .wired-nameplate-wired-staff-anarchy > span {left:0!important;max-width:80%!important;text-align:center;}
 :root body .wired-staff-anarchy-nameplate .profile-nameplate-label > span:first-child,:root body .wired-nameplate-wired-staff-anarchy > span {color:#ded5c1!important;text-shadow:0 1px 2px #0b0b0a!important;}
 :root body .profile-chat-text.wired-staff-anarchy-chat-text {border-image:url("assets/profile/wired-staff/anarchy-chat-bubble.svg?v=3") 54 80 54 80 fill / 10px 14px 10px 14px / 0 stretch!important;padding:12px 16px!important;min-height:40px;}
