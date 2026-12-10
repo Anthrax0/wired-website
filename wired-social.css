@@ -3031,3 +3031,60 @@ body .profile-chat-text.wired-staff-chat-text {border:1px solid transparent;bord
 :root body.wired-community-space #view .community-local-profile-detail :is(.wired-local-profile-tabs,.wired-local-profile-stats,.wired-local-profile-toolbar) button:focus-visible {
  outline:2px solid var(--community-readable-accent)!important;outline-offset:2px;
 }
+
+/* Community identity phase 5 — compact, accessible appearance editor. */
+:root body #view #managerCommunityAppearance {
+ border-color:var(--community-rule,var(--wired-divider))!important;
+ background:var(--community-panel,#141418)!important;
+ padding:clamp(10px,3vw,18px);
+}
+:root body #view #managerCommunityAppearance legend {
+ color:var(--community-readable-accent,#f7f7f8)!important;
+}
+:root body #view #managerCommunityAppearance .community-theme-preview {
+ max-width:540px;margin-inline:auto;margin-block-end:18px;
+}
+:root body #view #managerCommunityAppearance .community-palette {
+ display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,130px),1fr));gap:8px;
+}
+:root body #view #managerCommunityAppearance .community-palette button {
+ min-height:44px;justify-content:flex-start;padding:8px 10px;
+}
+:root body #view #managerCommunityAppearance .community-palette button span {
+ width:18px;height:18px;flex:none;border:1px solid #ffffff66;
+}
+:root body #view #managerCommunityAppearance .community-palette button[aria-pressed="true"] {
+ outline:2px solid var(--community-readable-accent,#fff);outline-offset:-2px;
+}
+:root body #view #managerCommunityAppearance .manager-color-field {
+ display:flex;align-items:center;justify-content:space-between;gap:12px;
+ padding:10px 0;border-block-end:1px solid var(--community-rule,var(--wired-divider));
+}
+:root body #view #managerCommunityAppearance input[type="color"] {
+ width:64px;min-height:44px;padding:3px;flex:none;
+}
+:root body #view :is(#managerCommunityAppearance,#communityBackgroundForm) input[type="file"] {
+ max-width:100%;min-width:0;min-height:44px;font-size:16px;
+}
+:root body #view :is(#managerCommunityAppearance,#communityBackgroundForm) .community-artwork-preview:not([hidden]) {
+ padding:10px;border:1px solid var(--community-rule,var(--wired-divider));border-radius:8px;
+ background:#101014;
+}
+:root body #view #communityArtworkPreview-icon img {
+ max-width:128px;max-height:128px;object-fit:contain;
+}
+:root body #view #communityArtworkPreview-cover img {
+ max-height:240px;object-fit:contain;
+}
+:root body #view #communityArtworkPreview-background img {
+ max-height:320px;object-fit:contain;
+}
+:root body #view #managerCommunityAppearance .manager-check {
+ display:flex;align-items:center;gap:8px;min-height:44px;
+}
+:root body #view #jumpCommunityBackground {
+ min-height:44px;width:100%;margin-block-start:8px;
+}
+:root body #view :is(#managerCommunityAppearance,#communityBackgroundForm) :is(button,input):focus-visible {
+ outline:2px solid var(--community-readable-accent,#fff)!important;outline-offset:2px;
+}
