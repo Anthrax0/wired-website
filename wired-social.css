@@ -3490,3 +3490,137 @@ body .profile-chat-text.wired-staff-anarchy-chat-text {border:1px solid transpar
 /* Approved Total Anarchy wordmark: preserve header width and lower IRED. */
 :root body .topbar .brand-wordmark {aspect-ratio:164/74!important;}
 :root body .topbar .brand-lettering {margin-bottom:5px!important;}
+
+/* TOTAL ANARCHY — community completion. Local artwork, cosmetics and
+   permission/state behavior are deliberately outside these chrome rules. */
+:root body.wired-community-space {
+ --ta-local-panel:#191816;
+ --ta-local-raised:#24211e;
+ --ta-local-ink:#eee6d4;
+ --ta-local-muted:#c4baaa;
+ --ta-local-edge:#746c60;
+ --ta-local-accent:var(--community-accent,#a51e29);
+ --ta-local-accent-ink:var(--community-accent-ink,#fff);
+ --ta-local-focus:#f2dfb9;
+}
+/* Community feed, room selector, and shortcuts: compact steel strips. */
+:root body.wired-community-space #view :is(.community-chat-switcher,.wired-community-feed-tabs,.community-feed-tools,.wired-community-tools) {
+ background:var(--punk-steel-texture) left center / 180px 72px repeat #191816!important;
+ border:1px solid var(--ta-local-edge)!important;border-radius:0!important;
+ box-shadow:2px 2px #090909!important;
+}
+:root body.wired-community-space #view :is(.community-chat-switcher,.wired-community-feed-tabs,.community-feed-tools,.wired-community-tools) button:not(:disabled):not([aria-disabled="true"]) {
+ color:var(--ta-local-ink)!important;background:#24211e!important;
+ border:1px solid #6b6357!important;border-radius:0!important;min-height:44px;
+ box-shadow:none!important;
+}
+:root body.wired-community-space #view :is(.community-chat-switcher,.wired-community-feed-tabs,.community-feed-tools,.wired-community-tools) button:is([aria-current="page"],[aria-pressed="true"],[aria-selected="true"],.active):not(:disabled) {
+ background:var(--ta-local-accent)!important;color:var(--ta-local-accent-ink)!important;
+ border-color:var(--ta-local-accent)!important;box-shadow:inset 0 -3px #e1d5c0!important;
+}
+:root body.wired-community-space #communityNavigation #communitySectionTabs button[aria-current="page"],
+:root body.wired-community-space #communityDock button[aria-current="page"] {
+ background:var(--ta-local-accent)!important;color:var(--ta-local-accent-ink)!important;
+}
+/* Posts, drafts, notifications, events and moderation tools. */
+:root body.wired-community-space #view :is(#communityPostPicker,#communityPostEditor,.manager-panel,.manager-acm-dashboard > .card,.moderation-row,#communityNotificationList .notification-item,.community-pinned-posts > .post,#communityEventsPanel [data-event-form]) {
+ background:var(--ta-local-panel)!important;color:var(--ta-local-ink)!important;
+ border:1px solid var(--ta-local-edge)!important;border-radius:0!important;
+ box-shadow:2px 3px #080808!important;
+}
+:root body.wired-community-space #view :is(#communityPostPicker,.manager-panel,#communityEventsPanel,#communityNotificationList,.community-pinned-posts) :is(.section-head,.manager-heading,.wired-community-section-heading) {
+ border-block-end:1px solid var(--ta-local-edge)!important;
+}
+:root body.wired-community-space #view :is(.manager-panel,.manager-acm-dashboard,#communityPostPicker,.community-pinned-posts) :is(h2,h3) {
+ color:var(--ta-local-ink)!important;
+}
+:root body.wired-community-space #view :is(.manager-panel,.manager-acm-dashboard,#communityPostPicker) :is(.manager-tile,.wired-post-choices > button):not(:disabled):not([aria-disabled="true"]) {
+ background:var(--punk-concrete) left top / 256px 256px repeat #24211e!important;
+ border:1px solid var(--ta-local-edge)!important;border-inline-start:3px solid var(--ta-local-accent)!important;
+ border-radius:0!important;color:var(--ta-local-ink)!important;box-shadow:2px 2px #080808!important;
+ min-height:44px;
+}
+:root body.wired-community-space #view :is(.community-post-footer,.community-post-option-buttons) {
+ border-color:var(--ta-local-edge)!important;
+}
+:root body.wired-community-space #view .community-post-option-buttons {
+ background:#191816!important;border-radius:0!important;color:var(--ta-local-ink)!important;
+}
+:root body.wired-community-space #view .community-pinned-posts > .post {
+ border-inline-start:3px solid var(--ta-local-accent)!important;
+}
+:root body.wired-community-space #view :is(#communityPostEditor,#communityPostPicker,.manager-panel,#communityEventsPanel,#communitySharedFolder,#communityMemberSettings,#communityNotificationList,#communityChatList) :is(input:not([type="color"],[type="checkbox"],[type="radio"],[type="range"],[type="file"]),textarea,select) {
+ background:#111110!important;border:1px solid var(--ta-local-edge)!important;
+ border-radius:0!important;color:var(--ta-local-ink)!important;
+}
+:root body.wired-community-space #view :is(#communityPostEditor,#communityPostPicker,.manager-panel,#communityEventsPanel,#communitySharedFolder,#communityMemberSettings,#communityNotificationList,#communityChatList) :is(input,textarea)::placeholder {
+ color:var(--ta-local-muted)!important;opacity:1;
+}
+/* Keep selected poll/quiz states distinguishable without neon remnants. */
+:root body.wired-community-space :is(#view,dialog) :is(.quiz-run-option:has(input:checked),.poll-option.selected,.reaction.selected):not(:is(.profile-custom-card,.profile-unified-card,.store-preview-profile,.community-local-profile-detail,.profile-chat-text) *) {
+ background:var(--ta-local-accent)!important;color:var(--ta-local-accent-ink)!important;
+ border-color:var(--ta-local-accent)!important;
+}
+/* Directory: do not alter avatar art, status dots, or level/role badges. */
+:root body.wired-community-space #view .community-directory :is(.community-directory-profile,.community-directory-online-list button) {
+ background:#24211e!important;border:1px solid var(--ta-local-edge)!important;
+ border-radius:0!important;color:var(--ta-local-ink)!important;box-shadow:none!important;
+}
+:root body.wired-community-space #view .community-directory .community-directory-name > small {
+ color:var(--ta-local-muted)!important;
+}
+/* Native community drawer and local action dialogs. */
+:root body.wired-community-space #communityMenu {
+ background:var(--punk-concrete) left top / 256px 256px repeat #151412!important;
+ color:var(--ta-local-ink)!important;border:1px solid var(--ta-local-edge)!important;border-radius:0!important;
+}
+:root body.wired-community-space #communityMenu .community-side-group {
+ background:#191816!important;border:1px solid #625b50!important;border-radius:0!important;
+}
+:root body.wired-community-space #communityMenu .community-side-group h3 {
+ color:var(--ta-local-ink)!important;border-inline-start:3px solid var(--ta-local-accent)!important;
+ padding-inline-start:8px;
+}
+:root body.wired-community-space #communityMenu .community-side-links button:not(:disabled):not(.danger,.destructive,[aria-current="page"]) {
+ background:#24211e!important;color:var(--ta-local-ink)!important;
+ border-radius:0!important;border-color:#655d51!important;min-height:44px;
+}
+:root body.wired-community-space #communityMenu .community-side-links button[aria-current="page"]:not(.danger,.destructive) {
+ background:var(--ta-local-accent)!important;color:var(--ta-local-accent-ink)!important;border-radius:0!important;
+}
+:root body.wired-community-space :is(#communityWikiReader,#communityPostActionDialog,#communityBroadcastDialog) {
+ background:#191816!important;color:var(--ta-local-ink)!important;
+ border:2px solid var(--ta-local-edge)!important;border-radius:0!important;
+}
+/* Live community appearance preview: keep local artwork and actual swatch colors. */
+:root body.wired-community-space #view #managerCommunityAppearance .community-theme-preview-tabs {
+ background:var(--punk-steel-texture) center / 180px 72px repeat #191816!important;
+ border-color:var(--ta-local-edge)!important;
+}
+:root body.wired-community-space #view #managerCommunityAppearance .community-appearance-preview-tab {
+ background:var(--preview-accent)!important;color:var(--preview-ink,#111)!important;
+ border-radius:0!important;
+}
+/* Chat chrome only; never target equipped bubbles or room cover art. */
+:root body.wired-community-space #view .community-chat-window :is(.chat-room-info,.chat-attachments,.chat-invite-panel) {
+ background:#191816!important;border-color:var(--ta-local-edge)!important;border-radius:0!important;
+}
+:root body.wired-community-space #view .community-chat-window .message-bubble:not(.profile-chat-text):not(:has(.profile-chat-text)):not([style*="background"]) {
+ background-color:#211f1b!important;color:var(--ta-local-ink)!important;
+}
+:root body.wired-community-space #view .community-chat-window .message-bubble.message-own:not(.profile-chat-text):not(:has(.profile-chat-text)):not([style*="background"]) {
+ background-color:color-mix(in srgb,var(--ta-local-accent) 18%,#191816)!important;
+ border-inline-end-color:var(--ta-local-accent)!important;color:var(--ta-local-ink)!important;
+}
+:root body.wired-community-space #view .community-chat-window .chat-composer :is(textarea,input:not([type="file"],[type="checkbox"],[type="radio"])) {
+ background:#111110!important;border-color:var(--ta-local-edge)!important;color:var(--ta-local-ink)!important;
+}
+/* Focus and touch targets; preserve existing layout, scrolling and disabled state. */
+:root body.wired-community-space :is(#view,#communityMenu,#communityNavigation,#communityDock) :is(button,a,input,select,textarea,summary):focus-visible:not(:is(.profile-custom-card,.profile-unified-card,.store-preview-profile,.community-local-profile-detail,.profile-chat-text) *) {
+ outline:2px solid var(--ta-local-focus)!important;outline-offset:2px;
+}
+@media(max-width:480px) {
+ :root body.wired-community-space #view :is(.community-chat-switcher,.community-feed-tools,.wired-community-tools,.wired-community-feed-tabs) {max-width:100%;min-width:0;}
+ :root body.wired-community-space #view :is(.manager-panel,.manager-acm-dashboard > .card,#communityPostPicker,#communityPostEditor) {min-width:0;max-width:100%;}
+ :root body.wired-community-space #view :is(.manager-tile,.wired-post-choices > button) {overflow-wrap:anywhere;min-width:0;}
+}
