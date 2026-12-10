@@ -13951,7 +13951,7 @@ function mountWiredWatchParty(){
   <div class="watch-party-actions">
   <button type="button" class="ghost small" data-watch-browser-start>Open private browser</button> <button type="button" class="ghost small" data-watch-browser-join>Join shared browser</button>
   </div>
-  <p role="status" data-watch-browser-status></p>
+  <p role="status" data-watch-browser-status></p><div class="card-actions" data-watch-browser-fallback hidden><button type="button" class="ghost small" data-watch-browser-retry>Retry in-chat player</button><a class="ghost small" data-watch-browser-direct target="_blank" rel="noopener noreferrer">Open shared browser in new tab ↗</a></div>
   </div>
   <div data-watch-browser-view hidden>
   <div data-watch-browser-options>
@@ -14888,6 +14888,7 @@ function mountWiredWatchParty(){
 function mountWiredHyperbeam(q,thread,valid){
  const details=q('hyperbeam'),start=q('browser-start'),join=q('browser-join');
  const status=q('browser-status'),player=q('browser-player');
+ const fallback=q('browser-fallback'),direct=q('browser-direct'),retry=q('browser-retry');
  const site=q('browser-site'),view=q('browser-view');
  const popout=q('browser-popout'),zoom=q('browser-zoom'),size=q('browser-size');
  const panel=details.closest('#wiredWatchParty'),chat=panel.closest('.chat-window');
@@ -15038,6 +15039,7 @@ function mountWiredHyperbeam(q,thread,valid){
   clearTimeout(expiry);
   expiresAt=0;
   popout.removeAttribute('href');
+  direct.removeAttribute('href');fallback.hidden=true;
   popout.hidden=windowButton.hidden=true;
   q('browser-invite-status').textContent='';
   manageStatus.textContent='';
@@ -15047,6 +15049,8 @@ function mountWiredHyperbeam(q,thread,valid){
  popout.onclick=event=>{
   if(!valid()||Date.now()>=expiresAt)event.preventDefault();
  };
+ direct.onclick=event=>{if(!valid()||Date.now()>=expiresAt||!direct.hasAttribute('href'))event.preventDefault();};
+ retry.onclick=()=>{if(!valid()||request)return;if(client&&needsReconnect){try{Promise.resolve(client.reconnect()).catch(()=>{if(valid())void connect('join');});}catch{void connect('join');}}else void connect('join');};
  windowButton.onclick=()=>{
   if(valid()&&Date.now()<expiresAt&&popout.href){
    window.open(popout.href,'_blank','popup,width=960,height=600,noopener,noreferrer');
@@ -15131,8 +15135,9 @@ function mountWiredHyperbeam(q,thread,valid){
    if(remaining<=0)throw new Error('The shared browser link has expired. Start a new shared browser.');
    expiresAt=deadline;
    renderRoles(room);
-   popout.href=url.href;
+   popout.href=url.href;direct.href=url.href;
    popout.hidden=windowButton.hidden=false;
+   fallback.hidden=true;
    clearTimeout(expiry);
    if(Number.isFinite(remaining))expiry=setTimeout(()=>{
     clearRoom();
@@ -15140,33 +15145,34 @@ function mountWiredHyperbeam(q,thread,valid){
    },remaining);
    if(currentUrl!==url.href){
     clearPlayer();
-    const {default:Hyperbeam}=await import('https://unpkg.com/@hyperbeam/web@0.0.38/dist/index.js');
-    if(!current())return;
     const surface=document.createElement('div');
     surface.setAttribute('aria-label','Hyperbeam Watch Party player');
     surface.className='wired-hyperbeam-surface';
     player.replaceChildren(surface);
+    view.hidden=shell.hidden=false;
     applyZoom();
     const isMounted=()=>valid()&&player.firstChild===surface;
     status.textContent='Connecting the in-chat player…';
     let connection;
     try{
+     const {default:Hyperbeam}=await import('https://unpkg.com/@hyperbeam/web@0.0.38/dist/index.js');
+     if(!current()||!isMounted())return;
      connection=await Hyperbeam(surface,url.href,{
-      timeout:12000,
+      timeout:25000,
       onConnectionStateChange:({state:connectionState})=>{
        if(!isMounted())return;
        streaming=connectionState==='playing';
        applyWiredHyperbeamAudio(surface);
        setVolume(movieVolume);
        needsReconnect=connectionState==='failed';
-       if(connectionState==='playing')status.textContent=setupPrivate?'Private setup. Finish signing in and close any account or payment screens before sharing.':'Shared browser connected.';
+       if(connectionState==='playing'){fallback.hidden=true;status.textContent=setupPrivate?'Private setup. Finish signing in and close any account or payment screens before sharing.':'Shared browser connected.';}
        if(connectionState==='reconnecting')status.textContent='Reconnecting the in-chat player…';
-       if(connectionState==='failed')status.textContent='Connection lost. Tap Enable playback to reconnect, or use YouTube in this chat.';
+       if(connectionState==='failed'){fallback.hidden=false;status.textContent='Connection lost. Retry the in-chat player or open the same browser in a new tab.';}
       }
      });
     }catch{
-     if(isMounted())clearPlayer();
-     throw new Error('Hyperbeam could not connect. Try Join shared browser again, or use YouTube in this chat.');
+     if(current()&&isMounted()&&Date.now()<expiresAt){clearPlayer();view.hidden=false;fallback.hidden=false;status.textContent='The in-chat player could not connect. Retry or open the same browser in a new tab. Your room has not been closed.';}
+     return;
     }
     if(!current()||!isMounted()||Date.now()>=expiresAt){connection.destroy();return;}
     client=connection;
@@ -15238,8 +15244,8 @@ function mountWiredHyperbeam(q,thread,valid){
   }));
   if(surface!==player.firstElementChild)return;
   if(results.some(result=>result.status==='rejected')){
-   status.textContent='Playback could not start. Tap Join shared browser to reconnect, or use YouTube in this chat.';
-   clearPlayer();
+   status.textContent='Playback could not start. Retry the in-chat player or open the same browser in a new tab.';
+   clearPlayer();view.hidden=false;fallback.hidden=false;
   }else status.textContent='Shared browser connected.';
  };
  start.onclick=()=>connect(sessionId&&!setupPrivate?'switch':'start');
