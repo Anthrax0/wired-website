@@ -4125,7 +4125,7 @@ function renderWiredHome(view){
     '<div id="wiredHomeCommunityResults" aria-live="polite"></div>'+
     '<button type="button" class="ghost small wired-home-directory" id="viewAllCommunities">View All Communities →</button></section>'+
   '<section id="wiredHomeWatchTogether" class="card"><h2>Watch Together</h2><div class="card-actions" role="group" aria-label="Watch Together navigation"><button type="button" class="primary small" data-watch-tree="live" aria-pressed="true">Live Now</button><button type="button" class="ghost small" data-watch-tree="schedule" aria-pressed="false">Movie Nights</button><button type="button" class="ghost small" data-watch-tree="theaters" aria-pressed="false">Theaters</button></div>'+
-  '<section id="wiredHomeWatchParties"><div class="wired-community-section-heading"><h3>Live Watch Parties</h3><button type="button" class="ghost small" data-watch-directory-refresh>Refresh</button></div><p class="hint">Public parties are open to WIRED members.</p><div data-watch-directory-list aria-live="polite"><p class="hint">Finding live parties…</p></div></section>'+
+  '<section id="wiredHomeWatchParties"><div class="card-actions" style="margin:8px 0"><button type="button" class="primary" data-watch-directory-create style="width:100%">Start a Global Watch Party</button></div><div class="wired-community-section-heading"><h3>Live Watch Parties</h3><button type="button" class="ghost small" data-watch-directory-refresh>Refresh</button></div><p class="hint">Public parties are open to WIRED members.</p><div data-watch-directory-list aria-live="polite"><p class="hint">Finding live parties…</p></div></section>'+
   '<section id="wiredHomeWatchSchedule" hidden><div class="wired-community-section-heading"><h3>Upcoming Movie Nights</h3><button type="button" class="ghost small" data-watch-schedule-refresh>Refresh</button></div><div data-watch-schedule-list aria-live="polite"><p class="hint">Finding upcoming parties…</p></div></section>'+
   '<section id="wiredHomeTheaters" hidden><h3>Browse Theaters</h3><div data-theater-genres></div><div data-theater-rooms hidden><div class="card-actions"><button type="button" class="ghost small" data-theater-back>‹ Categories</button><button type="button" class="primary small" data-theater-create>Start a theater</button></div><h3 data-theater-title></h3><div data-theater-list aria-live="polite"></div></div></section></section>'+
    '<section id="wiredHomeMembers"><div class="wired-community-section-heading"><h2>Discover Members</h2></div>'+
@@ -4267,7 +4267,7 @@ function mountHomeWatchDirectory(panel,userId){
    const rows=Array.isArray(data)?data:[];
    const signature=JSON.stringify(rows);
    if(signature===lastSignature)return;lastSignature=signature;list.replaceChildren();
-   if(!rows.length){list.innerHTML='<p class="hint">No public parties live right now. Start one in a public chat room!</p>';return;}
+   if(!rows.length){list.innerHTML='<p class="hint">No public parties live right now. Start your own global watch party above!</p>';return;}
    const grid=document.createElement('div');grid.style.cssText='display:grid;grid-template-columns:repeat(auto-fit,minmax(min(160px,100%),1fr));gap:8px';
    for(const room of rows){
     const card=document.createElement('button');card.type='button';card.className='ghost';card.style.cssText='text-align:left;display:grid;gap:5px;padding:10px;min-width:0';
@@ -4288,6 +4288,32 @@ function mountHomeWatchDirectory(panel,userId){
   }catch(e){if(valid()){lastSignature='';list.innerHTML='<p class="hint">Live parties unavailable. Tap Refresh to retry.</p>';}}
   finally{loading=false;refresh.disabled=false;}
  }
+ panel.querySelector('[data-watch-directory-create]').onclick=()=>{
+  if(!valid()||joining)return;
+  const dialog=openProfileReportDialog('Start a Global Watch Party','<form><label class="field">Party name<input name="partyName" required maxlength="80" placeholder="Name your watch party"></label><p class="hint">Any eligible WIRED member can join your public party. Choose YouTube or Hyperbeam once your room opens.</p><p role="status"></p><button type="submit" class="primary">Create Watch Party</button></form>');
+  const form=dialog.querySelector('form'),submit=form.querySelector('[type="submit"]'),status=form.querySelector('[role="status"]');
+  form.onsubmit=async event=>{
+   event.preventDefault();
+   if(!valid()||joining||submit.disabled)return;
+   const name=form.elements.partyName.value.trim();
+   if(!name){status.textContent='Enter a party name.';return;}
+   joining=true;submit.disabled=true;status.textContent='Creating watch party…';
+   try{
+    const {data:id,error}=await sb.rpc('create_member_chat_room',{p_scope:null,p_name:name});
+    if(error)throw error;
+    dialog.close();
+    if(!valid())return;
+    nav('chats',{forceGlobal:true,loadChatInbox:false});await loadThreads();
+    if(state.user?.id!==userId||state.page!=='chats'||state.activeThread)return;
+    await openThread(id);
+    if(state.user?.id===userId&&state.activeThread===id){
+     const party=document.querySelector('#wiredWatchParty');
+     if(party?.querySelector('[data-watch-panel]')?.hidden)document.querySelector('[data-watch-open]')?.click();
+    }
+   }catch(e){if(dialog.open)status.textContent=errorText(e);else if(state.user?.id===userId)toast(errorText(e));}
+   finally{joining=false;submit.disabled=false;}
+  };
+ };
  refresh.onclick=()=>void load();
  const timer=setInterval(()=>{if(!valid()){clearInterval(timer);return;}void load();},15000);
  void load();
