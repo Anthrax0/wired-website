@@ -8599,7 +8599,7 @@ function isCommunitySection(id,section){
 }
 function communityAccent(community){
  const color=community?.theme_color;
- return /^#[a-f0-9]{6}$/i.test(color||'')?color:'#ff36b5';
+ return /^#[a-f0-9]{6}$/i.test(color||'')?color:'#b9232d';
 }
 function communityHeaderMarkup(community,joined,fallbackCount){
  const name=escapeHTML(community.name||'Community');
@@ -11567,6 +11567,7 @@ function updateCommunityBackground(community){
 }
 
 const communityAccentPresets=[
+ ['Riot Red','#b9232d'],['Aged Bone','#ded5c1'],['Gunmetal','#77736a'],
  ['Neon Pink','#ff36b5'],['Neon Cyan','#51f4ff'],['Neon Lime','#a4ff24'],
  ['Neon Gold','#ffd43b'],['Neon Orange','#ff8640'],['Neon Violet','#bd7aff']
 ];
