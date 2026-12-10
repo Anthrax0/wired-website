@@ -3142,7 +3142,7 @@ async function paintProfileBackground(card,path){
  const equippedFamily=Array.from(card.classList).map(name=>/^(emo-kitty|glitched|thorn-garden|citrus|red-tech|aged-bone|neon-punk|crimson-bloom|neon-splatter|watermelon|black-serpent|boneyard|electric-aura|tech-fox|wired-staff-anarchy|wired-staff)-profile-background$/.exec(name)?.[1]).find(Boolean);
  if(equippedFamily){
   card.dataset.profileBackground='equipped:'+equippedFamily;
-  card.style.setProperty("background",'#080404 url("assets/profile/'+equippedFamily+'/background.webp'+(equippedFamily==='neon-splatter'?'?v=hd-2':'')+'") center top / 100% auto no-repeat',"important");
+  card.style.setProperty("background",'#080404 url("assets/profile/'+(equippedFamily==='wired-staff-anarchy'?'wired-staff/anarchy-background.svg?v=1':equippedFamily+'/background.webp'+(equippedFamily==='neon-splatter'?'?v=hd-2':''))+'") center top / 100% auto no-repeat',"important");
   return;
  }
  if(!path)return;
