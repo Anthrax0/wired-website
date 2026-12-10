@@ -3730,3 +3730,17 @@ body .profile-chat-text.wired-staff-anarchy-chat-text {border:1px solid transpar
 :root body:not(.wired-community-space):not(.wired-inside-community) #view :is(.pet-section,[data-yokai-expeditions]) :is(.hint,.pet-footnote) {color:#cfc5b4!important;}
 /* Keep the updated staff background authoritative when raster assets are available. */
 :root.wired-staff-raster-ready body :is(.profile-unified-card,.profile-custom-card,.community-local-profile-detail).wired-staff-anarchy-profile-background {background:#10100f url("assets/profile/wired-staff/anarchy-background-v3.svg?v=3") center top / 100% auto no-repeat!important;}
+
+/* Anarchy landing: keep dark heading ink off transparent/dark surfaces. */
+:root body:not(.wired-community-space):not(.wired-inside-community) #view .section-head:has(> #homeLogIn) > h2 {
+ color:#f3ead8!important;-webkit-text-fill-color:#f3ead8!important;
+ background:#1b1816!important;background-image:none!important;
+ text-shadow:0 1px 2px #080808!important;opacity:1!important;
+}
+:root body:not(.wired-community-space):not(.wired-inside-community) #view .section-head:has(> #homeLogIn) button.ghost:not(:disabled) {
+ color:#f3ead8!important;-webkit-text-fill-color:currentColor!important;
+ background-color:#22201d!important;text-shadow:0 1px 2px #080808!important;
+}
+:root body:not(.wired-community-space):not(.wired-inside-community) > footer {
+ color:#e4dac8!important;text-shadow:0 1px 3px #080808!important;
+}
