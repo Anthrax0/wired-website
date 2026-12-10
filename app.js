@@ -13934,13 +13934,13 @@ function mountWiredWatchParty(){
   <button type="button" class="primary" aria-pressed="true" data-watch-source-youtube>YouTube</button>
   <button type="button" class="ghost" aria-pressed="false" data-watch-source-hyperbeam>Hyperbeam</button>
   </div>
-  <button type="button" class="ghost small" data-watch-options aria-expanded="true" aria-label="Watch Party options">Options ▴</button>
+  <button type="button" class="ghost small" data-watch-options aria-expanded="true" aria-label="Watch Party options">Hide options ▴</button>
   <button type="button" class="ghost small" data-watch-chat-view aria-pressed="false">Chat view</button>
   <button type="button" class="ghost small" data-watch-theater aria-pressed="false">Full screen</button>
   <button type="button" class="ghost small" data-watch-report>Report party</button>
   <button type="button" data-watch-leave aria-label="Close Watch Party" title="Close Watch Party">×</button>
   </div>
-  <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;padding:6px 0">
+  <div data-watch-extra-audio style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;padding:6px 0">
    <label style="display:flex;align-items:center;gap:6px;flex:1;min-width:140px">Movie volume <input type="range" min="0" max="100" value="100" data-watch-volume aria-label="Movie volume" style="width:100%"></label>
    <button type="button" class="ghost small" data-watch-voice hidden>Voice chat</button>
   </div>
@@ -14081,7 +14081,9 @@ function mountWiredWatchParty(){
  optionsButton.onclick=()=>{
   const collapsed=panel.toggleAttribute('data-options-collapsed');
   optionsButton.setAttribute('aria-expanded',String(!collapsed));
-  optionsButton.textContent=collapsed?'Options ▾':'Options ▴';
+  optionsButton.textContent=collapsed?'Show options ▾':'Hide options ▴';
+  if(collapsed)panel.querySelectorAll('[data-watch-panel] details[open]').forEach(detail=>{detail.open=false;});
+  optionsButton.focus({preventScroll:true});
  };
  const valid=()=>panel.isConnected&&state.activeThread===thread&&state.user?.id===user;
  const restoreKey=`wired:watch-party:${user}:${thread}`;
