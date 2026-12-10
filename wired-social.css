@@ -3744,3 +3744,19 @@ body .profile-chat-text.wired-staff-anarchy-chat-text {border:1px solid transpar
 :root body:not(.wired-community-space):not(.wired-inside-community) > footer {
  color:#e4dac8!important;text-shadow:0 1px 3px #080808!important;
 }
+
+/* Global heading contrast: paint an opaque backing and matching light ink together.
+   Keep member artwork, custom community headings and cosmetic previews untouched. */
+:root body:not(.wired-community-space):not(.wired-inside-community) #view :is(.section-head h2,.wired-profile-heading h2,.discovery-topline h2,.home-community-group h2,.wired-feed-heading h2,.store-heading h2):not(:is(.profile-unified-card,.profile-custom-card,.community-local-profile-detail,.store-preview-profile,.equipped-profile-theme,[class*="-profile-background"],[class*="-theme"],.profile-chat-text,.has-room-artwork) *):not(.profile-unified-card,.profile-custom-card,.community-local-profile-detail,.store-preview-profile,.equipped-profile-theme,[class*="-profile-background"],[class*="-theme"],.profile-chat-text,.has-room-artwork,[style*="background"]),
+:root body:not(.wired-community-space):not(.wired-inside-community) #view #wiredHomeFeatured h2,
+:root body:not(.wired-community-space):not(.wired-inside-community) #view #wiredHomeJoinedHeading,
+:root body:not(.wired-community-space):not(.wired-inside-community) #view #wiredHomeCommunities h2 {
+ color:#f3ead8!important;
+ -webkit-text-fill-color:#f3ead8!important;
+ background:#1b1816!important;
+ background-image:none!important;
+ background-clip:border-box!important;
+ -webkit-background-clip:border-box!important;
+ text-shadow:0 1px 2px #080808!important;
+ opacity:1!important;
+}
