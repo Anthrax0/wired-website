@@ -3142,7 +3142,8 @@ async function paintProfileBackground(card,path){
  const equippedFamily=Array.from(card.classList).map(name=>/^(emo-kitty|glitched|thorn-garden|citrus|red-tech|aged-bone|neon-punk|crimson-bloom|neon-splatter|watermelon|black-serpent|boneyard|electric-aura|tech-fox|wired-staff-anarchy|wired-staff)-profile-background$/.exec(name)?.[1]).find(Boolean);
  if(equippedFamily){
   card.dataset.profileBackground='equipped:'+equippedFamily;
-  card.style.setProperty("background",'#080404 url("assets/profile/'+(equippedFamily==='wired-staff-anarchy'?'wired-staff/anarchy-background.svg?v=2':equippedFamily+'/background.webp'+(equippedFamily==='neon-splatter'?'?v=hd-2':''))+'") center top / 100% auto no-repeat',"important");
+  const art=equippedFamily==='wired-staff-anarchy'?wiredAnarchyStaffArtwork('background'):'assets/profile/'+equippedFamily+'/background.webp'+(equippedFamily==='neon-splatter'?'?v=hd-2':'');
+  card.style.setProperty("background",'#080404 url("'+art+'") center top / 100% auto no-repeat',"important");
   return;
  }
  if(!path)return;
@@ -4439,9 +4440,28 @@ function profileArtworkFamily(item,slot){
  const match=/^(emo-kitty|glitched|thorn-garden|citrus|red-tech|neon-punk|crimson-bloom|neon-splatter|watermelon|black-serpent|boneyard|electric-aura|tech-fox|wired-staff-anarchy|wired-staff)-profile-(banner|background)$/.exec(sku||'');
  return match?.[2]===slot?match[1]:'';
 }
+// All five PNGs must be present before replacing the existing staff art.
+const wiredStaffRasterFiles=Object.freeze({frame:'01-profile-frame.png',banner:'02-profile-banner.png',nameplate:'03-nameplate.png',background:'04-profile-background.png','chat-bubble':'05-chat-bubble.png'});
+const wiredStaffRasterDir='assets/profile/wired-staff/';
+function wiredAnarchyStaffArtwork(slot){
+ const fallback={frame:3,banner:4,nameplate:3,background:2,'chat-bubble':3};
+ return wiredStaffRasterDir+(document.documentElement.classList.contains('wired-staff-raster-ready')&&wiredStaffRasterFiles[slot]?wiredStaffRasterFiles[slot]+'?v=total-anarchy-1':'anarchy-'+slot+'.svg?v='+fallback[slot]);
+}
+async function checkWiredStaffRasterArtwork(){
+ const controller=new AbortController();
+ const timer=setTimeout(()=>controller.abort(),3500);
+ try{
+  const results=await Promise.all(Object.values(wiredStaffRasterFiles).map(async file=>{
+   const response=await fetch(wiredStaffRasterDir+file+'?v=total-anarchy-1',{method:'HEAD',cache:'no-cache',signal:controller.signal});
+   return response.ok&&/^image\/png(?:;|$)/i.test(response.headers.get('content-type')||'');
+  }));
+  document.documentElement.classList.toggle('wired-staff-raster-ready',results.every(Boolean));
+ }catch(error){document.documentElement.classList.remove('wired-staff-raster-ready');}
+ finally{clearTimeout(timer);}
+}
 function profileArtworkUrl(item,slot){
  const family=profileArtworkFamily(item,slot);
- return family==='wired-staff-anarchy'?'assets/profile/wired-staff/anarchy-'+slot+'.svg?v=4':family?'assets/profile/'+family+'/'+(family==='wired-staff'&&slot==='banner'?'banner-fit.svg?v=2':slot+'.webp')+(family==='neon-splatter'&&slot==='background'?'?v=hd-2':''):'';
+ return family==='wired-staff-anarchy'?wiredAnarchyStaffArtwork(slot):family?'assets/profile/'+family+'/'+(family==='wired-staff'&&slot==='banner'?'banner-fit.svg?v=2':slot+'.webp')+(family==='neon-splatter'&&slot==='background'?'?v=hd-2':''):'';
 }
 function profileBackgroundClass(item){
  const family=profileArtworkFamily(item,'background');
@@ -4476,7 +4496,7 @@ function storeItemArt(item){
  if(staffMatch){
   const anarchy=!!staffMatch[1],slot=staffMatch[2].replace(/^profile-/,'');
   const original={frame:'frame-fit.svg?v=2',nameplate:'nameplate-fit.svg?v=2',banner:'banner-fit.svg?v=2',background:'background.webp', 'chat-bubble':'chat-bubble-fit.svg'};
-  const src='assets/profile/wired-staff/'+(anarchy?'anarchy-'+slot+'.svg?v=4':original[slot]);
+  const src=anarchy?wiredAnarchyStaffArtwork(slot):wiredStaffRasterDir+original[slot];
   const family=anarchy?'wired-staff-anarchy':'wired-staff';
   if(slot==='nameplate')return '<span class="wired-nameplate-sample wired-nameplate-'+family+'"><img src="'+src+'" alt="" loading="lazy"><span>Username</span></span>';
   return '<img class="store-cosmetic-image'+(slot==='chat-bubble'?' store-cosmetic-bubble':'')+'" src="'+src+'" alt="" loading="lazy">';
@@ -4492,7 +4512,7 @@ function storeItemArt(item){
  const banner=profileArtworkUrl(item,'banner');
  if(type==='green-iguana-frame'||type==='pink-pig-frame')return '<img class="store-cosmetic-image" src="assets/profile/'+type.replace(/-frame$/,'')+'/frame.webp" alt="" loading="lazy">';
  if(type==='black-serpent-frame')return '<img class="store-cosmetic-image" src="assets/profile/black-serpent/frame.webp" alt="" loading="lazy">';
- if(type==='wired-staff-anarchy-frame')return '<img class="store-cosmetic-image" src="assets/profile/wired-staff/anarchy-frame.svg?v=3" alt="" loading="lazy">';
+ if(type==='wired-staff-anarchy-frame')return '<img class="store-cosmetic-image" src="'+wiredAnarchyStaffArtwork('frame')+'" alt="" loading="lazy">';
  if(type==='wired-staff-frame')return '<img class="store-cosmetic-image" src="assets/profile/wired-staff/frame-fit.svg?v=2" alt="" loading="lazy">';
  if(type==='tech-fox-frame')return '<img class="store-cosmetic-image" src="assets/profile/tech-fox/frame.webp" alt="" loading="lazy">';
  if(type==='electric-aura-frame')return '<img class="store-cosmetic-image" src="assets/profile/electric-aura/frame.webp" alt="" loading="lazy">';
@@ -17053,7 +17073,7 @@ async function init(){
  const route=readWiredRoute();
  if(route.communityThreadId) $('view').innerHTML='<p class="empty" role="status">Reopening your conversation…</p>';
  try{
-  await refreshUser();
+  await Promise.all([refreshUser(),checkWiredStaffRasterArtwork()]);
   if(wiredMaintenancePaused())return;
   updateCommunityNavigation();
   const userId=state.user?.id||null;
