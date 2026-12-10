@@ -5885,10 +5885,30 @@ function showYokaiEvolution(pet, index, {event, onDone} = {}) {
     <p>New skill unlocked · <strong>${escapeHTML(skill)}</strong></p>
     <form method="dialog" class="yokai-evolution-actions">
       <button type="button" class="ghost" data-evolution-skip hidden>Skip animation</button>
+      <button type="button" class="ghost" data-evolution-music hidden>Play Music</button>
       <button class="ghost" value="skill">View Skill</button>
       <button class="primary" value="continue" autofocus>Continue</button>
     </form>`;
   const skip = dialog.querySelector('[data-evolution-skip]');
+  const musicButton = dialog.querySelector('[data-evolution-music]');
+  const music = document.createElement('audio');
+  music.preload = 'none';
+  music.volume = 0.4;
+  dialog.append(music);
+  const playMusic = async () => {
+    musicButton.hidden = true;
+    if (!dialog.open || !wiredAppAudioEnabled()) return;
+    if (!music.hasAttribute('src')) music.src = 'assets/yokai-evolution.mp3';
+    applyWiredAppAudio(music);
+    try {
+      await music.play();
+    } catch (error) {
+      if (dialog.open && error.name === 'NotAllowedError' && wiredAppAudioEnabled()) {
+        musicButton.hidden = false;
+      }
+    }
+  };
+  musicButton.addEventListener('click', playMusic);
   let animationUrl, portrait, skipped = false;
   const animationRequest = new AbortController();
   const stopPortrait = () => {
@@ -5921,6 +5941,9 @@ function showYokaiEvolution(pet, index, {event, onDone} = {}) {
   }
   dialog.addEventListener('close', () => {
     const viewSkill = dialog.returnValue === 'skill';
+    music.pause();
+    music.removeAttribute('src');
+    music.load();
     stopPortrait();
     motion.removeEventListener('change', stopForPreference);
     dialog.remove();
@@ -5933,6 +5956,7 @@ function showYokaiEvolution(pet, index, {event, onDone} = {}) {
   }, {once:true});
   document.body.append(dialog);
   dialog.showModal();
+  void playMusic();
   const url = yokaiPortraitUrl(species.name, species.slug, level);
   if (!motion.matches && /\.gif(?:\?|$)/i.test(url)) {
     void Promise.all([
