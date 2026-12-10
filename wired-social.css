@@ -3088,3 +3088,37 @@ body .profile-chat-text.wired-staff-chat-text {border:1px solid transparent;bord
 :root body #view :is(#managerCommunityAppearance,#communityBackgroundForm) :is(button,input):focus-visible {
  outline:2px solid var(--community-readable-accent,#fff)!important;outline-offset:2px;
 }
+
+/* Community identity phase 6 — static cascade audit and narrow-screen safeguards. */
+:root body.wired-community-space #communityDock:not([hidden]) {
+ background:var(--community-surface)!important;border-color:var(--community-rule)!important;
+}
+:root body.wired-community-space #communityDock button[aria-current="page"] {
+ color:var(--community-readable-accent)!important;
+ background:var(--community-atmosphere)!important;
+ box-shadow:inset 0 -2px 0 var(--community-accent)!important;
+}
+:root body.wired-community-space #view .community-chat-window #wiredJumpLatest {
+ border-color:var(--community-accent)!important;background:var(--community-surface)!important;
+ color:var(--community-readable-accent)!important;
+}
+:root body.wired-community-space #view .community-chat-window .chat-composer button.primary {
+ background:var(--community-accent)!important;color:var(--community-accent-ink,#000)!important;
+ border-color:var(--community-accent)!important;
+}
+:root body.wired-community-space #view :is(.community-feed,.community-directory,.community-appearance,.community-main,.community-chat-window) {
+ min-width:0;max-width:100%;box-sizing:border-box;
+}
+:root body.wired-community-space #view :is(.community-directory-name,.community-chat-row-copy,.wired-chat-room-description) {
+ min-width:0;overflow-wrap:anywhere;
+}
+:root body.wired-community-space #view .community-chat-window .chat-log.has-room-artwork {
+ background:linear-gradient(#09090b90,#09090ba0),var(--room-artwork) center/cover no-repeat!important;
+}
+@media(max-width:480px) {
+ :root body.wired-community-space #view .community-directory {padding:8px;}
+ :root body.wired-community-space #view .community-directory .community-directory-follow {flex-shrink:0;}
+ :root body.wired-community-space #view .community-chat-window .chat-window-title {min-width:0;}
+ :root body.wired-community-space #view .community-chat-window #wiredChatRoomTitle {max-width:100%;}
+ :root body.wired-community-space #view .community-theme-preview-tabs {flex-wrap:wrap;}
+}
