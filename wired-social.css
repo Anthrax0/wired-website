@@ -2995,3 +2995,39 @@ body .profile-chat-text.wired-staff-chat-text {border:1px solid transparent;bord
 :root body.wired-community-space #view .community-chat-window #wiredWatchParty:not([data-floating],.wired-watch-floating,[data-browser-compact]) .watch-party-header :is(h2,h3,strong) {
  color:var(--community-readable-accent)!important;
 }
+
+/* Community identity phase 4 — local profile controls, never cosmetic artwork. */
+:root body.wired-community-space #view .community-local-profile-detail:not(.equipped-profile-theme,[class*="-theme"],[class*="-profile-background"],[data-profile-background]:not([data-profile-background=""]),[style*="background"]) {
+ background-color:var(--community-panel)!important;border-color:var(--community-rule)!important;
+}
+:root body.wired-community-space #view .community-local-profile-detail .wired-local-profile-identity > small:first-child {
+ color:var(--community-readable-accent)!important;
+}
+:root body.wired-community-space #view .community-local-profile-detail .wired-local-profile-toolbar #closeLocalProfile {
+ background:var(--community-surface)!important;color:var(--community-readable-accent)!important;border-color:var(--community-rule)!important;
+}
+:root body.wired-community-space #view .community-local-profile-detail:not(.equipped-profile-theme,[class*="-theme"]) .wired-local-profile-stats {
+ background:var(--community-panel)!important;border-color:var(--community-rule)!important;
+}
+:root body.wired-community-space #view .community-local-profile-detail:not(.equipped-profile-theme,[class*="-theme"]) .wired-local-profile-stats button {
+ background:transparent!important;color:#f7f7f8!important;border-color:var(--community-rule)!important;
+}
+:root body.wired-community-space #view .community-local-profile-detail:not(.equipped-profile-theme,[class*="-theme"]) .wired-local-profile-stats button strong {
+ color:var(--community-readable-accent)!important;
+}
+:root body.wired-community-space #view .community-local-profile-detail:not(.equipped-profile-theme,[class*="-theme"]) .wired-local-profile-tabs {
+ background:var(--community-panel)!important;border-color:var(--community-rule)!important;
+}
+:root body.wired-community-space #view .community-local-profile-detail:not(.equipped-profile-theme,[class*="-theme"]) .wired-local-profile-tabs button[aria-current="page"] {
+ background:var(--community-atmosphere)!important;color:var(--community-readable-accent)!important;border-color:var(--community-accent)!important;
+}
+:root body.wired-community-space #view .community-local-profile-detail:not(.equipped-profile-theme,[class*="-theme"]) .community-profile-biography {
+ --profile-section-accent:var(--community-readable-accent);
+ background:var(--community-panel)!important;border-color:var(--community-rule)!important;
+}
+:root body.wired-community-space #view .community-local-profile-detail:not(.equipped-profile-theme,[class*="-theme"]) :is(#communityFollowBtn,#communityRelationshipBtn,#communitySendGiftBtn):not(:disabled) {
+ background:var(--community-surface)!important;color:var(--community-readable-accent)!important;border-color:var(--community-rule)!important;
+}
+:root body.wired-community-space #view .community-local-profile-detail :is(.wired-local-profile-tabs,.wired-local-profile-stats,.wired-local-profile-toolbar) button:focus-visible {
+ outline:2px solid var(--community-readable-accent)!important;outline-offset:2px;
+}
