@@ -4444,6 +4444,7 @@ function profileArtworkFamily(item,slot){
 const wiredStaffRasterFiles=Object.freeze({frame:'01-profile-frame.png',banner:'02-profile-banner.png',nameplate:'03-nameplate.png',background:'04-profile-background.png','chat-bubble':'05-chat-bubble.png'});
 const wiredStaffRasterDir='assets/profile/wired-staff/';
 function wiredAnarchyStaffArtwork(slot){
+ if(slot==='background')return wiredStaffRasterDir+'anarchy-background-v3.svg?v=3';
  const fallback={frame:3,banner:4,nameplate:3,background:2,'chat-bubble':3};
  return wiredStaffRasterDir+(document.documentElement.classList.contains('wired-staff-raster-ready')&&wiredStaffRasterFiles[slot]?wiredStaffRasterFiles[slot]+'?v=total-anarchy-1':'anarchy-'+slot+'.svg?v='+fallback[slot]);
 }
