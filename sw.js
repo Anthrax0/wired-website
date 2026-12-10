@@ -1,5 +1,5 @@
-const CACHE = "wired-pwa-staff-name-3";
-const FILES = ["./assets/wired-electric-atmosphere.webp?v=1","./","./assets/profile/thorn-garden/chat-bubble.webp","./assets/profile/glitched/chat-bubble.webp","./assets/profile/emo-kitty/chat-bubble.webp","./index.html","./profile-frame-fit.js?v=1","./styles.css?v=staff-emblem-pink-1","./app.js?v=staff-art-2","./wired-layout.css?v=drawer-sections-1","./wired-social.css?v=staff-name-3","./manifest.webmanifest?v=electric-3","./assets/wired-electric-w-pink.svg?v=1","./assets/wired-electric-ired.webp?v=electric-3","./assets/wired-electric-icon.svg?v=electric-3"];
+const CACHE = "wired-pwa-anarchy-brand-1";
+const FILES = ["./assets/wired-electric-atmosphere.webp?v=1","./","./assets/profile/thorn-garden/chat-bubble.webp","./assets/profile/glitched/chat-bubble.webp","./assets/profile/emo-kitty/chat-bubble.webp","./index.html","./profile-frame-fit.js?v=1","./styles.css?v=staff-emblem-pink-1","./app.js?v=staff-art-2","./wired-layout.css?v=drawer-sections-1","./wired-social.css?v=anarchy-underground-11","./manifest.webmanifest?v=anarchy-1","./assets/wired-anarchy-w.svg?v=1","./assets/wired-anarchy-ired.svg?v=1","./assets/wired-anarchy-icon.svg?v=1"];
 
 self.addEventListener("install", event => {
   event.waitUntil(caches.open(CACHE).then(cache => cache.addAll(FILES)).then(() => self.skipWaiting()));
