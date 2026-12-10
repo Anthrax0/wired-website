@@ -1,0 +1,70 @@
+/* WIRED Appearance: reversible, device-local presentation preferences. */
+(function(){
+ 'use strict';
+ const KEY='wired.appearance.livewire.v1';
+ const defaults={theme:'livewire',accent:'crimson',surface:'brushed',background:'cables',edge:'industrial',effects:'static',density:'normal',type:'normal',chat:'graphite',nav:'glow',community:'respect'};
+ const fields=[
+ ['theme','App theme',[['livewire','Livewire'],['anarchy','Anarchy (previous theme)']]],
+ ['accent','Accent color',[['crimson','Electric red'],['blue','Electric blue'],['violet','Violet'],['amber','Amber'],['green','Acid green'],['silver','Silver']]],
+ ['surface','Panel finish',[['brushed','Brushed steel'],['graphite','Graphite'],['matte','Matte black']]],
+ ['background','App background',[['cables','Cable edges'],['steel','Dark steel'],['plain','Plain black']]],
+ ['edge','Frame shape',[['industrial','Industrial'],['square','Square'],['rounded','Rounded']]],
+ ['effects','Electrical effects',[['static','Static glow'],['subtle','Gentle pulse'],['off','Off']]],
+ ['density','Card spacing',[['normal','Standard'],['compact','Compact'],['spacious','Spacious']]],
+ ['type','Chat text size',[['normal','Standard'],['large','Large'],['small','Small']]],
+ ['chat','Default chat bubbles',[['graphite','Graphite'],['dark','Black'],['tinted','Accent tint']]],
+ ['nav','Active navigation',[['glow','Glow'],['line','Underline']]],
+ ['community','Community accents',[['respect','Keep community colors'],['personal','Use my accent']]]
+ ];
+ const normalize=value=>Object.fromEntries(fields.map(([key,,opts])=>[key,opts.some(([v])=>v===value?.[key])?value[key]:defaults[key]]));
+ let saved=defaults;
+ try{saved=normalize(JSON.parse(localStorage.getItem(KEY)||'null'));}catch{}
+ const root=document.documentElement;
+ function apply(value){
+  const config=normalize(value);root.dataset.wiredTheme=config.theme;
+  for(const [key,val] of Object.entries(config))if(key!=='theme')root.setAttribute('data-lw-'+key,val);
+ }
+ apply(saved);
+ let dialog;
+ function open(){
+  if(dialog?.open)return;
+  dialog=document.createElement('dialog');dialog.id='wiredAppearanceDialog';dialog.setAttribute('aria-labelledby','wiredAppearanceTitle');
+  const form=document.createElement('form');
+  form.innerHTML='<h2 id="wiredAppearanceTitle">App Appearance</h2><p>Customize your WIRED experience. Preview changes live, then save or cancel. Preferences stay on this device; community artwork and equipped cosmetics remain unchanged.</p>';
+  const grid=document.createElement('div');grid.className='lw-fields';
+  for(const [key,label,opts] of fields){
+   const row=document.createElement('label');row.textContent=label;
+   const select=document.createElement('select');select.name=key;
+   for(const [value,title] of opts){const o=new Option(title,value);select.add(o);}
+   select.value=saved[key];row.append(select);grid.append(row);
+  }
+  form.append(grid);
+  const actions=document.createElement('div');actions.className='lw-actions';
+  actions.innerHTML='<button type="submit">Save appearance</button><button type="button" data-lw-reset>Reset Livewire</button><button type="button" data-lw-cancel>Cancel</button>';
+  form.append(actions);const status=document.createElement('p');status.setAttribute('role','status');form.append(status);
+  dialog.append(form);document.body.append(dialog);
+  const values=()=>normalize(Object.fromEntries(new FormData(form)));
+  form.addEventListener('change',()=>apply(values()));
+  actions.querySelector('[data-lw-reset]').onclick=()=>{for(const [key,value] of Object.entries(defaults))form.elements.namedItem(key).value=value;apply(defaults);status.textContent='Livewire defaults previewed.';};
+  actions.querySelector('[data-lw-cancel]').onclick=()=>dialog.close();
+  form.addEventListener('submit',e=>{e.preventDefault();const next=values();try{localStorage.setItem(KEY,JSON.stringify(next));}catch{status.textContent='Device storage is unavailable. Changes were not saved.';return;}saved=next;dialog.close();});
+  dialog.addEventListener('close',()=>{apply(saved);dialog.remove();dialog=null;},{once:true});
+  dialog.showModal();
+ }
+ function mount(){
+  let observed=null;
+  const attach=()=>{
+   const drawer=document.getElementById('wiredGlobalMenu');if(!drawer||drawer===observed)return;
+   observed=drawer;
+   const inject=()=>{
+    if(drawer.querySelector('[data-wired-appearance]'))return;
+    const account=drawer.querySelector('[data-drawer-section="account"] .wired-drawer-items')||drawer.querySelector('.wired-drawer-scroll');if(!account)return;
+    const button=document.createElement('button');button.type='button';button.dataset.wiredAppearance='';button.textContent='App Appearance';
+    button.addEventListener('click',()=>{drawer.close();open();});account.append(button);
+   };
+   new MutationObserver(inject).observe(drawer,{childList:true,subtree:true});inject();
+  };
+  new MutationObserver(attach).observe(document.body,{childList:true});attach();
+ }
+ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',mount,{once:true});else mount();
+})();

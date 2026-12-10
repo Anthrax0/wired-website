@@ -1,5 +1,5 @@
-const CACHE = "wired-pwa-yokai-evolution-music-1";
-const FILES = ["./assets/wired-electric-atmosphere.webp?v=1","./","./assets/profile/thorn-garden/chat-bubble.webp","./assets/profile/glitched/chat-bubble.webp","./assets/profile/emo-kitty/chat-bubble.webp","./index.html","./profile-frame-fit.js?v=1","./styles.css?v=staff-emblem-anarchy-2","./app.js?v=yokai-evolution-music-1","./wired-layout.css?v=drawer-sections-1","./wired-social.css?v=total-anarchy-home-1","./manifest.webmanifest?v=anarchy-2","./assets/wired-anarchy-w.svg?v=2","./assets/wired-anarchy-ired.svg?v=2","./assets/wired-anarchy-icon.svg?v=2","./assets/wired-home-anarchy-banner.png?v=1","./assets/wired-home-anarchy-background.png?v=1"];
+const CACHE = "wired-pwa-livewire-1";
+const FILES = ["./wired-livewire.css?v=1","./wired-appearance.js?v=1","./assets/wired-electric-atmosphere.webp?v=1","./","./assets/profile/thorn-garden/chat-bubble.webp","./assets/profile/glitched/chat-bubble.webp","./assets/profile/emo-kitty/chat-bubble.webp","./index.html","./profile-frame-fit.js?v=1","./styles.css?v=staff-emblem-anarchy-2","./app.js?v=yokai-evolution-music-1","./wired-layout.css?v=drawer-sections-1","./wired-social.css?v=total-anarchy-home-1","./manifest.webmanifest?v=anarchy-2","./assets/wired-anarchy-w.svg?v=2","./assets/wired-anarchy-ired.svg?v=2","./assets/wired-anarchy-icon.svg?v=2","./assets/wired-home-anarchy-banner.png?v=1","./assets/wired-home-anarchy-background.png?v=1"];
 
 self.addEventListener("install", event => {
   event.waitUntil(caches.open(CACHE).then(cache => cache.addAll(FILES)).then(() => self.skipWaiting()));
@@ -16,7 +16,7 @@ self.addEventListener("fetch", event => {
   // Never cache authenticated or cross-origin API responses. Old cached /pets
   // responses caused released yokai to reappear in the owner's collection.
   if (url.origin !== self.location.origin || !url.href.startsWith(self.registration.scope) || request.headers.has("Authorization") || url.pathname.includes("/functions/v1/")) return;
-  const isAppAsset = /\/(?:index\.html|app\.js|profile-frame-fit\.js|styles\.css|wired-social\.css|wired-layout\.css|manifest\.webmanifest)$/.test(url.pathname);
+  const isAppAsset = /\/(?:index\.html|app\.js|profile-frame-fit\.js|wired-appearance\.js|wired-livewire\.css|styles\.css|wired-social\.css|wired-layout\.css|manifest\.webmanifest)$/.test(url.pathname);
   if (request.mode === "navigate" || isAppAsset) {
     event.respondWith(fetch(request, {cache: 'no-cache'}).then(response => {
       if (response && response.ok) {
