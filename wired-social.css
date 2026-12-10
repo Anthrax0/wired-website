@@ -3399,7 +3399,7 @@ body .profile-chat-text.wired-staff-anarchy-chat-text {border:1px solid transpar
 :root body.wired-community-space #view .wired-community-overview .wired-community-header:not(.has-community-cover) {background:linear-gradient(90deg,#0d0d0de8 0%,#0d0d0d80 56%,#0d0d0d33),url("assets/total-anarchy-community-banner.svg?v=1") center / cover no-repeat!important;border-radius:0!important;}
 :root body.wired-community-space #view .wired-community-overview .wired-community-header:not(.has-community-cover) :is(h1,p,.wired-community-header-subtitle) {color:#eee5d4!important;text-shadow:0 2px 5px #000!important;}
 :root body.wired-community-space #view .wired-community-overview .wired-community-header.has-community-cover {border-radius:0!important;}
-:root body.wired-community-space #view .wired-community-header-fallback {background:#10100f url("assets/wired-anarchy-w.svg?v=1") center / 84% auto no-repeat!important;color:transparent!important;}
+:root body.wired-community-space #view .wired-community-header-fallback {background:#10100f url("assets/wired-anarchy-w.svg?v=2") center / 84% auto no-repeat!important;color:transparent!important;}
 :root body.wired-community-space #view :is(.wired-community-overview-stats,.community-home-about,.community-home-posts,.community-home-links,.community-feed,.community-directory,.community-appearance,.community-home-post,#communityEventsPanel,#communitySharedFolder,.wired-guidelines,#communityMemberSettings):not(:is(.profile-unified-card,.profile-custom-card,.community-local-profile-detail,.store-preview-profile,.equipped-profile-theme,[class*="-profile-background"],.profile-chat-text,.has-room-artwork) *):not(.profile-unified-card,.profile-custom-card,.community-local-profile-detail,.store-preview-profile,.equipped-profile-theme,[class*="-profile-background"],.profile-chat-text,.has-room-artwork,[style*="background"]) {
  background-color:#171614ed!important;border:3px solid #71695b!important;border-image:var(--punk-ripped-edge) 16 stretch!important;border-radius:0!important;box-shadow:3px 3px #080808!important;
 }
@@ -3486,3 +3486,7 @@ body .profile-chat-text.wired-staff-anarchy-chat-text {border:1px solid transpar
   padding:15px 44px 25px 25px!important;
  }
 }
+
+/* Approved Total Anarchy wordmark: preserve header width and lower IRED. */
+:root body .topbar .brand-wordmark {aspect-ratio:164/74!important;}
+:root body .topbar .brand-lettering {margin-bottom:5px!important;}
