@@ -3793,3 +3793,48 @@ body .profile-chat-text.wired-staff-anarchy-chat-text {border:1px solid transpar
  margin:0!important;
  padding:0!important;
 }
+
+/* Identical title frames on all three Home community shelves. */
+:root body:not(.wired-community-space):not(.wired-inside-community) #view :is(#wiredHomeFeatured,#wiredHomeCommunities) > .wired-community-section-heading {
+ display:grid!important;
+ grid-template-columns:minmax(0,1fr)!important;
+ align-items:start!important;
+ justify-items:start!important;
+ gap:8px!important;
+}
+:root body:not(.wired-community-space):not(.wired-inside-community) #view :is(#wiredHomeFeaturedHeading,#wiredHomeJoinedHeading,#wiredHomeCommunities > .wired-community-section-heading > h2) {
+ box-sizing:border-box!important;
+ display:flex!important;
+ align-items:center!important;
+ width:100%!important;
+ max-width:none!important;
+ min-width:0!important;
+ min-height:54px!important;
+ margin:0!important;
+ padding:3px 9px!important;
+ font-family:var(--punk-type)!important;
+ font-size:1.125rem!important;
+ font-weight:900!important;
+ line-height:1.35!important;
+ text-transform:uppercase!important;
+ border:5px solid #ded5c1!important;
+ border-image:var(--punk-ripped-edge) 16 / 1 / 0 stretch!important;
+}
+:root body:not(.wired-community-space):not(.wired-inside-community) #view #wiredHomeJoinedHeading {margin-bottom:8px!important;}
+:root body:not(.wired-community-space):not(.wired-inside-community) #view :is(#openYourCommunities,#openDiscoverCommunities) {
+ display:block!important;
+ width:100%!important;
+ min-height:44px!important;
+ font:inherit!important;
+ text-transform:inherit!important;
+ color:inherit!important;
+ background:none!important;
+ border:0!important;
+ box-shadow:none!important;
+ padding:0!important;
+ text-align:left!important;
+}
+:root body:not(.wired-community-space):not(.wired-inside-community) #view :is(#manageFeaturedCommunities,#homeCreateCommunity) {
+ justify-self:start!important;
+ max-width:100%!important;
+}
