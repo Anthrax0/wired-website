@@ -3346,3 +3346,10 @@ body .profile-chat-text.wired-staff-chat-text {border:1px solid transparent;bord
 
 /* Smooth concrete on high-density screens; no high-frequency pixel noise. */
 :root body:not(.wired-community-background):not(.wired-community-space):not(.wired-inside-community) {image-rendering:auto;}
+
+/* Anarchy wordmark: dominant circled brush W; smaller IRED, aligned at its lower right. */
+:root body .topbar .brand {gap:0!important;align-items:center!important;}
+:root body .topbar .brand-icon {width:clamp(58px,17vw,86px)!important;height:auto!important;aspect-ratio:1!important;object-fit:contain!important;}
+:root body .topbar .brand-lettering {margin-left:-5px!important;margin-bottom:8px!important;align-self:flex-end;min-height:0!important;}
+:root body .topbar .brand-wordmark {width:clamp(39px,12vw,58px)!important;height:auto!important;aspect-ratio:164/60!important;}
+@media(max-width:380px){:root body .topbar .brand-icon {width:56px!important;} :root body .topbar .brand-wordmark {width:37px!important;}}
