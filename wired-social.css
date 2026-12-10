@@ -3450,3 +3450,39 @@ body .profile-chat-text.wired-staff-anarchy-chat-text {border:1px solid transpar
 :root body:not(.wired-community-space):not(.wired-inside-community) #view :is(.wired-shop-heading,.pet-hero,.manager-panel,.global-chat-hub-panel,.discovery-hub-panel):not(:is(.profile-unified-card,.profile-custom-card,.community-local-profile-detail,.store-preview-profile,.equipped-profile-theme,[class*="-profile-background"],[class*="-theme"],.profile-chat-text,.has-room-artwork) *):not(.profile-unified-card,.profile-custom-card,.community-local-profile-detail,.store-preview-profile,.equipped-profile-theme,[class*="-profile-background"],[class*="-theme"],.profile-chat-text,.has-room-artwork,[style*="background"]) {background-color:#191715!important;border-color:#756d60!important;}
 :root body:not(.wired-community-space):not(.wired-inside-community) :is(button,a,input,select,textarea,summary):focus-visible {outline-color:#e9d9c1!important;}
 /* Authentic chain detail is reserved for artwork, not repetitive UI decoration. */
+
+/* Total Anarchy Staff PNG collection: activate only after every asset is available. */
+:root.wired-staff-raster-ready body .profile-portrait.wired-staff-anarchy-frame {
+ --frame-art:url("assets/profile/wired-staff/01-profile-frame.png?v=total-anarchy-1");
+ --frame-inset:-21.3%;
+}
+:root.wired-staff-raster-ready body :is(.profile-unified-card,.profile-custom-card,.community-local-profile-detail).wired-staff-anarchy-profile-background {
+ background:#10100f url("assets/profile/wired-staff/04-profile-background.png?v=total-anarchy-1") center top / 100% auto no-repeat!important;
+}
+:root.wired-staff-raster-ready body :is(h2,h3,.store-preview-nameplate).wired-staff-anarchy-nameplate {
+ --nameplate-art:url("assets/profile/wired-staff/03-nameplate.png?v=total-anarchy-1");
+ background:var(--nameplate-art) center / contain no-repeat!important;
+}
+:root.wired-staff-raster-ready body .wired-staff-anarchy-nameplate .profile-nameplate-label,
+:root.wired-staff-raster-ready body .wired-nameplate-wired-staff-anarchy > span {
+ left:0!important;top:-3%!important;max-width:64%!important;text-align:center;
+}
+:root.wired-staff-raster-ready body .profile-chat-text.wired-staff-anarchy-chat-text {
+ --chat-text-color:#161412;
+ background:transparent!important;
+ border:1px solid transparent!important;
+ border-image:url("assets/profile/wired-staff/05-chat-bubble.png?v=total-anarchy-1") 80 310 100 180 fill / 16px 52px 26px 30px / 0 stretch!important;
+ padding:18px 54px 29px 31px!important;
+ min-height:60px;min-width:min(145px,100%);max-width:100%;box-sizing:border-box;overflow-wrap:anywhere;
+ color:#161412!important;text-shadow:none!important;
+}
+:root.wired-staff-raster-ready body .profile-chat-text.wired-staff-anarchy-chat-text :is(p,a,span,strong,em,li,code) {
+ color:#161412!important;text-shadow:none!important;
+}
+:root.wired-staff-raster-ready body .profile-chat-text.wired-staff-anarchy-chat-text a {text-decoration:underline!important;}
+@media(max-width:420px){
+ :root.wired-staff-raster-ready body .profile-chat-text.wired-staff-anarchy-chat-text {
+  border-image-width:13px 42px 23px 23px!important;
+  padding:15px 44px 25px 25px!important;
+ }
+}
