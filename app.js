@@ -13973,6 +13973,7 @@ function mountWiredWatchParty(){
   <button type="button" class="ghost small" data-watch-browser-drag aria-label="Move mini-player with the arrow keys or by dragging" hidden>Move</button>
   <button type="button" class="ghost small" data-watch-browser-size aria-expanded="true">Pop out</button>
   <button type="button" class="ghost small" data-watch-browser-play>Enable playback</button>
+  <button type="button" class="ghost small" data-watch-browser-media-toggle hidden title="Send Space to the shared movie player">Play / Pause (movie)</button>
   <button type="button" class="ghost small" data-watch-browser-pip>Picture in Picture</button>
   <details class="watch-party-display"><summary>Display</summary>
   <div class="watch-party-display-options">
@@ -14044,6 +14045,11 @@ function mountWiredWatchParty(){
 #wiredWatchParty[data-watch-folded][data-watch-native-pip] [data-watch-browser-shell]{position:fixed!important;inset:0 auto auto 0!important;width:min(310px,90vw)!important;clip-path:inset(50%);pointer-events:none!important}
 #wiredWatchParty[data-watch-folded][data-watch-native-pip] [data-watch-browser-toolbar]{display:none!important}
 #wiredWatchParty[data-watch-folded][data-watch-native-pip] [data-watch-browser-shell] .wired-hyperbeam-surface{height:180px!important}
+:root body #view .chat-window #wiredWatchParty[data-theater]{position:fixed!important;inset:0!important;width:100%!important;height:100dvh!important;max-height:none!important;overflow:auto!important;z-index:12000!important}
+:root body #view #wiredWatchParty[data-theater] [data-watch-browser-player]{height:auto!important;max-height:none!important;touch-action:none!important;pointer-events:auto!important}
+:root body #view #wiredWatchParty[data-theater] .wired-hyperbeam-surface{width:100%!important;height:min(65dvh,56.25vw)!important;min-height:180px!important;touch-action:none!important;pointer-events:auto!important}
+:root body #view #wiredWatchParty[data-theater] [data-watch-browser-shell]:not([hidden]) > [data-watch-browser-toolbar]{display:flex!important;position:sticky;top:0;z-index:15;background:#090909;padding:5px 0}
+:root body #view #wiredWatchParty[data-theater] [data-watch-controls]:not([hidden]){display:flex!important;flex-wrap:wrap;gap:6px}
 `;
  panel.append(theaterStyle);
  function setTheater(open){
@@ -14051,6 +14057,7 @@ function mountWiredWatchParty(){
   panel.toggleAttribute('data-theater',open);
   theaterButton.setAttribute('aria-pressed',String(open));
   theaterButton.textContent=open?'Back to chat':'Full screen';
+  applyChatView();
   if(open&&typeof panel.showPopover==='function'){
    panel.setAttribute('popover','manual');try{panel.showPopover();}catch{panel.removeAttribute('popover');}
   }else if(panel.hasAttribute('popover')){
@@ -14090,7 +14097,7 @@ function mountWiredWatchParty(){
  panel.addEventListener('wired-watch-floating-change',syncFloatingMode);
  try{chatView=localStorage.getItem(layoutKey)==='chat';}catch{}
  function applyChatView(){
-  chat.toggleAttribute('data-watch-chat-view',chatView&&!q('panel').hidden&&!panel.hasAttribute('data-watch-folded'));
+  chat.toggleAttribute('data-watch-chat-view',chatView&&!q('panel').hidden&&!panel.hasAttribute('data-watch-folded')&&!panel.hasAttribute('data-theater'));
   layoutButton.setAttribute('aria-pressed',String(chatView));
   layoutButton.textContent=chatView?'Expand video':'Chat view';
   updateChatKeyboard();
@@ -14991,13 +14998,16 @@ function mountWiredHyperbeam(q,thread,valid){
  for(const type of ['touchend','touchcancel'])player.addEventListener(type,()=>{pinch=null;},{capture:true});
  let request=null,expiry=null,expiresAt=0,currentUrl=null,client=null,needsReconnect=false,sessionId=null,streaming=false,setupPrivate=false,movieVolume=1;
  function setVolume(value){movieVolume=Math.min(1,Math.max(0,value));player.firstElementChild?.shadowRoot?.querySelectorAll('video,audio').forEach(media=>{try{media.volume=movieVolume;}catch{}});}
- const roles=q('browser-roles'),manage=q('browser-manage'),members=q('browser-members');
+ const roles=q('browser-roles'),manage=q('browser-manage'),members=q('browser-members'),mediaToggle=q('browser-media-toggle');
+ let canControlMovie=false;
  const manageStatus=q('browser-manage-status');
  function renderRoles(room){
   sessionId=room?.session_id||null;
   roles.replaceChildren();
   members.replaceChildren();
   setupPrivate=room?.setup_private===true;
+  canControlMovie=!!room&&(room.can_manage===true||(room.members||[]).some(m=>m.id===state.user?.id&&['host','cohost'].includes(m.role)));
+  mediaToggle.hidden=!canControlMovie;
   const visibility=q('browser-visibility');
   visibility.hidden=!room;
   visibility.toggleAttribute('data-private',setupPrivate);
@@ -15226,6 +15236,11 @@ function mountWiredHyperbeam(q,thread,valid){
   }catch{
    toast('Picture in Picture could not open for the shared stream.');
   }
+ };
+ mediaToggle.onclick=()=>{
+  if(!valid()||!client||!canControlMovie||Date.now()>=expiresAt)return;
+  try{client.sendEvent({type:'keydown',key:' '});client.sendEvent({type:'keyup',key:' '});}
+  catch{toast('Movie shortcut could not be sent. Tap the movie controls directly.');}
  };
  q('browser-play').onclick=async()=>{
   if(!valid()||!client)return;
