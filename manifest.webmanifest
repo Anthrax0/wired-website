@@ -4,11 +4,11 @@
   "description": "Discover communities and get connected.",
   "start_url": "./",
   "display": "standalone",
-  "background_color": "#000000",
-  "theme_color": "#000000",
+  "background_color": "#10100f",
+  "theme_color": "#10100f",
   "icons": [
     {
-      "src": "assets/wired-electric-icon.svg?v=electric-3",
+      "src": "assets/wired-anarchy-icon.svg?v=1",
       "sizes": "any",
       "type": "image/svg+xml",
       "purpose": "any"
