@@ -4272,11 +4272,12 @@ function mountHomeWatchDirectory(panel,userId){
    for(const room of rows){
     const card=document.createElement('button');card.type='button';card.className='ghost';card.style.cssText='text-align:left;display:grid;gap:5px;padding:10px;min-width:0';
     const youtube=room.provider==='youtube',videoId=youtube&&/^[A-Za-z0-9_-]{11}$/.test(room.video_id||'')?room.video_id:null;
-    const count=Math.max(0,Number(room.viewer_count)||0),mediaTitle=room.media_title||(youtube?'YouTube video':'Shared browser · Title not provided');
+    const count=Math.max(0,Number(room.viewer_count)||0),mediaTitle=room.media_title||(youtube?'YouTube video':'Watching together');
     card.style.cssText='text-align:left;display:grid;grid-template-columns:minmax(92px,36%) minmax(0,1fr);align-items:center;gap:10px;padding:8px;min-width:0';
     const art=document.createElement('span');art.style.cssText='display:grid;place-items:center;aspect-ratio:16/9;background:#101010;color:#e6dcc9;border:1px solid #756b5d;overflow:hidden;font-size:1.5rem';
-    art.textContent=youtube?'▶':'▣';art.setAttribute('aria-hidden','true');
-    if(videoId){const img=document.createElement('img');img.alt='';img.loading='lazy';img.referrerPolicy='no-referrer';img.style.cssText='width:100%;height:100%;object-fit:cover';img.onerror=()=>img.remove();img.src='https://i.ytimg.com/vi/'+videoId+'/mqdefault.jpg';art.append(img);}
+    art.textContent=youtube?'▶':'🎬';art.setAttribute('aria-hidden','true');
+    const cover=videoId?'https://i.ytimg.com/vi/'+videoId+'/mqdefault.jpg':!youtube&&typeof room.cover_image==='string'&&room.cover_image.length<=65536&&/^data:image\/jpeg;base64,\/9j\/[A-Za-z0-9+/]+={0,2}$/.test(room.cover_image)?room.cover_image:null;
+    if(cover){const img=document.createElement('img');img.alt='';img.loading='lazy';img.referrerPolicy='no-referrer';img.style.cssText='width:100%;height:100%;object-fit:cover;min-width:0;min-height:0';img.onerror=()=>{art.textContent=youtube?'▶':'🎬';};img.src=cover;art.replaceChildren(img);}
     const copy=document.createElement('span');copy.style.cssText='display:grid;gap:4px;min-width:0;overflow-wrap:anywhere';
     copy.innerHTML='<small style="color:#f1dfc9">● LIVE · '+(youtube?'YouTube':'Hyperbeam')+(youtube&&room.playing===false?' · Paused':'')+'</small><strong>'+escapeHTML(mediaTitle)+'</strong><small>'+escapeHTML(room.room_name)+'</small><small>'+count+' watching · Join ›</small>';
     card.append(art,copy);
@@ -13951,6 +13952,7 @@ function mountWiredWatchParty(){
   <details data-watch-spoiler-options><summary class="meta">Send spoiler</summary><form data-watch-spoiler-form style="display:flex;gap:6px;flex-wrap:wrap;margin:6px 0"><input data-watch-spoiler-text type="text" maxlength="500" required placeholder="Write a hidden spoiler" aria-label="Spoiler message" style="flex:1;min-width:120px"><button type="submit" class="ghost small">Send hidden</button></form><p class="hint">Others choose whether to reveal it in chat.</p></details>
   </div>
   <div data-watch-hyperbeam hidden>
+  <details data-watch-browser-preview-editor hidden style="margin:8px 0;border:1px solid #756b5d;padding:8px;background:#171615"><summary style="font-weight:800;cursor:pointer;min-height:44px;align-content:center">Edit watch party title &amp; image</summary><form data-watch-browser-title-form><label class="field">What's playing?<input name="title" maxlength="120" placeholder="Movie, episode, or song title"></label><label class="field">Public preview image<input name="cover" type="file" accept="image/jpeg,image/png,image/webp"></label><img data-preview-cover hidden alt="Current public preview" style="width:120px;aspect-ratio:16/9;object-fit:cover"><label><input type="checkbox" name="removeCover"> Remove current image</label><p class="hint">Choose a public-safe picture. Never upload private account or payment screens.</p><button type="submit" class="primary">Save title &amp; image</button><small role="status"></small></form></details>
   <div data-watch-browser-setup>
   <div class="watch-party-field"><label for="wiredHyperbeamSite">Start the browser on</label>
   <select id="wiredHyperbeamSite" data-watch-browser-site><option value="hbomax">HBO Max</option><option value="hulu">Hulu</option><option value="netflix">Netflix</option><option value="peacock">Peacock</option><option value="prime">Prime Video</option><option value="tubi">Tubi</option><option value="wco">WCO TV</option><option value="search" selected>Web search</option><option value="youtube">YouTube Browser</option>
@@ -13972,7 +13974,7 @@ function mountWiredWatchParty(){
   <p data-watch-browser-manage-status role="status"></p>
   </details>
   </div>
-  <p role="status" data-watch-browser-invite-status></p><form data-watch-browser-title-form hidden><label class="field">Public now-playing title<input name="title" maxlength="120" placeholder="Movie, episode, or song title"></label><button type="submit" class="ghost small">Update public title</button><small role="status"></small></form>
+  <p role="status" data-watch-browser-invite-status></p>
   </div>
   </div>
   <div data-watch-browser-shell hidden>
@@ -15016,7 +15018,8 @@ function mountWiredHyperbeam(q,thread,valid){
   setupPrivate=room?.setup_private===true;
   canControlMovie=!!room&&(room.can_manage===true||(room.members||[]).some(m=>m.id===state.user?.id&&['host','cohost'].includes(m.role)));
   mediaToggle.hidden=!canControlMovie;
-  const titleForm=q('browser-title-form');titleForm.hidden=!canControlMovie||setupPrivate||!!state.threads.find(t=>t.id===thread)?.community_id;
+  const editor=q('browser-preview-editor');editor.hidden=!canControlMovie||setupPrivate||!!state.threads.find(t=>t.id===thread)?.community_id;
+  if(editor.hidden)editor.open=false;
   const visibility=q('browser-visibility');
   visibility.hidden=!room;
   visibility.toggleAttribute('data-private',setupPrivate);
@@ -15272,12 +15275,53 @@ function mountWiredHyperbeam(q,thread,valid){
    clearPlayer();view.hidden=false;fallback.hidden=false;
   }else status.textContent='Shared browser connected.';
  };
- q('browser-title-form').onsubmit=async e=>{
-  e.preventDefault();const form=e.currentTarget,button=form.querySelector('button'),feedback=form.querySelector('[role="status"]');
+ const previewEditor=q('browser-preview-editor'),previewForm=q('browser-title-form');
+ const previewImg=previewForm.querySelector('[data-preview-cover]');
+ function showPublicPreview(data){
+  previewForm.elements.title.value=data?.title||'';
+  previewForm.elements.cover.value='';
+  previewForm.elements.removeCover.checked=false;
+  previewImg.hidden=!data?.cover;
+  if(data?.cover)previewImg.src=data.cover;else previewImg.removeAttribute('src');
+ }
+ async function previewRpc(title,cover){
+  const expected=sessionId;
+  const {data,error}=await sb.rpc('wired_watch_public_preview',{p_thread:thread,p_session:expected,p_title:title,p_cover:cover});
+  if(error)throw error;
+  if(valid()&&expected===sessionId&&canControlMovie&&!setupPrivate)showPublicPreview(data);
+ }
+ previewEditor.addEventListener('toggle',async()=>{
+  if(!previewEditor.open||!valid()||!canControlMovie||setupPrivate||!sessionId)return;
+  const button=previewForm.querySelector('button'),feedback=previewForm.querySelector('[role="status"]');
+  if(button.disabled)return;button.disabled=true;feedback.textContent='Loading current preview…';
+  try{await previewRpc(null,null);feedback.textContent='';}catch(err){feedback.textContent=errorText(err);}finally{button.disabled=false;}
+ });
+ async function compressWatchCover(file){
+  if(!['image/jpeg','image/png','image/webp'].includes(file.type)||file.size>10*1024*1024)throw new Error('Choose a JPG, PNG or WebP image up to 10 MB.');
+  const url=URL.createObjectURL(file);
+  try{
+   const img=new Image();img.src=url;await img.decode();
+   if(!img.naturalWidth||!img.naturalHeight)throw new Error('Image could not be opened.');
+   const canvas=document.createElement('canvas');canvas.width=320;canvas.height=180;
+   const ctx=canvas.getContext('2d');ctx.fillStyle='#10100f';ctx.fillRect(0,0,320,180);
+   const scale=Math.min(320/img.naturalWidth,180/img.naturalHeight);
+   const w=img.naturalWidth*scale,h=img.naturalHeight*scale;
+   ctx.drawImage(img,(320-w)/2,(180-h)/2,w,h);
+   for(const quality of [.8,.65,.45,.3]){const data=canvas.toDataURL('image/jpeg',quality);if(data.length<=65536)return data;}
+   throw new Error('Choose a smaller image.');
+  }finally{URL.revokeObjectURL(url);}
+ }
+ previewForm.onsubmit=async e=>{
+  e.preventDefault();const button=previewForm.querySelector('button'),feedback=previewForm.querySelector('[role="status"]');
   if(!valid()||!canControlMovie||setupPrivate||!sessionId||button.disabled)return;
-  const expected=sessionId;button.disabled=true;
-  try{const {error}=await sb.rpc('wired_set_public_watch_title',{p_thread:thread,p_session:expected,p_title:form.elements.title.value.trim()});if(error)throw error;if(valid()&&expected===sessionId)feedback.textContent='Public title updated.';}
-  catch(err){if(valid())feedback.textContent=errorText(err);}finally{button.disabled=false;}
+  const expected=sessionId;button.disabled=true;feedback.textContent='Saving preview…';
+  try{
+   const file=previewForm.elements.cover.files[0];
+   const cover=file?await compressWatchCover(file):previewForm.elements.removeCover.checked?'':null;
+   if(!valid()||expected!==sessionId||!canControlMovie||setupPrivate)return;
+   await previewRpc(previewForm.elements.title.value.trim(),cover);
+   if(valid()&&expected===sessionId)feedback.textContent='Saved. Your public watch party card will update shortly.';
+  }catch(err){if(valid())feedback.textContent=errorText(err);}finally{button.disabled=false;}
  };
  start.onclick=()=>connect(sessionId&&!setupPrivate?'switch':'start');
  join.onclick=()=>connect('join');
