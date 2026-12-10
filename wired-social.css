@@ -3625,9 +3625,9 @@ body .profile-chat-text.wired-staff-anarchy-chat-text {border:1px solid transpar
  :root body.wired-community-space #view :is(.manager-tile,.wired-post-choices > button) {overflow-wrap:anywhere;min-width:0;}
 }
 
-/* Total Anarchy — home artwork, independent of staff cosmetics and community themes.
+/* Total Anarchy — global app background and home banner, independent of staff cosmetics and community themes.
    Use the approved raster material rather than procedural clip-art. */
-:root body:not(.wired-community-space):not(.wired-inside-community):not(.wired-community-background):has(#app > .hero:not([hidden])) {
+:root body:not(.wired-community-space):not(.wired-inside-community):not(.wired-community-background) {
  background-color:#0c0c0b!important;
  background-image:linear-gradient(90deg,#0808089c 0%,#080808c9 48%,#0808089c 100%),url("assets/wired-home-anarchy-background.png?v=1")!important;
  background-position:center top,center top!important;
@@ -3665,7 +3665,7 @@ body .profile-chat-text.wired-staff-anarchy-chat-text {border:1px solid transpar
  box-shadow:3px 3px #080808!important;text-shadow:none!important;
 }
 @media(max-width:600px){
- :root body:not(.wired-community-space):not(.wired-inside-community):not(.wired-community-background):has(#app > .hero:not([hidden])) {
+ :root body:not(.wired-community-space):not(.wired-inside-community):not(.wired-community-background) {
   background-size:100% 100%,100% auto!important;
  }
  :root body:not(.wired-community-space):not(.wired-inside-community) #app > .hero:not([hidden]) {
