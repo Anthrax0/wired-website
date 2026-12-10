@@ -4441,7 +4441,7 @@ function profileArtworkFamily(item,slot){
 }
 function profileArtworkUrl(item,slot){
  const family=profileArtworkFamily(item,slot);
- return family==='wired-staff-anarchy'?'assets/profile/wired-staff/anarchy-'+slot+'.svg?v=3':family?'assets/profile/'+family+'/'+(family==='wired-staff'&&slot==='banner'?'banner-fit.svg?v=2':slot+'.webp')+(family==='neon-splatter'&&slot==='background'?'?v=hd-2':''):'';
+ return family==='wired-staff-anarchy'?'assets/profile/wired-staff/anarchy-'+slot+'.svg?v=4':family?'assets/profile/'+family+'/'+(family==='wired-staff'&&slot==='banner'?'banner-fit.svg?v=2':slot+'.webp')+(family==='neon-splatter'&&slot==='background'?'?v=hd-2':''):'';
 }
 function profileBackgroundClass(item){
  const family=profileArtworkFamily(item,'background');
@@ -4476,7 +4476,7 @@ function storeItemArt(item){
  if(staffMatch){
   const anarchy=!!staffMatch[1],slot=staffMatch[2].replace(/^profile-/,'');
   const original={frame:'frame-fit.svg?v=2',nameplate:'nameplate-fit.svg?v=2',banner:'banner-fit.svg?v=2',background:'background.webp', 'chat-bubble':'chat-bubble-fit.svg'};
-  const src='assets/profile/wired-staff/'+(anarchy?'anarchy-'+slot+'.svg?v=3':original[slot]);
+  const src='assets/profile/wired-staff/'+(anarchy?'anarchy-'+slot+'.svg?v=4':original[slot]);
   const family=anarchy?'wired-staff-anarchy':'wired-staff';
   if(slot==='nameplate')return '<span class="wired-nameplate-sample wired-nameplate-'+family+'"><img src="'+src+'" alt="" loading="lazy"><span>Username</span></span>';
   return '<img class="store-cosmetic-image'+(slot==='chat-bubble'?' store-cosmetic-bubble':'')+'" src="'+src+'" alt="" loading="lazy">';
@@ -8599,7 +8599,7 @@ function isCommunitySection(id,section){
 }
 function communityAccent(community){
  const color=community?.theme_color;
- return /^#[a-f0-9]{6}$/i.test(color||'')?color:'#b9232d';
+ return /^#[a-f0-9]{6}$/i.test(color||'')?color:'#a51e29';
 }
 function communityHeaderMarkup(community,joined,fallbackCount){
  const name=escapeHTML(community.name||'Community');
@@ -11567,7 +11567,7 @@ function updateCommunityBackground(community){
 }
 
 const communityAccentPresets=[
- ['Riot Red','#b9232d'],['Aged Bone','#ded5c1'],['Gunmetal','#77736a'],
+ ['Riot Red','#a51e29'],['Aged Bone','#ded5c1'],['Gunmetal','#77736a'],
  ['Neon Pink','#ff36b5'],['Neon Cyan','#51f4ff'],['Neon Lime','#a4ff24'],
  ['Neon Gold','#ffd43b'],['Neon Orange','#ff8640'],['Neon Violet','#bd7aff']
 ];
