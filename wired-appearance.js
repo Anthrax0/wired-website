@@ -56,11 +56,16 @@
   const form=document.createElement('form');
   form.innerHTML='<h2 id="wiredAppearanceTitle">App Appearance</h2><p>Try the optional Livewire preview, or keep Anarchy. Preview changes live, then save or cancel. Preferences stay on this device; community artwork and equipped cosmetics remain unchanged.</p>';
   const grid=document.createElement('div');grid.className='lw-fields';
+  const preview=document.createElement('section');
+  preview.className='lw-preview';
+  preview.setAttribute('aria-labelledby','lwPreviewTitle');
+  preview.innerHTML='<h3 id="lwPreviewTitle">Chat preview</h3><p class="lw-preview-message">See you in chat!</p>';
   for(const [key,label,opts] of fields){
    const row=document.createElement('label');row.textContent=label;
    const select=document.createElement('select');select.name=key;
    for(const [value,title] of opts){const o=new Option(title,value);select.add(o);}
    select.value=saved[key];row.append(select);grid.append(row);
+   if(key==='theme')grid.append(preview);
   }
   form.append(grid);
   const actions=document.createElement('div');actions.className='lw-actions';
