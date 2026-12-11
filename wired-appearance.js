@@ -67,6 +67,11 @@
   img.src=path;
  }
  new MutationObserver(syncBrand).observe(root,{attributes:true,attributeFilter:['data-wired-theme']});
+ // Retain the original live hero if the new welcome artwork is not available.
+ const welcome=new Image();
+ welcome.onload=()=>root.toggleAttribute('data-lw-welcome-ready',welcome.naturalWidth>0);
+ welcome.onerror=()=>root.removeAttribute('data-lw-welcome-ready');
+ welcome.src='assets/wired-livewire-welcome.webp?v=1';
  let dialog;
  function open(){
   if(dialog?.open||document.querySelector('dialog[open]'))return;
