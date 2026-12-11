@@ -1,3 +1,38 @@
+/* Match the actual rendered Home title bars, including the nested navigation buttons. */
+@layer wired-livewire-home-title-sizing {
+ :root[data-wired-theme="livewire"] {
+  --lw-home-title-height:64px;
+  --lw-home-title-font:1.125rem;
+ }
+ :root[data-wired-theme="livewire"]:is([data-lw-edge="industrial"],[data-lw-edge="cables"]) {
+  --lw-home-title-height:max(64px,calc(44px + 2 * var(--lw-industrial-width,10px)));
+ }
+ @media(max-width:480px) {
+  :root[data-wired-theme="livewire"] {--lw-home-title-font:1.0625rem}
+ }
+ :root[data-wired-theme="livewire"] body:not(.wired-community-space):not(.wired-inside-community) #view :is(#wiredHomeFeaturedHeading,#wiredHomeJoinedHeading,#wiredHomeCommunities>.wired-community-section-heading>h2) {
+  display:flex!important;align-items:center!important;box-sizing:border-box!important;
+  width:100%!important;min-width:0!important;max-width:none!important;
+  height:auto!important;min-height:var(--lw-home-title-height)!important;max-height:none!important;
+  padding:0 12px!important;
+  font-family:Impact,"Arial Narrow","Arial Black",system-ui,sans-serif!important;
+  font-size:var(--lw-home-title-font)!important;font-weight:800!important;font-style:italic!important;
+  line-height:1.2!important;letter-spacing:.055em!important;text-transform:uppercase!important;
+ }
+ :root[data-wired-theme="livewire"] body:not(.wired-community-space):not(.wired-inside-community) #view :is(#openYourCommunities,#openDiscoverCommunities) {
+  display:flex!important;align-items:center!important;justify-content:flex-start!important;
+  align-self:stretch!important;box-sizing:border-box!important;width:100%!important;
+  height:auto!important;min-height:44px!important;max-height:none!important;
+  margin:0!important;padding:0!important;border:0!important;border-image:none!important;
+  background:none!important;box-shadow:none!important;
+  font:inherit!important;letter-spacing:inherit!important;text-transform:inherit!important;text-align:left!important;
+  color:inherit!important;-webkit-text-fill-color:currentColor!important;
+ }
+ :root[data-wired-theme="livewire"] body #view :is(#openYourCommunities,#openDiscoverCommunities):focus-visible {
+  outline:2px solid var(--lw-accent)!important;outline-offset:2px!important;
+ }
+}
+
 /* Livewire: rebellious industrial finish, with live controls and existing frame choices. */
 @layer wired-livewire-rebel {
  :root[data-wired-theme="livewire"] {
