@@ -1,3 +1,27 @@
+/* Appearance v2: scoped overrides precede older important theme layers. */
+@layer wired-livewire-accessibility {
+ :root[data-wired-theme="livewire"][data-lw-contrast="high"]{
+  --lw-ink:#ffffff!important;--lw-muted:#e0e2e6!important;--lw-line:#92969e!important;
+ }
+ :root[data-wired-theme="livewire"][data-lw-contrast="high"] body :is(.hint,.muted,small,.meta):not(:is(.equipped-profile-theme,.profile-unified-card,.profile-custom-card,.community-local-profile-detail,.store-preview-profile,[class*="-profile-background"],.profile-chat-text,.has-room-artwork) *):not(.profile-chat-text){
+  color:var(--lw-muted)!important;text-shadow:none!important;-webkit-text-fill-color:currentColor!important;
+ }
+ :root[data-wired-theme="livewire"][data-lw-heading="line"] body #view :is(.section-head h2,.wired-community-section-heading h2,.wired-community-section-heading h3,#wiredHomeFeaturedHeading,#wiredHomeJoinedHeading,#wiredHomeCommunities>.wired-community-section-heading>h2,.wired-profile-heading h2,.store-heading h2,.community-home-about h2,.community-directory>h2,.community-directory>h3,#communityEventsPanel h2,#communitySharedFolder h2,.wired-guidelines h2,.community-feed>h2):not(:is(.equipped-profile-theme,.profile-unified-card,.profile-custom-card,.community-local-profile-detail,.store-preview-profile,[class*="-profile-background"],.profile-chat-text) *){
+  background:none!important;border:0!important;border-block-end:2px solid var(--lw-accent)!important;border-image:none!important;border-radius:0!important;box-shadow:none!important;
+ }
+ :root[data-wired-theme="livewire"][data-lw-heading="plain"] body #view :is(.section-head h2,.wired-community-section-heading h2,.wired-community-section-heading h3,#wiredHomeFeaturedHeading,#wiredHomeJoinedHeading,#wiredHomeCommunities>.wired-community-section-heading>h2,.wired-profile-heading h2,.store-heading h2,.community-home-about h2,.community-directory>h2,.community-directory>h3,#communityEventsPanel h2,#communitySharedFolder h2,.wired-guidelines h2,.community-feed>h2):not(:is(.equipped-profile-theme,.profile-unified-card,.profile-custom-card,.community-local-profile-detail,.store-preview-profile,[class*="-profile-background"],.profile-chat-text) *){
+  background:none!important;border:0!important;border-image:none!important;border-radius:0!important;box-shadow:none!important;padding-inline:0!important;
+ }
+ #wiredAppearanceDialog .lw-group{
+  margin-block:10px!important;border:1px solid #666a72!important;border-radius:6px!important;background:#202226!important;color:#fff!important;
+ }
+ #wiredAppearanceDialog .lw-group>summary{
+  display:list-item!important;min-height:44px!important;box-sizing:border-box!important;padding:12px!important;cursor:pointer;color:#fff!important;background:none!important;font-family:system-ui,sans-serif!important;text-shadow:none!important;
+ }
+ #wiredAppearanceDialog .lw-group>summary:focus-visible{outline:2px solid #ff7078!important;outline-offset:2px!important}
+ #wiredAppearanceDialog .lw-group>.lw-fields{padding:0 12px 12px!important}
+ #wiredAppearanceDialog .lw-actions{position:sticky!important;bottom:0!important;background:#18191c!important;padding-block:8px!important;z-index:2!important}
+}
 /* Livewire industrial surfaces. Important layer order intentionally precedes
    the first-pass Livewire rules, which precede unlayered legacy styling. */
 @layer wired-livewire-material {
