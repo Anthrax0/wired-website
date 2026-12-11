@@ -289,6 +289,12 @@ with sync_playwright() as p:
         expect(cta).to_be_visible()
         assert "welcome-cables.svg" in hero.evaluate("el => getComputedStyle(el, '::before').backgroundImage")
         assert "welcome-arcs.svg" in hero.evaluate("el => getComputedStyle(el, '::after').backgroundImage")
+        # Mobile legacy pseudo-element aspect ratio/margins must not clip the cable artwork.
+        geometry = hero.evaluate("""el => ['::before','::after'].map(p => {const s=getComputedStyle(el,p); return [s.width,s.height,s.marginTop,s.marginLeft,s.aspectRatio,s.backgroundSize,s.backgroundPosition]})""")
+        assert geometry[0] == geometry[1], geometry
+        assert geometry[0][2:6] == ["0px","0px","auto","auto 100%"], geometry
+        assert float(geometry[0][1].removesuffix("px")) >= hero.evaluate("el => el.clientHeight") - 1, geometry
+        page.screenshot(path=f"test-results/livewire-welcome-{engine.name}.png")
         page.locator("html").evaluate("el => el.dataset.lwEffects = 'off'")
         assert hero.evaluate("el => getComputedStyle(el, '::after').display") == "none"
         cta.evaluate("el => el.addEventListener('click', () => el.dataset.testClicked = 'yes')")
