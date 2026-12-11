@@ -127,7 +127,8 @@ with sync_playwright() as p:
         frames = page.locator("#wiredHomeFeaturedHeading,#wiredHomeJoinedHeading,#wiredHomeCommunities h2")
         styles = frames.evaluate_all("(els)=>els.map(el=>{const s=getComputedStyle(el);return [s.minHeight,s.borderImageSource,s.borderInlineStartColor,s.borderRadius,s.fontSize]})")
         assert len(styles) == 3 and styles[0] == styles[1] == styles[2], styles
-        assert styles[0][1] == "none", styles
+        # Industrial is selected: all three titles must have matching steel border art.
+        assert "data:image/svg+xml" in styles[0][1], styles
         assert page.locator(".amino-community-icon img").evaluate("(el)=>getComputedStyle(el).borderTopWidth") == "0px"
         assert page.locator(".amino-community-icon img").evaluate("(el)=>getComputedStyle(el).objectFit") == "cover"
         assert page.locator(".wired-notification-switch [aria-pressed=true]").evaluate("(el)=>getComputedStyle(el).borderTopColor") != page.locator(".wired-notification-switch [aria-pressed=false]").evaluate("(el)=>getComputedStyle(el).borderTopColor")
