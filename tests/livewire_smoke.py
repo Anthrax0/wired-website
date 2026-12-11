@@ -10,7 +10,7 @@ class Handler(SimpleHTTPRequestHandler):
         super().__init__(*args, directory=str(ROOT), **kwargs)
     def do_GET(self):
         if self.path == "/livewire-smoke":
-            html = """<!doctype html><html><head><meta name="viewport" content="width=device-width, initial-scale=1"><link rel="icon" href="/assets/wired-anarchy-icon.svg"><link rel="stylesheet" href="/styles.css"><link rel="stylesheet" href="/wired-layout.css"><link rel="stylesheet" href="/wired-social.css"><link rel="stylesheet" href="/wired-livewire.css"><script src="/wired-appearance.js"></script><script defer src="/profile-frame-fit.js"></script></head><body><header class="topbar"><a class="brand"><span class="brand-lettering">WIRED</span></a></header><main id="app"><section id="view"><div id="accountSettingsPanel"><h2 class="section-head">Account</h2></div><div class="profile-portrait wired-staff-livewire-frame" style="width:100px;height:100px"><span class="profile-portrait-photo">W</span></div><div class="profile-chat-text wired-staff-livewire-chat-text"><p>White text preview</p></div></section></main><dialog id="wiredGlobalMenu"><div class="wired-drawer-scroll"></div></dialog></body></html>"""
+            html = """<!doctype html><html><head><meta name="viewport" content="width=device-width, initial-scale=1"><link rel="icon" href="/assets/wired-anarchy-icon.svg"><link rel="stylesheet" href="/styles.css"><link rel="stylesheet" href="/wired-layout.css"><link rel="stylesheet" href="/wired-social.css"><link rel="stylesheet" href="/wired-livewire.css"><script src="/wired-appearance.js"></script><script defer src="/profile-frame-fit.js"></script></head><body><header class="topbar"><a class="brand"><span class="brand-lettering">WIRED</span></a></header><main id="app"><section id="view"><section id="wiredHomeFeatured"><div class="wired-community-section-heading"><h2 id="wiredHomeFeaturedHeading">Featured Communities</h2></div></section><h2 id="wiredHomeJoinedHeading">Your Communities</h2><section id="wiredHomeCommunities"><div class="wired-community-section-heading"><h2>Discover Communities</h2></div></section><div class="amino-community-icon"><img alt="" src="/assets/wired-livewire-w.webp"></div><div class="wired-notification-switch"><button aria-pressed="true">Global</button><button aria-pressed="false">Community</button></div><div id="accountSettingsPanel"><h2 class="section-head">Account</h2></div><div class="profile-portrait wired-staff-livewire-frame" style="width:100px;height:100px"><span class="profile-portrait-photo">W</span></div><div class="profile-chat-text wired-staff-livewire-chat-text"><p>White text preview</p></div></section></main><dialog id="wiredGlobalMenu"><div class="wired-drawer-scroll"></div></dialog></body></html>"""
             self.send_response(200)
             self.send_header("Content-Type", "text/html; charset=utf-8")
             self.end_headers()
@@ -37,6 +37,14 @@ with sync_playwright() as p:
         page.locator("#wiredAppearanceDialog").wait_for(state="detached")
         page.reload()
         expect(page.locator("html")).to_have_attribute("data-wired-theme", "livewire")
+        # Match the three shelf frames, regardless of legacy Anarchy rules.
+        frames = page.locator("#wiredHomeFeaturedHeading,#wiredHomeJoinedHeading,#wiredHomeCommunities h2")
+        styles = frames.evaluate_all("(els)=>els.map(el=>{const s=getComputedStyle(el);return [s.minHeight,s.borderImageSource,s.borderInlineStartColor,s.borderRadius,s.fontSize]})")
+        assert len(styles) == 3 and styles[0] == styles[1] == styles[2], styles
+        assert styles[0][1] == "none", styles
+        assert page.locator(".amino-community-icon img").evaluate("(el)=>getComputedStyle(el).borderTopWidth") == "0px"
+        assert page.locator(".amino-community-icon img").evaluate("(el)=>getComputedStyle(el).objectFit") == "cover"
+        assert page.locator(".wired-notification-switch [aria-pressed=true]").evaluate("(el)=>getComputedStyle(el).borderTopColor") != page.locator(".wired-notification-switch [aria-pressed=false]").evaluate("(el)=>getComputedStyle(el).borderTopColor")
         for path, dims in assets.items():
             actual = page.evaluate("""async path => { const img=new Image(); img.src='/'+path; await img.decode(); return [img.naturalWidth,img.naturalHeight]; }""",path)
             assert tuple(actual) == dims, (path,actual,dims)
