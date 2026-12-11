@@ -7,7 +7,7 @@
  ['theme','App theme',[['livewire','Livewire (preview)'],['anarchy','Anarchy (default)']]],
  ['accent','Accent color',[['crimson','Electric red'],['blue','Electric blue'],['violet','Violet'],['amber','Amber'],['green','Acid green'],['silver','Silver']]],
  ['surface','Panel finish',[['brushed','Brushed steel'],['graphite','Graphite'],['matte','Matte black']]],
- ['background','App background',[['cables','Cable edges'],['steel','Dark steel'],['plain','Plain black']]],
+ ['background','App background',[['cables','Electrical cable rails'],['steel','Dark steel'],['carbon','Carbon weave'],['signal','Red signal glow'],['plain','Plain black']]],
  ['edge','Frame shape',[['industrial','Industrial'],['square','Square'],['rounded','Rounded']]],
  ['effects','Electrical effects',[['static','Static glow'],['subtle','Gentle pulse'],['off','Off']]],
  ['density','Card spacing',[['normal','Standard'],['compact','Compact'],['spacious','Spacious']]],
