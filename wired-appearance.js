@@ -4,7 +4,7 @@
  const KEY='wired.appearance.livewire.v1';
  const defaults={theme:'livewire',accent:'crimson',surface:'brushed',background:'cables',edge:'industrial',effects:'static',density:'normal',type:'normal',chat:'graphite',nav:'glow',community:'respect',glow:'standard',trim:'standard',backdrop:'normal',panelopacity:'solid'};
  const fields=[
- ['theme','App theme',[['livewire','Livewire (preview)'],['anarchy','Anarchy (default)']]],
+ ['theme','App theme',[['livewire','Livewire (preview)'],['anarchy','Anarchy (default)'],['neon','Neon']]],
  ['chat','Chat bubble style',[['graphite','Graphite'],['dark','Black'],['tinted','Accent tint']]],
  ['type','Chat text size',[['normal','Standard'],['large','Large'],['small','Small']]],
  ['accent','Accent color',[['crimson','Electric red'],['blue','Electric blue'],['violet','Violet'],['amber','Amber'],['green','Acid green'],['silver','Silver']]],
@@ -25,9 +25,27 @@
  let saved=initial;
  try{saved=normalize(JSON.parse(localStorage.getItem(KEY)||'null'));}catch{}
  const root=document.documentElement;
+ const neonAssets={
+  icon:'assets/wired-electric-icon.svg?v=electric-3',
+  emblem:'assets/wired-electric-w-pink.svg?v=1',
+  wordmark:'assets/wired-electric-ired.webp?v=electric-3'
+ };
+ function syncThemeAssets(){
+  const neon=root.dataset.wiredTheme==='neon';
+  document.getElementById('wiredSocialTheme')?.setAttribute('media',neon?'not all':'all');
+  document.getElementById('wiredNeonTheme')?.setAttribute('media',neon?'all':'not all');
+  for(const [selector,source] of [
+   ['.topbar .brand-icon', neon ? neonAssets.emblem : 'assets/wired-anarchy-w.svg?v=2'],
+   ['.topbar .brand-wordmark', neon ? neonAssets.wordmark : 'assets/wired-anarchy-ired.svg?v=2']
+  ]){
+   const img=document.querySelector(selector);
+   if(img&&img.getAttribute('src')!==source)img.setAttribute('src',source);
+  }
+ }
  function apply(value){
   const config=normalize(value);root.dataset.wiredTheme=config.theme;
   for(const [key,val] of Object.entries(config))if(key!=='theme')root.setAttribute('data-lw-'+key,val);
+  syncThemeAssets();
  }
  apply(saved);
  // Never replace a working brand with a missing image. Check each asset independently.
@@ -38,7 +56,7 @@
   const useLivewire=root.dataset.wiredTheme==='livewire'&&logoReady.emblem;
   const icon=document.querySelector('link[rel="icon"]');
   if(icon){
-   icon.href=useLivewire?logoPaths.emblem:'assets/wired-anarchy-icon.svg?v=2';
+   icon.href=useLivewire?logoPaths.emblem:root.dataset.wiredTheme==='neon'?neonAssets.icon:'assets/wired-anarchy-icon.svg?v=2';
    icon.type=useLivewire?'image/webp':'image/svg+xml';
   }
  }
@@ -82,6 +100,8 @@
   try{dialog.showModal();}catch(error){apply(saved);dialog.remove();dialog=null;console.error('WIRED appearance dialog could not open',error);}
  }
  function mount(){
+  syncThemeAssets();
+  syncBrand();
   let observedDrawer=null,observedView=null;
   const drawerObserver=new MutationObserver(injectDrawer);
   const viewObserver=new MutationObserver(injectAccount);
