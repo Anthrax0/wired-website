@@ -1,3 +1,21 @@
+/* Plain frame thickness: clearly distinct widths without changing decorative rail sizes. */
+@layer wired-livewire-plain-frame-thickness {
+ :root[data-wired-theme="livewire"]:is([data-lw-edge="square"],[data-lw-edge="rounded"]){--lw-plain-frame:2px;--lw-plain-accent:3px}
+ :root[data-wired-theme="livewire"]:is([data-lw-edge="square"],[data-lw-edge="rounded"])[data-lw-trim="minimal"]{--lw-plain-frame:1px;--lw-plain-accent:1px}
+ :root[data-wired-theme="livewire"]:is([data-lw-edge="square"],[data-lw-edge="rounded"])[data-lw-trim="heavy"]{--lw-plain-frame:4px;--lw-plain-accent:6px}
+ :root[data-wired-theme="livewire"]:is([data-lw-edge="square"],[data-lw-edge="rounded"]) body #view :is(.card,.manager-panel,.manager-tile,.wired-store-choice,.notification-item,.store-item,.pet-card,.pet-adopt-card,.yokai-pound-card,.yokai-duel-card,.wired-community-overview-stats,.community-home-about,.community-home-posts,.community-home-links,.community-feed,.community-directory,.community-appearance,.community-home-post,.amino-community-card,.wired-community-tile,.wired-join-tile,.discovery-hub-panel,.global-chat-hub-panel,.wired-shop-category,.wired-shop-shelf-item,.yokai-sanctuary-choice,.pet-hero,.wired-shop-heading,.profile-account-settings,.watch-party-display-options,.manager-settings,.wired-inbox .inbox-heading):not(:is(.profile-unified-card,.profile-custom-card,.community-local-profile-detail,.store-preview-profile,.equipped-profile-theme,[class*="-profile-background"],[class*="-theme"],.profile-chat-text,.has-room-artwork) *):not(.profile-unified-card,.profile-custom-card,.community-local-profile-detail,.store-preview-profile,.equipped-profile-theme,[class*="-profile-background"],[class*="-theme"],.profile-chat-text,.has-room-artwork,[style*="background"]),
+ :root[data-wired-theme="livewire"]:is([data-lw-edge="square"],[data-lw-edge="rounded"]) body #app>.hero:not([hidden]),
+ :root[data-wired-theme="livewire"]:is([data-lw-edge="square"],[data-lw-edge="rounded"]) #wiredAppearanceDialog :is(.lw-fields label,.lw-preview) {
+  border-width:var(--lw-plain-frame)!important;
+  box-sizing:border-box;
+ }
+ :root[data-wired-theme="livewire"]:is([data-lw-edge="square"],[data-lw-edge="rounded"]) body #view :is(.section-head h2,.wired-profile-heading h2,.discovery-topline h2,.wired-community-section-heading h2,.wired-community-section-heading h3,.home-community-group h2,.wired-feed-heading h2,.store-heading h2,#wiredHomeFeaturedHeading,#wiredHomeJoinedHeading,#wiredHomeCommunities>.wired-community-section-heading>h2):not(:is(.equipped-profile-theme,.profile-unified-card,.profile-custom-card,.store-preview-profile,[class*="-profile-background"]) *) {
+  border-width:var(--lw-plain-frame)!important;
+  border-inline-start-width:var(--lw-plain-accent)!important;
+ }
+ :root[data-wired-theme="livewire"]:is([data-lw-edge="square"],[data-lw-edge="rounded"]) #wiredAppearanceDialog:not([data-lw-page-preview]){border-width:var(--lw-plain-frame)!important}
+ :root[data-wired-theme="livewire"]:is([data-lw-edge="square"],[data-lw-edge="rounded"]) #wiredAppearanceDialog .lw-preview{border-inline-start-width:var(--lw-plain-accent)!important}
+}
 /* Machined Livewire frame option. First layer wins existing important border resets.
    Thick, nine-sliced steel rails with recessed fasteners; no clipping of live controls. */
 @layer wired-livewire-industrial-frames {
