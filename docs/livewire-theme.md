@@ -10,3 +10,7 @@ Before merge: check iPhone Safari/PWA and desktop, global drawer and account app
 ## Approved logo integration
 
 The app now checks the two Livewire raster assets before applying them to the top bar, global drawer, community fallback image, staff emblem and runtime favicon. Until both respective files are available, the matching Anarchy artwork remains in place. Add `assets/wired-livewire-wordmark.webp` and `assets/wired-livewire-w.webp` from the owner's approved artwork; do not use a redrawn substitute. Static share metadata, install icons and manifest are unchanged until raster assets are committed and verified. Confirm header fit, staff emblem, theme switching and refresh on iPhone and desktop before merge.
+
+## Industrial surfaces pass
+
+Added Livewire-only steel/graphite material overrides for global and community cards, matching section frames, drawers, navigation, default banners, dialogs and unthemed community chats. The cable-edge background is CSS-generated, not the final approved raster artwork. Existing custom cover images, room art and equipped cosmetics are excluded from broad material rules. Browser and visual regression tests remain required.
