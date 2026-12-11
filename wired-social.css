@@ -1903,7 +1903,7 @@ body .wired-staff-member-link>span:last-child{min-width:0;}
 /* Universal illustrated portrait geometry: identical circular photo aperture and
    reserved layout space; measure each art file's transparent opening, not its
    outside silhouette. Decorations may extend outside the photo without resizing it. */
-:root body .profile-portrait:is(.glitched-frame,.emo-kitty-frame,.thorn-garden-frame,.citrus-frame,.red-tech-frame,.neon-punk-frame,.crimson-bloom-frame,.neon-splatter-frame,.watermelon-frame,.black-serpent-frame,.green-iguana-frame,.pink-pig-frame,.boneyard-frame,.electric-aura-frame,.tech-fox-frame,.wired-staff-frame,.wired-staff-anarchy-frame),
+:root body .profile-portrait:is(.glitched-frame,.emo-kitty-frame,.thorn-garden-frame,.citrus-frame,.red-tech-frame,.neon-punk-frame,.crimson-bloom-frame,.neon-splatter-frame,.watermelon-frame,.black-serpent-frame,.green-iguana-frame,.pink-pig-frame,.boneyard-frame,.electric-aura-frame,.tech-fox-frame,.wired-staff-frame,.wired-staff-anarchy-frame,.wired-staff-livewire-frame),
 :root body .profile-portrait[data-wired-frame-fit] {
  --frame-clearance:32px;
  --portrait-rim:transparent;
@@ -1912,7 +1912,7 @@ body .wired-staff-member-link>span:last-child{min-width:0;}
  box-shadow:none!important;
  overflow:visible!important;
 }
-:root body .profile-portrait:is(.glitched-frame,.emo-kitty-frame,.thorn-garden-frame,.citrus-frame,.red-tech-frame,.neon-punk-frame,.crimson-bloom-frame,.neon-splatter-frame,.watermelon-frame,.black-serpent-frame,.green-iguana-frame,.pink-pig-frame,.boneyard-frame,.electric-aura-frame,.tech-fox-frame,.wired-staff-frame,.wired-staff-anarchy-frame) > .profile-portrait-photo,
+:root body .profile-portrait:is(.glitched-frame,.emo-kitty-frame,.thorn-garden-frame,.citrus-frame,.red-tech-frame,.neon-punk-frame,.crimson-bloom-frame,.neon-splatter-frame,.watermelon-frame,.black-serpent-frame,.green-iguana-frame,.pink-pig-frame,.boneyard-frame,.electric-aura-frame,.tech-fox-frame,.wired-staff-frame,.wired-staff-anarchy-frame,.wired-staff-livewire-frame) > .profile-portrait-photo,
 :root body .profile-portrait[data-wired-frame-fit] > .profile-portrait-photo {
  width:100%!important;height:100%!important;box-sizing:border-box;border:0!important;box-shadow:none!important;aspect-ratio:1;object-fit:cover;
 }
@@ -3930,3 +3930,14 @@ body .profile-chat-text.wired-staff-anarchy-chat-text {border:1px solid transpar
   -webkit-mask:var(--drawer-nav-icon) center / contain no-repeat;
  }
 }
+
+/* Livewire staff cosmetics are independent of the active app theme. */
+:root body .profile-portrait.wired-staff-livewire-frame{--frame-overlay-content:"";--frame-art:url("assets/profile/wired-staff-livewire/frame.webp");--frame-clearance:32px;--portrait-rim:transparent;--frame-inset:-21.3%;}
+:root body :is(.profile-unified-card,.profile-custom-card,.community-local-profile-detail).wired-staff-livewire-profile-background{background:#101012 url("assets/profile/wired-staff-livewire/background.webp") center top / 100% auto no-repeat!important;}
+:root body :is(h2,h3,.store-preview-nameplate).wired-staff-livewire-nameplate{--nameplate-art:url("assets/profile/wired-staff-livewire/nameplate.webp");background:var(--nameplate-art) center / contain no-repeat!important;color:#fff!important;border:0!important;box-shadow:none!important;text-shadow:0 1px 3px #000!important;}
+:root body .profile-person :is(h2,h3).equipped-nameplate.wired-staff-livewire-nameplate,:root body #view .wired-shared-global-profile .profile-person .equipped-nameplate.wired-staff-livewire-nameplate{display:grid!important;place-items:center!important;width:min(100%,17rem)!important;max-width:100%!important;aspect-ratio:3/1;padding:0!important;min-height:0!important;height:auto!important;}
+:root body .wired-staff-livewire-nameplate::before,:root body .wired-staff-livewire-nameplate::after{content:none!important;}
+:root body .wired-staff-livewire-nameplate .profile-nameplate-label,:root body .wired-nameplate-wired-staff-livewire > span{position:relative;left:0!important;max-width:70%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;text-align:center;color:#fff!important;text-shadow:0 1px 3px #000!important;}
+:root body .wired-staff-livewire-nameplate .profile-nameplate-label > span:first-child{color:#fff!important;}
+:root body .profile-chat-text.wired-staff-livewire-chat-text{--chat-text-color:#fff;background:#111113!important;border:1px solid transparent!important;border-image:url("assets/profile/wired-staff-livewire/chat-bubble.webp") 100 150 120 150 fill / 18px 24px 24px 24px / 0 stretch!important;padding:19px 26px 25px!important;min-height:52px;max-width:100%;box-sizing:border-box;overflow-wrap:anywhere;}
+:root body .profile-chat-text.wired-staff-livewire-chat-text,:root body .profile-chat-text.wired-staff-livewire-chat-text :is(p,a,span,strong,em,li,code){color:#fff!important;text-shadow:0 1px 2px #000!important;}
