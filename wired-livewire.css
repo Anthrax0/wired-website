@@ -300,11 +300,25 @@
   content:"";display:block;width:88px;height:80px;background:url("assets/wired-livewire-w.webp?v=1") center / contain no-repeat;
  }
  :root[data-wired-theme="livewire"] body #view .wired-boot-status .hint{color:var(--lw-ink)!important;margin:0!important}
- :root[data-wired-theme="livewire"] body #view .wired-boot-status>.wired-boot-skeleton{width:min(240px,100%);opacity:.6!important}
- :root[data-wired-theme="livewire"] body #view .wired-boot-skeleton>div{background:linear-gradient(90deg,#373b42,#767b84,#373b42)!important;background-size:200% 100%!important;height:8px!important}
- :root[data-wired-theme="livewire"][data-lw-effects="subtle"] body #view .wired-boot-skeleton>div{animation:lw-boot-sweep 1.8s ease-in-out infinite}
- @keyframes lw-boot-sweep{from{background-position:100% 0}to{background-position:-100% 0}}
- @media(prefers-reduced-motion:reduce){:root[data-wired-theme="livewire"] body #view .wired-boot-skeleton>div{animation:none!important}}
+ :root[data-wired-theme="livewire"] body #view .wired-boot-status>.wired-boot-skeleton{
+  width:min(172px,100%);
+  height:10px;
+  border:1px solid #606670;
+  border-radius:6px;
+  background:radial-gradient(ellipse at center,var(--lw-accent) 0 26%,transparent 68%) center / 26px 100% no-repeat,
+    linear-gradient(#111216,#292c32);
+  opacity:1!important;
+ }
+ :root[data-wired-theme="livewire"] body #view .wired-boot-status>.wired-boot-skeleton>div{display:none}
+ @media(prefers-reduced-motion:no-preference){
+  :root[data-wired-theme="livewire"][data-lw-effects="subtle"] body #view .wired-boot-status>.wired-boot-skeleton{
+   animation:lw-connection-signal 1.6s ease-in-out infinite alternate;
+  }
+ }
+ @keyframes lw-connection-signal{
+  from{background-position:left center,center}
+  to{background-position:right center,center}
+ }
 }
 
 /* Livewire precision trim: no image filters or replacement user artwork. */

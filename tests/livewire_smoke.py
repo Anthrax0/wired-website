@@ -38,6 +38,25 @@ with sync_playwright() as p:
         page.locator("#wiredAppearanceDialog").wait_for(state="detached")
         page.reload()
         expect(page.locator("html")).to_have_attribute("data-wired-theme", "livewire")
+        # Exercise the actual startup markup in both motion settings.
+        startup_markup = next(
+            line.strip().removeprefix('<section id="view" aria-live="polite">').removesuffix('</section>')
+            for line in (ROOT / "index.html").read_text().splitlines()
+            if 'class="card wired-boot-status"' in line
+        )
+        page.locator("#view").evaluate("(el, markup) => el.insertAdjacentHTML('afterbegin', markup)", startup_markup)
+        startup = page.get_by_role("status").filter(has_text="Connecting to WIRED")
+        indicator = startup.locator(".wired-boot-skeleton")
+        expect(indicator).to_have_attribute("aria-hidden", "true")
+        expect(indicator.locator("div").first).to_be_hidden()
+        expect(indicator).to_have_css("animation-name", "none")
+        page.emulate_media(reduced_motion="no-preference")
+        expect(indicator).to_have_css("animation-name", "lw-connection-signal")
+        page.locator("html").evaluate("(el) => el.dataset.lwEffects = 'off'")
+        expect(indicator).to_have_css("animation-name", "none")
+        page.locator("html").evaluate("(el) => el.dataset.lwEffects = 'subtle'")
+        page.emulate_media(reduced_motion="reduce")
+        startup.evaluate("(el) => el.remove()")
         # Each section has its own hardware artwork, confined to chrome.
         motifs = [page.locator(selector).evaluate("(el)=>getComputedStyle(el).backgroundImage") for selector in [".inbox-heading", ".yokai-sanctuary-choice", ".wired-shop-category", ".manager-heading"]]
         assert all("data:image/svg+xml" in value for value in motifs), motifs
