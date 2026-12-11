@@ -73,6 +73,23 @@ with sync_playwright() as p:
         page.locator("html").evaluate("(el) => el.dataset.lwEffects = 'subtle'")
         page.emulate_media(reduced_motion="reduce")
         startup.evaluate("(el) => el.remove()")
+        # Livewire cards keep their supplied covers and use steel for cards without art.
+        page.locator("#view").evaluate("""(el) => {
+            el.insertAdjacentHTML("beforeend", `
+                <article class="amino-community-card" style="--community-cover:url('/assets/wired-livewire-w.webp')"></article>
+                <article class="amino-community-card"></article>
+                <article class="wired-community-tile" style="--tile-image:url('/assets/wired-livewire-wordmark.webp')"></article>
+            `);
+        }""")
+        for selector, image in [
+            (".amino-community-card[style]", "wired-livewire-w.webp"),
+            (".wired-community-tile", "wired-livewire-wordmark.webp"),
+        ]:
+            assert image in page.locator(selector).evaluate("(el) => getComputedStyle(el).backgroundImage")
+        assert "url(" not in page.locator(".amino-community-card:not([style])").evaluate(
+            "(el) => getComputedStyle(el).backgroundImage"
+        )
+        page.locator(".amino-community-card, .wired-community-tile").evaluate_all("(cards) => cards.forEach(card => card.remove())")
         # Each section has its own hardware artwork, confined to chrome.
         motifs = [page.locator(selector).evaluate("(el)=>getComputedStyle(el).backgroundImage") for selector in [".inbox-heading", ".yokai-sanctuary-choice", ".wired-shop-category", ".manager-heading"]]
         assert all("data:image/svg+xml" in value for value in motifs), motifs
