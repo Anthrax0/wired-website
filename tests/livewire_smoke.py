@@ -64,11 +64,14 @@ with sync_playwright() as p:
             for indicator in (tab, active_link):
                 assert indicator.evaluate("(el) => getComputedStyle(el, '::after').animationName") == animation
                 if animation == "lw-signal":
-                    display, content, height = indicator.evaluate("""(el) => {
+                    display, content, height, left, right, bottom = indicator.evaluate("""(el) => {
                         const style = getComputedStyle(el, '::after');
-                        return [style.display, style.content, style.height];
+                        return [style.display, style.content, style.height, style.left,
+                                style.right, style.bottom];
                     }""")
                     assert display == "block" and content != "none" and height == "3px"
+                    expect(indicator).to_have_css("box-shadow", "none")
+                    assert (left, right, bottom) == ("0px", "0px", "0px"), (left, right, bottom)
         drawer.get_by_role("button", name="Close navigation").click()
         expect(drawer).not_to_be_visible()
         for path, dims in assets.items():
