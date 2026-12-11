@@ -1,3 +1,36 @@
+/* Livewire banner artwork: shared cable material, never over uploaded covers. */
+@layer wired-livewire-banners {
+ :root[data-wired-theme="livewire"] body #app>.hero:not([hidden]){
+  background:linear-gradient(90deg,#0b0c0ff7 0%,#0b0c0fdb 36%,#0b0c0f80 65%,#0b0c0f18 100%),url("assets/wired-livewire-cable-banner.svg") right center / cover no-repeat #111216!important;
+  border:1px solid #777d86!important;border-inline-start:3px solid var(--lw-accent)!important;border-radius:var(--lw-radius)!important;border-image:none!important;box-shadow:var(--lw-panel-shadow)!important;
+  padding:clamp(18px,4vw,32px)!important;
+ }
+ :root[data-wired-theme="livewire"] body #app>.hero::after{content:none!important}
+ :root[data-wired-theme="livewire"] body #app>.hero .eyebrow{
+  display:inline-block;max-width:100%!important;background:#25282de6!important;color:#f2f3f5!important;border:1px solid #777d86!important;border-radius:var(--lw-radius)!important;padding:5px 9px!important;letter-spacing:.045em!important;font:700 .75rem/1.45 system-ui,sans-serif!important;
+ }
+ :root[data-wired-theme="livewire"] body #app>.hero h1{
+  max-width:min(100%,20ch)!important;color:#f2f3f5!important;font:900 clamp(30px,6vw,54px)/1.08 system-ui,sans-serif!important;letter-spacing:-.04em!important;text-shadow:0 2px 5px #000!important;
+ }
+ :root[data-wired-theme="livewire"] body #app>.hero h1 span{color:var(--lw-accent)!important;-webkit-text-fill-color:currentColor!important}
+ :root[data-wired-theme="livewire"] body #app>.hero p{max-width:min(100%,42ch)!important;color:#f2f3f5!important;text-shadow:0 1px 3px #000!important;line-height:1.5!important}
+ :root[data-wired-theme="livewire"] body #app>.hero #homeExploreCommunities{max-width:100%!important;white-space:normal!important}
+ :root[data-wired-theme="livewire"] body #view .wired-community-overview .wired-community-header:not(.has-community-cover){
+  background:linear-gradient(90deg,#0a0b0ef0,#0a0b0eb5 50%,#0a0b0e35),url("assets/wired-livewire-cable-banner.svg") right center / cover no-repeat #141519!important;
+  border:1px solid #777d86!important;border-inline-start:3px solid var(--lw-accent)!important;border-image:none!important;border-radius:var(--lw-radius)!important;
+ }
+ :root[data-wired-theme="livewire"] body #view .wired-community-overview .wired-community-header:not(.has-community-cover) .wired-community-header-glow{background:none!important;opacity:0!important}
+ :root[data-wired-theme="livewire"] body #view .wired-community-overview .wired-community-header:not(.has-community-cover) :is(h1,.wired-community-header-subtitle){color:#f2f3f5!important;text-shadow:0 1px 4px #000!important;overflow-wrap:anywhere}
+ :root[data-wired-theme="livewire"] body #view .wired-community-overview .wired-community-header:not(.has-community-cover) .wired-community-header-status{
+  background:#181b20e6!important;color:#f2f3f5!important;border:1px solid var(--lw-line)!important;border-radius:var(--lw-radius)!important;
+ }
+ :root[data-wired-theme="livewire"][data-lw-emblem-ready] body #view .wired-community-header-fallback{color:transparent!important}
+ @media(max-width:600px){
+  :root[data-wired-theme="livewire"] body #app>.hero:not([hidden]){background-position:center,right center!important;padding:18px 14px!important}
+  :root[data-wired-theme="livewire"] body #app>.hero h1{font-size:clamp(28px,8vw,36px)!important}
+ }
+}
+
 /* Livewire small controls: keep native input semantics, dialog behavior,
    custom art, and destructive action distinctions intact. */
 @layer wired-livewire-controls {
