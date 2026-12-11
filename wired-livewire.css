@@ -1,3 +1,31 @@
+/* Livewire gifts: prevent Anarchy's brown utility cards from leaking into the store. */
+@layer wired-livewire-gifts {
+ :root[data-wired-theme="livewire"] body:not(.wired-community-space):not(.wired-inside-community) :is(#view,dialog,.wired-dialog-overlay) :is(.wired-gift-tile,.wired-gift-preview,.wired-gift-recipient-panel):not([style*="background"]) {
+  background:var(--lw-metal-surface,linear-gradient(145deg,#292c31,#17191c))!important;
+  border-color:var(--lw-line,#54575e)!important;
+  color:var(--lw-ink,#f2f3f5)!important;
+  border-radius:var(--lw-radius,0px)!important;
+  box-shadow:var(--lw-panel-shadow,inset 0 1px 0 #ffffff18)!important;
+ }
+ :root[data-wired-theme="livewire"] body:not(.wired-community-space):not(.wired-inside-community) :is(#view,dialog,.wired-dialog-overlay) .wired-gift-tile strong {
+  color:var(--lw-ink,#f2f3f5)!important;
+  -webkit-text-fill-color:currentColor!important;
+ }
+ :root[data-wired-theme="livewire"] body:not(.wired-community-space):not(.wired-inside-community) :is(#view,dialog,.wired-dialog-overlay) :is(.wired-gift-tile,.wired-gift-preview,.wired-gift-recipient-panel) :is(small,.hint) {
+  color:var(--lw-muted,#bec1c8)!important;
+  -webkit-text-fill-color:currentColor!important;
+ }
+ :root[data-wired-theme="livewire"] body:not(.wired-community-space):not(.wired-inside-community) :is(#view,dialog,.wired-dialog-overlay) .wired-gift-tile:is(.selected,[aria-pressed="true"],:focus-visible) {
+  border-color:var(--lw-accent,#ff525c)!important;
+  box-shadow:inset 0 0 0 1px var(--lw-accent,#ff525c)!important;
+ }
+ @media(hover:hover) {
+  :root[data-wired-theme="livewire"] body:not(.wired-community-space):not(.wired-inside-community) :is(#view,dialog,.wired-dialog-overlay) .wired-gift-tile:hover {
+   border-color:var(--lw-accent,#ff525c)!important;
+  }
+ }
+}
+
 /* Plain frame thickness: clearly distinct widths without changing decorative rail sizes. */
 @layer wired-livewire-plain-frame-thickness {
  :root[data-wired-theme="livewire"]:is([data-lw-edge="square"],[data-lw-edge="rounded"]){--lw-plain-frame:2px;--lw-plain-accent:3px}
