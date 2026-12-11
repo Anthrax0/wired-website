@@ -92,14 +92,40 @@
     row.append(sample);
    }
   }
-  form.append(grid);
+  const pagePreview=document.createElement('section');
+  pagePreview.className='lw-page-preview';
+  pagePreview.setAttribute('aria-labelledby','lwPagePreviewTitle');
+  pagePreview.innerHTML=`
+   <header class="lw-preview-masthead">
+    <img src="${logoPaths.wordmark}" alt="">
+    <strong id="lwPagePreviewTitle">Home preview</strong>
+   </header>
+   <section class="lw-preview-panel"><h3>Get Connected.</h3></section>
+   <section class="lw-preview-panel lw-preview-community"><h3>Your Communities</h3><p>TechMythos</p></section>
+   <section class="lw-preview-panel"><h3>Chats</h3><p class="lw-page-message">See you in chat!</p></section>
+   <div class="lw-preview-nav"><span>Home</span><span>Chats</span><span>Yokai</span><span>Store</span><span>Me</span></div>`;
+  form.append(grid,pagePreview);
   const actions=document.createElement('div');actions.className='lw-actions';
-  actions.innerHTML='<button type="submit">Save appearance</button><button type="button" data-lw-reset data-lw-only>Reset Livewire</button><button type="button" data-lw-cancel>Cancel</button>';
+  actions.innerHTML='<button type="button" data-lw-preview-page data-lw-only>Preview full page</button><button type="button" data-lw-edit>Back to settings</button><button type="submit">Save appearance</button><button type="button" data-lw-reset data-lw-only>Reset Livewire</button><button type="button" data-lw-cancel>Cancel</button>';
   const status=document.createElement('p');status.setAttribute('role','status');
   actions.prepend(status);form.append(actions);
   dialog.append(form);document.body.append(dialog);
   const values=()=>normalize(Object.fromEntries(new FormData(form)));
   form.addEventListener('change',()=>apply(values()));
+  const previewButton=actions.querySelector('[data-lw-preview-page]');
+  const editButton=actions.querySelector('[data-lw-edit]');
+  function togglePagePreview(show){
+   dialog.toggleAttribute('data-lw-page-preview',show);
+   (show?editButton:previewButton).focus();
+   if(show)pagePreview.scrollTop=0;
+  }
+  previewButton.onclick=()=>togglePagePreview(true);
+  editButton.onclick=()=>togglePagePreview(false);
+  dialog.addEventListener('cancel',event=>{
+   if(!dialog.hasAttribute('data-lw-page-preview'))return;
+   event.preventDefault();
+   togglePagePreview(false);
+  });
   actions.querySelector('[data-lw-reset]').onclick=()=>{for(const [key,value] of Object.entries(defaults))form.elements.namedItem(key).value=value;apply(defaults);status.textContent='Livewire defaults previewed.';};
   actions.querySelector('[data-lw-cancel]').onclick=()=>dialog.close();
   form.addEventListener('submit',e=>{e.preventDefault();const next=values();try{localStorage.setItem(KEY,JSON.stringify(next));}catch{status.textContent='Device storage is unavailable. Changes were not saved.';return;}saved=next;dialog.close();});

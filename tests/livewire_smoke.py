@@ -171,6 +171,14 @@ with sync_playwright() as p:
             assert page.locator("body").evaluate("(el) => getComputedStyle(el).backgroundImage") == artwork
             new_backgrounds.append(artwork)
         assert len(set(new_backgrounds)) == 4
+        dlg.get_by_role("button", name="Preview full page").click()
+        full_preview = dlg.locator(".lw-page-preview")
+        expect(full_preview).to_be_visible()
+        expect(dlg.locator("select[name=background]")).to_be_hidden()
+        assert full_preview.evaluate("(el) => getComputedStyle(el).backgroundImage") == new_backgrounds[-1]
+        page.keyboard.press("Escape")
+        expect(full_preview).to_be_hidden()
+        expect(dlg.locator("select[name=background]")).to_have_value("stripe")
 
         dlg.locator("select[name=theme]").select_option("anarchy")
         expect(page.locator("html")).to_have_attribute("data-wired-theme", "anarchy")
