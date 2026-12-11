@@ -2,20 +2,21 @@
 (function(){
  'use strict';
  const KEY='wired.appearance.livewire.v1';
- const defaults={theme:'livewire',accent:'crimson',surface:'brushed',background:'cables',edge:'industrial',effects:'static',density:'normal',type:'normal',chat:'graphite',nav:'glow',community:'respect',glow:'standard',trim:'standard',backdrop:'normal',panelopacity:'solid'};
+ const defaults={theme:'livewire',accent:'crimson',surface:'brushed',background:'cables',edge:'industrial',effects:'static',density:'normal',type:'normal',chat:'graphite',nav:'glow',community:'respect',glow:'standard',trim:'standard',backdrop:'normal',panelopacity:'solid',framefinish:'standard'};
  const fields=[
  ['theme','App theme',[['livewire','Livewire (preview)'],['anarchy','Anarchy (default)']]],
  ['accent','Accent color',[['crimson','Electric red'],['blue','Electric blue'],['violet','Violet'],['amber','Amber'],['green','Acid green'],['silver','Silver']]],
  ['surface','Panel finish',[['brushed','Brushed steel'],['graphite','Graphite'],['matte','Matte black']]],
  ['background','App background',[['cables','Electrical cable rails'],['steel','Dark steel'],['carbon','Carbon weave'],['signal','Red signal glow'],['plain','Plain black']]],
  ['edge','Frame shape',[['industrial','Industrial'],['square','Square'],['rounded','Rounded']]],
- ['effects','Electrical effects',[['static','Static glow'],['subtle','Gentle pulse'],['off','Off']]],
+ ['effects','Electrical effects',[['static','Static glow'],['subtle','Gentle pulse'],['current','Slow electrical current'],['off','Off']]],
  ['density','Card spacing',[['normal','Standard'],['compact','Compact'],['spacious','Spacious']]],
  ['type','Chat text size',[['normal','Standard'],['large','Large'],['small','Small']]],
  ['chat','Default chat bubbles',[['graphite','Graphite'],['dark','Black'],['tinted','Accent tint']]],
  ['nav','Active navigation',[['glow','Glow'],['line','Underline']]],
  ['community','Community accents',[['respect','Keep community colors'],['personal','Use my accent']]],
  ['glow','Glow intensity',[['low','Low'],['standard','Standard'],['high','High']]],
+ ['framefinish','Frame finish',[['standard','Standard steel'],['cable','Layered cable trim'],['rail','Polished rail']]],
  ['trim','Metal trim',[['minimal','Minimal'],['standard','Standard'],['heavy','Heavy']]],
  ['backdrop','Background intensity',[['normal','Original'],['dim','Dimmed'],['muted','Very subtle']]],
  ['panelopacity','Panel material opacity',[['solid','Solid'],['soft','Soft translucency'],['glass','Translucent']]]
