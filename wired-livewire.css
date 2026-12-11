@@ -1,3 +1,68 @@
+/* Communication consoles: theme chrome only, never chat content or room art. */
+@layer wired-livewire-communication {
+ :root[data-wired-theme="livewire"] body.wired-community-space #communityNavigation .community-navigation-identity {
+  background:linear-gradient(180deg,#30343b,#15171b)!important;
+  border-block-end:1px solid #858b94!important;border-image:none!important;
+ }
+ :root[data-wired-theme="livewire"] body.wired-community-space :is(#communitySectionTabs,#communityDock) {
+  background:linear-gradient(180deg,#272a30,#131519)!important;
+  border-color:#777e88!important;border-image:none!important;
+  box-shadow:inset 0 1px #ffffff16,0 3px 12px #0006!important;
+ }
+ :root[data-wired-theme="livewire"] body.wired-community-space :is(#communitySectionTabs,#communityDock) button:not(.danger,.destructive,:disabled,[aria-disabled="true"],[style*="background"]) {
+  background:#191b20!important;color:#e4e7eb!important;
+  border:1px solid transparent!important;border-image:none!important;
+  border-radius:var(--lw-radius)!important;box-shadow:none!important;text-shadow:none!important;
+ }
+ :root[data-wired-theme="livewire"] body.wired-community-space :is(#communitySectionTabs,#communityDock) button:not(.danger,.destructive,:disabled,[aria-disabled="true"],[style*="background"])[aria-current="page"] {
+  background:linear-gradient(180deg,#393d44,#21242a)!important;
+  color:#f2f3f5!important;border-color:#707680!important;
+  box-shadow:inset 0 -3px var(--lw-accent)!important;
+ }
+ :root[data-wired-theme="livewire"] body.wired-community-space :is(#communitySectionTabs,#communityDock) button:not(.danger,.destructive,:disabled,[aria-disabled="true"],[style*="background"]):focus-visible {outline:2px solid var(--lw-accent)!important;outline-offset:-2px!important}
+ :root[data-wired-theme="livewire"] body #view .chat-window :is(.chat-window-header,.chat-composer):not(.has-room-artwork,[style*="background"]) {
+  background:linear-gradient(180deg,#282b31,#15171b)!important;
+  border-image:none!important;box-shadow:inset 0 1px #ffffff12!important;
+ }
+ :root[data-wired-theme="livewire"] body #view .chat-window .chat-window-header:not(.has-room-artwork,[style*="background"]) {
+  border-block-end:2px solid #777e88!important;
+ }
+ :root[data-wired-theme="livewire"] body #view .chat-window .chat-window-header #wiredChatRoomTitle strong {
+  color:var(--lw-ink)!important;text-shadow:none!important;
+ }
+ :root[data-wired-theme="livewire"] body #view .chat-window .chat-composer:not(.has-room-artwork,[style*="background"]) {
+  border-block-start:2px solid #777e88!important;
+ }
+ :root[data-wired-theme="livewire"] body #view .chat-window .chat-composer textarea:not([style*="background"]) {
+  background:#101216!important;color:#f2f3f5!important;
+  border:1px solid #777e88!important;border-image:none!important;
+  border-radius:var(--lw-radius)!important;box-shadow:inset 0 1px 3px #0006!important;
+ }
+ :root[data-wired-theme="livewire"] body #view .chat-window .chat-composer textarea::placeholder {color:#b8bdc6!important}
+ :root[data-wired-theme="livewire"] body #view .chat-window .chat-composer textarea:focus-visible {
+  outline:2px solid var(--lw-accent)!important;outline-offset:-2px!important;
+ }
+ :root[data-wired-theme="livewire"] body #view .chat-window .chat-composer :is(.wired-chat-shortcut,.wired-chat-send,.primary):not(:disabled,[aria-disabled="true"],.danger,.destructive,[style*="background"]) {
+  background:linear-gradient(180deg,#373b42,#1c1f24)!important;color:#f2f3f5!important;
+  border:1px solid #858b94!important;border-image:none!important;
+  border-radius:var(--lw-radius)!important;box-shadow:inset 0 1px #ffffff22!important;
+ }
+ :root[data-wired-theme="livewire"] body #view .chat-window .chat-composer :is(.wired-chat-send,.primary):not(:disabled,[aria-disabled="true"],.danger,.destructive,[style*="background"]),
+ :root[data-wired-theme="livewire"] body #view .chat-window .chat-composer .wired-chat-shortcut[aria-expanded="true"]:not(:disabled,[aria-disabled="true"]) {
+  border-color:var(--lw-accent)!important;box-shadow:inset 0 -2px var(--lw-accent)!important;
+ }
+ :root[data-wired-theme="livewire"] body #view .chat-window .chat-composer :is(.wired-chat-shortcut,.wired-chat-send,.primary):focus-visible {
+  outline:2px solid var(--lw-accent)!important;outline-offset:-2px!important;
+ }
+ /* Keep mobile composer layout, keyboard behavior, hit areas and watch party
+    fullscreen visibility controlled by the existing layout styles. */
+ @media(prefers-reduced-motion:no-preference) {
+  :root[data-wired-theme="livewire"]:not([data-lw-effects="off"]) body.wired-community-space :is(#communitySectionTabs,#communityDock) button {
+   transition:border-color .18s ease,box-shadow .18s ease!important;
+  }
+ }
+}
+
 /* Machined control finish — optional, presentation only. */
 @layer wired-livewire-machined-controls {
  :root[data-wired-theme="livewire"][data-lw-controlfinish="machined"] body :is(#view,dialog,.wired-dialog-overlay) :is(button.primary,button.ghost,.wired-dialog-accept,.wired-dialog-cancel):not(.danger,.destructive,.wired-dialog-danger,[disabled],[aria-disabled="true"],[data-action="delete"],[data-action="logout"],[value="flag"],[value="unsend"],[style*="background"]):not(:is(.equipped-profile-theme,.profile-unified-card,.profile-custom-card,.store-preview-profile,.profile-chat-text,.wired-aesthetic-art,[class*="-profile-background"]) *) {
