@@ -52,7 +52,18 @@ with sync_playwright() as p:
         assert page.locator(".wired-staff-livewire-chat-text p").evaluate("(el)=>getComputedStyle(el).color") == "rgb(255, 255, 255)"
         page.locator("#accountSettingsPanel [data-wired-appearance]").click()
         dlg = page.locator("#wiredAppearanceDialog")
-        assert dlg.locator("select").count() == 11
+        assert dlg.locator("select").count() == 15
+        for key, value, prop, expected in [
+            ("glow", "high", "--lw-glow-radius", "14px"),
+            ("trim", "heavy", "--lw-frame-width", "2px"),
+            ("backdrop", "muted", "--lw-background-shade", ".65"),
+            ("panelopacity", "glass", "--lw-panel-alpha", ".88"),
+        ]:
+            dlg.locator(f"select[name={key}]").select_option(value)
+            expect(page.locator("html")).to_have_attribute(f"data-lw-{key}", value)
+            assert page.locator("html").evaluate("(el,prop)=>getComputedStyle(el).getPropertyValue(prop).trim()", prop) == expected
+        assert frames.first.evaluate("(el)=>getComputedStyle(el).borderTopWidth") == "2px"
+        assert page.locator(".wired-staff-livewire-chat-text p").evaluate("(el)=>getComputedStyle(el).color") == "rgb(255, 255, 255)"
         assert dlg.locator("select[name=background] option").count() == 5
         for background in ["carbon", "signal", "cables"]:
             dlg.locator("select[name=background]").select_option(background)
@@ -63,6 +74,10 @@ with sync_playwright() as p:
         dlg.locator("[data-lw-cancel]").click()
         dlg.wait_for(state="detached")
         expect(page.locator("html")).to_have_attribute("data-wired-theme", "livewire")
+        expect(page.locator("html")).to_have_attribute("data-lw-glow", "standard")
+        expect(page.locator("html")).to_have_attribute("data-lw-trim", "standard")
+        expect(page.locator("html")).to_have_attribute("data-lw-backdrop", "normal")
+        expect(page.locator("html")).to_have_attribute("data-lw-panelopacity", "solid")
         page.locator("#accountSettingsPanel [data-wired-appearance]").click()
         dlg.locator("select[name=theme]").select_option("anarchy")
         dlg.locator("button[type=submit]").click()
