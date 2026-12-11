@@ -2,21 +2,22 @@
 (function(){
  'use strict';
  const KEY='wired.appearance.livewire.v1';
- const defaults={theme:'livewire',accent:'crimson',surface:'brushed',background:'cables',edge:'industrial',effects:'static',density:'normal',type:'normal',chat:'graphite',nav:'glow',community:'respect',contrast:'standard',heading:'metal'};
+ const defaults={theme:'livewire',accent:'crimson',surface:'brushed',background:'cables',edge:'industrial',effects:'static',density:'normal',type:'normal',chat:'graphite',nav:'glow',community:'respect',contrast:'standard',heading:'metal',border:'steel'};
  const fields=[
  ['theme','App theme',[['livewire','Livewire (preview)'],['anarchy','Anarchy (default)']]],
  ['accent','Accent color',[['crimson','Electric red'],['blue','Electric blue'],['violet','Violet'],['amber','Amber'],['green','Acid green'],['silver','Silver']]],
  ['surface','Panel finish',[['brushed','Brushed steel'],['graphite','Graphite'],['matte','Matte black']]],
  ['background','App background',[['cables','Cable edges'],['steel','Dark steel'],['plain','Plain black']]],
  ['edge','Frame shape',[['industrial','Industrial'],['square','Square'],['rounded','Rounded']]],
- ['effects','Electrical effects',[['static','Static glow'],['subtle','Gentle pulse'],['off','Off']]],
+ ['effects','Electrical effects',[['static','Static glow'],['subtle','Gentle pulse'],['flow','Traveling current'],['off','Off']]],
  ['density','Card spacing',[['normal','Standard'],['compact','Compact'],['spacious','Spacious']]],
  ['type','Chat text size',[['normal','Standard'],['large','Large'],['small','Small']]],
  ['chat','Default chat bubbles',[['graphite','Graphite'],['dark','Black'],['tinted','Accent tint']]],
  ['nav','Active navigation',[['glow','Glow'],['line','Underline']]],
  ['community','Community accents',[['respect','Keep community colors'],['personal','Use my accent']]],
  ['contrast','Text contrast',[['standard','Standard'],['high','High contrast']]],
- ['heading','Section titles',[['metal','Steel plate'],['line','Accent underline'],['plain','Minimal']]]
+ ['heading','Section titles',[['metal','Steel plate'],['line','Accent underline'],['plain','Minimal']]],
+ ['border','Panel border',[['steel','Brushed steel'],['cable','Insulated cable'],['electric','Electric edge'],['minimal','Minimal graphite']]]
  ];
  const initial={...defaults,theme:'anarchy'};
  const normalize=value=>Object.fromEntries(fields.map(([key,,opts])=>[key,opts.some(([v])=>v===value?.[key])?value[key]:initial[key]]));
@@ -47,6 +48,15 @@
   img.src=path;
  }
  new MutationObserver(syncBrand).observe(root,{attributes:true,attributeFilter:['data-wired-theme']});
+ function attachCurrent(panel){
+  if(!panel||panel.querySelector(':scope > .lw-current-track'))return;
+  const ns='http://www.w3.org/2000/svg';
+  const svg=document.createElementNS(ns,'svg');
+  svg.setAttribute('class','lw-current-track');svg.setAttribute('viewBox','0 0 300 100');svg.setAttribute('preserveAspectRatio','none');svg.setAttribute('aria-hidden','true');svg.setAttribute('focusable','false');
+  const rect=document.createElementNS(ns,'rect');
+  for(const [k,v] of Object.entries({x:1.5,y:1.5,width:297,height:97,rx:4,pathLength:100,'vector-effect':'non-scaling-stroke'}))rect.setAttribute(k,v);
+  svg.append(rect);panel.append(svg);
+ }
  let dialog;
  function open(){
   if(dialog?.open||document.querySelector('dialog[open]'))return;
@@ -55,7 +65,7 @@
   form.innerHTML='<h2 id="wiredAppearanceTitle">App Appearance</h2><p>Try the optional Livewire preview, or keep Anarchy. Preview changes live, then save or cancel. Expand a section to customize Livewire. Livewire settings do not change Anarchy. Preferences stay on this device; community artwork and equipped cosmetics remain unchanged.</p>';
   const themeGrid=document.createElement('div');themeGrid.className='lw-fields';
   form.append(themeGrid);
-  const groups=[['Materials & lighting',['accent','surface','background','edge','effects']],['Layout & readability',['density','type','contrast','heading','nav']],['Chat & communities',['chat','community']]];
+  const groups=[['Materials & lighting',['accent','surface','background','edge','border','effects']],['Layout & readability',['density','type','contrast','heading','nav']],['Chat & communities',['chat','community']]];
   const grids={theme:themeGrid};
   for(const [title,keys] of groups){
    const section=document.createElement('details');section.className='lw-group';
@@ -70,6 +80,7 @@
    for(const [value,title] of opts){const o=new Option(title,value);select.add(o);}
    select.value=saved[key];row.append(select);grids[key].append(row);
   }
+  const sample=document.createElement('div');sample.className='lw-style-preview';sample.setAttribute('aria-label','Livewire border and animation preview');sample.innerHTML='<strong>LIVEWIRE</strong><p>Border and electrical effect preview</p>';attachCurrent(sample);form.append(sample);
   const actions=document.createElement('div');actions.className='lw-actions';
   actions.innerHTML='<button type="submit">Save appearance</button><button type="button" data-lw-reset>Reset Livewire</button><button type="button" data-lw-cancel>Cancel</button>';
   form.append(actions);const status=document.createElement('p');status.setAttribute('role','status');form.append(status);
@@ -120,7 +131,7 @@
     viewObserver.disconnect();observedView=view;
     if(view)viewObserver.observe(view,{childList:true,subtree:true});
    }
-   injectDrawer();injectAccount();
+   injectDrawer();injectAccount();attachCurrent(document.querySelector('#app > .hero'));
   }
   new MutationObserver(attach).observe(document.body,{childList:true});
   const app=document.getElementById('app');
