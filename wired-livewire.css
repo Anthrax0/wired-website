@@ -173,6 +173,13 @@
   background:var(--lw-metal-surface)!important;color:var(--lw-ink)!important;border:1px solid #777d86!important;border-image:none!important;border-radius:var(--lw-radius)!important;box-shadow:none!important;min-width:44px!important;min-height:44px!important;
  }
  :root[data-wired-theme="livewire"] body :is(#wiredGlobalMenu,#communityMenu,#communitySidebar) :is(button,summary):focus-visible{outline:2px solid var(--lw-accent)!important;outline-offset:-2px!important}
+ /* The wordmark is artwork, not a framed navigation tile. Keep focus visible as an underline. */
+ :root[data-wired-theme="livewire"] body #wiredGlobalMenu .wired-drawer-header .wired-global-menu-brand {
+  border:0!important;border-image:none!important;outline:none!important;box-shadow:none!important;
+ }
+ :root[data-wired-theme="livewire"] body #wiredGlobalMenu .wired-drawer-header .wired-global-menu-brand:focus-visible {
+  outline:none!important;box-shadow:inset 0 -2px #aeb5bf!important;
+ }
  :root[data-wired-theme="livewire"] body #accountSettingsPanel{
   background:var(--lw-metal-surface)!important;border:var(--lw-frame-width) solid #656b74!important;border-inline-start:var(--lw-trim-width) solid var(--lw-accent)!important;border-image:none!important;border-radius:var(--lw-radius)!important;
  }
