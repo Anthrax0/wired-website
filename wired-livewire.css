@@ -41,7 +41,7 @@
   color:#bfc4cc!important;filter:none!important;text-shadow:none!important;
  }
  @supports ((mask-image:url("")) or (-webkit-mask-image:url(""))){
-  :root[data-wired-theme="livewire"] body #wiredGlobalMenu [data-wired-drawer-page] .wired-drawer-icon{background:var(--lw-steel-icon)!important}
+  :root[data-wired-theme="livewire"] body #wiredGlobalMenu :is([data-wired-drawer-page="home"],[data-wired-drawer-page="chats"],[data-wired-drawer-page="pets"],[data-wired-drawer-page="store"],[data-wired-drawer-page="profile"]) .wired-drawer-icon{background:var(--lw-steel-icon)!important}
  }
  :root[data-wired-theme="livewire"] body :is(#communityMenu,#communitySidebar) .community-side-identity{
   background:linear-gradient(90deg,#101216f0,#101216ad),var(--lw-manager-hardware) right center / auto 100% no-repeat,#1c1f24!important;color:var(--lw-ink)!important;border:1px solid #61666e!important;border-inline-start:var(--lw-trim-width) solid var(--lw-accent)!important;border-image:none!important;border-radius:var(--lw-radius)!important;
