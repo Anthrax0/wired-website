@@ -37,6 +37,21 @@ with sync_playwright() as p:
         new_titles = page.locator("#wiredHomeFeaturedHeading,#wiredHomeJoinedHeading,#wiredHomeCommunities h2")
         assert new_titles.evaluate_all("els => els.map(el => Math.round(el.getBoundingClientRect().height))") == [54,54,54]
         assert new_titles.evaluate_all("els => els.every(el => getComputedStyle(el).backgroundImage.includes('livewire-rebellion/section.webp'))")
+        # Check actual text glyph bounds against the left metal plate, not just the bar.
+        for width in [320, 375, 390, 430, 1280]:
+            page.set_viewport_size({"width":width,"height":844})
+            title_bounds = new_titles.evaluate_all("""els => els.map(el => {
+                const box = el.getBoundingClientRect();
+                const text = el.querySelector('button') || el;
+                const range = document.createRange();
+                range.selectNodeContents(text);
+                const lines = Array.from(range.getClientRects()).filter(r => r.width > 0);
+                return {height:box.height, font:getComputedStyle(text).fontSize,
+                    fits:lines.length > 0 && lines.every(r => r.right <= box.left + box.width * .515 && r.left >= box.left && r.top >= box.top && r.bottom <= box.bottom)};
+            })""")
+            assert all(t["fits"] and t["height"] == 54 for t in title_bounds), (width, title_bounds)
+            assert len({t["font"] for t in title_bounds}) == 1, (width, title_bounds)
+        page.set_viewport_size(viewport)
         page.locator("#accountSettingsPanel [data-wired-appearance]").click()
         page.locator("#wiredAppearanceDialog select[name=finish]").select_option("classic")
         page.locator("#wiredAppearanceDialog select[name=theme]").select_option("livewire")
