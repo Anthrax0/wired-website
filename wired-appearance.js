@@ -2,12 +2,13 @@
 (function(){
  'use strict';
  const KEY='wired.appearance.livewire.v1';
- const defaults={theme:'livewire',accent:'crimson',surface:'brushed',background:'cables',edge:'industrial',effects:'static',density:'normal',type:'normal',chat:'graphite',nav:'glow',community:'respect',glow:'standard',trim:'standard',backdrop:'normal',panelopacity:'solid'};
+ const defaults={theme:'livewire',accent:'crimson',surface:'brushed',background:'cables',edge:'industrial',effects:'static',density:'normal',type:'normal',chat:'graphite',nav:'glow',community:'respect',glow:'standard',trim:'standard',backdrop:'normal',panelopacity:'solid',finish:'rebellion'};
  const fields=[
  ['theme','App theme',[['livewire','Livewire (default)'],['anarchy','Anarchy'],['neon','Neon']]],
  ['chat','Chat bubble style',[['graphite','Graphite'],['dark','Black'],['tinted','Accent tint']]],
  ['type','Chat text size',[['normal','Standard'],['large','Large'],['small','Small']]],
  ['accent','Accent color',[['crimson','Electric red'],['blue','Electric blue'],['violet','Violet'],['amber','Amber'],['green','Acid green'],['silver','Silver']]],
+ ['finish','Artwork style',[['rebellion','Rebellion (new)'],['classic','Classic Livewire']]],
  ['surface','Panel finish',[['brushed','Brushed steel'],['graphite','Graphite'],['matte','Matte black']]],
  ['background','App background',[['cables','Electrical cable rails'],['steel','Dark steel'],['carbon','Carbon weave'],['signal','Red signal glow'],['plain','Plain black'],['grid','Crimson grid'],['arc','Arc flash'],['silver-plate','Silver plate'],['stripe','Hazard stripes']]],
  ['edge','Frame shape',[['industrial','Industrial'],['square','Square'],['rounded','Rounded'],['cables','Electrical Cables']]],
@@ -48,6 +49,7 @@
   syncThemeAssets();
  }
  apply(saved);
+ const slogan=new Image();slogan.onload=()=>root.toggleAttribute('data-lw-slogan-ready',slogan.naturalWidth>0);slogan.onerror=()=>root.removeAttribute('data-lw-slogan-ready');slogan.src='assets/livewire-rebellion/slogan.webp';
  // Never replace a working brand with a missing image. Check each asset independently.
  const logoPaths={wordmark:'assets/wired-livewire-wordmark.webp?v=1',emblem:'assets/wired-livewire-w.webp?v=1'};
  const logoReady={wordmark:false,emblem:false};

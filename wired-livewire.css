@@ -1,3 +1,95 @@
+/* Approved reference preview: original raster artwork and real, accessible controls.
+   Classic finish remains selectable; custom accents and frame styles retain their previous rendering. */
+@layer wired-livewire-reference {
+ :root[data-wired-theme="livewire"][data-lw-finish="rebellion"][data-lw-accent="crimson"][data-lw-background="cables"] {
+  --lw-cable-background:url("assets/livewire-rebellion/rail-left.webp") left top / 9px auto repeat-y,url("assets/livewire-rebellion/rail-right.webp") right top / 9px auto repeat-y,url("assets/livewire-rebellion/background.webp") center top / 220px 185px repeat #09090b!important;
+ }
+ :root[data-wired-theme="livewire"][data-lw-finish="rebellion"][data-lw-accent="crimson"] body:not(.wired-community-space):not(.wired-inside-community) .topbar {
+  background:url("assets/livewire-rebellion/header.webp") center / 100% 100% no-repeat #101114!important;
+  border:0!important;border-image:none!important;box-shadow:none!important;
+ }
+ :root[data-wired-theme="livewire"][data-lw-finish="rebellion"][data-lw-accent="crimson"] body:not(.wired-community-space):not(.wired-inside-community) .topbar :is(#wiredGlobalMenuButton,#wiredBackButton,#notificationsBtn,#accountBtn):not([hidden]) {
+  background:url("assets/livewire-rebellion/utility-button.webp") center / 100% 100% no-repeat #161719!important;
+  color:#fff!important;border:0!important;border-image:none!important;border-radius:0!important;
+  min-height:44px!important;box-shadow:none!important;text-shadow:0 1px 2px #000!important;
+ }
+ :root[data-wired-theme="livewire"][data-lw-finish="rebellion"][data-lw-accent="crimson"] body:not(.wired-community-space):not(.wired-inside-community) .topbar #accountBtn {padding-inline:10px!important}
+ :root[data-wired-theme="livewire"][data-lw-finish="rebellion"][data-lw-accent="crimson"] body:not(.wired-community-space):not(.wired-inside-community) #app>.tabs {
+  background:url("assets/livewire-rebellion/dock.webp") center / 100% 100% no-repeat #101114!important;
+  border:0!important;border-image:none!important;box-shadow:none!important;
+ }
+ :root[data-wired-theme="livewire"][data-lw-finish="rebellion"][data-lw-accent="crimson"] body:not(.wired-community-space):not(.wired-inside-community) #app>.tabs .tab:not(.active) {background:transparent!important;box-shadow:none!important}
+ :root[data-wired-theme="livewire"][data-lw-finish="rebellion"][data-lw-accent="crimson"] body:not(.wired-community-space):not(.wired-inside-community) #app>.tabs .tab.active {background:radial-gradient(ellipse at bottom,#b81020aa,transparent 80%)!important;box-shadow:inset 0 -2px #f32b3c!important}
+ :root[data-wired-theme="livewire"][data-lw-finish="rebellion"][data-lw-accent="crimson"][data-lw-nav="line"] body #app>.tabs .tab.active {background:transparent!important;box-shadow:inset 0 -2px #f32b3c!important}
+ :root[data-wired-theme="livewire"][data-lw-finish="rebellion"][data-lw-accent="crimson"][data-lw-edge="industrial"][data-lw-trim="standard"] body:not(.wired-community-space):not(.wired-inside-community) #app>.hero:not([hidden]) {
+  background:url("assets/livewire-rebellion/hero.webp") center / 100% 100% no-repeat #111!important;
+  border:0!important;border-image:none!important;border-radius:0!important;box-shadow:none!important;
+  box-sizing:border-box!important;min-height:210px!important;height:auto!important;
+  padding:20px clamp(25px,6.4vw,44px) 33px!important;
+  display:flex!important;flex-direction:column!important;align-items:flex-start!important;justify-content:center!important;gap:7px!important;
+ }
+ :root[data-wired-theme="livewire"][data-lw-finish="rebellion"][data-lw-accent="crimson"][data-lw-edge="industrial"][data-lw-trim="standard"] body:not(.wired-community-space):not(.wired-inside-community) #app>.hero:not([hidden])::before,:root[data-wired-theme="livewire"][data-lw-finish="rebellion"][data-lw-accent="crimson"][data-lw-edge="industrial"][data-lw-trim="standard"] body:not(.wired-community-space):not(.wired-inside-community) #app>.hero:not([hidden])::after {display:none!important;content:none!important}
+ :root[data-wired-theme="livewire"][data-lw-finish="rebellion"][data-lw-accent="crimson"][data-lw-edge="industrial"][data-lw-trim="standard"] body:not(.wired-community-space):not(.wired-inside-community) #app>.hero:not([hidden])>.eyebrow {margin:0!important;padding:0!important;background:none!important;border:0!important;font:italic 800 clamp(10px,2.6vw,14px)/1.2 Arial,Helvetica,sans-serif!important;color:#eee!important;letter-spacing:.025em!important;text-transform:uppercase!important}
+ :root[data-wired-theme="livewire"][data-lw-finish="rebellion"][data-lw-accent="crimson"][data-lw-edge="industrial"][data-lw-trim="standard"] body:not(.wired-community-space):not(.wired-inside-community) #app>.hero:not([hidden])>p {margin:0!important;font:italic 800 clamp(11px,2.8vw,16px)/1.2 Arial,Helvetica,sans-serif!important;text-transform:uppercase!important;color:#fff!important}
+ :root[data-wired-theme="livewire"][data-lw-finish="rebellion"][data-lw-accent="crimson"][data-lw-slogan-ready][data-lw-edge="industrial"][data-lw-trim="standard"] body:not(.wired-community-space):not(.wired-inside-community) #app>.hero:not([hidden]) h1 {
+  width:100%!important;max-width:540px!important;min-height:0!important;height:clamp(48px,15.8vw,94px)!important;margin:0!important;
+  background:url("assets/livewire-rebellion/slogan.webp") left center / contain no-repeat!important;
+  background-clip:border-box!important;-webkit-background-clip:border-box!important;
+  color:transparent!important;-webkit-text-fill-color:transparent!important;text-shadow:none!important;filter:none!important;
+ }
+ :root[data-wired-theme="livewire"][data-lw-finish="rebellion"][data-lw-accent="crimson"][data-lw-slogan-ready][data-lw-edge="industrial"][data-lw-trim="standard"] body:not(.wired-community-space):not(.wired-inside-community) #app>.hero:not([hidden]) h1 span {
+  background:none!important;color:transparent!important;-webkit-text-fill-color:transparent!important;text-shadow:none!important;
+ }
+ :root[data-wired-theme="livewire"][data-lw-finish="rebellion"][data-lw-accent="crimson"] body:not(.wired-community-space):not(.wired-inside-community) #app>.hero:not([hidden]) #homeExploreCommunities,
+ :root[data-wired-theme="livewire"][data-lw-finish="rebellion"][data-lw-accent="crimson"] body:not(.wired-community-space):not(.wired-inside-community) #view :is(#manageFeaturedCommunities,#homeCreateCommunity,.amino-enter,.amino-join):not([disabled]) {
+  background:url("assets/livewire-rebellion/action.webp") center / 100% 100% no-repeat #6f1018!important;
+  border:0!important;border-image:none!important;border-radius:0!important;box-shadow:none!important;
+  min-height:44px!important;color:#fff!important;-webkit-text-fill-color:currentColor!important;
+  text-shadow:0 1px 3px #000!important;padding:8px 15px!important;
+ }
+ :root[data-wired-theme="livewire"][data-lw-finish="rebellion"][data-lw-accent="crimson"] body:not(.wired-community-space):not(.wired-inside-community) #app>.hero:not([hidden]) #homeExploreCommunities {font:italic 800 13px/1.2 Arial,Helvetica,sans-serif!important;text-transform:uppercase!important;max-width:100%!important;margin:0!important}
+ :root[data-wired-theme="livewire"][data-lw-finish="rebellion"][data-lw-accent="crimson"] body:not(.wired-community-space):not(.wired-inside-community) #view #openWiredHomeSearch {
+  background:url("assets/livewire-rebellion/search.webp") center / 100% 100% no-repeat #101114!important;
+  border:0!important;border-image:none!important;border-radius:0!important;box-shadow:none!important;
+  box-sizing:border-box!important;min-height:44px!important;height:44px!important;
+  color:#eee!important;font:italic 800 16px/1.2 Arial,Helvetica,sans-serif!important;
+  padding:0 20px!important;
+ }
+ :root[data-wired-theme="livewire"][data-lw-finish="rebellion"][data-lw-accent="crimson"][data-lw-edge="industrial"][data-lw-trim="standard"] body:not(.wired-community-space):not(.wired-inside-community) #view :is(#wiredHomeFeaturedHeading,#wiredHomeJoinedHeading,#wiredHomeCommunities>.wired-community-section-heading>h2) {
+  background:url("assets/livewire-rebellion/section.webp") center / 100% 100% no-repeat #101114!important;
+  border:0!important;border-image:none!important;border-radius:0!important;box-shadow:none!important;
+  box-sizing:border-box!important;display:flex!important;align-items:center!important;width:100%!important;
+  min-width:0!important;max-width:none!important;height:54px!important;min-height:54px!important;max-height:54px!important;
+  padding:0 25% 0 18px!important;
+  color:#eee!important;-webkit-text-fill-color:currentColor!important;
+  font:italic 900 clamp(13px,4vw,20px)/1 Arial,Helvetica,sans-serif!important;
+  letter-spacing:-.55px!important;text-transform:uppercase!important;text-shadow:0 1px 2px #000!important;
+ }
+ :root[data-wired-theme="livewire"][data-lw-finish="rebellion"][data-lw-accent="crimson"][data-lw-edge="industrial"][data-lw-trim="standard"] body:not(.wired-community-space):not(.wired-inside-community) #view :is(#openYourCommunities,#openDiscoverCommunities) {
+  display:flex!important;align-items:center!important;justify-content:flex-start!important;
+  width:100%!important;min-width:0!important;min-height:44px!important;padding:0!important;margin:0!important;
+  background:none!important;border:0!important;border-image:none!important;box-shadow:none!important;
+  font:inherit!important;letter-spacing:inherit!important;text-transform:inherit!important;color:inherit!important;text-align:left!important;
+ }
+ :root[data-wired-theme="livewire"][data-lw-finish="rebellion"][data-lw-accent="crimson"][data-lw-edge="industrial"][data-lw-trim="standard"] body:not(.wired-community-space):not(.wired-inside-community) #view :is(#wiredHomeFeatured,#wiredHomeShortcuts,#wiredHomeCommunityResults) .amino-community-card {
+  border:7px solid #515359!important;border-image:url("assets/livewire-rebellion/card.webp") 17 / 1 stretch!important;border-radius:0!important;
+  box-shadow:none!important;
+ }
+ :root[data-wired-theme="livewire"][data-lw-finish="rebellion"][data-lw-accent="crimson"] body:not(.wired-community-space):not(.wired-inside-community) #view :is(#wiredHomeFeatured,#wiredHomeShortcuts,#wiredHomeCommunityResults) :is(.amino-enter,.amino-join) {padding:4px 5px!important;font-size:11px!important;line-height:1.15!important}
+ :root[data-wired-theme="livewire"][data-lw-finish="rebellion"][data-lw-accent="crimson"] body:not(.wired-community-space):not(.wired-inside-community) :is(#homeExploreCommunities,#openWiredHomeSearch,#openYourCommunities,#openDiscoverCommunities,#manageFeaturedCommunities,#homeCreateCommunity,.amino-enter,.amino-join):focus-visible {outline:2px solid white!important;outline-offset:2px!important}
+ @media(max-width:600px){
+  :root[data-wired-theme="livewire"][data-lw-finish="rebellion"][data-lw-accent="crimson"] body:not(.wired-community-space):not(.wired-inside-community) .topbar {min-height:74px!important;box-sizing:border-box!important;padding:4px 7px!important;gap:4px!important}
+  :root[data-wired-theme="livewire"][data-lw-finish="rebellion"][data-lw-accent="crimson"] body:not(.wired-community-space):not(.wired-inside-community) .topbar :is(#wiredGlobalMenuButton,#wiredBackButton,#notificationsBtn):not([hidden]) {width:40px!important;min-width:40px!important;padding:0!important}
+  :root[data-wired-theme="livewire"][data-lw-finish="rebellion"][data-lw-accent="crimson"] body:not(.wired-community-space):not(.wired-inside-community) .topbar #accountBtn {font-size:11px!important}
+  :root[data-wired-theme="livewire"][data-lw-finish="rebellion"][data-lw-accent="crimson"] body:not(.wired-community-space):not(.wired-inside-community) #app>.tabs {min-height:64px!important}
+ }
+ @media(min-width:601px){
+  :root[data-wired-theme="livewire"][data-lw-finish="rebellion"][data-lw-accent="crimson"][data-lw-edge="industrial"][data-lw-trim="standard"] body:not(.wired-community-space):not(.wired-inside-community) #app>.hero:not([hidden]) {min-height:280px!important}
+ }
+ @media(max-width:350px){
+  :root[data-wired-theme="livewire"][data-lw-finish="rebellion"][data-lw-accent="crimson"][data-lw-edge="industrial"][data-lw-trim="standard"] body:not(.wired-community-space):not(.wired-inside-community) #view :is(#wiredHomeFeaturedHeading,#wiredHomeJoinedHeading,#wiredHomeCommunities>.wired-community-section-heading>h2) {font-size:12px!important;padding-inline-start:12px!important;padding-inline-end:19%!important}
+ }
+}
 /* Livewire gifts: prevent Anarchy's brown utility cards from leaking into the store. */
 @layer wired-livewire-gifts {
  :root[data-wired-theme="livewire"] body:not(.wired-community-space):not(.wired-inside-community) :is(#view,dialog,.wired-dialog-overlay) :is(.wired-gift-tile,.wired-gift-preview,.wired-gift-recipient-panel):not([style*="background"]) {
