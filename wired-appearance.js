@@ -2,7 +2,7 @@
 (function(){
  'use strict';
  const KEY='wired.appearance.livewire.v1';
- const defaults={theme:'livewire',accent:'crimson',surface:'brushed',background:'cables',edge:'industrial',effects:'static',density:'normal',type:'normal',chat:'graphite',nav:'glow',community:'respect'};
+ const defaults={theme:'livewire',accent:'crimson',surface:'brushed',background:'cables',edge:'industrial',effects:'static',density:'normal',type:'normal',chat:'graphite',nav:'glow',community:'respect',glow:'standard',trim:'standard',backdrop:'normal',panelopacity:'solid'};
  const fields=[
  ['theme','App theme',[['livewire','Livewire (preview)'],['anarchy','Anarchy (default)']]],
  ['accent','Accent color',[['crimson','Electric red'],['blue','Electric blue'],['violet','Violet'],['amber','Amber'],['green','Acid green'],['silver','Silver']]],
@@ -14,7 +14,11 @@
  ['type','Chat text size',[['normal','Standard'],['large','Large'],['small','Small']]],
  ['chat','Default chat bubbles',[['graphite','Graphite'],['dark','Black'],['tinted','Accent tint']]],
  ['nav','Active navigation',[['glow','Glow'],['line','Underline']]],
- ['community','Community accents',[['respect','Keep community colors'],['personal','Use my accent']]]
+ ['community','Community accents',[['respect','Keep community colors'],['personal','Use my accent']]],
+ ['glow','Glow intensity',[['low','Low'],['standard','Standard'],['high','High']]],
+ ['trim','Metal trim',[['minimal','Minimal'],['standard','Standard'],['heavy','Heavy']]],
+ ['backdrop','Background intensity',[['normal','Original'],['dim','Dimmed'],['muted','Very subtle']]],
+ ['panelopacity','Panel material opacity',[['solid','Solid'],['soft','Soft translucency'],['glass','Translucent']]]
  ];
  const initial={...defaults,theme:'anarchy'};
  const normalize=value=>Object.fromEntries(fields.map(([key,,opts])=>[key,opts.some(([v])=>v===value?.[key])?value[key]:initial[key]]));
