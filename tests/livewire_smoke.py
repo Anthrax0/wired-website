@@ -59,6 +59,15 @@ with sync_playwright() as p:
         trim.select_option("minimal")
         expect(preview).to_have_css("border-top-width", "8px")
         trim.select_option("standard")
+        # Frame Thickness follows Frame shape and affects plain frames visibly.
+        expect(edge.locator("xpath=../following-sibling::label[1]/select")).to_have_attribute("name", "trim")
+        for shape in ["square", "rounded"]:
+            edge.select_option(shape)
+            for thickness, width in [("minimal", "1px"), ("standard", "2px"), ("heavy", "4px")]:
+                trim.select_option(thickness)
+                expect(preview).to_have_css("border-top-width", width)
+                expect(page.locator("#wiredAppearanceDialog")).to_have_css("border-top-width", width)
+        trim.select_option("standard")
         edge.select_option("square")
         expect(preview).to_have_css("border-radius", "0px")
         expect(preview).to_have_css("border-image-source", "none")
