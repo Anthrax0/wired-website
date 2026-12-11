@@ -17,6 +17,8 @@
   padding:0!important;margin:0!important;background:transparent!important;color:transparent!important;
   border:0!important;box-shadow:none!important;text-shadow:none!important;-webkit-text-fill-color:transparent!important;
  }
+ :root[data-wired-theme="livewire"][data-lw-welcome-ready] body #app>.hero:not([hidden]) #homeExploreCommunities::before,
+ :root[data-wired-theme="livewire"][data-lw-welcome-ready] body #app>.hero:not([hidden]) #homeExploreCommunities::after {content:none!important}
  :root[data-wired-theme="livewire"][data-lw-welcome-ready] body #app>.hero:not([hidden]) #homeExploreCommunities span {color:transparent!important;-webkit-text-fill-color:transparent!important}
  :root[data-wired-theme="livewire"][data-lw-welcome-ready] body #app>.hero:not([hidden]) #homeExploreCommunities:focus-visible {outline:2px solid #f2f4f6!important;outline-offset:-3px!important}
 }
