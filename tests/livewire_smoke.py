@@ -71,6 +71,12 @@ with sync_playwright() as p:
         page.locator("#wiredAppearanceDialog").wait_for(state="detached")
         page.reload()
         expect(page.locator("html")).to_have_attribute("data-wired-theme", "livewire")
+        # Both notification tabs use the same swipe-row markup.
+        page.locator("#view").evaluate("""el => el.insertAdjacentHTML('beforeend', '<div id="lw-notification-test"><div class="notification-item unread"><button class="notification-open notification-swipe"><span class="notification-unread-dot"></span>Unread</button></div><div class="notification-item"><button class="notification-open notification-swipe">Read</button></div></div>')""")
+        expect(page.locator("#lw-notification-test .unread .notification-open")).to_have_css("background-color", "rgb(27, 29, 33)")
+        expect(page.locator("#lw-notification-test .notification-item:not(.unread) .notification-open")).to_have_css("background-color", "rgb(32, 34, 38)")
+        expect(page.locator("#lw-notification-test .notification-unread-dot")).to_have_css("background-color", "rgb(255, 82, 92)")
+        page.locator("#lw-notification-test").evaluate("el => el.remove()")
         # Exercise the actual startup markup in both motion settings.
         startup_markup = next(
             line.strip().removeprefix('<section id="view" aria-live="polite">').removesuffix('</section>')
