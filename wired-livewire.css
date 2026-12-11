@@ -149,12 +149,20 @@
 
 /* Livewire control panels — preserve drawer layout, permissions and native focus. */
 @layer wired-livewire-console {
+ /* The global menu and welcome banner share the same artwork and base palette. */
+ :root[data-wired-theme="livewire"] {
+  --lw-welcome-art:url("assets/wired-livewire-welcome-distressed.svg");
+  --lw-welcome-base:linear-gradient(110deg,rgb(7 8 10 / calc(var(--lw-panel-alpha,1) * .91)) 0%,rgb(12 14 17 / .82) 62%,rgb(11 12 15 / .65) 100%);
+  --lw-menu-welcome-glow:radial-gradient(ellipse at 94% 77%,color-mix(in srgb,var(--lw-accent) 7%,transparent),transparent 51%);
+ }
+ :root[data-wired-theme="livewire"][data-lw-effects="off"] {--lw-menu-welcome-glow:linear-gradient(transparent,transparent)}
+
  :root[data-wired-theme="livewire"] body :is(#wiredGlobalMenu,#communityMenu,#communitySidebar) {
   background:#111317!important;color:var(--lw-ink)!important;border:0!important;border-inline-end:var(--lw-frame-width) solid #777d86!important;border-image:none!important;box-shadow:5px 0 24px #0008!important;
  }
  :root[data-wired-theme="livewire"] body :is(#wiredGlobalMenu,#communityMenu)::backdrop{background:#050609c9!important}
  :root[data-wired-theme="livewire"] body #wiredGlobalMenu .wired-drawer-header {
-  background:linear-gradient(90deg,#101216e8,#1012168c),url("assets/wired-livewire-cable-banner.svg") right center / cover no-repeat #101216!important;
+  background:var(--lw-menu-welcome-glow),var(--lw-welcome-art) right center / auto 100% no-repeat,var(--lw-welcome-base)!important;
   border-block-end:var(--lw-trim-width) solid var(--lw-accent)!important;border-image:none!important;box-shadow:0 2px 7px #0009!important;
  }
  :root[data-wired-theme="livewire"] body #wiredGlobalMenu .wired-drawer-scroll{
@@ -308,7 +316,7 @@
 @layer wired-livewire-layered-welcome {
  :root[data-wired-theme="livewire"] body #app>.hero:not([hidden]) {
   position:relative!important;isolation:isolate;overflow:hidden!important;
-  background:linear-gradient(110deg,rgb(7 8 10 / calc(var(--lw-panel-alpha,1) * .91)) 0%,rgb(12 14 17 / .82) 62%,rgb(11 12 15 / .65) 100%)!important;
+  background:var(--lw-welcome-base)!important;
   padding:clamp(20px,4vw,40px)!important;
  }
  :root[data-wired-theme="livewire"] body #app>.hero:not([hidden])::before,
@@ -320,7 +328,7 @@
   background:transparent right center / auto 100% no-repeat!important;
  }
  :root[data-wired-theme="livewire"] body #app>.hero:not([hidden])::before {
-  background-image:url("assets/wired-livewire-welcome-distressed.svg")!important;opacity:.92!important;
+  background-image:var(--lw-welcome-art)!important;opacity:.92!important;
  }
  :root[data-wired-theme="livewire"] body #app>.hero:not([hidden])::after {
   background:radial-gradient(ellipse at 94% 77%,color-mix(in srgb,var(--lw-accent) 19%,transparent),transparent 51%),radial-gradient(ellipse at 95% 12%,color-mix(in srgb,var(--lw-accent) 8%,transparent),transparent 39%) right center / auto 100% no-repeat!important;opacity:.36!important;animation:none!important;
