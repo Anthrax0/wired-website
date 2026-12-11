@@ -33,10 +33,20 @@ with sync_playwright() as p:
         expect(page.locator("html")).to_have_attribute("data-wired-theme", "anarchy")
         page.locator("#accountSettingsPanel [data-wired-appearance]").click()
         page.locator("#wiredAppearanceDialog select[name=theme]").select_option("livewire")
+        dlg = page.locator("#wiredAppearanceDialog")
+        assert dlg.locator("details:not([open])").count() == 3
+        dlg.get_by_text("Layout & readability", exact=True).click()
+        dlg.locator("select[name=contrast]").select_option("high")
+        dlg.locator("select[name=heading]").select_option("line")
+        expect(page.locator("html")).to_have_attribute("data-lw-contrast", "high")
+        expect(page.locator("html")).to_have_attribute("data-lw-heading", "line")
+        assert page.locator("html").evaluate("(el)=>getComputedStyle(el).getPropertyValue('--lw-ink').trim()") == "#ffffff"
         page.locator("#wiredAppearanceDialog button[type=submit]").click()
         page.locator("#wiredAppearanceDialog").wait_for(state="detached")
         page.reload()
         expect(page.locator("html")).to_have_attribute("data-wired-theme", "livewire")
+        expect(page.locator("html")).to_have_attribute("data-lw-contrast", "high")
+        expect(page.locator("html")).to_have_attribute("data-lw-heading", "line")
         for path, dims in assets.items():
             actual = page.evaluate("""async path => { const img=new Image(); img.src='/'+path; await img.decode(); return [img.naturalWidth,img.naturalHeight]; }""",path)
             assert tuple(actual) == dims, (path,actual,dims)
@@ -44,12 +54,15 @@ with sync_playwright() as p:
         assert page.locator(".wired-staff-livewire-chat-text p").evaluate("(el)=>getComputedStyle(el).color") == "rgb(255, 255, 255)"
         page.locator("#accountSettingsPanel [data-wired-appearance]").click()
         dlg = page.locator("#wiredAppearanceDialog")
-        assert dlg.locator("select").count() == 11
+        assert dlg.locator("select").count() == 13
+        dlg.get_by_text("Layout & readability", exact=True).click()
+        dlg.locator("select[name=contrast]").select_option("standard")
         dlg.locator("select[name=theme]").select_option("anarchy")
         expect(page.locator("html")).to_have_attribute("data-wired-theme", "anarchy")
         dlg.locator("[data-lw-cancel]").click()
         dlg.wait_for(state="detached")
         expect(page.locator("html")).to_have_attribute("data-wired-theme", "livewire")
+        expect(page.locator("html")).to_have_attribute("data-lw-contrast", "high")
         page.locator("#accountSettingsPanel [data-wired-appearance]").click()
         dlg.locator("select[name=theme]").select_option("anarchy")
         dlg.locator("button[type=submit]").click()
@@ -63,6 +76,8 @@ with sync_playwright() as p:
         page.reload()
         expect(page.locator("html")).to_have_attribute("data-wired-theme", "livewire")
         page.locator("#accountSettingsPanel [data-wired-appearance]").click()
+        expect(page.locator("html")).to_have_attribute("data-lw-contrast", "standard")
+        expect(page.locator("html")).to_have_attribute("data-lw-heading", "metal")
         rect=dlg.bounding_box()
         assert rect and rect["width"] <= viewport["width"] and rect["height"] <= viewport["height"]
         page.screenshot(path=f"test-results/livewire-{engine.name}.png")
