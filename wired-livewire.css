@@ -1,3 +1,25 @@
+/* Full approved welcome artwork, with a real accessible Explore button over its painted CTA.
+   Activate only once the image has decoded successfully. */
+@layer wired-livewire-approved-welcome {
+ :root[data-wired-theme="livewire"][data-lw-welcome-ready] body #app>.hero:not([hidden]) {
+  display:block!important;position:relative!important;box-sizing:border-box!important;
+  aspect-ratio:1731 / 909!important;min-height:0!important;height:auto!important;
+  padding:0!important;border:0!important;border-image:none!important;border-radius:0!important;
+  background:#090a0b url("assets/wired-livewire-welcome.webp?v=1") center / 100% 100% no-repeat!important;
+  box-shadow:none!important;overflow:hidden!important;
+ }
+ :root[data-wired-theme="livewire"][data-lw-welcome-ready] body #app>.hero:not([hidden]) :is(.eyebrow,h1,p) {
+  position:absolute!important;width:1px!important;height:1px!important;padding:0!important;margin:-1px!important;
+  overflow:hidden!important;clip-path:inset(50%)!important;white-space:nowrap!important;border:0!important;
+ }
+ :root[data-wired-theme="livewire"][data-lw-welcome-ready] body #app>.hero:not([hidden]) #homeExploreCommunities {
+  position:absolute!important;left:7.2%!important;top:61%!important;width:49%!important;height:21%!important;min-height:44px!important;
+  padding:0!important;margin:0!important;background:transparent!important;color:transparent!important;
+  border:0!important;box-shadow:none!important;text-shadow:none!important;-webkit-text-fill-color:transparent!important;
+ }
+ :root[data-wired-theme="livewire"][data-lw-welcome-ready] body #app>.hero:not([hidden]) #homeExploreCommunities span {color:transparent!important;-webkit-text-fill-color:transparent!important}
+ :root[data-wired-theme="livewire"][data-lw-welcome-ready] body #app>.hero:not([hidden]) #homeExploreCommunities:focus-visible {outline:2px solid #f2f4f6!important;outline-offset:-3px!important}
+}
 /* Plain frame thickness: clearly distinct widths without changing decorative rail sizes. */
 @layer wired-livewire-plain-frame-thickness {
  :root[data-wired-theme="livewire"]:is([data-lw-edge="square"],[data-lw-edge="rounded"]){--lw-plain-frame:2px;--lw-plain-accent:3px}
