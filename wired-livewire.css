@@ -1,3 +1,55 @@
+/* Sanctuary, arena and store: distinguish each console without repainting
+   Yokai art, rarity badges, health bars, cosmetic previews or combat sprites. */
+@layer wired-livewire-specialist {
+ :root[data-wired-theme="livewire"] body #view :is(.pet-section:not([data-duel-arena])>.section-head>h2,.yokai-pound>h2) {
+  background:var(--lw-section-veil),var(--lw-yokai-hardware) right center / auto 100% no-repeat,var(--lw-metal-surface)!important;
+  color:var(--lw-ink)!important;border:var(--lw-frame-width) solid #828892!important;
+  border-inline-start:var(--lw-trim-width) solid var(--lw-accent)!important;border-image:none!important;
+  border-radius:var(--lw-radius)!important;padding:10px 12px!important;text-shadow:none!important;
+ }
+ :root[data-wired-theme="livewire"] body #view [data-duel-arena]>h2 {
+  background:linear-gradient(90deg,#15171bed,#15171b80),repeating-linear-gradient(135deg,#5a6069 0 2px,#202329 2px 10px,#35393f 10px 12px,#202329 12px 20px)!important;
+  color:#f2f3f5!important;border:var(--lw-frame-width) solid #848a93!important;
+  border-inline-start:var(--lw-trim-width) solid var(--lw-accent)!important;border-image:none!important;
+  border-radius:var(--lw-radius)!important;padding:12px!important;text-shadow:none!important;
+ }
+ :root[data-wired-theme="livewire"] body #view [data-duel-arena] .yokai-duel-card>h3 {
+  background:linear-gradient(180deg,#373b43,#1b1e24)!important;color:#f2f3f5!important;
+  border-block-end:1px solid #828892!important;border-inline-start:var(--lw-trim-width) solid var(--lw-accent)!important;
+  padding:8px 10px!important;text-shadow:none!important;overflow-wrap:anywhere;
+ }
+ :root[data-wired-theme="livewire"] body #view [data-duel-arena] .yokai-duel-moves button[data-duel-move]:not(:disabled,[aria-disabled="true"]) {
+  background:linear-gradient(180deg,#373b43,#191c21)!important;color:#f2f3f5!important;
+  border:1px solid #838993!important;border-image:none!important;border-radius:var(--lw-radius)!important;
+  box-shadow:inset 0 1px #ffffff20!important;text-shadow:none!important;
+ }
+ :root[data-wired-theme="livewire"] body #view [data-duel-arena] .yokai-duel-moves button[data-duel-move]:focus-visible {
+  outline:2px solid var(--lw-accent)!important;outline-offset:2px!important;
+ }
+ :root[data-wired-theme="livewire"] body #view .wired-shop-heading:not([style*="background"]) {
+  background:var(--lw-section-veil),var(--lw-store-hardware) right center / auto 100% no-repeat,var(--lw-metal-surface)!important;
+  border:var(--lw-frame-width) solid #858b94!important;border-image:none!important;
+  border-radius:var(--lw-radius)!important;
+ }
+ :root[data-wired-theme="livewire"] body #view .wired-shop-heading .store-wallet {
+  background:linear-gradient(180deg,#31353c,#15171b)!important;color:#f2f3f5!important;
+  border:1px solid #9298a1!important;border-radius:var(--lw-radius)!important;border-image:none!important;
+  box-shadow:inset 0 -2px var(--lw-accent)!important;text-shadow:none!important;
+ }
+ :root[data-wired-theme="livewire"] body #view .wired-shop-heading .store-wallet :is(span,b) {color:#f2f3f5!important;text-shadow:none!important}
+ :root[data-wired-theme="livewire"] body #view :is(.wired-shop-tabs,.yokai-pound-nav) button:not(:disabled,[aria-disabled="true"],[style*="background"]) {
+  background:linear-gradient(180deg,#2f333a,#191b20)!important;color:#e9ecf0!important;
+  border:1px solid #747a84!important;border-image:none!important;border-radius:var(--lw-radius)!important;
+  box-shadow:none!important;text-shadow:none!important;
+ }
+ :root[data-wired-theme="livewire"] body #view :is(.wired-shop-tabs,.yokai-pound-nav) button:is(.active,[aria-current="page"],[aria-pressed="true"]):not(:disabled,[aria-disabled="true"],[style*="background"]) {
+  border-color:var(--lw-accent)!important;box-shadow:inset 0 -3px var(--lw-accent)!important;
+ }
+ :root[data-wired-theme="livewire"] body #view :is(.wired-shop-tabs,.yokai-pound-nav) button:focus-visible {
+  outline:2px solid var(--lw-accent)!important;outline-offset:2px!important;
+ }
+}
+
 /* Communication consoles: theme chrome only, never chat content or room art. */
 @layer wired-livewire-communication {
  :root[data-wired-theme="livewire"] body.wired-community-space #communityNavigation .community-navigation-identity {
