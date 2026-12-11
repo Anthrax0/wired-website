@@ -1,3 +1,63 @@
+/* Final surface consistency: this layer precedes the original material
+   layers so its scoped important rules replace legacy Anarchy colors.
+   Never recolor custom profile artwork, rarity, duel HP, or room media. */
+@layer wired-livewire-finish {
+ :root[data-wired-theme="livewire"] body {
+  --neon-pink:var(--lw-accent)!important;
+  --neon-cyan:var(--lw-ink)!important;
+  --wired-acid:var(--lw-accent)!important;
+ }
+ :root[data-wired-theme="livewire"] body #authDialog {
+  background:var(--lw-metal-surface)!important;
+  border:1px solid var(--lw-line)!important;border-image:none!important;border-radius:var(--lw-radius)!important;
+  box-shadow:0 12px 36px #000a!important;
+ }
+ :root[data-wired-theme="livewire"] body #authDialog :is(.dialog-head,.dialog-head .eyebrow,#authTitle,label,.switch,.switch .link,.close) {
+  color:var(--lw-ink)!important;text-shadow:none!important;-webkit-text-fill-color:currentColor!important;
+  background-image:none!important;border-image:none!important;
+ }
+ :root[data-wired-theme="livewire"] body #authDialog :is(#loginSubmit,#registerSubmit) {
+  background:linear-gradient(145deg,#35383e,#17191c)!important;color:#fff!important;
+  border:1px solid var(--lw-accent)!important;border-radius:var(--lw-radius)!important;box-shadow:var(--lw-glow)!important;
+ }
+ :root[data-wired-theme="livewire"] body #authDialog input[type="checkbox"] {accent-color:var(--lw-accent)!important}
+ :root[data-wired-theme="livewire"] body #authDialog::backdrop {background:#08090be8!important}
+ :root[data-wired-theme="livewire"] body #view :is(.wired-inbox .inbox-scope-rail,.inbox-row-actions,.yokai-card-menu-panel,.yokai-companion-picker,.yokai-care-skill-row,.wired-shop-mode,.wired-shop-filters,.wired-shop-tabs,.wired-shop-inventory-link):not(:is(.profile-unified-card,.profile-custom-card,.store-preview-profile,.equipped-profile-theme,[class*="-profile-background"]) *):not([style*="background"]) {
+  background:var(--lw-metal-surface)!important;color:var(--lw-ink)!important;border-color:var(--lw-line)!important;border-image:none!important;border-radius:var(--lw-radius)!important;
+ }
+ :root[data-wired-theme="livewire"] body #view :is(.inbox-compose summary,.inbox-scope-label,.inbox-conversation-copy,.yokai-sanctuary-choice>span:not(.yokai-choice-symbol),.yokai-sanctuary-choice small,.pet-section .pet-footnote,.pet-section .pet-species,.yokai-care-skill-info) {
+  color:var(--lw-ink)!important;text-shadow:none!important;-webkit-text-fill-color:currentColor!important;
+ }
+ :root[data-wired-theme="livewire"] body #view :is(.inbox-scope-button[aria-pressed="true"],.inbox-filters [aria-pressed="true"],.wired-shop-mode button.active,.wired-shop-tabs button.active,.yokai-companion-option:has(input:checked)) {
+  background:color-mix(in srgb,var(--lw-accent) 14%,#15171a)!important;border:1px solid var(--lw-accent)!important;border-image:none!important;color:var(--lw-ink)!important;box-shadow:var(--lw-glow)!important;
+ }
+ :root[data-wired-theme="livewire"] body #view :is(.yokai-sanctuary-choice .yokai-choice-symbol,.yokai-sanctuary-choice strong) {
+  color:var(--lw-ink)!important;background:none!important;border:0!important;box-shadow:none!important;text-shadow:none!important;
+ }
+ :root[data-wired-theme="livewire"] body #view .yokai-sanctuary-choice::before {background:var(--lw-accent)!important}
+ :root[data-wired-theme="livewire"] body #view .yokai-sanctuary-choice:is(:hover,:focus-visible) {background:var(--lw-metal-surface)!important;border-color:var(--lw-accent)!important;transform:none!important}
+ :root[data-wired-theme="livewire"] body :is(#view,dialog) :is(.pet-action,.yokai-skill-action,.yokai-pound-nav button,.yokai-sanctuary-back,.yokai-card-menu-panel button):not(.danger,.destructive,.yokai-card-menu-danger,[disabled]) {
+  background:var(--lw-metal-surface)!important;color:var(--lw-ink)!important;border-color:var(--lw-line)!important;border-image:none!important;border-radius:var(--lw-radius)!important;box-shadow:none!important;text-shadow:none!important;
+ }
+ :root[data-wired-theme="livewire"] body :is(#view,dialog) .yokai-companion-option input[type="radio"] {accent-color:var(--lw-accent)!important}
+ :root[data-wired-theme="livewire"] body #wiredWatchParty:not([data-floating],.wired-watch-floating) {
+  background:var(--lw-metal-surface)!important;border:1px solid var(--lw-line)!important;border-image:none!important;border-radius:var(--lw-radius)!important;
+ }
+ :root[data-wired-theme="livewire"] body #wiredWatchParty:not([data-floating],.wired-watch-floating) .watch-party-header {
+  background:var(--lw-metal-surface)!important;border-block-end:1px solid var(--lw-accent)!important;border-image:none!important;
+ }
+ :root[data-wired-theme="livewire"] body #wiredWatchParty :is(.watch-party-header h2,.watch-party-header h3,.watch-party-header strong,.watch-party-field,.watch-party-display,.watch-party-visibility,.watch-party-seek) {
+  color:var(--lw-ink)!important;text-shadow:none!important;-webkit-text-fill-color:currentColor!important;border-color:var(--lw-line)!important;
+ }
+ :root[data-wired-theme="livewire"] body #wiredWatchParty :is(.watch-party-actions button,[data-watch-controls] button):not(.danger,.destructive,[disabled]) {
+  background:var(--lw-metal-surface)!important;color:var(--lw-ink)!important;border-color:var(--lw-line)!important;border-image:none!important;border-radius:var(--lw-radius)!important;
+ }
+ :root[data-wired-theme="livewire"] body #view :is(.pet-section,.yokai-pound,.wired-inbox,.manager-panel,.wired-shop-heading) > .section-head h2 {
+  background:var(--lw-metal-surface)!important;color:var(--lw-ink)!important;border:1px solid var(--lw-line)!important;border-inline-start:3px solid var(--lw-accent)!important;border-radius:var(--lw-radius)!important;border-image:none!important;text-shadow:none!important;-webkit-text-fill-color:currentColor!important;padding:9px 12px!important;
+ }
+ :root[data-wired-theme="livewire"][data-lw-effects="off"] body :is(.wired-inbox,.yokai-sanctuary-choice,#wiredWatchParty) {box-shadow:none!important}
+}
+
 /* Livewire industrial surfaces. Important layer order intentionally precedes
    the first-pass Livewire rules, which precede unlayered legacy styling. */
 @layer wired-livewire-material {
