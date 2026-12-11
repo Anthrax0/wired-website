@@ -15838,6 +15838,62 @@ async function openChatBubblePicker(){
   };
  }catch(error){toast(errorText(error));}
 }
+function wiredTranslatableChatText(message){
+ const text=chatCopyableText(message);
+ return text&&wiredWatchSpoilerBody(text)===null?text:'';
+}
+function mountWiredMessageTranslation(dialog,readText,current){
+ const button=dialog.querySelector('[data-translate-chat-text]');
+ if(!button)return;
+ button.onclick=()=>{
+  if(!current()||!dialog.open||!readText())return;
+  const existing=dialog.querySelector('[data-chat-translation]');
+  if(existing){existing.hidden=!existing.hidden;return;}
+  const panel=document.createElement('section');panel.dataset.chatTranslation='';
+  panel.style.cssText='display:grid;gap:8px;padding:8px 0';
+  const hint=document.createElement('p');hint.className='hint';
+  const original=document.createElement('textarea');original.readOnly=true;original.rows=3;original.value=readText();original.setAttribute('aria-label','Original message for translation');
+  const status=document.createElement('p');status.setAttribute('role','status');
+  panel.append(hint,original,status);button.after(panel);
+  if(typeof globalThis.Translator?.create!=='function'){
+   hint.textContent='In-app translation is unavailable in this browser. Select the text and use your device’s Translate option if offered.';
+   original.focus();return;
+  }
+  hint.textContent='Translate locally using your browser. A language model download may be required.';
+  const langs=[['en','English'],['es','Spanish'],['fr','French'],['de','German'],['it','Italian'],['pt','Portuguese'],['ja','Japanese'],['ko','Korean'],['zh','Chinese (Simplified)'],['ar','Arabic'],['hi','Hindi'],['ru','Russian'],['nl','Dutch'],['pl','Polish'],['tr','Turkish'],['uk','Ukrainian']];
+  const makeSelect=(label,initial)=>{
+   const wrap=document.createElement('label');wrap.textContent=label;
+   const select=document.createElement('select');select.setAttribute('aria-label',label);
+   for(const [code,name] of langs){const option=document.createElement('option');option.value=code;option.textContent=name;select.append(option);}
+   select.value=initial;wrap.append(select);panel.insertBefore(wrap,status);return select;
+  };
+  const preferred=(navigator.language||'en').split('-')[0].toLowerCase();
+  const target=makeSelect('Translate to',langs.some(([code])=>code===preferred)?preferred:'en');
+  const source=makeSelect('Original language',target.value==='en'?'es':'en');
+  const run=document.createElement('button');run.type='button';run.className='primary small';run.textContent='Translate';panel.insertBefore(run,status);
+  const result=document.createElement('p');result.style.whiteSpace='pre-wrap';result.style.overflowWrap='anywhere';panel.append(result);
+  let controller=null;
+  dialog.addEventListener('close',()=>controller?.abort(),{once:true});
+  run.onclick=async()=>{
+   if(run.disabled||!current()||!dialog.open)return;
+   const text=readText(),from=source.value,to=target.value;
+   if(!text)return;
+   original.value=text;result.textContent='';
+   if(from===to){status.textContent='Choose two different languages.';return;}
+   run.disabled=source.disabled=target.disabled=true;
+   controller=new AbortController();let translator;
+   const active=()=>current()&&dialog.open&&readText()===text&&!controller.signal.aborted;
+   try{
+    status.textContent='Preparing local translation…';
+    translator=await globalThis.Translator.create({sourceLanguage:from,targetLanguage:to,signal:controller.signal,monitor(m){m.addEventListener('downloadprogress',event=>{if(active())status.textContent='Preparing language model: '+Math.round(event.loaded*100)+'%';});}});
+    if(!active())return;
+    const translated=await translator.translate(text,{signal:controller.signal});
+    if(active()){result.textContent=translated;status.textContent='Machine translation · original message unchanged';}
+   }catch{if(active())status.textContent='This language pair or local translation is unavailable. You can still select the original message.';}
+   finally{try{translator?.destroy();}catch{}run.disabled=source.disabled=target.disabled=false;}
+  };
+ };
+}
 function openMessageActions(bubble){
  const id=bubble?.dataset.messageActions,thread=state.activeThread,user=state.user?.id;
  const message=state.messages.find(item=>String(item.id)===id);
@@ -15854,11 +15910,13 @@ function openMessageActions(bubble){
   '<div class="wired-message-action-list">'+
   ($('messageBody')?'<button type="submit" class="ghost" value="reply">Reply</button>':'')+
   (chatCopyableText(message)?'<button type="button" class="ghost" data-copy-chat-text>Copy message</button>':'')+
+  (wiredTranslatableChatText(message)?'<button type="button" class="ghost" data-translate-chat-text>Translate message</button>':'')+
   (own&&!message.voice_path&&!message.image_path?'<button class="ghost" value="edit">Edit message</button>':'')+
   (own?'<button class="ghost" value="bubble">Switch Chat Bubble</button>':'')+
   (own?'<button class="ghost" value="unsend">Unsend</button>':'<button class="ghost" value="flag">Flag '+(message.image_path?'Image':'Message')+'</button>')+
   '<button class="ghost" value="cancel" autofocus>Cancel</button></div></form>';
  const current=()=>state.activeThread===thread&&state.user?.id===user;
+ mountWiredMessageTranslation(dialog,()=>wiredTranslatableChatText(state.messages.find(item=>String(item.id)===id)),current);
  dialog.querySelector('[data-copy-chat-text]')?.addEventListener('click',async event=>{
   if(!current())return;
   const value=chatCopyableText(state.messages.find(item=>String(item.id)===id));
