@@ -1,3 +1,52 @@
+/* Section-specific industrial vector motifs: communication harness,
+   containment ring, machined inventory plate and control-console channels.
+   Decorative backgrounds only; no new markup or action behavior. */
+@layer wired-livewire-sections {
+ :root[data-wired-theme="livewire"] {
+  --lw-chat-hardware:url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%20240%20120%22%3E%3Cdefs%3E%3ClinearGradient%20id%3D%22m%22%20x1%3D%220%22%20y1%3D%220%22%20x2%3D%220%22%20y2%3D%221%22%3E%3Cstop%20stop-color%3D%22%2317191d%22%2F%3E%3Cstop%20offset%3D%22.25%22%20stop-color%3D%22%237e858e%22%2F%3E%3Cstop%20offset%3D%22.4%22%20stop-color%3D%22%23bfc3c9%22%2F%3E%3Cstop%20offset%3D%22.55%22%20stop-color%3D%22%23454a51%22%2F%3E%3Cstop%20offset%3D%221%22%20stop-color%3D%22%23101114%22%2F%3E%3C%2FlinearGradient%3E%3C%2Fdefs%3E%3Cg%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%3E%3Cpath%20d%3D%22M260%2018H199Q184%2018%20184%2033V52Q184%2065%20167%2065H139%22%20fill%3D%22none%22%20stroke%3D%22%23090a0b%22%20stroke-width%3D%2210%22%2F%3E%3Cpath%20d%3D%22M260%2018H199Q184%2018%20184%2033V52Q184%2065%20167%2065H139%22%20fill%3D%22none%22%20stroke%3D%22url(%23m)%22%20stroke-width%3D%227%22%2F%3E%3Cpath%20d%3D%22M260%2043H219Q204%2043%20204%2058V77Q204%2090%20189%2090H150%22%20fill%3D%22none%22%20stroke%3D%22%23090a0b%22%20stroke-width%3D%2210%22%2F%3E%3Cpath%20d%3D%22M260%2043H219Q204%2043%20204%2058V77Q204%2090%20189%2090H150%22%20fill%3D%22none%22%20stroke%3D%22url(%23m)%22%20stroke-width%3D%227%22%2F%3E%3Cpath%20d%3D%22M260%2098H230Q219%2098%20219%20112V130%22%20fill%3D%22none%22%20stroke%3D%22%23090a0b%22%20stroke-width%3D%2210%22%2F%3E%3Cpath%20d%3D%22M260%2098H230Q219%2098%20219%20112V130%22%20fill%3D%22none%22%20stroke%3D%22url(%23m)%22%20stroke-width%3D%227%22%2F%3E%3Cpath%20d%3D%22M260%2030H209Q194%2030%20194%2045V64Q194%2077%20177%2077H147%22%20fill%3D%22none%22%20stroke%3D%22%23971b24%22%20stroke-width%3D%223%22%2F%3E%3Cg%20fill%3D%22%231b1d21%22%20stroke%3D%22%23797e85%22%3E%3Crect%20x%3D%22134%22%20y%3D%2260%22%20width%3D%2213%22%20height%3D%2210%22%20rx%3D%222%22%2F%3E%3Crect%20x%3D%22143%22%20y%3D%2285%22%20width%3D%2213%22%20height%3D%2210%22%20rx%3D%222%22%2F%3E%3C%2Fg%3E%3C%2Fg%3E%3C%2Fsvg%3E");
+  --lw-yokai-hardware:url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%20240%20120%22%3E%3Cdefs%3E%3ClinearGradient%20id%3D%22m%22%20x1%3D%220%22%20y1%3D%220%22%20x2%3D%220%22%20y2%3D%221%22%3E%3Cstop%20stop-color%3D%22%2317191d%22%2F%3E%3Cstop%20offset%3D%22.25%22%20stop-color%3D%22%237e858e%22%2F%3E%3Cstop%20offset%3D%22.4%22%20stop-color%3D%22%23bfc3c9%22%2F%3E%3Cstop%20offset%3D%22.55%22%20stop-color%3D%22%23454a51%22%2F%3E%3Cstop%20offset%3D%221%22%20stop-color%3D%22%23101114%22%2F%3E%3C%2FlinearGradient%3E%3C%2Fdefs%3E%3Cg%20fill%3D%22none%22%20transform%3D%22translate(205%2060)%22%3E%3Ccircle%20r%3D%2248%22%20stroke%3D%22%230a0b0c%22%20stroke-width%3D%2213%22%2F%3E%3Ccircle%20r%3D%2248%22%20stroke%3D%22url(%23m)%22%20stroke-width%3D%228%22%2F%3E%3Ccircle%20r%3D%2235%22%20stroke%3D%22%235c626a%22%20stroke-width%3D%221.5%22%2F%3E%3Ccircle%20r%3D%2241%22%20stroke%3D%22%2394212b%22%20stroke-width%3D%221.5%22%20stroke-dasharray%3D%2244%2014%208%2020%22%2F%3E%3Cpath%20d%3D%22M-56%200h13M43%200h13M0-56v13M0%2043v13%22%20stroke%3D%22%238b9098%22%20stroke-width%3D%222%22%2F%3E%3Cpath%20d%3D%22M-26%20-26L26%2026M26%20-26L-26%2026%22%20stroke%3D%22%233b3e44%22%20stroke-width%3D%221%22%2F%3E%3C%2Fg%3E%3Cpath%20d%3D%22M170%2092L145%20120M170%2028L145%200%22%20stroke%3D%22%2330343b%22%20stroke-width%3D%225%22%2F%3E%3C%2Fsvg%3E");
+  --lw-store-hardware:url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%20240%20120%22%3E%3Cdefs%3E%3ClinearGradient%20id%3D%22m%22%20x1%3D%220%22%20y1%3D%220%22%20x2%3D%220%22%20y2%3D%221%22%3E%3Cstop%20stop-color%3D%22%2317191d%22%2F%3E%3Cstop%20offset%3D%22.25%22%20stop-color%3D%22%237e858e%22%2F%3E%3Cstop%20offset%3D%22.4%22%20stop-color%3D%22%23bfc3c9%22%2F%3E%3Cstop%20offset%3D%22.55%22%20stop-color%3D%22%23454a51%22%2F%3E%3Cstop%20offset%3D%221%22%20stop-color%3D%22%23101114%22%2F%3E%3C%2FlinearGradient%3E%3C%2Fdefs%3E%3Cg%20transform%3D%22translate(144%2012)%22%20fill%3D%22none%22%20stroke%3D%22url(%23m)%22%20stroke-width%3D%222%22%3E%3Cpath%20d%3D%22M6%203H87L106%2022V86L94%20100H6L0%2094V9z%22%2F%3E%3Cpath%20d%3D%22M17%2017H79L92%2030V77L82%2086H17z%22%2F%3E%3Cpath%20d%3D%22M0%2028H14M0%2041H14M0%2054H14M0%2067H14M0%2080H14M92%2040H106M92%2053H106M92%2066H106%22%2F%3E%3Cpath%20d%3D%22M24%2091H74%22%20stroke%3D%22%238d1b23%22%20stroke-width%3D%223%22%2F%3E%3Cg%20fill%3D%22%23747982%22%20stroke%3D%22%23151619%22%3E%3Ccircle%20cx%3D%228%22%20cy%3D%229%22%20r%3D%223%22%2F%3E%3Ccircle%20cx%3D%228%22%20cy%3D%2291%22%20r%3D%223%22%2F%3E%3C%2Fg%3E%3C%2Fg%3E%3C%2Fsvg%3E");
+  --lw-manager-hardware:url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%20240%20120%22%3E%3Cdefs%3E%3ClinearGradient%20id%3D%22m%22%20x1%3D%220%22%20y1%3D%220%22%20x2%3D%220%22%20y2%3D%221%22%3E%3Cstop%20stop-color%3D%22%2317191d%22%2F%3E%3Cstop%20offset%3D%22.25%22%20stop-color%3D%22%237e858e%22%2F%3E%3Cstop%20offset%3D%22.4%22%20stop-color%3D%22%23bfc3c9%22%2F%3E%3Cstop%20offset%3D%22.55%22%20stop-color%3D%22%23454a51%22%2F%3E%3Cstop%20offset%3D%221%22%20stop-color%3D%22%23101114%22%2F%3E%3C%2FlinearGradient%3E%3C%2Fdefs%3E%3Cg%20fill%3D%22none%22%20stroke-linejoin%3D%22round%22%3E%3Cpath%20d%3D%22M142%206H232L246%2020V114H142L124%2096V24z%22%20stroke%3D%22url(%23m)%22%20stroke-width%3D%223%22%2F%3E%3Cpath%20d%3D%22M136%2029H244M136%2058H244M136%2087H244%22%20stroke%3D%22%23595f67%22%20stroke-width%3D%222%22%2F%3E%3Cpath%20d%3D%22M150%2029H198M150%2058H180M150%2087H215%22%20stroke%3D%22%238d939d%22%20stroke-width%3D%224%22%2F%3E%3Cg%20fill%3D%22%2322252a%22%20stroke%3D%22%23999fa7%22%20stroke-width%3D%221.3%22%3E%3Crect%20x%3D%22191%22%20y%3D%2222%22%20width%3D%2214%22%20height%3D%2214%22%20rx%3D%222%22%2F%3E%3Crect%20x%3D%22173%22%20y%3D%2251%22%20width%3D%2214%22%20height%3D%2214%22%20rx%3D%222%22%2F%3E%3Crect%20x%3D%22208%22%20y%3D%2280%22%20width%3D%2214%22%20height%3D%2214%22%20rx%3D%222%22%2F%3E%3C%2Fg%3E%3Cpath%20d%3D%22M195%2025h6M177%2054h6M212%2083h6%22%20stroke%3D%22%23b52d37%22%20stroke-width%3D%222%22%2F%3E%3C%2Fg%3E%3C%2Fsvg%3E");
+  --lw-section-veil:linear-gradient(90deg,#111317f7 0%,#111317e6 38%,#1113179c 70%,#11131740 100%);
+ }
+ :root[data-wired-theme="livewire"] body #view .wired-inbox .inbox-heading {
+  background:var(--lw-section-veil),var(--lw-chat-hardware) right center / auto 100% no-repeat,var(--lw-metal-surface)!important;
+  border:var(--lw-frame-width) solid var(--lw-line)!important;border-inline-start:var(--lw-trim-width) solid var(--lw-accent)!important;border-image:none!important;border-radius:var(--lw-radius)!important;padding:12px!important;min-height:58px;
+ }
+ :root[data-wired-theme="livewire"] body #view .wired-inbox .inbox-heading h2 {
+  color:var(--lw-ink)!important;font-weight:800!important;text-shadow:0 1px 3px #000!important;overflow-wrap:anywhere;
+ }
+ :root[data-wired-theme="livewire"] body #view .yokai-sanctuary-choice {
+  background:var(--lw-section-veil),var(--lw-yokai-hardware) right center / auto 100% no-repeat,var(--lw-metal-surface)!important;
+  border:var(--lw-frame-width) solid var(--lw-line)!important;border-inline-start:var(--lw-trim-width) solid var(--lw-accent)!important;border-image:none!important;border-radius:var(--lw-radius)!important;box-shadow:var(--lw-panel-shadow)!important;
+ }
+ :root[data-wired-theme="livewire"] body #view .yokai-sanctuary-choice:is(:hover,:focus-visible){border-color:var(--lw-accent)!important}
+ :root[data-wired-theme="livewire"] body #view .yokai-sanctuary-choice .yokai-choice-symbol::before{background:var(--lw-steel-icon)!important}
+ :root[data-wired-theme="livewire"] body #view :is(.wired-shop-category,.wired-shop-inventory-link,.wired-shop-specials>button):not([style*="background"]) {
+  background:var(--lw-section-veil),var(--lw-store-hardware) right center / auto 100% no-repeat,var(--lw-metal-surface)!important;
+  border:var(--lw-frame-width) solid var(--lw-line)!important;border-inline-start:var(--lw-trim-width) solid var(--lw-accent)!important;border-image:none!important;border-radius:var(--lw-radius)!important;box-shadow:var(--lw-panel-shadow)!important;
+ }
+ :root[data-wired-theme="livewire"] body #view .wired-shop-category>span {
+  color:#d2d6dc!important;text-shadow:none!important;-webkit-text-fill-color:currentColor!important;background:none!important;border:0!important;box-shadow:none!important;
+ }
+ :root[data-wired-theme="livewire"] body #view .manager-panel .manager-heading {
+  background:var(--lw-section-veil),var(--lw-manager-hardware) right center / auto 100% no-repeat,var(--lw-metal-surface)!important;
+  border:var(--lw-frame-width) solid var(--lw-line)!important;border-inline-start:var(--lw-trim-width) solid var(--lw-accent)!important;border-image:none!important;border-radius:var(--lw-radius)!important;padding:12px!important;
+ }
+ :root[data-wired-theme="livewire"] body #view .manager-panel .manager-heading :is(h2,p,.eyebrow) {
+  background:none!important;color:var(--lw-ink)!important;text-shadow:none!important;-webkit-text-fill-color:currentColor!important;
+ }
+ :root[data-wired-theme="livewire"] body #view .manager-grid .manager-tile {
+  background:var(--lw-section-veil),var(--lw-manager-hardware) right center / auto 100% no-repeat,var(--lw-metal-surface)!important;
+  border:var(--lw-frame-width) solid var(--lw-line)!important;border-image:none!important;border-radius:var(--lw-radius)!important;
+ }
+ :root[data-wired-theme="livewire"] body #view .manager-grid .manager-icon {color:#d2d6dc!important;text-shadow:none!important}
+ @media(max-width:480px){
+  :root[data-wired-theme="livewire"] body #view .wired-inbox .inbox-heading{padding:10px!important}
+  :root[data-wired-theme="livewire"] body #view .manager-panel .manager-heading{padding:10px!important}
+ }
+}
+
 /* Optional Livewire material tuning; no opacity applied to text or artwork. */
 @layer wired-livewire-tuning {
  :root[data-wired-theme="livewire"] {
