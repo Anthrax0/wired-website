@@ -14,3 +14,7 @@ The app now checks the two Livewire raster assets before applying them to the to
 ## Industrial surfaces pass
 
 Added Livewire-only steel/graphite material overrides for global and community cards, matching section frames, drawers, navigation, default banners, dialogs and unthemed community chats. The cable-edge background is CSS-generated, not the final approved raster artwork. Existing custom cover images, room art and equipped cosmetics are excluded from broad material rules. Browser and visual regression tests remain required.
+
+## Staff assets and release gate
+
+All seven approved WebP assets are present in the branch. Separate Livewire cosmetic identifiers and rendering are implemented. The existing staff sets remain unchanged. Run the dedicated Livewire smoke workflow (desktop Chromium and mobile-sized WebKit), then manually test authenticated global/community profile, inventory, chats, and watch party before deploying. The smoke fixture is not an end-to-end authenticated test. After frontend deployment, run docs/livewire-staff-release.sql and verify staff ownership and unauthorized denial. No production grants have been applied.
