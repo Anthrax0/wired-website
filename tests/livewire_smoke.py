@@ -30,7 +30,7 @@ with sync_playwright() as p:
         page.on("pageerror", lambda e: errors.append(str(e)))
         page.goto(url)
         page.wait_for_selector("html[data-lw-wordmark-ready][data-lw-emblem-ready]", state="attached")
-        expect(page.locator("html")).to_have_attribute("data-wired-theme", "anarchy")
+        expect(page.locator("html")).to_have_attribute("data-wired-theme", "livewire")
         page.locator("#accountSettingsPanel [data-wired-appearance]").click()
         page.locator("#wiredAppearanceDialog select[name=theme]").select_option("livewire")
         preview = page.locator(".lw-preview")

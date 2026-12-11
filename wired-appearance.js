@@ -4,7 +4,7 @@
  const KEY='wired.appearance.livewire.v1';
  const defaults={theme:'livewire',accent:'crimson',surface:'brushed',background:'cables',edge:'industrial',effects:'static',density:'normal',type:'normal',chat:'graphite',nav:'glow',community:'respect',glow:'standard',trim:'standard',backdrop:'normal',panelopacity:'solid'};
  const fields=[
- ['theme','App theme',[['livewire','Livewire (preview)'],['anarchy','Anarchy (default)'],['neon','Neon']]],
+ ['theme','App theme',[['livewire','Livewire (default)'],['anarchy','Anarchy'],['neon','Neon']]],
  ['chat','Chat bubble style',[['graphite','Graphite'],['dark','Black'],['tinted','Accent tint']]],
  ['type','Chat text size',[['normal','Standard'],['large','Large'],['small','Small']]],
  ['accent','Accent color',[['crimson','Electric red'],['blue','Electric blue'],['violet','Violet'],['amber','Amber'],['green','Acid green'],['silver','Silver']]],
@@ -20,7 +20,7 @@
  ['panelopacity','Panel material opacity',[['solid','Solid'],['soft','Soft translucency'],['glass','Translucent']]],
  ['community','Community Color Override',[['respect','Keep community colors'],['personal','Use my accent']]]
  ];
- const initial={...defaults,theme:'anarchy'};
+ const initial={...defaults};
  const normalize=value=>Object.fromEntries(fields.map(([key,,opts])=>[key,opts.some(([v])=>v===value?.[key])?value[key]:initial[key]]));
  let saved=initial;
  try{saved=normalize(JSON.parse(localStorage.getItem(KEY)||'null'));}catch{}
