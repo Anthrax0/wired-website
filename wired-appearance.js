@@ -174,7 +174,19 @@
   syncBrand();
   let observedDrawer=null,observedView=null;
   const drawerObserver=new MutationObserver(injectDrawer);
-  const viewObserver=new MutationObserver(injectAccount);
+  // Keep community icons available beneath covers, even if a cover request fails.
+  function syncCommunityCardFallbacks(){
+   if(!observedView)return;
+   for(const card of observedView.querySelectorAll('.amino-community-card,.wired-community-tile')){
+    const icon=card.querySelector('.amino-community-icon img,.wired-tile-icon img');
+    const source=icon?.getAttribute('src')?.trim();
+    if(!source){card.style.removeProperty('--lw-card-icon-fallback');continue;}
+    // CSS string escaping prevents URL contents from breaking the declaration.
+    const url='url('+JSON.stringify(source)+')';
+    if(card.style.getPropertyValue('--lw-card-icon-fallback')!==url)card.style.setProperty('--lw-card-icon-fallback',url);
+   }
+  }
+  const viewObserver=new MutationObserver(()=>{injectAccount();syncCommunityCardFallbacks();});
   function makeButton(onClick){
    const button=document.createElement('button');
    button.type='button';button.className='ghost';button.dataset.wiredAppearance='';
@@ -207,9 +219,9 @@
    const view=document.getElementById('view');
    if(view!==observedView){
     viewObserver.disconnect();observedView=view;
-    if(view)viewObserver.observe(view,{childList:true,subtree:true});
+    if(view)viewObserver.observe(view,{childList:true,subtree:true,attributes:true,attributeFilter:['src']});
    }
-   injectDrawer();injectAccount();
+   injectDrawer();injectAccount();syncCommunityCardFallbacks();
   }
   new MutationObserver(attach).observe(document.body,{childList:true});
   const app=document.getElementById('app');
