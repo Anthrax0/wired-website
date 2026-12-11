@@ -268,9 +268,22 @@
  }
  @media (prefers-reduced-motion:no-preference) {
   :root[data-wired-theme="livewire"][data-lw-effects="subtle"] body
-   #app>.tabs .tab.active::before {animation:lw-signal 4s ease-in-out infinite}
+   :is(#app>.tabs .tab.active,#communityDock button[aria-current="page"],#wiredGlobalMenu .wired-drawer-items button[aria-current="page"]) {
+    position:relative;
+  }
   :root[data-wired-theme="livewire"][data-lw-effects="subtle"] body
-   #wiredGlobalMenu .wired-drawer-items button[aria-current="page"] .wired-drawer-icon {animation:lw-signal 4s ease-in-out infinite}
+   :is(#app>.tabs .tab.active,#communityDock button[aria-current="page"],#wiredGlobalMenu .wired-drawer-items button[aria-current="page"])::after {
+    content:""!important;
+    display:block!important;
+    position:absolute;
+    inset:auto 18% 3px;
+    height:3px;
+    border-radius:3px;
+    background:var(--lw-accent);
+    box-shadow:0 0 5px 2px var(--lw-accent);
+    pointer-events:none;
+    animation:lw-signal 2.8s ease-in-out infinite;
+  }
  }
  :root[data-wired-theme="livewire"] body .topbar :is(#notificationsBtn,#wiredGlobalMenuButton,#wiredBackButton,#accountBtn){
   background:var(--lw-metal-surface)!important;color:var(--lw-ink)!important;border:1px solid #696e77!important;border-image:none!important;border-radius:var(--lw-radius)!important;box-shadow:none!important;text-shadow:none!important;
@@ -543,7 +556,7 @@
   :root[data-wired-theme="livewire"] body :is(button,a,input,textarea,select,summary):focus-visible{outline:2px solid var(--lw-accent)!important;outline-offset:2px!important}
   :root[data-wired-theme="livewire"] body :is(.hint,.muted):not(:is(.equipped-profile-theme,.profile-unified-card,.profile-custom-card,.store-preview-profile,[class*="-profile-background"]) *){color:var(--lw-muted)!important}
   :root[data-wired-theme="livewire"] body dialog:not(#wiredGlobalMenu){background:#18191c!important;color:var(--lw-ink)!important;border:1px solid var(--lw-line)!important;border-image:none!important;border-radius:var(--lw-radius)!important}
-  @keyframes lw-signal{0%,100%{opacity:1}50%{opacity:.72}}
+  @keyframes lw-signal{0%,100%{opacity:.18}50%{opacity:1}}
 }
 /* Independent customization dialog is readable in either theme. */
 @layer wired-appearance-dialog{
