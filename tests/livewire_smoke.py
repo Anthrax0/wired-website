@@ -178,7 +178,8 @@ with sync_playwright() as p:
         dlg.locator("select[name=effects]").select_option("off")
         assert tab.evaluate("(el) => getComputedStyle(el, '::after').animationName") == "none"
         page.emulate_media(reduced_motion="reduce")
-        assert frames.first.evaluate("(el)=>getComputedStyle(el).borderTopWidth") == "2px"
+        # Heavy Industrial trim uses the approved 13px machined rail.
+        expect(frames.first).to_have_css("border-top-width", "13px")
         assert page.locator(".wired-staff-livewire-chat-text p").evaluate("(el)=>getComputedStyle(el).color") == "rgb(255, 255, 255)"
         assert dlg.locator("select[name=background] option").count() == 9
         for background in ["carbon", "signal", "cables"]:
