@@ -115,12 +115,18 @@ with sync_playwright() as p:
         frames = page.locator("#wiredHomeFeaturedHeading,#wiredHomeJoinedHeading,#wiredHomeCommunities h2")
         styles = frames.evaluate_all("(els)=>els.map(el=>{const s=getComputedStyle(el);return [s.minHeight,s.borderImageSource,s.borderInlineStartColor,s.borderRadius,s.fontSize]})")
         assert len(styles) == 3 and styles[0] == styles[1] == styles[2], styles
-        assert styles[0][1] == "none", styles
+        # Industrial is selected: all three titles must have matching steel border art.
+        assert "data:image/svg+xml" in styles[0][1], styles
         assert page.locator(".amino-community-icon img").evaluate("(el)=>getComputedStyle(el).borderTopWidth") == "0px"
         assert page.locator(".amino-community-icon img").evaluate("(el)=>getComputedStyle(el).objectFit") == "cover"
         assert page.locator(".wired-notification-switch [aria-pressed=true]").evaluate("(el)=>getComputedStyle(el).borderTopColor") != page.locator(".wired-notification-switch [aria-pressed=false]").evaluate("(el)=>getComputedStyle(el).borderTopColor")
         drawer = page.locator("#wiredGlobalMenu")
+        drawer.locator(".wired-drawer-header").evaluate("""el => el.insertAdjacentHTML('afterbegin','<button class="wired-global-menu-brand">WIRED</button>')""")
         drawer.evaluate("(el) => el.showModal()")
+        logo = drawer.locator(".wired-global-menu-brand")
+        logo.focus()
+        expect(logo).to_have_css("outline-style", "none")
+        expect(logo).to_have_css("border-top-width", "0px")
         active_link = drawer.locator('[aria-current="page"]')
         other_link = drawer.locator('[data-wired-drawer-page="chats"]')
         assert active_link.evaluate("(el) => getComputedStyle(el).backgroundImage") != other_link.evaluate("(el) => getComputedStyle(el).backgroundImage")
