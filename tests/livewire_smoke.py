@@ -142,7 +142,12 @@ with sync_playwright() as p:
         assert page.locator(".amino-community-icon img").evaluate("(el)=>getComputedStyle(el).objectFit") == "cover"
         assert page.locator(".wired-notification-switch [aria-pressed=true]").evaluate("(el)=>getComputedStyle(el).borderTopColor") != page.locator(".wired-notification-switch [aria-pressed=false]").evaluate("(el)=>getComputedStyle(el).borderTopColor")
         drawer = page.locator("#wiredGlobalMenu")
+        drawer.locator(".wired-drawer-header").evaluate("""el => el.insertAdjacentHTML('afterbegin','<button class="wired-global-menu-brand" type="button" data-wired-drawer-page="home" aria-label="WIRED — Global Home">WIRED</button>')""")
         drawer.evaluate("(el) => el.showModal()")
+        logo = drawer.locator(".wired-global-menu-brand")
+        logo.focus()
+        expect(logo).to_have_css("outline-style", "none")
+        expect(logo).to_have_css("border-top-width", "0px")
         active_link = drawer.locator('[aria-current="page"]')
         other_link = drawer.locator('[data-wired-drawer-page="chats"]')
         assert active_link.evaluate("(el) => getComputedStyle(el).backgroundImage") != other_link.evaluate("(el) => getComputedStyle(el).backgroundImage")
