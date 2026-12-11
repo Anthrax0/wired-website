@@ -80,6 +80,7 @@
   preview.innerHTML='<h3 id="lwPreviewTitle">Chat preview</h3><p class="lw-preview-message">See you in chat!</p><p class="lw-preview-help">Try a bubble style or text size below.</p>';
   for(const [key,label,opts] of fields){
    const row=document.createElement('label');row.textContent=label;
+   if(key!=='theme')row.dataset.lwOnly='';
    const select=document.createElement('select');select.name=key;
    for(const [value,title] of opts){const o=new Option(title,value);select.add(o);}
    select.value=saved[key];row.append(select);grid.append(row);
@@ -87,7 +88,7 @@
   }
   form.append(grid);
   const actions=document.createElement('div');actions.className='lw-actions';
-  actions.innerHTML='<button type="submit">Save appearance</button><button type="button" data-lw-reset>Reset Livewire</button><button type="button" data-lw-cancel>Cancel</button>';
+  actions.innerHTML='<button type="submit">Save appearance</button><button type="button" data-lw-reset data-lw-only>Reset Livewire</button><button type="button" data-lw-cancel>Cancel</button>';
   const status=document.createElement('p');status.setAttribute('role','status');
   actions.prepend(status);form.append(actions);
   dialog.append(form);document.body.append(dialog);

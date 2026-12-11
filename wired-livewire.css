@@ -589,6 +589,7 @@
   #wiredAppearanceDialog::backdrop{background:#000b!important}
   #wiredAppearanceDialog :is(h2,p,label,strong){color:#f2f3f5!important;background:none!important;text-shadow:none!important;-webkit-text-fill-color:currentColor!important}
   #wiredAppearanceDialog .lw-fields{display:grid!important;grid-template-columns:repeat(auto-fit,minmax(min(100%,170px),1fr));gap:10px!important}
+  :root:not([data-wired-theme="livewire"]) #wiredAppearanceDialog [data-lw-only]{display:none!important}
   #wiredAppearanceDialog .lw-preview{display:none}
   :root[data-wired-theme="livewire"] #wiredAppearanceDialog .lw-preview{
     display:grid;grid-column:1/-1;justify-items:start;gap:var(--lw-space);
