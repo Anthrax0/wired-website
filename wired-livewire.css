@@ -1,3 +1,58 @@
+/* Livewire small controls: keep native input semantics, dialog behavior,
+   custom art, and destructive action distinctions intact. */
+@layer wired-livewire-controls {
+ :root[data-wired-theme="livewire"] body .toast {
+  background:var(--lw-metal-surface)!important;color:var(--lw-ink)!important;border:1px solid #777c84!important;border-inline-start:4px solid var(--lw-accent)!important;border-image:none!important;border-radius:var(--lw-radius)!important;box-shadow:0 5px 20px #0009!important;text-shadow:none!important;overflow-wrap:anywhere;
+ }
+ :root[data-wired-theme="livewire"] body #adminNoticeOverlay .relationship-end-dialog {
+  background:var(--lw-metal-surface)!important;color:var(--lw-ink)!important;border:1px solid #777c84!important;border-block-start:3px solid var(--lw-accent)!important;border-image:none!important;border-radius:var(--lw-radius)!important;box-shadow:0 12px 40px #000b!important;max-width:100%;max-height:85dvh;overflow:auto;
+ }
+ :root[data-wired-theme="livewire"] body #adminNoticeOverlay .relationship-end-dialog :is(h2,p) {
+  color:var(--lw-ink)!important;text-shadow:none!important;-webkit-text-fill-color:currentColor!important;background:none!important;overflow-wrap:anywhere;
+ }
+ :root[data-wired-theme="livewire"] body #adminNoticeOverlay .relationship-end-dialog .relationship-end-kicker {color:var(--lw-accent)!important;letter-spacing:.1em!important}
+ :root[data-wired-theme="livewire"] body #adminNoticeAck:not(:disabled) {
+  background:var(--lw-metal-surface)!important;color:#fff!important;border:1px solid var(--lw-accent)!important;border-image:none!important;border-radius:var(--lw-radius)!important;min-height:44px!important;box-shadow:var(--lw-glow)!important;
+ }
+ :root[data-wired-theme="livewire"] body dialog#messageActions {
+  background:var(--lw-metal-surface)!important;border:1px solid #747982!important;border-radius:var(--lw-radius)!important;border-image:none!important;color:var(--lw-ink)!important;box-shadow:0 8px 28px #000a!important;max-height:85dvh;overflow:auto;
+ }
+ :root[data-wired-theme="livewire"] body #messageActions :is(h2,.wired-message-action-preview) {color:var(--lw-ink)!important;text-shadow:none!important;-webkit-text-fill-color:currentColor!important;overflow-wrap:anywhere}
+ :root[data-wired-theme="livewire"] body #messageActions :is(.wired-quick-reactions button,.wired-message-action-list button):not(.danger,.destructive,[value="flag"],[value="unsend"],[disabled]) {
+  background:var(--lw-metal-surface)!important;color:var(--lw-ink)!important;border:1px solid var(--lw-line)!important;border-image:none!important;border-radius:var(--lw-radius)!important;box-shadow:none!important;min-height:44px!important;text-shadow:none!important;
+ }
+ :root[data-wired-theme="livewire"] body #messageActions .wired-quick-reactions button[aria-pressed="true"] {
+  border-color:var(--lw-accent)!important;background:color-mix(in srgb,var(--lw-accent) 18%,#18191c)!important;box-shadow:inset 0 -2px var(--lw-accent)!important;
+ }
+ :root[data-wired-theme="livewire"] body #messageActions .wired-message-action-list :is([value="flag"],[value="unsend"]):not(:disabled) {
+  background:#2c141a!important;color:#ffb5ba!important;border:1px solid #d65b65!important;border-image:none!important;border-radius:var(--lw-radius)!important;min-height:44px!important;
+ }
+ :root[data-wired-theme="livewire"] body #view .chat-window :is(.chat-back,.chat-window-actions summary,.chat-attachments>summary,#openChatMessageSearch):not(:is(.equipped-profile-theme,.store-preview-profile,.profile-chat-text,.wired-aesthetic-art,[class*="-profile-background"],[class*="-theme"]) *) {
+  background:var(--lw-metal-surface)!important;color:var(--lw-ink)!important;border:1px solid var(--lw-line)!important;border-image:none!important;border-radius:var(--lw-radius)!important;box-shadow:none!important;text-shadow:none!important;
+ }
+ :root[data-wired-theme="livewire"] body :is(#view,dialog,.wired-dialog-overlay) :is(input[type="radio"],input[type="checkbox"],input[type="range"]):not(:is(.equipped-profile-theme,.store-preview-profile,.profile-chat-text,.wired-aesthetic-art,[class*="-profile-background"],[class*="-theme"]) *) {
+  accent-color:var(--lw-accent)!important;
+ }
+ :root[data-wired-theme="livewire"] body :is(.profile-audio-switch-track,.yokai-invite-track):not(:is(.equipped-profile-theme,.store-preview-profile,.profile-chat-text,.wired-aesthetic-art,[class*="-profile-background"],[class*="-theme"]) *) {
+  background:#101114!important;border:1px solid #777c84!important;box-shadow:none!important;
+ }
+ :root[data-wired-theme="livewire"] body :is(.profile-audio-switch,.yokai-invite-switch) input:checked+:is(.profile-audio-switch-track,.yokai-invite-track):not(:is(.equipped-profile-theme,.store-preview-profile,.profile-chat-text,.wired-aesthetic-art,[class*="-profile-background"],[class*="-theme"]) *) {
+  background:color-mix(in srgb,var(--lw-accent) 44%,#101114)!important;border-color:var(--lw-accent)!important;
+ }
+ :root[data-wired-theme="livewire"] body :is(.profile-audio-switch-track,.yokai-invite-track):not(:is(.equipped-profile-theme,.store-preview-profile,.profile-chat-text,.wired-aesthetic-art,[class*="-profile-background"],[class*="-theme"]) *)::before {
+  background:linear-gradient(145deg,#f1f3f5,#a3a8b0)!important;
+ }
+ :root[data-wired-theme="livewire"] body :is(.profile-audio-switch,.yokai-invite-switch) input:focus-visible+:is(.profile-audio-switch-track,.yokai-invite-track) {outline:2px solid var(--lw-accent)!important;outline-offset:3px!important}
+ :root[data-wired-theme="livewire"] body :is(#view,dialog,.wired-dialog-overlay) :is(select,textarea,input:not([type="checkbox"],[type="radio"],[type="range"],[type="color"],[type="file"],[type="hidden"],[type="button"],[type="submit"],[type="reset"])):not(:is(.equipped-profile-theme,.store-preview-profile,.profile-chat-text,.wired-aesthetic-art,[class*="-profile-background"],[class*="-theme"]) *) {
+  color-scheme:dark;color:var(--lw-ink)!important;background-color:#111216!important;border-color:var(--lw-line)!important;border-image:none!important;border-radius:var(--lw-radius)!important;
+ }
+ :root[data-wired-theme="livewire"] body :is(#view,dialog,.wired-dialog-overlay) :is(input,textarea):not(:is(.equipped-profile-theme,.store-preview-profile,.profile-chat-text,.wired-aesthetic-art,[class*="-profile-background"],[class*="-theme"]) *)::placeholder {color:#aeb3bd!important;opacity:1}
+ :root[data-wired-theme="livewire"] body .wired-dialog-overlay .wired-dialog-actions button:not(.wired-dialog-danger,.danger,.destructive,[disabled]):not(:is(.equipped-profile-theme,.store-preview-profile,.profile-chat-text,.wired-aesthetic-art,[class*="-profile-background"],[class*="-theme"]) *) {
+  background:var(--lw-metal-surface)!important;color:var(--lw-ink)!important;border:1px solid var(--lw-line)!important;border-image:none!important;border-radius:var(--lw-radius)!important;box-shadow:none!important;text-shadow:none!important;
+ }
+ :root[data-wired-theme="livewire"] body .wired-dialog-overlay .wired-dialog-actions .wired-dialog-accept:not(:disabled):not(:is(.equipped-profile-theme,.store-preview-profile,.profile-chat-text,.wired-aesthetic-art,[class*="-profile-background"],[class*="-theme"]) *) {border-color:var(--lw-accent)!important}
+}
+
 /* Livewire electrical finish: procedural, static materials; no new image downloads. */
 @layer wired-livewire-electrical {
  :root[data-wired-theme="livewire"] {
