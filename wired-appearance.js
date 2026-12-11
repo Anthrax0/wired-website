@@ -92,19 +92,7 @@
     row.append(sample);
    }
   }
-  const pagePreview=document.createElement('section');
-  pagePreview.className='lw-page-preview';
-  pagePreview.setAttribute('aria-labelledby','lwPagePreviewTitle');
-  pagePreview.innerHTML=`
-   <header class="lw-preview-masthead">
-    <img src="${logoPaths.wordmark}" alt="">
-    <strong id="lwPagePreviewTitle">Home preview</strong>
-   </header>
-   <section class="lw-preview-panel"><h3>Get Connected.</h3></section>
-   <section class="lw-preview-panel lw-preview-community"><h3>Your Communities</h3><p>TechMythos</p></section>
-   <section class="lw-preview-panel"><h3>Chats</h3><p class="lw-page-message">See you in chat!</p></section>
-   <div class="lw-preview-nav"><span>Home</span><span>Chats</span><span>Yokai</span><span>Store</span><span>Me</span></div>`;
-  form.append(grid,pagePreview);
+  form.append(grid);
   const actions=document.createElement('div');actions.className='lw-actions';
   actions.innerHTML='<button type="button" data-lw-preview-page data-lw-only>Preview full page</button><button type="button" data-lw-edit>Back to settings</button><button type="submit">Save appearance</button><button type="button" data-lw-reset data-lw-only>Reset Livewire</button><button type="button" data-lw-cancel>Cancel</button>';
   const status=document.createElement('p');status.setAttribute('role','status');
@@ -114,22 +102,71 @@
   form.addEventListener('change',()=>apply(values()));
   const previewButton=actions.querySelector('[data-lw-preview-page]');
   const editButton=actions.querySelector('[data-lw-edit]');
+  // Use the actual global home renderer rather than recreating its UI.
+  // The settings form retains its unsaved draft while the nonmodal toolbar is open.
+  const currentDialog=dialog;
+  let previewing=false, resizeObserver=null;
+  const measureToolbar=()=>root.style.setProperty('--lw-preview-toolbar-height',Math.ceil(currentDialog.getBoundingClientRect().height)+'px');
+  function blockPreviewAction(event){
+   if(!previewing||currentDialog.contains(event.target))return;
+   if(event.type==='keydown'&&event.key==='Escape'){event.preventDefault();event.stopImmediatePropagation();togglePagePreview(false);return;}
+   // Leave native scrolling, swiping and zooming available; suppress app actions.
+   if(event.type==='click'||event.type==='submit'||event.type==='contextmenu'||(event.type==='keydown'&&!['ArrowDown','ArrowUp','PageDown','PageUp','Home','End',' '].includes(event.key)))event.preventDefault();
+   event.stopImmediatePropagation();
+  }
+  const guardedEvents=['click','auxclick','dblclick','pointerdown','pointerup','contextmenu','submit','keydown','dragstart'];
+  function clearPreview(){
+   previewing=false;
+   resizeObserver?.disconnect();resizeObserver=null;
+   guardedEvents.forEach(type=>window.removeEventListener(type,blockPreviewAction,true));
+   root.removeAttribute('data-lw-real-preview');
+   root.style.removeProperty('--lw-preview-toolbar-height');
+   currentDialog.removeAttribute('data-lw-page-preview');
+  }
   function togglePagePreview(show){
-   dialog.toggleAttribute('data-lw-page-preview',show);
-   (show?editButton:previewButton).focus();
-   if(show)pagePreview.scrollTop=0;
+   if(show===previewing)return;
+   if(show){
+    // Switch off the modal backdrop before using the normal route.
+    currentDialog.close();
+    previewing=true;
+    currentDialog.setAttribute('data-lw-page-preview','');
+    root.setAttribute('data-lw-real-preview','');
+    try{
+     if(typeof goGlobalHome==='function')goGlobalHome();
+     else document.querySelector('#app>.tabs [data-page="home"]')?.click();
+     currentDialog.show();
+     measureToolbar();
+     if(typeof ResizeObserver==='function'){resizeObserver=new ResizeObserver(measureToolbar);resizeObserver.observe(currentDialog);}
+     guardedEvents.forEach(type=>window.addEventListener(type,blockPreviewAction,true));
+     window.scrollTo({top:0,behavior:'instant'});
+     editButton.focus({preventScroll:true});
+    }catch(error){
+     clearPreview();
+     if(currentDialog.open)currentDialog.close();
+     currentDialog.showModal();
+     status.textContent='Home preview could not open. Your changes are still here.';
+     console.error('WIRED home preview failed',error);
+    }
+   }else{
+    currentDialog.close();
+    clearPreview();
+    currentDialog.showModal();
+    previewButton.focus({preventScroll:true});
+   }
   }
   previewButton.onclick=()=>togglePagePreview(true);
   editButton.onclick=()=>togglePagePreview(false);
-  dialog.addEventListener('cancel',event=>{
-   if(!dialog.hasAttribute('data-lw-page-preview'))return;
-   event.preventDefault();
-   togglePagePreview(false);
+  currentDialog.addEventListener('cancel',event=>{
+   if(!previewing)return;
+   event.preventDefault();togglePagePreview(false);
+  });
+  currentDialog.addEventListener('keydown',event=>{
+   if(previewing&&event.key==='Escape'){event.preventDefault();togglePagePreview(false);}
   });
   actions.querySelector('[data-lw-reset]').onclick=()=>{for(const [key,value] of Object.entries(defaults))form.elements.namedItem(key).value=value;apply(defaults);status.textContent='Livewire defaults previewed.';};
   actions.querySelector('[data-lw-cancel]').onclick=()=>dialog.close();
   form.addEventListener('submit',e=>{e.preventDefault();const next=values();try{localStorage.setItem(KEY,JSON.stringify(next));}catch{status.textContent='Device storage is unavailable. Changes were not saved.';return;}saved=next;dialog.close();});
-  dialog.addEventListener('close',()=>{apply(saved);dialog.remove();dialog=null;},{once:true});
+  currentDialog.addEventListener('close',()=>{if(currentDialog.open||dialog!==currentDialog)return;clearPreview();apply(saved);currentDialog.remove();dialog=null;});
   try{dialog.showModal();}catch(error){apply(saved);dialog.remove();dialog=null;console.error('WIRED appearance dialog could not open',error);}
  }
  function mount(){

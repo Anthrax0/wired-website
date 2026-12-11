@@ -189,12 +189,17 @@ with sync_playwright() as p:
             new_backgrounds.append(artwork)
         assert len(set(new_backgrounds)) == 4
         dlg.get_by_role("button", name="Preview full page").click()
-        full_preview = dlg.locator(".lw-page-preview")
-        expect(full_preview).to_be_visible()
+        expect(page.locator("html")).to_have_attribute("data-lw-real-preview", "")
+        expect(page.locator("#view #wiredHomeFeatured")).to_be_visible()
+        expect(page.locator("#view #wiredHomeJoinedHeading")).to_be_visible()
+        expect(page.locator("#app>.tabs")).to_be_visible()
         expect(dlg.locator("select[name=background]")).to_be_hidden()
-        assert full_preview.evaluate("(el) => getComputedStyle(el).backgroundImage") == new_backgrounds[-1]
+        assert dlg.locator(".lw-page-preview").count() == 0
+        assert dlg.evaluate("el => el.matches(':modal')") is False
+        assert page.locator("body").evaluate("(el) => getComputedStyle(el).backgroundImage") == new_backgrounds[-1]
         page.keyboard.press("Escape")
-        expect(full_preview).to_be_hidden()
+        expect(page.locator("html")).not_to_have_attribute("data-lw-real-preview", "")
+        assert dlg.evaluate("el => el.matches(':modal')") is True
         expect(dlg.locator("select[name=background]")).to_have_value("stripe")
 
         dlg.locator("select[name=theme]").select_option("anarchy")

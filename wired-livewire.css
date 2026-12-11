@@ -10,7 +10,7 @@
  :root[data-wired-theme="livewire"][data-lw-edge="industrial"][data-lw-trim="heavy"]{--lw-industrial-width:13px}
  :root[data-wired-theme="livewire"][data-lw-edge="industrial"] body #view :is(.card,.manager-panel,.manager-tile,.wired-store-choice,.notification-item,.store-item,.pet-card,.pet-adopt-card,.yokai-pound-card,.yokai-duel-card,.wired-community-overview-stats,.community-home-about,.community-home-posts,.community-home-links,.community-feed,.community-directory,.community-appearance,.community-home-post,.amino-community-card,.wired-community-tile,.wired-join-tile,.discovery-hub-panel,.global-chat-hub-panel,.wired-shop-category,.wired-shop-shelf-item,.yokai-sanctuary-choice,.pet-hero,.wired-shop-heading,.profile-account-settings,.watch-party-display-options,.manager-settings,.wired-inbox .inbox-heading):not(:is(.profile-unified-card,.profile-custom-card,.community-local-profile-detail,.store-preview-profile,.equipped-profile-theme,[class*="-profile-background"],[class*="-theme"],.profile-chat-text,.has-room-artwork) *):not(.profile-unified-card,.profile-custom-card,.community-local-profile-detail,.store-preview-profile,.equipped-profile-theme,[class*="-profile-background"],[class*="-theme"],.profile-chat-text,.has-room-artwork,[style*="background"]),
  :root[data-wired-theme="livewire"][data-lw-edge="industrial"] body #app>.hero:not([hidden]),
- :root[data-wired-theme="livewire"][data-lw-edge="industrial"] #wiredAppearanceDialog :is(.lw-fields label,.lw-preview,.lw-preview-panel,.lw-preview-masthead,.lw-preview-nav) {
+ :root[data-wired-theme="livewire"][data-lw-edge="industrial"] #wiredAppearanceDialog :is(.lw-fields label,.lw-preview) {
   border:var(--lw-industrial-width) solid #545c66!important;
   border-image:var(--lw-industrial-rim) 20 / 1 stretch!important;
   border-radius:2px!important;
@@ -32,61 +32,32 @@
  :root[data-wired-theme="livewire"][data-lw-edge="industrial"] #wiredAppearanceDialog .lw-fields select {min-width:0}
 }
 
+/* Full-page appearance preview is the live global Home route, with a read-only
+   nonmodal toolbar. Keep the real tab bar above it on small screens. */
 @layer wired-livewire-page-preview {
- #wiredAppearanceDialog :is(.lw-page-preview,[data-lw-edit]) {display:none!important}
+ #wiredAppearanceDialog [data-lw-edit]{display:none!important}
  #wiredAppearanceDialog[data-lw-page-preview] {
-  width:100vw!important;max-width:none!important;height:100dvh!important;max-height:none!important;
-  margin:0!important;padding:0!important;border:0!important;border-radius:0!important;overflow:hidden!important;
+  position:fixed!important;inset:auto 0 0!important;z-index:2147483000!important;
+  width:100%!important;max-width:none!important;height:auto!important;max-height:none!important;
+  margin:0!important;padding:0!important;border:0!important;border-top:1px solid #656b75!important;
+  border-radius:0!important;overflow:visible!important;box-shadow:0 -5px 24px #0009!important;
  }
- #wiredAppearanceDialog[data-lw-page-preview] > form {
-  display:grid;grid-template-rows:minmax(0,1fr) auto;height:100%;
- }
- #wiredAppearanceDialog[data-lw-page-preview] :is(.lw-fields,form>p,[data-lw-preview-page],[data-lw-reset]) {
-  display:none!important;
- }
+ #wiredAppearanceDialog[data-lw-page-preview] > form {display:block!important;margin:0!important;padding:0!important}
+ #wiredAppearanceDialog[data-lw-page-preview] :is(.lw-fields,form>p,[data-lw-preview-page],[data-lw-reset]) {display:none!important}
  #wiredAppearanceDialog[data-lw-page-preview] h2 {
   position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap;padding:0!important;
  }
  #wiredAppearanceDialog[data-lw-page-preview] [data-lw-edit] {display:inline-block!important}
- #wiredAppearanceDialog[data-lw-page-preview] .lw-page-preview {
-  display:grid!important;align-content:start;gap:var(--lw-space);overflow:auto;
-  padding:var(--lw-space) max(var(--lw-space),calc((100% - 640px) / 2));
- }
  #wiredAppearanceDialog[data-lw-page-preview] .lw-actions {
-  margin:0!important;justify-content:center;padding:8px 12px max(8px,env(safe-area-inset-bottom));
+  position:static!important;display:flex!important;flex-wrap:wrap!important;justify-content:center;
+  margin:0!important;padding:8px 12px max(8px,env(safe-area-inset-bottom));
  }
- #wiredAppearanceDialog :is(.lw-preview-masthead,.lw-preview-panel,.lw-preview-nav) {
-  background:var(--lw-metal-surface);
-  border:var(--lw-frame-width) solid var(--lw-line);
-  border-radius:var(--lw-radius);
-  padding:var(--lw-space);
- }
- #wiredAppearanceDialog .lw-preview-masthead {display:flex;align-items:center;gap:12px}
- #wiredAppearanceDialog .lw-preview-masthead img {width:88px;height:auto}
- #wiredAppearanceDialog .lw-preview-panel {border-inline-start:var(--lw-trim-width) solid var(--lw-accent)}
- #wiredAppearanceDialog .lw-preview-panel h3 {margin:0;color:var(--lw-ink);font:750 1rem/1.35 system-ui,sans-serif}
- #wiredAppearanceDialog .lw-preview-panel p {margin:8px 0 0}
- #wiredAppearanceDialog .lw-preview-panel .lw-page-message {
-  display:inline-block;background:var(--lw-chat)!important;border:1px solid var(--lw-line);
-  border-radius:var(--lw-radius);padding:8px 12px;font:400 var(--lw-font)/1.4 system-ui,sans-serif;
- }
- :root[data-lw-community="respect"] #wiredAppearanceDialog .lw-preview-community {--lw-accent:#58bcd9}
- #wiredAppearanceDialog .lw-preview-nav {display:grid;grid-template-columns:repeat(5,minmax(0,1fr));padding:0;text-align:center}
- #wiredAppearanceDialog .lw-preview-nav span {position:relative;padding:8px 0;font-size:.8125rem}
- #wiredAppearanceDialog .lw-preview-nav span:first-child {
-  background:color-mix(in srgb,var(--lw-accent) 15%,#15161a);box-shadow:var(--lw-glow);
- }
- #wiredAppearanceDialog .lw-preview-nav span:first-child::after {
-  content:"";position:absolute;inset:auto 0 0;height:3px;background:var(--lw-accent);
- }
- :root[data-lw-nav="line"] #wiredAppearanceDialog .lw-preview-nav span:first-child {background:#15161a;box-shadow:none}
- @media(prefers-reduced-motion:no-preference){
-  :root[data-lw-effects="subtle"] #wiredAppearanceDialog .lw-preview-nav span:first-child::after {
-   animation:lw-signal 2.8s ease-in-out infinite;
-  }
+ :root[data-lw-real-preview] body {padding-bottom:calc(110px + var(--lw-preview-toolbar-height,64px))!important}
+ @media(max-width:650px){
+  :root[data-lw-real-preview] body #app>.tabs {bottom:var(--lw-preview-toolbar-height,64px)!important}
  }
 }
-
+ 
 @layer wired-livewire-backgrounds {
  :root[data-wired-theme="livewire"][data-lw-background="cables"] {
   --lw-selected-background:var(--lw-cable-background);
@@ -116,7 +87,7 @@
   --lw-selected-background:repeating-linear-gradient(132deg,#13141b 0 26px,#30313c 26px 29px,#891526 29px 50px,#f03c50 50px 53px,#3e0e1a 53px 68px);
  }
  :root[data-wired-theme="livewire"][data-lw-background] body:not(.wired-community-background),
- :root[data-wired-theme="livewire"] #wiredAppearanceDialog :is(.lw-background-sample,.lw-page-preview) {
+ :root[data-wired-theme="livewire"] #wiredAppearanceDialog .lw-background-sample {
   background:linear-gradient(rgb(0 0 0 / var(--lw-background-shade)),rgb(0 0 0 / var(--lw-background-shade))),var(--lw-selected-background)!important;
  }
  :root[data-wired-theme="livewire"] #wiredAppearanceDialog .lw-background-sample {
