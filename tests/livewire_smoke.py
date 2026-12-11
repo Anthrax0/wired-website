@@ -59,9 +59,15 @@ with sync_playwright() as p:
         drawer_width = drawer.bounding_box()["width"]
         assert 0 < drawer_width <= viewport["width"]
         tab = page.locator(".tab.active")
+        page.evaluate("""() => {
+            document.querySelector('#app').insertAdjacentHTML('afterbegin',
+                '<nav id="communitySectionTabs"><button style="border-bottom: 2px solid red" aria-current="page">Home</button><button>Chats</button></nav>');
+        }""")
+        community_tab = page.locator('#communitySectionTabs [aria-current="page"]')
+        expect(community_tab).to_have_css("border-bottom-color", "rgba(0, 0, 0, 0)")
         for preference, animation in [("no-preference", "lw-signal"), ("reduce", "none")]:
             page.emulate_media(reduced_motion=preference)
-            for indicator in (tab, active_link):
+            for indicator in (tab, active_link, community_tab):
                 assert indicator.evaluate("(el) => getComputedStyle(el, '::after').animationName") == animation
                 if animation == "lw-signal":
                     display, content, height, left, right, bottom = indicator.evaluate("""(el) => {
@@ -72,6 +78,8 @@ with sync_playwright() as p:
                     assert display == "block" and content != "none" and height == "3px"
                     expect(indicator).to_have_css("box-shadow", "none")
                     assert (left, right, bottom) == ("0px", "0px", "0px"), (left, right, bottom)
+                elif indicator == community_tab:
+                    assert "inset" in indicator.evaluate("(el) => getComputedStyle(el).boxShadow")
         drawer.get_by_role("button", name="Close navigation").click()
         expect(drawer).not_to_be_visible()
         for path, dims in assets.items():
