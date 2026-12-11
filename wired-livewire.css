@@ -71,6 +71,9 @@
  :root[data-wired-theme="livewire"][data-lw-background="cables"] {
   --lw-selected-background:var(--lw-cable-background);
  }
+ :root[data-wired-theme="livewire"][data-lw-background="surge"] {
+  --lw-selected-background:linear-gradient(90deg,#090a0d26,#090a0d55 42%,#090a0d55 58%,#090a0d26),url("assets/wired-livewire-surge.svg") center top / 100% auto repeat-y #090a0d;
+ }
  :root[data-wired-theme="livewire"][data-lw-background="carbon"] {
   --lw-selected-background:linear-gradient(120deg,#08090bc9,#101216e6),repeating-linear-gradient(45deg,#25282d 0 2px,#14161a 2px 4px);
  }

@@ -9,7 +9,7 @@
  ['type','Chat text size',[['normal','Standard'],['large','Large'],['small','Small']]],
  ['accent','Accent color',[['crimson','Electric red'],['blue','Electric blue'],['violet','Violet'],['amber','Amber'],['green','Acid green'],['silver','Silver']]],
  ['surface','Panel finish',[['brushed','Brushed steel'],['graphite','Graphite'],['matte','Matte black']]],
- ['background','App background',[['cables','Electrical cable rails'],['steel','Dark steel'],['carbon','Carbon weave'],['signal','Red signal glow'],['plain','Plain black'],['grid','Crimson grid'],['arc','Arc flash'],['silver-plate','Silver plate'],['stripe','Hazard stripes']]],
+ ['background','App background',[['cables','Electrical cable rails'],['surge','Livewire Surge'],['steel','Dark steel'],['carbon','Carbon weave'],['signal','Red signal glow'],['plain','Plain black'],['grid','Crimson grid'],['arc','Arc flash'],['silver-plate','Silver plate'],['stripe','Hazard stripes']]],
  ['edge','Frame shape',[['industrial','Industrial'],['square','Square'],['rounded','Rounded'],['cables','Electrical Cables']]],
  ['effects','Electrical effects',[['static','Static glow'],['subtle','Gentle pulse'],['off','Off']]],
  ['density','Card spacing',[['normal','Standard'],['compact','Compact'],['spacious','Spacious']]],
