@@ -47,6 +47,18 @@ with sync_playwright() as p:
         trim.select_option("minimal")
         expect(preview).to_have_css("border-top-width", "7px")
         trim.select_option("standard")
+        industrial_rim = preview.evaluate("el => getComputedStyle(el).borderImageSource")
+        edge.select_option("cables")
+        cable_rim = preview.evaluate("el => getComputedStyle(el).borderImageSource")
+        assert "data:image/svg+xml" in cable_rim and cable_rim != industrial_rim
+        assert "%23f42935" in cable_rim
+        expect(preview).to_have_css("border-top-width", "12px")
+        expect(page.locator("#wiredAppearanceDialog")).to_have_css("border-top-width", "12px")
+        trim.select_option("heavy")
+        expect(preview).to_have_css("border-top-width", "15px")
+        trim.select_option("minimal")
+        expect(preview).to_have_css("border-top-width", "8px")
+        trim.select_option("standard")
         edge.select_option("square")
         expect(preview).to_have_css("border-radius", "0px")
         expect(preview).to_have_css("border-image-source", "none")
