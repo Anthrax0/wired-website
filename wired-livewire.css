@@ -2,10 +2,9 @@
    layers so its scoped important rules replace legacy Anarchy colors.
    Never recolor custom profile artwork, rarity, duel HP, or room media. */
 @layer wired-livewire-finish {
- :root[data-wired-theme="livewire"] body {
+ :root[data-wired-theme="livewire"] body #view .wired-inbox {
   --neon-pink:var(--lw-accent)!important;
   --neon-cyan:var(--lw-ink)!important;
-  --wired-acid:var(--lw-accent)!important;
  }
  :root[data-wired-theme="livewire"] body #authDialog {
   background:var(--lw-metal-surface)!important;
