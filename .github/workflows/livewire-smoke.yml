@@ -9,9 +9,10 @@ on:
       - 'assets/**'
       - 'tests/livewire_smoke.py'
       - '.github/workflows/livewire-smoke.yml'
-  push:
-    branches: [livewire-theme-customization]
   workflow_dispatch:
+concurrency:
+  group: livewire-smoke-${{ github.ref }}
+  cancel-in-progress: true
 permissions:
   contents: read
 jobs:

@@ -4,7 +4,7 @@
  const KEY='wired.appearance.livewire.v1';
  const defaults={theme:'livewire',accent:'crimson',surface:'brushed',background:'cables',edge:'industrial',effects:'static',density:'normal',type:'normal',chat:'graphite',nav:'glow',community:'respect'};
  const fields=[
- ['theme','App theme',[['livewire','Livewire'],['anarchy','Anarchy (previous theme)']]],
+ ['theme','App theme',[['livewire','Livewire (preview)'],['anarchy','Anarchy (default)']]],
  ['accent','Accent color',[['crimson','Electric red'],['blue','Electric blue'],['violet','Violet'],['amber','Amber'],['green','Acid green'],['silver','Silver']]],
  ['surface','Panel finish',[['brushed','Brushed steel'],['graphite','Graphite'],['matte','Matte black']]],
  ['background','App background',[['cables','Cable edges'],['steel','Dark steel'],['plain','Plain black']]],
@@ -16,8 +16,9 @@
  ['nav','Active navigation',[['glow','Glow'],['line','Underline']]],
  ['community','Community accents',[['respect','Keep community colors'],['personal','Use my accent']]]
  ];
- const normalize=value=>Object.fromEntries(fields.map(([key,,opts])=>[key,opts.some(([v])=>v===value?.[key])?value[key]:defaults[key]]));
- let saved=defaults;
+ const initial={...defaults,theme:'anarchy'};
+ const normalize=value=>Object.fromEntries(fields.map(([key,,opts])=>[key,opts.some(([v])=>v===value?.[key])?value[key]:initial[key]]));
+ let saved=initial;
  try{saved=normalize(JSON.parse(localStorage.getItem(KEY)||'null'));}catch{}
  const root=document.documentElement;
  function apply(value){
@@ -49,7 +50,7 @@
   if(dialog?.open||document.querySelector('dialog[open]'))return;
   dialog=document.createElement('dialog');dialog.id='wiredAppearanceDialog';dialog.setAttribute('aria-labelledby','wiredAppearanceTitle');
   const form=document.createElement('form');
-  form.innerHTML='<h2 id="wiredAppearanceTitle">App Appearance</h2><p>Customize your WIRED experience. Preview changes live, then save or cancel. Preferences stay on this device; community artwork and equipped cosmetics remain unchanged.</p>';
+  form.innerHTML='<h2 id="wiredAppearanceTitle">App Appearance</h2><p>Try the optional Livewire preview, or keep Anarchy. Preview changes live, then save or cancel. Preferences stay on this device; community artwork and equipped cosmetics remain unchanged.</p>';
   const grid=document.createElement('div');grid.className='lw-fields';
   for(const [key,label,opts] of fields){
    const row=document.createElement('label');row.textContent=label;

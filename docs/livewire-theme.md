@@ -18,3 +18,7 @@ Added Livewire-only steel/graphite material overrides for global and community c
 ## Staff assets and release gate
 
 All seven approved WebP assets are present in the branch. Separate Livewire cosmetic identifiers and rendering are implemented. The existing staff sets remain unchanged. Run the dedicated Livewire smoke workflow (desktop Chromium and mobile-sized WebKit), then manually test authenticated global/community profile, inventory, chats, and watch party before deploying. The smoke fixture is not an end-to-end authenticated test. After frontend deployment, run docs/livewire-staff-release.sql and verify staff ownership and unauthorized denial. No production grants have been applied.
+
+## Opt-in preview rollout
+
+Anarchy remains the default when no appearance preference exists; select Livewire (preview) in App Appearance and save to enable it on the current device. Reset Livewire explicitly selects the Livewire defaults. The preview is opt-in, not access restricted, and must not be described as a completed authenticated test. Staff grants follow verified frontend deployment. No forced global switch.

@@ -30,6 +30,12 @@ with sync_playwright() as p:
         page.on("pageerror", lambda e: errors.append(str(e)))
         page.goto(url)
         page.wait_for_selector("html[data-lw-wordmark-ready][data-lw-emblem-ready]", state="attached")
+        expect(page.locator("html")).to_have_attribute("data-wired-theme", "anarchy")
+        page.locator("#accountSettingsPanel [data-wired-appearance]").click()
+        page.locator("#wiredAppearanceDialog select[name=theme]").select_option("livewire")
+        page.locator("#wiredAppearanceDialog button[type=submit]").click()
+        page.locator("#wiredAppearanceDialog").wait_for(state="detached")
+        page.reload()
         expect(page.locator("html")).to_have_attribute("data-wired-theme", "livewire")
         for path, dims in assets.items():
             actual = page.evaluate("""async path => { const img=new Image(); img.src='/'+path; await img.decode(); return [img.naturalWidth,img.naturalHeight]; }""",path)
