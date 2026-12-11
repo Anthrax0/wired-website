@@ -50,22 +50,22 @@ with sync_playwright() as p:
         industrial_rim = preview.evaluate("el => getComputedStyle(el).borderImageSource")
         edge.select_option("cables")
         cable_rim = preview.evaluate("el => getComputedStyle(el).borderImageSource")
-        assert "data:image/svg+xml" in cable_rim and cable_rim != industrial_rim
-        assert "%23f42935" in cable_rim
-        assert "%23clampSteel" in cable_rim and "%23tube0" in cable_rim
+        assert "wired-logo-cable-frame.svg" in cable_rim and cable_rim != industrial_rim
+        assert page.evaluate("""async () => { const img = new Image(); img.src = '/assets/wired-logo-cable-frame.svg'; await img.decode(); return img.naturalWidth === 196 && img.naturalHeight === 196; }""")
         expect(preview).to_have_css("border-image-repeat", "round")
-        expect(preview).to_have_css("border-radius", "12px")
+        expect(preview).to_have_css("border-radius", "16px")
         effects = page.locator("#wiredAppearanceDialog select[name=effects]")
         effects.select_option("off")
-        assert "%23f42935" not in preview.evaluate("el => getComputedStyle(el).borderImageSource")
+        expect(preview).to_have_css("border-image-source", cable_rim)
         effects.select_option("static")
         expect(preview).to_have_css("border-image-source", cable_rim)
-        expect(preview).to_have_css("border-top-width", "12px")
-        expect(page.locator("#wiredAppearanceDialog")).to_have_css("border-top-width", "12px")
+        expect(preview).to_have_css("border-top-width", "16px")
+        expect(page.locator("#wiredAppearanceDialog")).to_have_css("border-top-width", "16px")
+        page.screenshot(path=f"test-results/livewire-cable-frame-{engine.name}.png")
         trim.select_option("heavy")
-        expect(preview).to_have_css("border-top-width", "15px")
+        expect(preview).to_have_css("border-top-width", "20px")
         trim.select_option("minimal")
-        expect(preview).to_have_css("border-top-width", "8px")
+        expect(preview).to_have_css("border-top-width", "10px")
         trim.select_option("standard")
         # Frame Thickness follows Frame shape and affects plain frames visibly.
         expect(edge.locator("xpath=../following-sibling::label[1]/select")).to_have_attribute("name", "trim")
