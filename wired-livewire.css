@@ -1,3 +1,62 @@
+/* Live media console: visual chrome only. No player sizing, visibility,
+   pointer-event, position, fullscreen, media track or signaling changes. */
+@layer wired-livewire-media-console {
+ :root[data-wired-theme="livewire"] body #wiredWatchParty .watch-party-header {
+  background:linear-gradient(180deg,#2f333a,#17191d)!important;
+  color:var(--lw-ink)!important;border-color:#838993!important;border-image:none!important;
+  box-shadow:inset 0 -2px #777e88!important;
+ }
+ :root[data-wired-theme="livewire"] body #wiredWatchParty :is([data-watch-sources],[data-watch-controls],[data-watch-browser-toolbar],[data-watch-timeline],[data-watch-extra-audio]) {
+  background:linear-gradient(180deg,#25282e,#14161a)!important;color:var(--lw-ink)!important;
+ }
+ :root[data-wired-theme="livewire"] body #wiredWatchParty :is([data-watch-sources] button,[data-watch-controls] button,[data-watch-browser-toolbar] button,.watch-party-header button,.watch-party-actions button):not(:disabled,[aria-disabled="true"],.danger,.destructive,[data-watch-end],[data-watch-leave],[data-watch-report]) {
+  background:linear-gradient(180deg,#373b43,#1c1f24)!important;color:#f2f3f5!important;
+  border:1px solid #818892!important;border-image:none!important;border-radius:var(--lw-radius)!important;
+  box-shadow:inset 0 1px #ffffff20!important;text-shadow:none!important;
+ }
+ :root[data-wired-theme="livewire"] body #wiredWatchParty :is([data-watch-sources] button,[data-watch-chat-view],[data-watch-theater],[data-watch-pop]):is([aria-pressed="true"]):not(:disabled,[aria-disabled="true"]) {
+  border-color:var(--lw-accent)!important;box-shadow:inset 0 -3px var(--lw-accent)!important;
+ }
+ :root[data-wired-theme="livewire"] body #wiredWatchParty :is([data-watch-end],[data-watch-leave],[data-watch-report]):not(:disabled,[aria-disabled="true"]) {
+  background:#29171c!important;color:#ffb7bf!important;border:1px solid #c66a74!important;
+  border-image:none!important;border-radius:var(--lw-radius)!important;text-shadow:none!important;
+ }
+ :root[data-wired-theme="livewire"] body #wiredWatchParty :is([data-watch-queue]>summary,.watch-party-display>summary,[data-watch-manage]>summary,[data-watch-browser-manage]>summary) {
+  color:var(--lw-ink)!important;background:var(--lw-metal-surface)!important;
+  border-block-end:1px solid #757b84!important;text-shadow:none!important;
+ }
+ :root[data-wired-theme="livewire"] body #wiredWatchParty [data-watch-now-playing] {
+  background:linear-gradient(180deg,#2d3037,#181a1f)!important;
+  color:var(--lw-ink)!important;border:1px solid #7b828c!important;
+  border-inline-start:var(--lw-trim-width) solid var(--lw-accent)!important;border-radius:var(--lw-radius)!important;
+ }
+ :root[data-wired-theme="livewire"] body #wiredWatchParty :is([data-watch-status],[data-watch-browser-status],[data-watch-roles],[data-watch-clock],[data-watch-empty],[data-watch-queue-count]) {
+  color:var(--lw-ink)!important;text-shadow:none!important;
+ }
+ :root[data-wired-theme="livewire"] body #wiredWatchParty input[type="range"],:root[data-wired-theme="livewire"] body :is(dialog:has(>[data-call-buttons]),dialog[data-group-media-room],section[aria-label="Active call"]) input[type="range"] {accent-color:var(--lw-accent)!important}
+ :root[data-wired-theme="livewire"] body :is(dialog:has(>[data-call-buttons]),dialog[data-group-media-room],section[aria-label="Active call"]) {
+  background:linear-gradient(145deg,#292d33,#14161a 70%)!important;color:#f2f3f5!important;
+  border-color:#858b95!important;border-image:none!important;border-radius:var(--lw-radius)!important;
+  box-shadow:0 6px 24px #0009!important;
+ }
+ :root[data-wired-theme="livewire"] body :is(dialog:has(>[data-call-buttons]),dialog[data-group-media-room])>h2 {
+  color:#f2f3f5!important;background:linear-gradient(180deg,#373b43,#1c1f24)!important;
+  border:1px solid #747b85!important;border-inline-start:var(--lw-trim-width) solid var(--lw-accent)!important;
+  padding:9px 12px!important;text-shadow:none!important;-webkit-text-fill-color:currentColor!important;
+ }
+ :root[data-wired-theme="livewire"] body :is(dialog:has(>[data-call-buttons]),dialog[data-group-media-room])>[role="status"] {
+  color:#d4d8de!important;text-shadow:none!important;
+ }
+ :root[data-wired-theme="livewire"] body dialog:has(>[data-call-buttons])>[data-call-buttons]>button.primary:not(:disabled,[aria-disabled="true"]) {
+  background:linear-gradient(180deg,#383c44,#202329)!important;color:#f2f3f5!important;
+  border:1px solid var(--lw-accent)!important;border-radius:var(--lw-radius)!important;
+  box-shadow:inset 0 -2px var(--lw-accent)!important;
+ }
+ :root[data-wired-theme="livewire"] body #wiredWatchParty :is(button,summary,input):focus-visible,:root[data-wired-theme="livewire"] body :is(dialog:has(>[data-call-buttons]),dialog[data-group-media-room],section[aria-label="Active call"]) :is(button,summary,input):focus-visible {
+  outline:2px solid var(--lw-accent)!important;outline-offset:2px!important;
+ }
+}
+
 /* Sanctuary, arena and store: distinguish each console without repainting
    Yokai art, rarity badges, health bars, cosmetic previews or combat sprites. */
 @layer wired-livewire-specialist {
