@@ -9,7 +9,7 @@
   border-block-end:var(--lw-trim-width) solid var(--lw-accent)!important;border-image:none!important;box-shadow:0 2px 7px #0009!important;
  }
  :root[data-wired-theme="livewire"] body #wiredGlobalMenu .wired-drawer-scroll{
-  background:linear-gradient(90deg,#777d8633 0 1px,transparent 1px 5px,#34383f80 5px 6px,transparent 6px),#111317!important;
+  background:linear-gradient(90deg,#34383f 0 1px,#737982 1px 2px,#1f2227 2px 5px,#0a0b0c 5px 6px,transparent 6px),#111317!important;
   padding-inline:12px!important;
  }
  :root[data-wired-theme="livewire"] body :is(#wiredGlobalMenu,#communityMenu,#communitySidebar) :is(.wired-drawer-group,.community-side-group){
@@ -35,6 +35,7 @@
   background:#25282e!important;border-color:#656b74!important;border-inline-start-color:var(--lw-accent)!important;
  }
  :root[data-wired-theme="livewire"] body :is(#wiredGlobalMenu,#communityMenu,#communitySidebar) :is(.wired-drawer-items button,.community-side-links button)[aria-current="page"]:not(.danger,.destructive,[disabled]){
+  background:linear-gradient(90deg,color-mix(in srgb,var(--lw-accent) 17%,#25282e),#25282e 65%)!important;
   box-shadow:inset 0 -1px var(--lw-accent)!important;font-weight:750!important;
  }
  :root[data-wired-theme="livewire"] body #wiredGlobalMenu .wired-drawer-icon{
@@ -265,6 +266,12 @@
   }
   :root[data-wired-theme="livewire"] body #app>.tabs .tab.active::before{background:var(--lw-accent)!important}
  }
+ @media (prefers-reduced-motion:no-preference) {
+  :root[data-wired-theme="livewire"][data-lw-effects="subtle"] body
+   #app>.tabs .tab.active::before {animation:lw-signal 4s ease-in-out infinite}
+  :root[data-wired-theme="livewire"][data-lw-effects="subtle"] body
+   #wiredGlobalMenu .wired-drawer-items button[aria-current="page"] .wired-drawer-icon {animation:lw-signal 4s ease-in-out infinite}
+ }
  :root[data-wired-theme="livewire"] body .topbar :is(#notificationsBtn,#wiredGlobalMenuButton,#wiredBackButton,#accountBtn){
   background:var(--lw-metal-surface)!important;color:var(--lw-ink)!important;border:1px solid #696e77!important;border-image:none!important;border-radius:var(--lw-radius)!important;box-shadow:none!important;text-shadow:none!important;
  }
@@ -287,14 +294,17 @@
 @layer wired-livewire-detail {
  :root[data-wired-theme="livewire"] body #view :is(#wiredHomeFeaturedHeading,#wiredHomeJoinedHeading,#wiredHomeCommunities>.wired-community-section-heading>h2) {
   box-sizing:border-box!important;display:flex!important;align-items:center!important;width:100%!important;min-width:0!important;max-width:none!important;min-height:52px!important;padding:9px 12px!important;
-  background:var(--lw-metal-surface)!important;border:1px solid #777c84!important;border-inline-start:3px solid var(--lw-accent)!important;border-image:none!important;border-radius:var(--lw-radius)!important;
+  background:linear-gradient(90deg,#111317 8px,transparent 85%),linear-gradient(180deg,#ffffff18 0 1px,transparent 1px calc(100% - 2px),#0008 calc(100% - 2px)),var(--lw-metal-surface)!important;
+  border:1px solid #777c84!important;border-block-end-color:#555b64!important;border-inline-start:3px solid var(--lw-accent)!important;border-image:none!important;border-radius:var(--lw-radius)!important;
   color:var(--lw-ink)!important;font:800 1rem/1.35 system-ui,sans-serif!important;letter-spacing:.045em!important;text-shadow:none!important;box-shadow:var(--lw-panel-shadow)!important;
  }
  :root[data-wired-theme="livewire"] body #view :is(#openYourCommunities,#openDiscoverCommunities) {
   background:none!important;color:inherit!important;font:inherit!important;border:0!important;box-shadow:none!important;text-shadow:none!important;
  }
  :root[data-wired-theme="livewire"] body #view :is(.amino-community-icon,.wired-tile-icon) {
-  border:1px solid #8a909a!important;border-image:none!important;border-radius:8px!important;background:#101114!important;box-shadow:inset 0 0 0 1px #08090b!important;overflow:hidden!important;
+  border:1px solid #828892!important;border-block-start-color:#c5cad1!important;border-block-end-color:#505660!important;
+  border-image:none!important;border-radius:8px!important;background:#101114!important;
+  box-shadow:0 0 0 1px #08090b!important;overflow:hidden!important;
  }
  :root[data-wired-theme="livewire"] body #view :is(.amino-community-icon,.wired-tile-icon)>img {border:0!important;border-radius:0!important;object-fit:cover!important}
  :root[data-wired-theme="livewire"] body #view :is(.amino-community-card,.wired-community-tile) {
@@ -533,9 +543,7 @@
   :root[data-wired-theme="livewire"] body :is(button,a,input,textarea,select,summary):focus-visible{outline:2px solid var(--lw-accent)!important;outline-offset:2px!important}
   :root[data-wired-theme="livewire"] body :is(.hint,.muted):not(:is(.equipped-profile-theme,.profile-unified-card,.profile-custom-card,.store-preview-profile,[class*="-profile-background"]) *){color:var(--lw-muted)!important}
   :root[data-wired-theme="livewire"] body dialog:not(#wiredGlobalMenu){background:#18191c!important;color:var(--lw-ink)!important;border:1px solid var(--lw-line)!important;border-image:none!important;border-radius:var(--lw-radius)!important}
-  :root[data-wired-theme="livewire"][data-lw-effects="subtle"] body #app>.tabs .tab.active{animation:lw-signal 5s ease-in-out infinite!important}
-  @keyframes lw-signal{0%,100%{box-shadow:inset 0 -3px var(--lw-accent)}50%{box-shadow:inset 0 -3px var(--lw-accent),var(--lw-glow)}}
-  @media(prefers-reduced-motion:reduce){:root[data-wired-theme="livewire"] body #app>.tabs .tab.active{animation:none!important}}
+  @keyframes lw-signal{0%,100%{opacity:1}50%{opacity:.72}}
 }
 /* Independent customization dialog is readable in either theme. */
 @layer wired-appearance-dialog{

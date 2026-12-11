@@ -10,7 +10,7 @@ class Handler(SimpleHTTPRequestHandler):
         super().__init__(*args, directory=str(ROOT), **kwargs)
     def do_GET(self):
         if self.path == "/livewire-smoke":
-            html = """<!doctype html><html><head><meta name="viewport" content="width=device-width, initial-scale=1"><link rel="icon" href="/assets/wired-anarchy-icon.svg"><link rel="stylesheet" href="/styles.css"><link rel="stylesheet" href="/wired-layout.css"><link rel="stylesheet" href="/wired-social.css"><link rel="stylesheet" href="/wired-livewire.css"><script src="/wired-appearance.js"></script><script defer src="/profile-frame-fit.js"></script></head><body><header class="topbar"><a class="brand"><span class="brand-lettering">WIRED</span></a></header><main id="app"><section id="view"><section id="wiredHomeFeatured"><div class="wired-community-section-heading"><h2 id="wiredHomeFeaturedHeading">Featured Communities</h2></div></section><h2 id="wiredHomeJoinedHeading">Your Communities</h2><section id="wiredHomeCommunities"><div class="wired-community-section-heading"><h2>Discover Communities</h2></div></section><div class="amino-community-icon"><img alt="" src="/assets/wired-livewire-w.webp"></div><div class="wired-notification-switch"><button aria-pressed="true">Global</button><button aria-pressed="false">Community</button></div><section class="wired-inbox"><div class="inbox-heading"><h2>Chats</h2></div></section><button class="yokai-sanctuary-choice" data-yokai-view="owned"><span class="yokai-choice-symbol" aria-hidden="true">☾</span><strong>My Yokai</strong></button><button class="wired-shop-category" data-shop-open-kind="frame"><span aria-hidden="true">◎</span><strong>Frames</strong></button><section class="manager-panel"><div class="manager-heading"><h2>Community Manager</h2></div></section><div id="accountSettingsPanel"><h2 class="section-head">Account</h2></div><div class="profile-portrait wired-staff-livewire-frame" style="width:100px;height:100px"><span class="profile-portrait-photo">W</span></div><div class="profile-chat-text wired-staff-livewire-chat-text"><p>White text preview</p></div></section></main><dialog id="wiredGlobalMenu"><div class="wired-drawer-scroll"></div></dialog></body></html>"""
+            html = """<!doctype html><html><head><meta name="viewport" content="width=device-width, initial-scale=1"><link rel="icon" href="/assets/wired-anarchy-icon.svg"><link rel="stylesheet" href="/styles.css"><link rel="stylesheet" href="/wired-layout.css"><link rel="stylesheet" href="/wired-social.css"><link rel="stylesheet" href="/wired-livewire.css"><script src="/wired-appearance.js"></script><script defer src="/profile-frame-fit.js"></script></head><body><header class="topbar"><a class="brand"><span class="brand-lettering">WIRED</span></a></header><main id="app"><section id="view"><section id="wiredHomeFeatured"><div class="wired-community-section-heading"><h2 id="wiredHomeFeaturedHeading">Featured Communities</h2></div></section><h2 id="wiredHomeJoinedHeading">Your Communities</h2><section id="wiredHomeCommunities"><div class="wired-community-section-heading"><h2>Discover Communities</h2></div></section><div class="amino-community-icon"><img alt="" src="/assets/wired-livewire-w.webp"></div><div class="wired-notification-switch"><button aria-pressed="true">Global</button><button aria-pressed="false">Community</button></div><section class="wired-inbox"><div class="inbox-heading"><h2>Chats</h2></div></section><button class="yokai-sanctuary-choice" data-yokai-view="owned"><span class="yokai-choice-symbol" aria-hidden="true">☾</span><strong>My Yokai</strong></button><button class="wired-shop-category" data-shop-open-kind="frame"><span aria-hidden="true">◎</span><strong>Frames</strong></button><section class="manager-panel"><div class="manager-heading"><h2>Community Manager</h2></div></section><div id="accountSettingsPanel"><h2 class="section-head">Account</h2></div><div class="profile-portrait wired-staff-livewire-frame" style="width:100px;height:100px"><span class="profile-portrait-photo">W</span></div><div class="profile-chat-text wired-staff-livewire-chat-text"><p>White text preview</p></div></section><nav class="tabs"><button class="tab active" data-page="home">Home</button></nav></main><dialog id="wiredGlobalMenu"><header class="wired-drawer-header"><form method="dialog"><button aria-label="Close navigation">×</button></form></header><nav class="community-side-links wired-drawer-scroll"><details class="wired-drawer-group" open><summary>Navigation</summary><div class="wired-drawer-items"><button aria-current="page" data-wired-drawer-page="home"><span class="wired-drawer-icon" aria-hidden="true">⌂</span>Global Home</button><button data-wired-drawer-page="chats"><span class="wired-drawer-icon" aria-hidden="true">▤</span>My Chats</button></div></details></nav></dialog></body></html>"""
             self.send_response(200)
             self.send_header("Content-Type", "text/html; charset=utf-8")
             self.end_headers()
@@ -33,6 +33,7 @@ with sync_playwright() as p:
         expect(page.locator("html")).to_have_attribute("data-wired-theme", "anarchy")
         page.locator("#accountSettingsPanel [data-wired-appearance]").click()
         page.locator("#wiredAppearanceDialog select[name=theme]").select_option("livewire")
+        page.locator("#wiredAppearanceDialog select[name=effects]").select_option("subtle")
         page.locator("#wiredAppearanceDialog button[type=submit]").click()
         page.locator("#wiredAppearanceDialog").wait_for(state="detached")
         page.reload()
@@ -49,6 +50,22 @@ with sync_playwright() as p:
         assert page.locator(".amino-community-icon img").evaluate("(el)=>getComputedStyle(el).borderTopWidth") == "0px"
         assert page.locator(".amino-community-icon img").evaluate("(el)=>getComputedStyle(el).objectFit") == "cover"
         assert page.locator(".wired-notification-switch [aria-pressed=true]").evaluate("(el)=>getComputedStyle(el).borderTopColor") != page.locator(".wired-notification-switch [aria-pressed=false]").evaluate("(el)=>getComputedStyle(el).borderTopColor")
+        drawer = page.locator("#wiredGlobalMenu")
+        drawer.evaluate("(el) => el.showModal()")
+        active_link = drawer.locator('[aria-current="page"]')
+        other_link = drawer.locator('[data-wired-drawer-page="chats"]')
+        assert active_link.evaluate("(el) => getComputedStyle(el).backgroundImage") != other_link.evaluate("(el) => getComputedStyle(el).backgroundImage")
+        assert active_link.bounding_box()["height"] >= 44
+        drawer_width = drawer.bounding_box()["width"]
+        assert 0 < drawer_width <= viewport["width"]
+        tab = page.locator(".tab.active")
+        drawer_icon = active_link.locator(".wired-drawer-icon")
+        for preference, animation in [("no-preference", "lw-signal"), ("reduce", "none")]:
+            page.emulate_media(reduced_motion=preference)
+            assert tab.evaluate("(el) => getComputedStyle(el, '::before').animationName") == animation
+            assert drawer_icon.evaluate("(el) => getComputedStyle(el).animationName") == animation
+        drawer.get_by_role("button", name="Close navigation").click()
+        expect(drawer).not_to_be_visible()
         for path, dims in assets.items():
             actual = page.evaluate("""async path => { const img=new Image(); img.src='/'+path; await img.decode(); return [img.naturalWidth,img.naturalHeight]; }""",path)
             assert tuple(actual) == dims, (path,actual,dims)
@@ -66,6 +83,10 @@ with sync_playwright() as p:
             dlg.locator(f"select[name={key}]").select_option(value)
             expect(page.locator("html")).to_have_attribute(f"data-lw-{key}", value)
             assert page.locator("html").evaluate("(el,prop)=>getComputedStyle(el).getPropertyValue(prop).trim()", prop) == expected
+        page.emulate_media(reduced_motion="no-preference")
+        dlg.locator("select[name=effects]").select_option("off")
+        assert tab.evaluate("(el) => getComputedStyle(el, '::before').animationName") == "none"
+        page.emulate_media(reduced_motion="reduce")
         assert frames.first.evaluate("(el)=>getComputedStyle(el).borderTopWidth") == "2px"
         assert page.locator(".wired-staff-livewire-chat-text p").evaluate("(el)=>getComputedStyle(el).color") == "rgb(255, 255, 255)"
         assert dlg.locator("select[name=background] option").count() == 5
