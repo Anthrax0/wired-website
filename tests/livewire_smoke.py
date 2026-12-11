@@ -292,13 +292,15 @@ with sync_playwright() as p:
         expect(hero.locator("h1")).to_be_visible()
         cta = hero.get_by_role("button", name="Explore communities")
         expect(cta).to_be_visible()
-        assert "welcome-cables.svg" in hero.evaluate("el => getComputedStyle(el, '::before').backgroundImage")
-        assert "welcome-arcs.svg" in hero.evaluate("el => getComputedStyle(el, '::after').backgroundImage")
-        # Mobile legacy pseudo-element aspect ratio/margins must not clip the cable artwork.
+        assert "welcome-distressed.svg" in hero.evaluate("el => getComputedStyle(el, '::before').backgroundImage")
+        assert "radial-gradient" in hero.evaluate("el => getComputedStyle(el, '::after').backgroundImage")
+        # Ensure no clip-art lightning/clamps and retain identical layer geometry.
         geometry = hero.evaluate("""el => ['::before','::after'].map(p => {const s=getComputedStyle(el,p); return [s.width,s.height,s.marginTop,s.marginLeft,s.aspectRatio,s.backgroundSize,s.backgroundPosition]})""")
-        assert geometry[0] == geometry[1], geometry
+        assert geometry[0][:5] == geometry[1][:5], geometry
         assert geometry[0][2:6] == ["0px","0px","auto","auto 100%"], geometry
         assert float(geometry[0][1].removesuffix("px")) >= hero.evaluate("el => el.clientHeight") - 1, geometry
+        assert "welcome-arcs.svg" not in hero.evaluate("el => getComputedStyle(el, '::after').backgroundImage")
+        assert page.evaluate("""async () => { const img = new Image(); img.src = '/assets/wired-livewire-welcome-distressed.svg'; await img.decode(); return img.naturalWidth === 1200 && img.naturalHeight === 600; }""")
         page.screenshot(path=f"test-results/livewire-welcome-{engine.name}.png")
         page.locator("html").evaluate("el => el.dataset.lwEffects = 'off'")
         assert hero.evaluate("el => getComputedStyle(el, '::after').display") == "none"
