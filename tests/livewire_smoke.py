@@ -47,6 +47,18 @@ with sync_playwright() as p:
         trim.select_option("minimal")
         expect(preview).to_have_css("border-top-width", "7px")
         trim.select_option("standard")
+        industrial_rim = preview.evaluate("el => getComputedStyle(el).borderImageSource")
+        edge.select_option("cables")
+        cable_rim = preview.evaluate("el => getComputedStyle(el).borderImageSource")
+        assert "data:image/svg+xml" in cable_rim and cable_rim != industrial_rim
+        assert "%23f42935" in cable_rim
+        expect(preview).to_have_css("border-top-width", "12px")
+        expect(page.locator("#wiredAppearanceDialog")).to_have_css("border-top-width", "12px")
+        trim.select_option("heavy")
+        expect(preview).to_have_css("border-top-width", "15px")
+        trim.select_option("minimal")
+        expect(preview).to_have_css("border-top-width", "8px")
+        trim.select_option("standard")
         edge.select_option("square")
         expect(preview).to_have_css("border-radius", "0px")
         expect(preview).to_have_css("border-image-source", "none")
@@ -115,7 +127,8 @@ with sync_playwright() as p:
         frames = page.locator("#wiredHomeFeaturedHeading,#wiredHomeJoinedHeading,#wiredHomeCommunities h2")
         styles = frames.evaluate_all("(els)=>els.map(el=>{const s=getComputedStyle(el);return [s.minHeight,s.borderImageSource,s.borderInlineStartColor,s.borderRadius,s.fontSize]})")
         assert len(styles) == 3 and styles[0] == styles[1] == styles[2], styles
-        assert styles[0][1] == "none", styles
+        # Industrial is selected: all three titles must have matching steel border art.
+        assert "data:image/svg+xml" in styles[0][1], styles
         assert page.locator(".amino-community-icon img").evaluate("(el)=>getComputedStyle(el).borderTopWidth") == "0px"
         assert page.locator(".amino-community-icon img").evaluate("(el)=>getComputedStyle(el).objectFit") == "cover"
         assert page.locator(".wired-notification-switch [aria-pressed=true]").evaluate("(el)=>getComputedStyle(el).borderTopColor") != page.locator(".wired-notification-switch [aria-pressed=false]").evaluate("(el)=>getComputedStyle(el).borderTopColor")
@@ -172,7 +185,8 @@ with sync_playwright() as p:
         dlg.locator("select[name=effects]").select_option("off")
         assert tab.evaluate("(el) => getComputedStyle(el, '::after').animationName") == "none"
         page.emulate_media(reduced_motion="reduce")
-        assert frames.first.evaluate("(el)=>getComputedStyle(el).borderTopWidth") == "2px"
+        # Heavy Industrial trim uses the approved 13px machined rail.
+        expect(frames.first).to_have_css("border-top-width", "13px")
         assert page.locator(".wired-staff-livewire-chat-text p").evaluate("(el)=>getComputedStyle(el).color") == "rgb(255, 255, 255)"
         assert dlg.locator("select[name=background] option").count() == 9
         for background in ["carbon", "signal", "cables"]:
