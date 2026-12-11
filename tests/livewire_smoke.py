@@ -118,6 +118,12 @@ with sync_playwright() as p:
         assert "url(" not in page.locator(".amino-community-card:not([style])").evaluate(
             "(el) => getComputedStyle(el).backgroundImage"
         )
+        # A failed cover must leave the community's own icon underneath it.
+        page.locator("#view").evaluate("""el => el.insertAdjacentHTML('beforeend', '<article id="broken-community-cover" class="amino-community-card" style="--community-cover:url(/missing-community-cover.jpg)"><div class="amino-community-icon"><img src="/assets/wired-livewire-w.webp"></div></article>')""")
+        fallback_card = page.locator("#broken-community-cover")
+        expect(fallback_card).to_have_attribute("style", __import__("re").compile("--lw-card-icon-fallback"))
+        fallback_layers = fallback_card.evaluate("(el) => getComputedStyle(el).backgroundImage")
+        assert "missing-community-cover.jpg" in fallback_layers and "wired-livewire-w.webp" in fallback_layers, fallback_layers
         page.locator(".amino-community-card, .wired-community-tile").evaluate_all("(cards) => cards.forEach(card => card.remove())")
         # Each section has its own hardware artwork, confined to chrome.
         motifs = [page.locator(selector).evaluate("(el)=>getComputedStyle(el).backgroundImage") for selector in [".inbox-heading", ".yokai-sanctuary-choice", ".wired-shop-category", ".manager-heading"]]
