@@ -26,3 +26,7 @@ Anarchy remains the default when no appearance preference exists; select Livewir
 ## Appearance controls v2
 
 The theme selector stays visible; 12 Livewire settings are grouped into three collapsible sections. Adds optional high-contrast text and steel plate / accent underline / minimal section titles. Existing saved preferences migrate automatically by normalization; defaults preserve the previous look. Changes remain device-local and Anarchy remains unaffected. Updated isolated smoke checks cover folding, preview, persistence, cancel and reset. Authenticated iPhone/desktop visual checks are still required.
+
+## Custom trim and electrical motion
+
+Adds four panel trim choices (brushed steel, insulated cable, electric edge, minimal graphite) to Materials & lighting. The default steel preserves prior panel appearance; optional trims affect the global welcome and selected global/community panels, not equipped profile art. A live sample and global hero use a noninteractive SVG current track for a seven-second gentle pulse or nine-second traveling current. Off/static, Anarchy, and reduced motion hide the animated track. No external images or logo changes. Updated smoke fixture checks preview, animation opt-out, persistence and reset; authenticated visual checks remain required.
