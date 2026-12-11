@@ -14,7 +14,7 @@
  ['effects','Electrical effects',[['static','Static glow'],['subtle','Gentle pulse'],['off','Off']]],
  ['density','Card spacing',[['normal','Standard'],['compact','Compact'],['spacious','Spacious']]],
  ['nav','Active navigation',[['glow','Glow'],['line','Underline']]],
- ['community','Community accents',[['respect','Keep community colors'],['personal','Use my accent']]],
+ ['community','Community Color Override',[['respect','Keep community colors'],['personal','Use my accent']]],
  ['glow','Glow intensity',[['low','Low'],['standard','Standard'],['high','High']]],
  ['trim','Metal trim',[['minimal','Minimal'],['standard','Standard'],['heavy','Heavy']]],
  ['backdrop','Background intensity',[['normal','Original'],['dim','Dimmed'],['muted','Very subtle']]],
