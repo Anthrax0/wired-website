@@ -280,6 +280,20 @@ with sync_playwright() as p:
         dlg.locator("[data-lw-cancel]").click()
         dlg.wait_for(state="detached")
         expect(page.locator("html")).to_have_attribute("data-wired-theme", "neon")
+        # The layered welcome is real text and a real button, with independent art.
+        page.locator("#app").evaluate("""el => el.insertAdjacentHTML('afterbegin', '<section class="hero"><div class="eyebrow">Your People</div><h1>Get <span>Connected.</span></h1><p>Find your people.</p><button id="homeExploreCommunities">Explore communities</button></section>')""")
+        page.locator("html").evaluate("el => {el.dataset.wiredTheme = 'livewire';el.dataset.lwEffects = 'static';}")
+        hero = page.locator("#app>.hero")
+        expect(hero.locator("h1")).to_be_visible()
+        cta = hero.get_by_role("button", name="Explore communities")
+        expect(cta).to_be_visible()
+        assert "welcome-cables.svg" in hero.evaluate("el => getComputedStyle(el, '::before').backgroundImage")
+        assert "welcome-arcs.svg" in hero.evaluate("el => getComputedStyle(el, '::after').backgroundImage")
+        page.locator("html").evaluate("el => el.dataset.lwEffects = 'off'")
+        assert hero.evaluate("el => getComputedStyle(el, '::after').display") == "none"
+        cta.evaluate("el => el.addEventListener('click', () => el.dataset.testClicked = 'yes')")
+        cta.click()
+        expect(cta).to_have_attribute("data-test-clicked", "yes")
         assert not errors, errors
         browser.close()
         print(f"{engine.name} appearance smoke test passed")
