@@ -77,6 +77,16 @@ with sync_playwright() as p:
         assert frames.first.evaluate("(el)=>getComputedStyle(el).animationName") != "lw-current-rail"
         page.emulate_media(reduced_motion="no-preference")
         assert frames.first.evaluate("(el)=>getComputedStyle(el).animationName") == "lw-current-rail"
+        colors = frames.first.evaluate("""el => {
+            const a = el.getAnimations().find(a => a.animationName === 'lw-current-rail');
+            a.pause(); a.currentTime = 0;
+            const start = getComputedStyle(el).borderInlineStartColor;
+            a.currentTime = 3500;
+            const middle = getComputedStyle(el).borderInlineStartColor;
+            a.play();
+            return [start, middle];
+        }""")
+        assert colors[0] != colors[1], colors
         dlg.locator("select[name=effects]").select_option("off")
         assert frames.first.evaluate("(el)=>getComputedStyle(el).animationName") != "lw-current-rail"
         page.emulate_media(reduced_motion="reduce")
