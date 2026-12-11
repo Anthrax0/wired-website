@@ -1,3 +1,36 @@
+/* Optional precision frame finishes and current animation.
+   First important layer wins; restrict to app-owned chrome. */
+@layer wired-livewire-frame-current {
+ :root[data-wired-theme="livewire"] {
+  --lw-rail-finish:var(--lw-line);
+ }
+ :root[data-wired-theme="livewire"][data-lw-framefinish="cable"] {
+  --lw-rail-finish:#959ba5;
+ }
+ :root[data-wired-theme="livewire"][data-lw-framefinish="rail"] {
+  --lw-rail-finish:#c0c5cd;
+ }
+ :root[data-wired-theme="livewire"]:is([data-lw-framefinish="cable"],[data-lw-framefinish="rail"]) body #view :is(#wiredHomeFeaturedHeading,#wiredHomeJoinedHeading,#wiredHomeCommunities>.wired-community-section-heading>h2,.wired-inbox .inbox-heading,.yokai-sanctuary-choice,.wired-shop-category,.manager-panel .manager-heading):not([style*="background"]):not(:is(.equipped-profile-theme,.store-preview-profile,.profile-unified-card,.profile-custom-card,[class*="-profile-background"]) *) {
+  border-block-end-color:var(--lw-rail-finish)!important;
+  box-shadow:inset 0 -2px #08090b,inset 0 -3px #777d86,var(--lw-panel-shadow)!important;
+ }
+ :root[data-wired-theme="livewire"][data-lw-framefinish="cable"] body #view :is(#wiredHomeFeaturedHeading,#wiredHomeJoinedHeading,#wiredHomeCommunities>.wired-community-section-heading>h2,.wired-inbox .inbox-heading,.yokai-sanctuary-choice,.wired-shop-category,.manager-panel .manager-heading):not([style*="background"]):not(:is(.equipped-profile-theme,.store-preview-profile,.profile-unified-card,.profile-custom-card,[class*="-profile-background"]) *) {
+  box-shadow:inset 0 -1px #08090b,inset 0 -2px #949aa3,inset 0 -3px #25282e,inset 0 -4px #08090b,inset 0 -5px #777d86,var(--lw-panel-shadow)!important;
+ }
+ @media (prefers-reduced-motion:no-preference) {
+  :root[data-wired-theme="livewire"][data-lw-effects="current"] body #view :is(#wiredHomeFeaturedHeading,#wiredHomeJoinedHeading,#wiredHomeCommunities>.wired-community-section-heading>h2,.wired-inbox .inbox-heading,.manager-panel .manager-heading):not([style*="background"]):not(:is(.equipped-profile-theme,.store-preview-profile,.profile-unified-card,.profile-custom-card,[class*="-profile-background"]) *) {
+   animation:lw-current-rail 7s ease-in-out infinite!important;
+  }
+  :root[data-wired-theme="livewire"][data-lw-effects="current"] body #app>.tabs .tab.active {animation:lw-signal 7s ease-in-out infinite!important}
+  :root[data-wired-theme="livewire"][data-lw-effects="current"] body #view .wired-boot-skeleton>div {animation:lw-boot-sweep 2.4s ease-in-out infinite!important}
+ }
+ /* Animate a narrow accent rail, not content, layout or entire panels. */
+ @keyframes lw-current-rail {
+  0%,100% {border-inline-start-color:var(--lw-accent)}
+  50% {border-inline-start-color:color-mix(in srgb,var(--lw-accent) 65%,#d8dce1)}
+ }
+}
+
 /* Livewire control panels — preserve drawer layout, permissions and native focus. */
 @layer wired-livewire-console {
  :root[data-wired-theme="livewire"] body :is(#wiredGlobalMenu,#communityMenu,#communitySidebar) {
