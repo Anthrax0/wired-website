@@ -38,6 +38,18 @@ with sync_playwright() as p:
         dlg.get_by_text("Layout & readability", exact=True).click()
         dlg.locator("select[name=contrast]").select_option("high")
         dlg.locator("select[name=heading]").select_option("line")
+        dlg.get_by_text("Materials & lighting", exact=True).click()
+        dlg.locator("select[name=border]").select_option("cable")
+        dlg.locator("select[name=effects]").select_option("flow")
+        sample=dlg.locator(".lw-style-preview")
+        expect(sample.locator(".lw-current-track")).to_be_hidden()
+        page.emulate_media(reduced_motion="no-preference")
+        expect(sample.locator(".lw-current-track")).to_be_visible()
+        assert sample.locator("rect").evaluate("(el)=>getComputedStyle(el).animationName") == "lw-current-flow"
+        dlg.locator("select[name=effects]").select_option("off")
+        expect(sample.locator(".lw-current-track")).to_be_hidden()
+        dlg.locator("select[name=effects]").select_option("flow")
+        page.emulate_media(reduced_motion="reduce")
         expect(page.locator("html")).to_have_attribute("data-lw-contrast", "high")
         expect(page.locator("html")).to_have_attribute("data-lw-heading", "line")
         assert page.locator("html").evaluate("(el)=>getComputedStyle(el).getPropertyValue('--lw-ink').trim()") == "#ffffff"
@@ -47,6 +59,8 @@ with sync_playwright() as p:
         expect(page.locator("html")).to_have_attribute("data-wired-theme", "livewire")
         expect(page.locator("html")).to_have_attribute("data-lw-contrast", "high")
         expect(page.locator("html")).to_have_attribute("data-lw-heading", "line")
+        expect(page.locator("html")).to_have_attribute("data-lw-border", "cable")
+        expect(page.locator("html")).to_have_attribute("data-lw-effects", "flow")
         for path, dims in assets.items():
             actual = page.evaluate("""async path => { const img=new Image(); img.src='/'+path; await img.decode(); return [img.naturalWidth,img.naturalHeight]; }""",path)
             assert tuple(actual) == dims, (path,actual,dims)
@@ -54,7 +68,7 @@ with sync_playwright() as p:
         assert page.locator(".wired-staff-livewire-chat-text p").evaluate("(el)=>getComputedStyle(el).color") == "rgb(255, 255, 255)"
         page.locator("#accountSettingsPanel [data-wired-appearance]").click()
         dlg = page.locator("#wiredAppearanceDialog")
-        assert dlg.locator("select").count() == 13
+        assert dlg.locator("select").count() == 14
         dlg.get_by_text("Layout & readability", exact=True).click()
         dlg.locator("select[name=contrast]").select_option("standard")
         dlg.locator("select[name=theme]").select_option("anarchy")
@@ -78,6 +92,8 @@ with sync_playwright() as p:
         page.locator("#accountSettingsPanel [data-wired-appearance]").click()
         expect(page.locator("html")).to_have_attribute("data-lw-contrast", "standard")
         expect(page.locator("html")).to_have_attribute("data-lw-heading", "metal")
+        expect(page.locator("html")).to_have_attribute("data-lw-border", "steel")
+        expect(page.locator("html")).to_have_attribute("data-lw-effects", "static")
         rect=dlg.bounding_box()
         assert rect and rect["width"] <= viewport["width"] and rect["height"] <= viewport["height"]
         page.screenshot(path=f"test-results/livewire-{engine.name}.png")
