@@ -308,7 +308,7 @@
 @layer wired-livewire-layered-welcome {
  :root[data-wired-theme="livewire"] body #app>.hero:not([hidden]) {
   position:relative!important;isolation:isolate;overflow:hidden!important;
-  background:linear-gradient(90deg,rgb(7 9 12 / calc(var(--lw-panel-alpha,1) * .94)) 0%,rgb(7 9 12 / .84) 49%,rgb(7 9 12 / .38) 100%)!important;
+  background:linear-gradient(110deg,rgb(7 8 10 / calc(var(--lw-panel-alpha,1) * .91)) 0%,rgb(12 14 17 / .82) 62%,rgb(11 12 15 / .65) 100%)!important;
   padding:clamp(20px,4vw,40px)!important;
  }
  :root[data-wired-theme="livewire"] body #app>.hero:not([hidden])::before,
@@ -320,16 +320,16 @@
   background:transparent right center / auto 100% no-repeat!important;
  }
  :root[data-wired-theme="livewire"] body #app>.hero:not([hidden])::before {
-  background-image:url("assets/wired-livewire-welcome-cables.svg?v=2")!important;opacity:.9!important;
+  background-image:url("assets/wired-livewire-welcome-distressed.svg")!important;opacity:.92!important;
  }
  :root[data-wired-theme="livewire"] body #app>.hero:not([hidden])::after {
-  background-image:url("assets/wired-livewire-welcome-arcs.svg?v=2")!important;opacity:.82!important;animation:none!important;
+  background:radial-gradient(ellipse at 94% 77%,color-mix(in srgb,var(--lw-accent) 19%,transparent),transparent 51%),radial-gradient(ellipse at 95% 12%,color-mix(in srgb,var(--lw-accent) 8%,transparent),transparent 39%) right center / auto 100% no-repeat!important;opacity:.36!important;animation:none!important;
  }
  :root[data-wired-theme="livewire"][data-lw-effects="off"] body #app>.hero:not([hidden])::after {display:none!important}
  @media(prefers-reduced-motion:no-preference) {
   :root[data-wired-theme="livewire"][data-lw-effects="subtle"] body #app>.hero:not([hidden])::after {animation:lw-welcome-surge 6s ease-in-out infinite!important}
  }
- @keyframes lw-welcome-surge{0%,100%{opacity:.36}45%{opacity:.65}50%{opacity:1}55%{opacity:.55}}
+ @keyframes lw-welcome-surge{0%,100%{opacity:.24}50%{opacity:.48}}
  :root[data-wired-theme="livewire"] body #app>.hero:not([hidden])>.eyebrow {
   color:#d5d8dd!important;max-width:100%!important;letter-spacing:.11em!important;font-weight:750!important;text-shadow:0 2px 3px #000!important;
  }
@@ -359,7 +359,7 @@
  }
  @media(max-width:600px) {
   :root[data-wired-theme="livewire"] body #app>.hero:not([hidden]) {padding:20px 14px!important}
-  :root[data-wired-theme="livewire"] body #app>.hero:not([hidden])::before {opacity:.55!important}
+  :root[data-wired-theme="livewire"] body #app>.hero:not([hidden])::before {opacity:.72!important}
   :root[data-wired-theme="livewire"] body #app>.hero:not([hidden]) h1 {font-size:clamp(30px,8vw,44px)!important}
  }
 }
