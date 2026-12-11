@@ -2,7 +2,7 @@
 (function(){
  'use strict';
  const KEY='wired.appearance.livewire.v1';
- const defaults={theme:'livewire',accent:'crimson',surface:'brushed',background:'cables',edge:'industrial',effects:'static',density:'normal',type:'normal',chat:'graphite',nav:'glow',community:'respect'};
+ const defaults={theme:'livewire',accent:'crimson',surface:'brushed',background:'cables',edge:'industrial',effects:'static',density:'normal',type:'normal',chat:'graphite',nav:'glow',community:'respect',contrast:'standard',heading:'metal'};
  const fields=[
  ['theme','App theme',[['livewire','Livewire (preview)'],['anarchy','Anarchy (default)']]],
  ['accent','Accent color',[['crimson','Electric red'],['blue','Electric blue'],['violet','Violet'],['amber','Amber'],['green','Acid green'],['silver','Silver']]],
@@ -14,7 +14,9 @@
  ['type','Chat text size',[['normal','Standard'],['large','Large'],['small','Small']]],
  ['chat','Default chat bubbles',[['graphite','Graphite'],['dark','Black'],['tinted','Accent tint']]],
  ['nav','Active navigation',[['glow','Glow'],['line','Underline']]],
- ['community','Community accents',[['respect','Keep community colors'],['personal','Use my accent']]]
+ ['community','Community accents',[['respect','Keep community colors'],['personal','Use my accent']]],
+ ['contrast','Text contrast',[['standard','Standard'],['high','High contrast']]],
+ ['heading','Section titles',[['metal','Steel plate'],['line','Accent underline'],['plain','Minimal']]]
  ];
  const initial={...defaults,theme:'anarchy'};
  const normalize=value=>Object.fromEntries(fields.map(([key,,opts])=>[key,opts.some(([v])=>v===value?.[key])?value[key]:initial[key]]));
@@ -50,15 +52,24 @@
   if(dialog?.open||document.querySelector('dialog[open]'))return;
   dialog=document.createElement('dialog');dialog.id='wiredAppearanceDialog';dialog.setAttribute('aria-labelledby','wiredAppearanceTitle');
   const form=document.createElement('form');
-  form.innerHTML='<h2 id="wiredAppearanceTitle">App Appearance</h2><p>Try the optional Livewire preview, or keep Anarchy. Preview changes live, then save or cancel. Preferences stay on this device; community artwork and equipped cosmetics remain unchanged.</p>';
-  const grid=document.createElement('div');grid.className='lw-fields';
+  form.innerHTML='<h2 id="wiredAppearanceTitle">App Appearance</h2><p>Try the optional Livewire preview, or keep Anarchy. Preview changes live, then save or cancel. Expand a section to customize Livewire. Livewire settings do not change Anarchy. Preferences stay on this device; community artwork and equipped cosmetics remain unchanged.</p>';
+  const themeGrid=document.createElement('div');themeGrid.className='lw-fields';
+  form.append(themeGrid);
+  const groups=[['Materials & lighting',['accent','surface','background','edge','effects']],['Layout & readability',['density','type','contrast','heading','nav']],['Chat & communities',['chat','community']]];
+  const grids={theme:themeGrid};
+  for(const [title,keys] of groups){
+   const section=document.createElement('details');section.className='lw-group';
+   const summary=document.createElement('summary');summary.textContent=title;
+   const grid=document.createElement('div');grid.className='lw-fields';
+   section.append(summary,grid);form.append(section);
+   for(const key of keys)grids[key]=grid;
+  }
   for(const [key,label,opts] of fields){
    const row=document.createElement('label');row.textContent=label;
    const select=document.createElement('select');select.name=key;
    for(const [value,title] of opts){const o=new Option(title,value);select.add(o);}
-   select.value=saved[key];row.append(select);grid.append(row);
+   select.value=saved[key];row.append(select);grids[key].append(row);
   }
-  form.append(grid);
   const actions=document.createElement('div');actions.className='lw-actions';
   actions.innerHTML='<button type="submit">Save appearance</button><button type="button" data-lw-reset>Reset Livewire</button><button type="button" data-lw-cancel>Cancel</button>';
   form.append(actions);const status=document.createElement('p');status.setAttribute('role','status');form.append(status);
