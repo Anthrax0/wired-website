@@ -280,6 +280,20 @@ with sync_playwright() as p:
         dlg.locator("[data-lw-cancel]").click()
         dlg.wait_for(state="detached")
         expect(page.locator("html")).to_have_attribute("data-wired-theme", "neon")
+        # Exercise approved artwork only when available; fallback remains functional otherwise.
+        page.locator("#app").evaluate("""el => el.insertAdjacentHTML('afterbegin', '<section class="hero"><div class="eyebrow">Your People</div><h1>Get Connected.</h1><p>Find your people.</p><button id="homeExploreCommunities">Explore communities</button></section>')""")
+        page.locator("html").evaluate("el => el.dataset.wiredTheme = 'livewire'")
+        hero = page.locator("#app>.hero")
+        cta = hero.locator("#homeExploreCommunities")
+        if (ROOT / "assets/wired-livewire-welcome.webp").exists():
+            expect(page.locator("html")).to_have_attribute("data-lw-welcome-ready", "")
+            assert "wired-livewire-welcome.webp" in hero.evaluate("el => getComputedStyle(el).backgroundImage")
+            assert cta.bounding_box()["height"] >= 44
+        else:
+            expect(page.locator("html")).not_to_have_attribute("data-lw-welcome-ready", "")
+        cta.evaluate("el => el.addEventListener('click', () => el.dataset.testClicked = 'yes')")
+        cta.click()
+        expect(cta).to_have_attribute("data-test-clicked", "yes")
         assert not errors, errors
         browser.close()
         print(f"{engine.name} appearance smoke test passed")
