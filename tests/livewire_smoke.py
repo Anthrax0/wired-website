@@ -157,10 +157,20 @@ with sync_playwright() as p:
         page.emulate_media(reduced_motion="reduce")
         assert frames.first.evaluate("(el)=>getComputedStyle(el).borderTopWidth") == "2px"
         assert page.locator(".wired-staff-livewire-chat-text p").evaluate("(el)=>getComputedStyle(el).color") == "rgb(255, 255, 255)"
-        assert dlg.locator("select[name=background] option").count() == 5
+        assert dlg.locator("select[name=background] option").count() == 9
         for background in ["carbon", "signal", "cables"]:
             dlg.locator("select[name=background]").select_option(background)
             expect(page.locator("html")).to_have_attribute("data-lw-background", background)
+        new_backgrounds = []
+        for background in ["grid", "arc", "silver-plate", "stripe"]:
+            dlg.locator("select[name=background]").select_option(background)
+            sample = dlg.locator(".lw-background-sample")
+            expect(sample).to_be_visible()
+            artwork = sample.evaluate("(el) => getComputedStyle(el).backgroundImage")
+            assert "gradient" in artwork
+            assert page.locator("body").evaluate("(el) => getComputedStyle(el).backgroundImage") == artwork
+            new_backgrounds.append(artwork)
+        assert len(set(new_backgrounds)) == 4
 
         dlg.locator("select[name=theme]").select_option("anarchy")
         expect(page.locator("html")).to_have_attribute("data-wired-theme", "anarchy")
