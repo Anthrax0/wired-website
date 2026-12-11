@@ -1,3 +1,43 @@
+/* Livewire electrical finish: procedural, static materials; no new image downloads. */
+@layer wired-livewire-electrical {
+ :root[data-wired-theme="livewire"] {
+  --lw-cable-rail:linear-gradient(90deg,#08090b 0 1px,#3c4047 1px 2px,#15171b 2px 4px,#777d85 4px 5px,#272a2e 5px 7px,#0b0c0e 7px 9px,#530b12 9px 10px,#e72b36 10px 11px,#7b121c 11px 13px,#111216 13px 16px,transparent 16px);
+  --lw-steel-icon:linear-gradient(150deg,#f5f6f8 5%,#a8adb6 35%,#777d86 51%,#d2d6dc 73%,#9298a1 100%);
+ }
+ :root[data-wired-theme="livewire"][data-lw-background="cables"] body:not(.wired-community-background){
+  background:var(--lw-cable-rail) left top / 16px 100% no-repeat,linear-gradient(270deg,#08090b 0 1px,#3c4047 1px 2px,#15171b 2px 4px,#777d85 4px 5px,#272a2e 5px 7px,#0b0c0e 7px 9px,#530b12 9px 10px,#e72b36 10px 11px,#7b121c 11px 13px,#111216 13px 16px,transparent 16px) right top / 16px 100% no-repeat,radial-gradient(ellipse at 0 15%,#850d1626,transparent 35%),radial-gradient(ellipse at 100% 80%,#850d161e,transparent 30%),linear-gradient(145deg,#191b20,#090a0c 50%,#101216)!important;
+  background-attachment:scroll!important;
+ }
+ :root[data-wired-theme="livewire"][data-lw-background="carbon"] body:not(.wired-community-background){
+  background:linear-gradient(120deg,#08090bc9,#101216e6),repeating-linear-gradient(45deg,#25282d 0 2px,#14161a 2px 4px)!important;
+ }
+ :root[data-wired-theme="livewire"][data-lw-background="signal"] body:not(.wired-community-background){
+  background:radial-gradient(ellipse at 0 20%,#9c141b30,transparent 34%),radial-gradient(ellipse at 100% 80%,#85111b24,transparent 36%),linear-gradient(150deg,#1b1e23,#08090b 65%)!important;
+ }
+ @supports ((mask-image:url("")) or (-webkit-mask-image:url(""))) {
+  :root[data-wired-theme="livewire"] body #app>.tabs .tab:is([data-page="home"],[data-page="chats"],[data-page="pets"],[data-page="store"],[data-page="profile"])::before{
+   background:var(--lw-steel-icon)!important;width:23px!important;height:23px!important;filter:none!important;
+  }
+  :root[data-wired-theme="livewire"] body #app>.tabs .tab.active::before{background:var(--lw-accent)!important}
+ }
+ :root[data-wired-theme="livewire"] body .topbar :is(#notificationsBtn,#wiredGlobalMenuButton,#wiredBackButton,#accountBtn){
+  background:var(--lw-metal-surface)!important;color:var(--lw-ink)!important;border:1px solid #696e77!important;border-image:none!important;border-radius:var(--lw-radius)!important;box-shadow:none!important;text-shadow:none!important;
+ }
+ :root[data-wired-theme="livewire"] body #view .wired-boot-status{
+  display:grid!important;gap:12px!important;justify-items:center!important;text-align:center!important;padding:24px 16px!important;
+  background:var(--lw-metal-surface)!important;border:1px solid var(--lw-line)!important;border-radius:var(--lw-radius)!important;border-image:none!important;color:var(--lw-ink)!important;
+ }
+ :root[data-wired-theme="livewire"][data-lw-emblem-ready] body #view .wired-boot-status::before{
+  content:"";display:block;width:88px;height:80px;background:url("assets/wired-livewire-w.webp?v=1") center / contain no-repeat;
+ }
+ :root[data-wired-theme="livewire"] body #view .wired-boot-status .hint{color:var(--lw-ink)!important;margin:0!important}
+ :root[data-wired-theme="livewire"] body #view .wired-boot-status>.wired-boot-skeleton{width:min(240px,100%);opacity:.6!important}
+ :root[data-wired-theme="livewire"] body #view .wired-boot-skeleton>div{background:linear-gradient(90deg,#373b42,#767b84,#373b42)!important;background-size:200% 100%!important;height:8px!important}
+ :root[data-wired-theme="livewire"][data-lw-effects="subtle"] body #view .wired-boot-skeleton>div{animation:lw-boot-sweep 1.8s ease-in-out infinite}
+ @keyframes lw-boot-sweep{from{background-position:100% 0}to{background-position:-100% 0}}
+ @media(prefers-reduced-motion:reduce){:root[data-wired-theme="livewire"] body #view .wired-boot-skeleton>div{animation:none!important}}
+}
+
 /* Livewire precision trim: no image filters or replacement user artwork. */
 @layer wired-livewire-detail {
  :root[data-wired-theme="livewire"] body #view :is(#wiredHomeFeaturedHeading,#wiredHomeJoinedHeading,#wiredHomeCommunities>.wired-community-section-heading>h2) {
