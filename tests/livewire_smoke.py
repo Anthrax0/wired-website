@@ -53,6 +53,11 @@ with sync_playwright() as p:
         page.locator("#accountSettingsPanel [data-wired-appearance]").click()
         dlg = page.locator("#wiredAppearanceDialog")
         assert dlg.locator("select").count() == 11
+        assert dlg.locator("select[name=background] option").count() == 5
+        for background in ["carbon", "signal", "cables"]:
+            dlg.locator("select[name=background]").select_option(background)
+            expect(page.locator("html")).to_have_attribute("data-lw-background", background)
+
         dlg.locator("select[name=theme]").select_option("anarchy")
         expect(page.locator("html")).to_have_attribute("data-wired-theme", "anarchy")
         dlg.locator("[data-lw-cancel]").click()
