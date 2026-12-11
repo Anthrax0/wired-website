@@ -11,11 +11,11 @@
  ['surface','Panel finish',[['brushed','Brushed steel'],['graphite','Graphite'],['matte','Matte black']]],
  ['background','App background',[['cables','Electrical cable rails'],['steel','Dark steel'],['carbon','Carbon weave'],['signal','Red signal glow'],['plain','Plain black'],['grid','Crimson grid'],['arc','Arc flash'],['silver-plate','Silver plate'],['stripe','Hazard stripes']]],
  ['edge','Frame shape',[['industrial','Industrial'],['square','Square'],['rounded','Rounded'],['cables','Electrical Cables']]],
+ ['trim','Frame Thickness',[['minimal','Minimal'],['standard','Standard'],['heavy','Heavy']]],
  ['effects','Electrical effects',[['static','Static glow'],['subtle','Gentle pulse'],['off','Off']]],
  ['density','Card spacing',[['normal','Standard'],['compact','Compact'],['spacious','Spacious']]],
  ['nav','Active navigation',[['glow','Glow'],['line','Underline']]],
  ['glow','Glow intensity',[['low','Low'],['standard','Standard'],['high','High']]],
- ['trim','Metal trim',[['minimal','Minimal'],['standard','Standard'],['heavy','Heavy']]],
  ['backdrop','Background intensity',[['normal','Original'],['dim','Dimmed'],['muted','Very subtle']]],
  ['panelopacity','Panel material opacity',[['solid','Solid'],['soft','Soft translucency'],['glass','Translucent']]],
  ['community','Community Color Override',[['respect','Keep community colors'],['personal','Use my accent']]]
