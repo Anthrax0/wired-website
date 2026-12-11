@@ -1,34 +1,35 @@
 /* Machined Livewire frame option. First layer wins existing important border resets.
-   No clipping on live cards, dialogs or controls: preserve menus, artwork and focus. */
+   Thick, nine-sliced steel rails with recessed fasteners; no clipping of live controls. */
 @layer wired-livewire-industrial-frames {
  :root[data-wired-theme="livewire"][data-lw-edge="industrial"] {
   --lw-radius:2px!important;
-  --lw-industrial-rim:url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%2236%22%20height%3D%2236%22%20viewBox%3D%220%200%2036%2036%22%3E%3Cdefs%3E%3ClinearGradient%20id%3D%22m%22%20x1%3D%220%22%20y1%3D%220%22%20x2%3D%221%22%20y2%3D%221%22%3E%3Cstop%20stop-color%3D%22%23d5d9df%22%2F%3E%3Cstop%20offset%3D%22.48%22%20stop-color%3D%22%23737b86%22%2F%3E%3Cstop%20offset%3D%221%22%20stop-color%3D%22%23a2a9b2%22%2F%3E%3C%2FlinearGradient%3E%3C%2Fdefs%3E%3Cpath%20d%3D%22M8%201H28L35%208V28L28%2035H8L1%2028V8Z%22%20fill%3D%22none%22%20stroke%3D%22%2308090b%22%20stroke-width%3D%222%22%2F%3E%3Cpath%20d%3D%22M8%202H28L34%208V28L28%2034H8L2%2028V8Z%22%20fill%3D%22none%22%20stroke%3D%22url(%23m)%22%20stroke-width%3D%222%22%2F%3E%3Cpath%20d%3D%22M9%204H27L32%209V27L27%2032H9L4%2027V9Z%22%20fill%3D%22none%22%20stroke%3D%22%23373c44%22%20stroke-width%3D%221%22%2F%3E%3C%2Fsvg%3E");
+  --lw-industrial-rim:url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%2260%22%20height%3D%2260%22%20viewBox%3D%220%200%2060%2060%22%3E%3Cdefs%3E%3ClinearGradient%20id%3D%22steel%22%20x1%3D%220%22%20y1%3D%220%22%20x2%3D%221%22%20y2%3D%221%22%3E%3Cstop%20stop-color%3D%22%23a9b0ba%22%2F%3E%3Cstop%20offset%3D%22.24%22%20stop-color%3D%22%23636b76%22%2F%3E%3Cstop%20offset%3D%22.48%22%20stop-color%3D%22%23424951%22%2F%3E%3Cstop%20offset%3D%22.72%22%20stop-color%3D%22%23858e98%22%2F%3E%3Cstop%20offset%3D%221%22%20stop-color%3D%22%23343a42%22%2F%3E%3C%2FlinearGradient%3E%3ClinearGradient%20id%3D%22bevel%22%20x1%3D%220%22%20y1%3D%220%22%20x2%3D%220%22%20y2%3D%221%22%3E%3Cstop%20stop-color%3D%22%23d6dbe1%22%2F%3E%3Cstop%20offset%3D%22.22%22%20stop-color%3D%22%23828b96%22%2F%3E%3Cstop%20offset%3D%22.65%22%20stop-color%3D%22%23353b44%22%2F%3E%3Cstop%20offset%3D%221%22%20stop-color%3D%22%2314171c%22%2F%3E%3C%2FlinearGradient%3E%3Cpattern%20id%3D%22brush%22%20width%3D%223%22%20height%3D%223%22%20patternUnits%3D%22userSpaceOnUse%22%3E%3Cpath%20d%3D%22M0%20.5H3%22%20stroke%3D%22%23d6dce4%22%20stroke-opacity%3D%22.10%22%20stroke-width%3D%22.5%22%2F%3E%3C%2Fpattern%3E%3Cg%20id%3D%22bolt%22%3E%3Ccircle%20cx%3D%220%22%20cy%3D%220%22%20r%3D%224.3%22%20fill%3D%22%231b1f25%22%20stroke%3D%22%23a1a9b4%22%20stroke-width%3D%22.65%22%2F%3E%3Ccircle%20r%3D%222.8%22%20fill%3D%22%235b636e%22%20stroke%3D%22%2311141a%22%20stroke-width%3D%22.7%22%2F%3E%3Cpath%20d%3D%22M-1.6%201.6L1.6%20-1.6%22%20stroke%3D%22%23171a20%22%20stroke-width%3D%221.1%22%2F%3E%3C%2Fg%3E%3C%2Fdefs%3E%3Cpath%20d%3D%22M12%200H48L60%2012V48L48%2060H12L0%2048V12ZM19%2015H41L45%2019V41L41%2045H19L15%2041V19Z%22%20fill%3D%22%23101318%22%20fill-rule%3D%22evenodd%22%2F%3E%3Cpath%20d%3D%22M13%201H47L59%2013V47L47%2059H13L1%2047V13ZM19%2013H41L47%2019V41L41%2047H19L13%2041V19Z%22%20fill%3D%22url(%23steel)%22%20fill-rule%3D%22evenodd%22%2F%3E%3Cpath%20d%3D%22M13%201H47L59%2013V47L47%2059H13L1%2047V13ZM19%2013H41L47%2019V41L41%2047H19L13%2041V19Z%22%20fill%3D%22url(%23brush)%22%20fill-rule%3D%22evenodd%22%2F%3E%3Cpath%20d%3D%22M13%202H47L58%2013V47L47%2058H13L2%2047V13Z%22%20fill%3D%22none%22%20stroke%3D%22url(%23bevel)%22%20stroke-width%3D%222.6%22%2F%3E%3Cpath%20d%3D%22M18%2011H42L49%2018V42L42%2049H18L11%2042V18Z%22%20fill%3D%22none%22%20stroke%3D%22%23171b21%22%20stroke-width%3D%222.8%22%2F%3E%3Cpath%20d%3D%22M19%2014H41L46%2019V41L41%2046H19L14%2041V19Z%22%20fill%3D%22none%22%20stroke%3D%22%23a0a8b2%22%20stroke-opacity%3D%22.65%22%20stroke-width%3D%22.85%22%2F%3E%3Cpath%20d%3D%22M20%205H40M5%2020V40M20%2055H40M55%2020V40%22%20stroke%3D%22%23b2bbc5%22%20stroke-opacity%3D%22.45%22%20stroke-width%3D%22.65%22%2F%3E%3Cuse%20href%3D%22%23bolt%22%20x%3D%2212%22%20y%3D%2212%22%2F%3E%3Cuse%20href%3D%22%23bolt%22%20x%3D%2248%22%20y%3D%2212%22%2F%3E%3Cuse%20href%3D%22%23bolt%22%20x%3D%2212%22%20y%3D%2248%22%2F%3E%3Cuse%20href%3D%22%23bolt%22%20x%3D%2248%22%20y%3D%2248%22%2F%3E%3C%2Fsvg%3E");
+  --lw-industrial-width:10px;
  }
+ :root[data-wired-theme="livewire"][data-lw-edge="industrial"][data-lw-trim="minimal"]{--lw-industrial-width:7px}
+ :root[data-wired-theme="livewire"][data-lw-edge="industrial"][data-lw-trim="heavy"]{--lw-industrial-width:13px}
  :root[data-wired-theme="livewire"][data-lw-edge="industrial"] body #view :is(.card,.manager-panel,.manager-tile,.wired-store-choice,.notification-item,.store-item,.pet-card,.pet-adopt-card,.yokai-pound-card,.yokai-duel-card,.wired-community-overview-stats,.community-home-about,.community-home-posts,.community-home-links,.community-feed,.community-directory,.community-appearance,.community-home-post,.amino-community-card,.wired-community-tile,.wired-join-tile,.discovery-hub-panel,.global-chat-hub-panel,.wired-shop-category,.wired-shop-shelf-item,.yokai-sanctuary-choice,.pet-hero,.wired-shop-heading,.profile-account-settings,.watch-party-display-options,.manager-settings,.wired-inbox .inbox-heading):not(:is(.profile-unified-card,.profile-custom-card,.community-local-profile-detail,.store-preview-profile,.equipped-profile-theme,[class*="-profile-background"],[class*="-theme"],.profile-chat-text,.has-room-artwork) *):not(.profile-unified-card,.profile-custom-card,.community-local-profile-detail,.store-preview-profile,.equipped-profile-theme,[class*="-profile-background"],[class*="-theme"],.profile-chat-text,.has-room-artwork,[style*="background"]),
  :root[data-wired-theme="livewire"][data-lw-edge="industrial"] body #app>.hero:not([hidden]),
  :root[data-wired-theme="livewire"][data-lw-edge="industrial"] #wiredAppearanceDialog :is(.lw-fields label,.lw-preview,.lw-preview-panel,.lw-preview-masthead,.lw-preview-nav) {
-  border:1px solid #8a939f!important;
-  border-image:var(--lw-industrial-rim) 10 / 9px stretch!important;
+  border:var(--lw-industrial-width) solid #545c66!important;
+  border-image:var(--lw-industrial-rim) 20 / 1 stretch!important;
   border-radius:2px!important;
-  box-shadow:inset 0 0 0 3px #08090b66,inset var(--lw-trim-width) 0 0 color-mix(in srgb,var(--lw-accent) 55%,transparent),0 3px 10px #0007!important;
+  box-shadow:inset 0 0 0 1px #08090b,inset 0 1px 0 color-mix(in srgb,var(--lw-accent) 65%,transparent),0 3px 10px #0008!important;
  }
  :root[data-wired-theme="livewire"][data-lw-edge="industrial"] body #view :is(.section-head h2,.wired-profile-heading h2,.discovery-topline h2,.wired-community-section-heading h2,.wired-community-section-heading h3,.home-community-group h2,.wired-feed-heading h2,.store-heading h2,#wiredHomeFeaturedHeading,#wiredHomeJoinedHeading,#wiredHomeCommunities>.wired-community-section-heading>h2):not(:is(.equipped-profile-theme,.profile-unified-card,.profile-custom-card,.store-preview-profile,[class*="-profile-background"]) *) {
-  border:1px solid #8a939f!important;
-  border-image:var(--lw-industrial-rim) 10 / 9px stretch!important;
+  border:var(--lw-industrial-width) solid #545c66!important;
+  border-image:var(--lw-industrial-rim) 20 / 1 stretch!important;
   border-radius:0!important;
-  clip-path:polygon(7px 0,calc(100% - 7px) 0,100% 7px,100% calc(100% - 7px),calc(100% - 7px) 100%,7px 100%,0 calc(100% - 7px),0 7px);
-  box-shadow:inset var(--lw-trim-width) 0 0 var(--lw-accent),inset 0 -2px #08090b!important;
+  box-shadow:inset 0 -1px 0 color-mix(in srgb,var(--lw-accent) 70%,transparent),inset 0 1px #08090b!important;
  }
  :root[data-wired-theme="livewire"][data-lw-edge="industrial"] #wiredAppearanceDialog:not([data-lw-page-preview]) {
-  border:1px solid #a3aab4!important;
-  border-image:var(--lw-industrial-rim) 10 / 9px stretch!important;
+  border:var(--lw-industrial-width) solid #545c66!important;
+  border-image:var(--lw-industrial-rim) 20 / 1 stretch!important;
   border-radius:2px!important;
  }
  :root[data-wired-theme="livewire"][data-lw-edge="industrial"] #wiredAppearanceDialog :is(select,button) {border-radius:2px!important}
- :root[data-wired-theme="livewire"][data-lw-edge="industrial"] #wiredAppearanceDialog :is(.lw-preview-panel,.lw-preview-masthead,.lw-preview-nav) {
-  clip-path:polygon(7px 0,calc(100% - 7px) 0,100% 7px,100% calc(100% - 7px),calc(100% - 7px) 100%,7px 100%,0 calc(100% - 7px),0 7px);
- }
+ :root[data-wired-theme="livewire"][data-lw-edge="industrial"] #wiredAppearanceDialog .lw-fields label {align-content:start;min-width:0;box-sizing:border-box}
+ :root[data-wired-theme="livewire"][data-lw-edge="industrial"] #wiredAppearanceDialog .lw-fields select {min-width:0}
 }
 
 @layer wired-livewire-page-preview {
