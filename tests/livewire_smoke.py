@@ -52,6 +52,14 @@ with sync_playwright() as p:
         cable_rim = preview.evaluate("el => getComputedStyle(el).borderImageSource")
         assert "data:image/svg+xml" in cable_rim and cable_rim != industrial_rim
         assert "%23f42935" in cable_rim
+        assert "%23clampSteel" in cable_rim and "%23tube0" in cable_rim
+        expect(preview).to_have_css("border-image-repeat", "round")
+        expect(preview).to_have_css("border-radius", "12px")
+        effects = page.locator("#wiredAppearanceDialog select[name=effects]")
+        effects.select_option("off")
+        assert "%23f42935" not in preview.evaluate("el => getComputedStyle(el).borderImageSource")
+        effects.select_option("static")
+        expect(preview).to_have_css("border-image-source", cable_rim)
         expect(preview).to_have_css("border-top-width", "12px")
         expect(page.locator("#wiredAppearanceDialog")).to_have_css("border-top-width", "12px")
         trim.select_option("heavy")
