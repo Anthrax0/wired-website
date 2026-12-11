@@ -592,6 +592,7 @@
     border-radius:var(--lw-radius);
   }
   #wiredAppearanceDialog .lw-preview h3{margin:0;font:700 .875rem/1.4 system-ui,sans-serif;color:var(--lw-muted)}
+  #wiredAppearanceDialog .lw-preview .lw-preview-help{margin:0;font-size:.875rem;color:var(--lw-muted)!important}
   #wiredAppearanceDialog .lw-preview .lw-preview-message{
     margin:0;padding:8px 12px;background:var(--lw-chat)!important;
     border:1px solid var(--lw-line);border-radius:var(--lw-radius);
@@ -599,7 +600,9 @@
   }
   #wiredAppearanceDialog label{margin:0!important;display:grid!important;gap:5px!important;font-size:14px!important}
   #wiredAppearanceDialog select{width:100%!important;min-height:44px!important;padding:8px!important;color:#fff!important;background:#101114!important;border:1px solid #666a72!important;border-radius:6px!important}
-  #wiredAppearanceDialog .lw-actions{display:flex!important;flex-wrap:wrap!important;gap:8px!important;margin-top:16px!important}
+  #wiredAppearanceDialog .lw-actions{display:flex!important;flex-wrap:wrap!important;gap:8px!important;margin-top:16px!important;position:sticky;bottom:0;z-index:1;background:#18191c;padding-block:8px}
+  #wiredAppearanceDialog .lw-actions [role="status"]{flex-basis:100%;margin:0}
+  #wiredAppearanceDialog .lw-actions [role="status"]:empty{display:none}
   #wiredAppearanceDialog button{min-height:44px!important;background:#282b30!important;color:#fff!important;border:1px solid #737780!important;border-radius:6px!important;padding:8px 12px!important}
   #wiredAppearanceDialog button[type="submit"]{background:#a51e29!important;border-color:#ff6971!important}
   #wiredAppearanceDialog button:focus-visible,#wiredAppearanceDialog select:focus-visible{outline:2px solid #ff7078!important;outline-offset:2px!important}

@@ -5,14 +5,14 @@
  const defaults={theme:'livewire',accent:'crimson',surface:'brushed',background:'cables',edge:'industrial',effects:'static',density:'normal',type:'normal',chat:'graphite',nav:'glow',community:'respect',glow:'standard',trim:'standard',backdrop:'normal',panelopacity:'solid'};
  const fields=[
  ['theme','App theme',[['livewire','Livewire (preview)'],['anarchy','Anarchy (default)']]],
+ ['chat','Chat bubble style',[['graphite','Graphite'],['dark','Black'],['tinted','Accent tint']]],
+ ['type','Chat text size',[['normal','Standard'],['large','Large'],['small','Small']]],
  ['accent','Accent color',[['crimson','Electric red'],['blue','Electric blue'],['violet','Violet'],['amber','Amber'],['green','Acid green'],['silver','Silver']]],
  ['surface','Panel finish',[['brushed','Brushed steel'],['graphite','Graphite'],['matte','Matte black']]],
  ['background','App background',[['cables','Electrical cable rails'],['steel','Dark steel'],['carbon','Carbon weave'],['signal','Red signal glow'],['plain','Plain black']]],
  ['edge','Frame shape',[['industrial','Industrial'],['square','Square'],['rounded','Rounded']]],
  ['effects','Electrical effects',[['static','Static glow'],['subtle','Gentle pulse'],['off','Off']]],
  ['density','Card spacing',[['normal','Standard'],['compact','Compact'],['spacious','Spacious']]],
- ['type','Chat text size',[['normal','Standard'],['large','Large'],['small','Small']]],
- ['chat','Default chat bubbles',[['graphite','Graphite'],['dark','Black'],['tinted','Accent tint']]],
  ['nav','Active navigation',[['glow','Glow'],['line','Underline']]],
  ['community','Community accents',[['respect','Keep community colors'],['personal','Use my accent']]],
  ['glow','Glow intensity',[['low','Low'],['standard','Standard'],['high','High']]],
@@ -54,12 +54,12 @@
   if(dialog?.open||document.querySelector('dialog[open]'))return;
   dialog=document.createElement('dialog');dialog.id='wiredAppearanceDialog';dialog.setAttribute('aria-labelledby','wiredAppearanceTitle');
   const form=document.createElement('form');
-  form.innerHTML='<h2 id="wiredAppearanceTitle">App Appearance</h2><p>Try the optional Livewire preview, or keep Anarchy. Preview changes live, then save or cancel. Preferences stay on this device; community artwork and equipped cosmetics remain unchanged.</p>';
+  form.innerHTML='<h2 id="wiredAppearanceTitle">App Appearance</h2><p>Changes preview as you edit. Save to keep them on this device.</p>';
   const grid=document.createElement('div');grid.className='lw-fields';
   const preview=document.createElement('section');
   preview.className='lw-preview';
   preview.setAttribute('aria-labelledby','lwPreviewTitle');
-  preview.innerHTML='<h3 id="lwPreviewTitle">Chat preview</h3><p class="lw-preview-message">See you in chat!</p>';
+  preview.innerHTML='<h3 id="lwPreviewTitle">Chat preview</h3><p class="lw-preview-message">See you in chat!</p><p class="lw-preview-help">Try a bubble style or text size below.</p>';
   for(const [key,label,opts] of fields){
    const row=document.createElement('label');row.textContent=label;
    const select=document.createElement('select');select.name=key;
@@ -70,7 +70,8 @@
   form.append(grid);
   const actions=document.createElement('div');actions.className='lw-actions';
   actions.innerHTML='<button type="submit">Save appearance</button><button type="button" data-lw-reset>Reset Livewire</button><button type="button" data-lw-cancel>Cancel</button>';
-  form.append(actions);const status=document.createElement('p');status.setAttribute('role','status');form.append(status);
+  const status=document.createElement('p');status.setAttribute('role','status');
+  actions.prepend(status);form.append(actions);
   dialog.append(form);document.body.append(dialog);
   const values=()=>normalize(Object.fromEntries(new FormData(form)));
   form.addEventListener('change',()=>apply(values()));
