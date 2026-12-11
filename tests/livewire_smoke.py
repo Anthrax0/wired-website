@@ -56,7 +56,7 @@ with sync_playwright() as p:
         assert page.locator(".wired-staff-livewire-chat-text p").evaluate("(el)=>getComputedStyle(el).color") == "rgb(255, 255, 255)"
         page.locator("#accountSettingsPanel [data-wired-appearance]").click()
         dlg = page.locator("#wiredAppearanceDialog")
-        assert dlg.locator("select").count() == 15
+        assert dlg.locator("select").count() == 16
         for key, value, prop, expected in [
             ("glow", "high", "--lw-glow-radius", "14px"),
             ("trim", "heavy", "--lw-frame-width", "2px"),
@@ -68,6 +68,18 @@ with sync_playwright() as p:
             assert page.locator("html").evaluate("(el,prop)=>getComputedStyle(el).getPropertyValue(prop).trim()", prop) == expected
         assert frames.first.evaluate("(el)=>getComputedStyle(el).borderTopWidth") == "2px"
         assert page.locator(".wired-staff-livewire-chat-text p").evaluate("(el)=>getComputedStyle(el).color") == "rgb(255, 255, 255)"
+        dlg.locator("select[name=framefinish]").select_option("cable")
+        expect(page.locator("html")).to_have_attribute("data-lw-framefinish", "cable")
+        cable_shadow = frames.first.evaluate("(el)=>getComputedStyle(el).boxShadow")
+        dlg.locator("select[name=framefinish]").select_option("rail")
+        assert frames.first.evaluate("(el)=>getComputedStyle(el).boxShadow") != cable_shadow
+        dlg.locator("select[name=effects]").select_option("current")
+        assert frames.first.evaluate("(el)=>getComputedStyle(el).animationName") != "lw-current-rail"
+        page.emulate_media(reduced_motion="no-preference")
+        assert frames.first.evaluate("(el)=>getComputedStyle(el).animationName") == "lw-current-rail"
+        dlg.locator("select[name=effects]").select_option("off")
+        assert frames.first.evaluate("(el)=>getComputedStyle(el).animationName") != "lw-current-rail"
+        page.emulate_media(reduced_motion="reduce")
         assert dlg.locator("select[name=background] option").count() == 5
         for background in ["carbon", "signal", "cables"]:
             dlg.locator("select[name=background]").select_option(background)
@@ -78,6 +90,8 @@ with sync_playwright() as p:
         dlg.locator("[data-lw-cancel]").click()
         dlg.wait_for(state="detached")
         expect(page.locator("html")).to_have_attribute("data-wired-theme", "livewire")
+        expect(page.locator("html")).to_have_attribute("data-lw-framefinish", "standard")
+        expect(page.locator("html")).to_have_attribute("data-lw-effects", "static")
         expect(page.locator("html")).to_have_attribute("data-lw-glow", "standard")
         expect(page.locator("html")).to_have_attribute("data-lw-trim", "standard")
         expect(page.locator("html")).to_have_attribute("data-lw-backdrop", "normal")
