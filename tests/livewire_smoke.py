@@ -71,6 +71,12 @@ with sync_playwright() as p:
         page.locator("#wiredAppearanceDialog").wait_for(state="detached")
         page.reload()
         expect(page.locator("html")).to_have_attribute("data-wired-theme", "livewire")
+        # Both notification tabs use the same swipe-row markup.
+        page.locator("#view").evaluate("""el => el.insertAdjacentHTML('beforeend', '<div id="lw-notification-test"><div class="notification-item unread"><button class="notification-open notification-swipe"><span class="notification-unread-dot"></span>Unread</button></div><div class="notification-item"><button class="notification-open notification-swipe">Read</button></div></div>')""")
+        expect(page.locator("#lw-notification-test .unread .notification-open")).to_have_css("background-color", "rgb(27, 29, 33)")
+        expect(page.locator("#lw-notification-test .notification-item:not(.unread) .notification-open")).to_have_css("background-color", "rgb(32, 34, 38)")
+        expect(page.locator("#lw-notification-test .notification-unread-dot")).to_have_css("background-color", "rgb(255, 82, 92)")
+        page.locator("#lw-notification-test").evaluate("el => el.remove()")
         # Exercise the actual startup markup in both motion settings.
         startup_markup = next(
             line.strip().removeprefix('<section id="view" aria-live="polite">').removesuffix('</section>')
@@ -115,7 +121,8 @@ with sync_playwright() as p:
         frames = page.locator("#wiredHomeFeaturedHeading,#wiredHomeJoinedHeading,#wiredHomeCommunities h2")
         styles = frames.evaluate_all("(els)=>els.map(el=>{const s=getComputedStyle(el);return [s.minHeight,s.borderImageSource,s.borderInlineStartColor,s.borderRadius,s.fontSize]})")
         assert len(styles) == 3 and styles[0] == styles[1] == styles[2], styles
-        assert styles[0][1] == "none", styles
+        # Industrial is selected: all three titles must have matching steel border art.
+        assert "data:image/svg+xml" in styles[0][1], styles
         assert page.locator(".amino-community-icon img").evaluate("(el)=>getComputedStyle(el).borderTopWidth") == "0px"
         assert page.locator(".amino-community-icon img").evaluate("(el)=>getComputedStyle(el).objectFit") == "cover"
         assert page.locator(".wired-notification-switch [aria-pressed=true]").evaluate("(el)=>getComputedStyle(el).borderTopColor") != page.locator(".wired-notification-switch [aria-pressed=false]").evaluate("(el)=>getComputedStyle(el).borderTopColor")
@@ -172,7 +179,8 @@ with sync_playwright() as p:
         dlg.locator("select[name=effects]").select_option("off")
         assert tab.evaluate("(el) => getComputedStyle(el, '::after').animationName") == "none"
         page.emulate_media(reduced_motion="reduce")
-        assert frames.first.evaluate("(el)=>getComputedStyle(el).borderTopWidth") == "2px"
+        # Heavy Industrial trim uses the approved 13px machined rail.
+        expect(frames.first).to_have_css("border-top-width", "13px")
         assert page.locator(".wired-staff-livewire-chat-text p").evaluate("(el)=>getComputedStyle(el).color") == "rgb(255, 255, 255)"
         assert dlg.locator("select[name=background] option").count() == 9
         for background in ["carbon", "signal", "cables"]:

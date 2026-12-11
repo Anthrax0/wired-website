@@ -1,3 +1,21 @@
+/* Livewire notification surfaces: override legacy Anarchy swipe-row colors. */
+@layer wired-livewire-notification-colors {
+ :root[data-wired-theme="livewire"] body #view .notification-item .notification-open.notification-swipe {
+  background:#202226!important;color:var(--lw-ink)!important;
+ }
+ :root[data-wired-theme="livewire"] body #view .notification-item.unread .notification-open.notification-swipe {
+  background:#1b1d21!important;color:var(--lw-ink)!important;
+ }
+ :root[data-wired-theme="livewire"] body #view .notification-unread-dot {
+  background:var(--lw-accent)!important;box-shadow:var(--lw-glow)!important;
+ }
+ :root[data-wired-theme="livewire"] body #view .notification-copy time {
+  color:var(--lw-muted)!important;
+ }
+ :root[data-wired-theme="livewire"] body #view .notification-open[aria-pressed="true"] {
+  box-shadow:inset 0 0 0 2px var(--lw-accent)!important;
+ }
+}
 /* Machined Livewire frame option. First layer wins existing important border resets.
    Thick, nine-sliced steel rails with recessed fasteners; no clipping of live controls. */
 @layer wired-livewire-industrial-frames {
