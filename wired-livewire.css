@@ -1,3 +1,56 @@
+/* Community operations and creation chrome. No permission, submission,
+   vote counting, scoring, event cover, or moderation logic changes. */
+@layer wired-livewire-creation-console {
+ :root[data-wired-theme="livewire"] body #view .manager-acm-dashboard>.card>h3,:root[data-wired-theme="livewire"] body #view :is(#communityPostPicker>h3,#communityPostEditorTitle,#communityEventsPanel>h2):not([style*="background"]):not(:is(.equipped-profile-theme,.store-preview-profile,.profile-chat-text,.wired-aesthetic-art,[class*="-profile-background"]) *) {
+  background:var(--lw-section-veil),var(--lw-manager-hardware) right center / auto 100% no-repeat,var(--lw-metal-surface)!important;
+  color:var(--lw-ink)!important;border:1px solid #838994!important;
+  border-inline-start:var(--lw-trim-width) solid var(--lw-accent)!important;
+  border-image:none!important;border-radius:var(--lw-radius)!important;
+  padding:8px 12px!important;text-shadow:none!important;
+ }
+ :root[data-wired-theme="livewire"] body #view :is(.manager-tile,#communityPostPicker .wired-post-choices>button):not([style*="background"]):not(:is(.equipped-profile-theme,.store-preview-profile,.profile-chat-text,.wired-aesthetic-art,[class*="-profile-background"]) *) {
+  background:linear-gradient(145deg,#34383f,#181a1e 72%)!important;color:#f2f3f5!important;
+  border:1px solid #777e88!important;border-image:none!important;border-radius:var(--lw-radius)!important;
+  box-shadow:inset 0 1px #ffffff20!important;text-shadow:none!important;
+ }
+ :root[data-wired-theme="livewire"] body #view :is(.manager-tile small,.manager-tile b,#communityPostPicker .wired-post-choices>button>span) {
+  color:var(--lw-ink)!important;text-shadow:none!important;
+ }
+ :root[data-wired-theme="livewire"] body #view :is(button.manager-tile,#communityPostPicker .wired-post-choices>button):not(:disabled,[aria-disabled="true"]):focus-visible {
+  outline:2px solid var(--lw-accent)!important;outline-offset:2px!important;
+ }
+ :root[data-wired-theme="livewire"] body #view .moderation-row:not([style*="background"]):not(:is(.equipped-profile-theme,.store-preview-profile,.profile-chat-text,.wired-aesthetic-art,[class*="-profile-background"]) *) {
+  background:linear-gradient(180deg,#292d33,#191b20)!important;
+  color:#f2f3f5!important;border:1px solid #747b85!important;border-image:none!important;
+  border-radius:var(--lw-radius)!important;
+ }
+ :root[data-wired-theme="livewire"] body #view .moderation-row :is(button.danger,button.destructive):not(:disabled,[aria-disabled="true"]) {
+  background:#30191e!important;color:#ffb7bf!important;border:1px solid #cb717a!important;
+  border-image:none!important;
+ }
+ :root[data-wired-theme="livewire"] body #view :is(#communityPostEditor,#communityEventsPanel [data-event-form]) :is(input:not([type="hidden"],[type="file"],[type="radio"],[type="checkbox"],[type="range"],[type="color"],[type="submit"],[type="button"]),textarea,select):not([style*="background"]):not(:is(.equipped-profile-theme,.store-preview-profile,.profile-chat-text,.wired-aesthetic-art,[class*="-profile-background"]) *) {
+  background:#111318!important;color:#f2f3f5!important;border:1px solid #838994!important;
+  border-image:none!important;border-radius:var(--lw-radius)!important;
+ }
+ :root[data-wired-theme="livewire"] body #view :is(#communityPostEditor,#communityEventsPanel [data-event-form]) :is(input,textarea,select):focus-visible {
+  outline:2px solid var(--lw-accent)!important;outline-offset:1px!important;
+ }
+ :root[data-wired-theme="livewire"] body #view :is(.poll-option,.quiz-run-option):not([style*="background"]):not(:is(.equipped-profile-theme,.store-preview-profile,.profile-chat-text,.wired-aesthetic-art,[class*="-profile-background"]) *) {
+  background:linear-gradient(180deg,#2b2f35,#191b20)!important;color:#f2f3f5!important;
+  border:1px solid #747b85!important;border-image:none!important;border-radius:var(--lw-radius)!important;
+  text-shadow:none!important;
+ }
+ :root[data-wired-theme="livewire"] body #view :is(.poll-option.selected,.poll-option[aria-pressed="true"],.quiz-run-option:has(input:checked)):not([style*="background"]):not(:is(.equipped-profile-theme,.store-preview-profile,.profile-chat-text,.wired-aesthetic-art,[class*="-profile-background"]) *) {
+  background:linear-gradient(90deg,color-mix(in srgb,var(--lw-accent) 15%,#22252b),#191b20)!important;
+  border-color:var(--lw-accent)!important;box-shadow:inset 0 -2px var(--lw-accent)!important;
+ }
+ :root[data-wired-theme="livewire"] body #view .poll-result {color:var(--lw-ink)!important;text-shadow:none!important}
+ :root[data-wired-theme="livewire"] body #view .poll-bar {background:var(--lw-accent)!important}
+ :root[data-wired-theme="livewire"] body #view :is(.poll-option,.quiz-run-option) input {accent-color:var(--lw-accent)!important}
+ :root[data-wired-theme="livewire"] body #view :is(.poll-option:focus-visible,.quiz-run-option:focus-within) {outline:2px solid var(--lw-accent)!important;outline-offset:2px!important}
+ :root[data-wired-theme="livewire"] body #view :is([data-quiz-progress],[data-quiz-clock]) {color:var(--lw-ink)!important;text-shadow:none!important}
+}
+
 /* Member and notification consoles. Scope to app controls and lists;
    never paint a member's portrait, banner, nameplate or profile background. */
 @layer wired-livewire-member-console {
