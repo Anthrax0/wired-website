@@ -218,23 +218,21 @@ with sync_playwright() as p:
         # Heavy Industrial trim uses the approved 13px machined rail.
         expect(frames.first).to_have_css("border-top-width", "13px")
         assert page.locator(".wired-staff-livewire-chat-text p").evaluate("(el)=>getComputedStyle(el).color") == "rgb(255, 255, 255)"
-        assert dlg.locator("select[name=background] option").count() == 10
+        assert dlg.locator("select[name=background] option").count() == 9
+        assert dlg.locator("select[name=background] option[value=surge]").count() == 0
         for background in ["carbon", "signal", "cables"]:
             dlg.locator("select[name=background]").select_option(background)
             expect(page.locator("html")).to_have_attribute("data-lw-background", background)
         new_backgrounds = []
-        for background in ["grid", "arc", "silver-plate", "surge", "stripe"]:
+        for background in ["grid", "arc", "silver-plate", "stripe"]:
             dlg.locator("select[name=background]").select_option(background)
             sample = dlg.locator(".lw-background-sample")
             expect(sample).to_be_visible()
             artwork = sample.evaluate("(el) => getComputedStyle(el).backgroundImage")
             assert "gradient" in artwork
-            if background == "surge":
-                assert "wired-livewire-surge.svg" in artwork
-                assert page.evaluate("""async () => { const img = new Image(); img.src = "/assets/wired-livewire-surge.svg"; await img.decode(); return img.naturalWidth === 1080 && img.naturalHeight === 1440; }""")
             assert page.locator("body").evaluate("(el) => getComputedStyle(el).backgroundImage") == artwork
             new_backgrounds.append(artwork)
-        assert len(set(new_backgrounds)) == 5
+        assert len(set(new_backgrounds)) == 4
         dlg.get_by_role("button", name="Preview full page").click()
         expect(page.locator("html")).to_have_attribute("data-lw-real-preview", "")
         expect(page.locator("#view #wiredHomeFeatured")).to_be_visible()
@@ -326,6 +324,12 @@ with sync_playwright() as p:
         cta.evaluate("el => el.addEventListener('click', () => el.dataset.testClicked = 'yes')")
         cta.click()
         expect(cta).to_have_attribute("data-test-clicked", "yes")
+        # Removed background preferences safely normalize without changing frame or other settings.
+        page.evaluate("""() => localStorage.setItem('wired.appearance.livewire.v1', JSON.stringify({theme:'livewire',background:'surge',edge:'cables',trim:'heavy'}))""")
+        page.reload()
+        expect(page.locator("html")).to_have_attribute("data-lw-background", "cables")
+        expect(page.locator("html")).to_have_attribute("data-lw-edge", "cables")
+        expect(page.locator("html")).to_have_attribute("data-lw-trim", "heavy")
         assert not errors, errors
         browser.close()
         print(f"{engine.name} appearance smoke test passed")
