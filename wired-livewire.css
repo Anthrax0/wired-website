@@ -1,3 +1,23 @@
+/* Classic Home: match plain and clickable headings by their outer border box.
+   Keep chosen frame art, trim thickness and 44px navigation targets intact. */
+@layer wired-livewire-classic-home-headings {
+ :root[data-wired-theme="livewire"][data-lw-finish="classic"] body:not(.wired-community-space):not(.wired-inside-community) #view :is(#wiredHomeFeaturedHeading,#wiredHomeJoinedHeading,#wiredHomeCommunities>.wired-community-section-heading>h2) {
+  --lw-home-heading-height:max(64px,calc(44px + 2 * var(--lw-industrial-width,0px)));
+  box-sizing:border-box!important;display:flex!important;align-items:center!important;justify-content:flex-start!important;
+  width:100%!important;min-width:0!important;max-width:none!important;
+  height:var(--lw-home-heading-height)!important;min-height:var(--lw-home-heading-height)!important;max-height:var(--lw-home-heading-height)!important;
+  padding:0 clamp(8px,2.5vw,12px)!important;
+  font:800 clamp(13px,3.8vw,16px)/1.2 system-ui,sans-serif!important;
+  letter-spacing:.045em!important;text-align:left!important;text-transform:uppercase!important;
+ }
+ :root[data-wired-theme="livewire"][data-lw-finish="classic"] body:not(.wired-community-space):not(.wired-inside-community) #view :is(#openYourCommunities,#openDiscoverCommunities) {
+  box-sizing:border-box!important;display:flex!important;align-items:center!important;justify-content:flex-start!important;
+  width:100%!important;min-width:0!important;max-width:100%!important;height:100%!important;min-height:44px!important;
+  margin:0!important;padding:0!important;border:0!important;background:none!important;box-shadow:none!important;
+  font:inherit!important;letter-spacing:inherit!important;text-transform:inherit!important;text-align:left!important;color:inherit!important;
+ }
+}
+
 /* Approved reference preview: original raster artwork and real, accessible controls.
    Classic finish remains selectable; custom accents and frame styles retain their previous rendering. */
 @layer wired-livewire-reference {

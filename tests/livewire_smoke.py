@@ -34,6 +34,24 @@ with sync_playwright() as p:
         # Classic is restored for new and existing devices without losing preferences.
         expect(page.locator("html")).to_have_attribute("data-lw-finish", "classic")
         assert "livewire-rebellion/header.webp" not in page.locator(".topbar").evaluate("el => getComputedStyle(el).backgroundImage")
+        classic_titles = page.locator("#wiredHomeFeaturedHeading,#wiredHomeJoinedHeading,#wiredHomeCommunities>.wired-community-section-heading>h2")
+        for width in [320, 375, 390, 430, 1280]:
+            page.set_viewport_size({"width":width,"height":844})
+            for edge, trim, height in [("industrial","standard",64),("industrial","heavy",70),("cables","heavy",84),("square","standard",64),("rounded","standard",64)]:
+                page.locator("html").evaluate("(el, opts) => {el.dataset.lwEdge=opts[0];el.dataset.lwTrim=opts[1]}", [edge,trim])
+                sizes = classic_titles.evaluate_all("""els => els.map(el => {
+                    const box=el.getBoundingClientRect(), text=el.querySelector('button')||el;
+                    const range=document.createRange();range.selectNodeContents(text);
+                    const lines=Array.from(range.getClientRects()).filter(r=>r.width>0);
+                    return {width:box.width,height:box.height,font:getComputedStyle(text).fontSize,
+                        fits:lines.length>0 && lines.every(r=>r.left>=box.left && r.right<=box.right && r.top>=box.top && r.bottom<=box.bottom),
+                        target:!el.querySelector('button')||text.getBoundingClientRect().height>=44};
+                })""")
+                assert all(s["height"]==height and s["fits"] and s["target"] for s in sizes), (width,edge,trim,sizes)
+                assert max(s["width"] for s in sizes)-min(s["width"] for s in sizes)<1, sizes
+                assert len({s["font"] for s in sizes})==1, sizes
+        page.set_viewport_size(viewport)
+        page.locator("html").evaluate("el => {el.dataset.lwEdge='industrial';el.dataset.lwTrim='standard'}")
         page.evaluate("""() => localStorage.setItem('wired.appearance.livewire.v1', JSON.stringify({theme:'livewire',finish:'rebellion',accent:'blue',chat:'dark'}))""")
         page.reload()
         expect(page.locator("html")).to_have_attribute("data-lw-finish", "classic")
