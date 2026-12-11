@@ -1,6 +1,6 @@
 """Isolated appearance and staff-art browser smoke test; does not log into production."""
 from pathlib import Path
-from playwright.sync_api import sync_playwright
+from playwright.sync_api import sync_playwright, expect
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 from threading import Thread
 
@@ -30,7 +30,7 @@ with sync_playwright() as p:
         page.on("pageerror", lambda e: errors.append(str(e)))
         page.goto(url)
         page.wait_for_selector("html[data-lw-wordmark-ready][data-lw-emblem-ready]", state="attached")
-        assert page.locator("html").get_attribute("data-wired-theme") == "livewire"
+        expect(page.locator("html")).to_have_attribute("data-wired-theme", "livewire")
         for path, dims in assets.items():
             actual = page.evaluate("""async path => { const img=new Image(); img.src='/'+path; await img.decode(); return [img.naturalWidth,img.naturalHeight]; }""",path)
             assert tuple(actual) == dims, (path,actual,dims)
@@ -40,19 +40,22 @@ with sync_playwright() as p:
         dlg = page.locator("#wiredAppearanceDialog")
         assert dlg.locator("select").count() == 11
         dlg.locator("select[name=theme]").select_option("anarchy")
-        assert page.locator("html").get_attribute("data-wired-theme") == "anarchy"
+        expect(page.locator("html")).to_have_attribute("data-wired-theme", "anarchy")
         dlg.locator("[data-lw-cancel]").click()
-        assert page.locator("html").get_attribute("data-wired-theme") == "livewire"
+        dlg.wait_for(state="detached")
+        expect(page.locator("html")).to_have_attribute("data-wired-theme", "livewire")
         page.locator("#accountSettingsPanel [data-wired-appearance]").click()
         dlg.locator("select[name=theme]").select_option("anarchy")
         dlg.locator("button[type=submit]").click()
+        dlg.wait_for(state="detached")
         page.reload()
-        assert page.locator("html").get_attribute("data-wired-theme") == "anarchy"
+        expect(page.locator("html")).to_have_attribute("data-wired-theme", "anarchy")
         page.locator("#accountSettingsPanel [data-wired-appearance]").click()
         dlg.locator("[data-lw-reset]").click()
         dlg.locator("button[type=submit]").click()
+        dlg.wait_for(state="detached")
         page.reload()
-        assert page.locator("html").get_attribute("data-wired-theme") == "livewire"
+        expect(page.locator("html")).to_have_attribute("data-wired-theme", "livewire")
         page.locator("#accountSettingsPanel [data-wired-appearance]").click()
         rect=dlg.bounding_box()
         assert rect and rect["width"] <= viewport["width"] and rect["height"] <= viewport["height"]
