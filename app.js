@@ -2962,7 +2962,7 @@ function profileMemberNameMarkup(profile,fallback='WIRED member'){
  const color=/^#[0-9a-f]{6}$/i.test(profile?.nickname_color||'')?profile.nickname_color:'inherit';
  const name=profile?.display_name||profile?.username||fallback;
  const classes=profileNameplateClass(profile?.equipped_nameplate_item_id,profile?.equipped_theme_item_id);
- const illustrated=classes.split(' ').some(name=>/^(citrus|glitched|emo-kitty|thorn-garden|red-tech|neon-punk|crimson-bloom|neon-splatter|watermelon|black-serpent|boneyard|electric-aura|tech-fox|wired-staff-anarchy|wired-staff)-nameplate$/.test(name));
+ const illustrated=classes.split(' ').some(name=>/^(citrus|glitched|emo-kitty|thorn-garden|red-tech|neon-punk|crimson-bloom|neon-splatter|watermelon|black-serpent|boneyard|electric-aura|tech-fox|wired-staff-livewire|wired-staff-anarchy|wired-staff)-nameplate$/.test(name));
  const label='<span style="color:'+color+'">'+escapeHTML(name)+'</span>'+aiBotBadge(profile)+
   (profile?.id_verified?' <span class="pill">✓ Verified</span>':'');
  return '<h3 class="wired-profile-member-name '+classes+'">'+
@@ -3139,7 +3139,7 @@ async function paintProfileBackground(card,path){
  card.dataset.profileBackground=path||"";
  card.style.removeProperty("background");
  // Equipped artwork takes precedence over uploaded artwork and generic card fills.
- const equippedFamily=Array.from(card.classList).map(name=>/^(emo-kitty|glitched|thorn-garden|citrus|red-tech|aged-bone|neon-punk|crimson-bloom|neon-splatter|watermelon|black-serpent|boneyard|electric-aura|tech-fox|wired-staff-anarchy|wired-staff)-profile-background$/.exec(name)?.[1]).find(Boolean);
+ const equippedFamily=Array.from(card.classList).map(name=>/^(emo-kitty|glitched|thorn-garden|citrus|red-tech|aged-bone|neon-punk|crimson-bloom|neon-splatter|watermelon|black-serpent|boneyard|electric-aura|tech-fox|wired-staff-livewire|wired-staff-anarchy|wired-staff)-profile-background$/.exec(name)?.[1]).find(Boolean);
  if(equippedFamily){
   card.dataset.profileBackground='equipped:'+equippedFamily;
   const art=equippedFamily==='wired-staff-anarchy'?wiredAnarchyStaffArtwork('background'):'assets/profile/'+equippedFamily+'/background.webp'+(equippedFamily==='neon-splatter'?'?v=hd-2':'');
@@ -4426,6 +4426,7 @@ function wiredThemeSets(){
  return items.filter(i=>/^[a-z0-9]+(?:-[a-z0-9]+)*-profile-frame$/.test(i.sku||'')).flatMap(frame=>{
   const family=frame.sku.slice(0,-'-profile-frame'.length),pieces=suffixes.map(suffix=>bySku.get(family+'-'+suffix));
   if(pieces.some(p=>!p))return [];
+  if(family.startsWith('wired-staff')&&pieces.some(p=>!owned.has(String(p.id))))return [];
   const missing=pieces.filter(p=>!owned.has(String(p.id))),price=missing.reduce((n,p)=>n+Math.max(1,Math.floor(Number(p.price_points)*8/10)),0);
   const full=pieces.reduce((n,p)=>n+Number(p.price_points),0),fullDiscount=pieces.reduce((n,p)=>n+Math.max(1,Math.floor(Number(p.price_points)*8/10)),0);
   return [{id:'theme-set:'+family,sku:family+'-theme-set',family,name:frame.name.replace(/\s+(?:profile\s+)?frame$/i,'')+' Theme Set',category:'Theme Sets',description:'Frame, nameplate, banner, background and chat bubble. Save 20% on the pieces you need. '+(5-missing.length)+'/5 owned.',price_points:price,full_price:full,full_discount:fullDiscount,pieces,theme_set:true,owned:missing.length===0}];
@@ -4472,7 +4473,7 @@ const profileCosmeticSlots={
 };
 function profileArtworkFamily(item,slot){
  const sku=(typeof item==='string'?state.globalStoreItems.find(entry=>entry.id===item):item)?.sku;
- const match=/^(emo-kitty|glitched|thorn-garden|citrus|red-tech|neon-punk|crimson-bloom|neon-splatter|watermelon|black-serpent|boneyard|electric-aura|tech-fox|wired-staff-anarchy|wired-staff)-profile-(banner|background)$/.exec(sku||'');
+ const match=/^(emo-kitty|glitched|thorn-garden|citrus|red-tech|neon-punk|crimson-bloom|neon-splatter|watermelon|black-serpent|boneyard|electric-aura|tech-fox|wired-staff-livewire|wired-staff-anarchy|wired-staff)-profile-(banner|background)$/.exec(sku||'');
  return match?.[2]===slot?match[1]:'';
 }
 // All five PNGs must be present before replacing the existing staff art.
@@ -4507,8 +4508,8 @@ function profileCosmeticFitsSlot(item,slot){
  return !!item&&new RegExp(slot.replace("_","[- ]"),'i').test((item.sku||'')+' '+(item.name||''));
 }
 function storeCosmeticType(item){
- const staff=/^wired-staff-(anarchy-)?(profile-frame|nameplate|profile-banner|profile-background|chat-bubble)$/.exec(String(item?.sku||''));
- if(staff)return 'wired-staff'+(staff[1]?'-anarchy':'')+'-'+staff[2].replace(/^profile-/,'');
+ const staff=/^wired-staff-(anarchy-|livewire-)?(profile-frame|nameplate|profile-banner|profile-background|chat-bubble)$/.exec(String(item?.sku||''));
+ if(staff)return 'wired-staff'+(staff[1]?'-'+staff[1].slice(0,-1):'')+'-'+staff[2].replace(/^profile-/,'');
  const key=String([item?.sku,item?.name].filter(Boolean).join(' ')).toLowerCase();
  const families=[
  ['wired-staff-anarchy',/wired[ -]staff[ -]anarchy|anarchy[ -]staff/],['wired-staff',/wired[ -]staff/],['tech-fox',/tech[ -]fox/],['electric-aura',/electric[ -]aura/],['boneyard',/boneyard|aged[ -]bone/],['green-iguana',/green[ -]iguana/],['pink-pig',/pink[ -]pig/],['black-serpent',/black[ -]serpent/],['watermelon',/\bwatermelon\b/],['neon-splatter',/neon[ -]splatter/],['crimson-bloom',/crimson[ -]bloom/],['neon-punk',/neon[ -]punk/],['red-tech',/red[ -]tech/],['citrus',/\bcitrus\b/],['emo-kitty',/emo[ -]kitty/],['glitched',/\bglitched\b/],['thorn-garden',/thorn[ -]garden/],['black-rose',/black[ -]?rose/],['orange',/orange[ -]?fruit/],
@@ -4528,19 +4529,19 @@ function storeCosmeticType(item){
 function storeItemArt(item){
  if(item?.theme_set)return '<div class="wired-theme-set-art" aria-label="Five matching cosmetic previews">'+item.pieces.map((piece,i)=>'<div class="wired-theme-set-piece piece-'+i+'">'+storeItemArt(piece)+'</div>').join('')+'</div>';
  // Staff artwork is keyed by exact SKU, never by a shared family prefix.
- const staffMatch=/^wired-staff-(anarchy-)?(profile-frame|nameplate|profile-banner|profile-background|chat-bubble)$/.exec(String(item?.sku||''));
+ const staffMatch=/^wired-staff-(anarchy-|livewire-)?(profile-frame|nameplate|profile-banner|profile-background|chat-bubble)$/.exec(String(item?.sku||''));
  if(staffMatch){
-  const anarchy=!!staffMatch[1],slot=staffMatch[2].replace(/^profile-/,'');
+  const anarchy=staffMatch[1]==='anarchy-',livewire=staffMatch[1]==='livewire-',slot=staffMatch[2].replace(/^profile-/,'');
   const original={frame:'frame-fit.svg?v=2',nameplate:'nameplate-fit.svg?v=2',banner:'banner-fit.svg?v=2',background:'background.webp', 'chat-bubble':'chat-bubble-fit.svg'};
-  const src=anarchy?wiredAnarchyStaffArtwork(slot):wiredStaffRasterDir+original[slot];
-  const family=anarchy?'wired-staff-anarchy':'wired-staff';
+  const src=livewire?'assets/profile/wired-staff-livewire/'+slot+'.webp':anarchy?wiredAnarchyStaffArtwork(slot):wiredStaffRasterDir+original[slot];
+  const family=livewire?'wired-staff-livewire':anarchy?'wired-staff-anarchy':'wired-staff';
   if(slot==='nameplate')return '<span class="wired-nameplate-sample wired-nameplate-'+family+'"><img src="'+src+'" alt="" loading="lazy"><span>Username</span></span>';
   return '<img class="store-cosmetic-image'+(slot==='chat-bubble'?' store-cosmetic-bubble':'')+'" src="'+src+'" alt="" loading="lazy">';
  }
  const bubble=chatBubbleStyles.find(style=>style.sku===item?.sku);
  if(bubble)return '<img class="store-cosmetic-image store-cosmetic-bubble" src="assets/profile/'+bubble.family+'/'+(bubble.family==='wired-staff'?'chat-bubble-fit.svg':'chat-bubble.webp')+'" alt="" loading="lazy">';
  const type=storeCosmeticType(item);
- const illustratedNameplate=/^(thorn-garden|glitched|emo-kitty|citrus|red-tech|neon-punk|crimson-bloom|neon-splatter|watermelon|black-serpent|boneyard|electric-aura|tech-fox|wired-staff-anarchy|wired-staff)-nameplate$/.exec(type);
+ const illustratedNameplate=/^(thorn-garden|glitched|emo-kitty|citrus|red-tech|neon-punk|crimson-bloom|neon-splatter|watermelon|black-serpent|boneyard|electric-aura|tech-fox|wired-staff-livewire|wired-staff-anarchy|wired-staff)-nameplate$/.exec(type);
  if(illustratedNameplate){
   const family=illustratedNameplate[1];
   return '<span class="wired-nameplate-sample wired-nameplate-'+family+'"><img src="assets/profile/'+family+'/'+(family==='black-serpent'?'nameplate-fixed.svg':family==='wired-staff'?'nameplate-fit.svg?v=2':'nameplate.webp')+'" alt="" loading="lazy"><span>Username</span></span>';
@@ -4578,7 +4579,7 @@ function equippedCosmeticClass(itemId,kind){
  const type=item?storeCosmeticType(item):'';
  if(type==='moonlit-'+kind||type==='shinobi-'+kind||type==='shadow-ninja-'+kind||type==='frostbound-'+kind||type==='inferno-'+kind||type==='kitsune-'+kind)return 'equipped-'+type;
  if(kind==='frame'&&(type==='green-iguana-frame'||type==='pink-pig-frame'))return type;
- if(type==='wired-staff-anarchy-'+kind||type==='wired-staff-'+kind||type==='tech-fox-'+kind||type==='electric-aura-'+kind||type==='boneyard-'+kind||type==='black-serpent-'+kind||type==='watermelon-'+kind||type==='neon-splatter-'+kind||type==='crimson-bloom-'+kind||type==='neon-punk-'+kind||type==='red-tech-'+kind||type==='citrus-'+kind||type==='thorn-garden-'+kind||type==='glitched-'+kind||type==='emo-kitty-'+kind)return type;
+ if(type==='wired-staff-livewire-'+kind||type==='wired-staff-anarchy-'+kind||type==='wired-staff-'+kind||type==='tech-fox-'+kind||type==='electric-aura-'+kind||type==='boneyard-'+kind||type==='black-serpent-'+kind||type==='watermelon-'+kind||type==='neon-splatter-'+kind||type==='crimson-bloom-'+kind||type==='neon-punk-'+kind||type==='red-tech-'+kind||type==='citrus-'+kind||type==='thorn-garden-'+kind||type==='glitched-'+kind||type==='emo-kitty-'+kind)return type;
  if(type==='black-rose-'+kind)return 'black-rose-'+kind;
  if((kind==='theme'&&type==='orange-fruit')||type==='orange-'+kind)return 'orange-fruit-'+kind;
  return '';
@@ -4586,7 +4587,7 @@ function equippedCosmeticClass(itemId,kind){
 function profileAvatarFrameClass(itemId){
  if(!itemId)return '';
  const frame=equippedCosmeticClass(itemId,'frame');
- if(frame==='wired-staff-anarchy-frame'||frame==='wired-staff-frame'||frame==='tech-fox-frame'||frame==='electric-aura-frame'||frame==='boneyard-frame'||frame==='green-iguana-frame'||frame==='pink-pig-frame'||frame==='black-serpent-frame'||frame==='watermelon-frame'||frame==='neon-splatter-frame'||frame==='crimson-bloom-frame'||frame==='neon-punk-frame'||frame==='red-tech-frame'||frame==='citrus-frame'||frame==='thorn-garden-frame'||frame==='glitched-frame'||frame==='emo-kitty-frame')return frame;
+ if(frame==='wired-staff-livewire-frame'||frame==='wired-staff-anarchy-frame'||frame==='wired-staff-frame'||frame==='tech-fox-frame'||frame==='electric-aura-frame'||frame==='boneyard-frame'||frame==='green-iguana-frame'||frame==='pink-pig-frame'||frame==='black-serpent-frame'||frame==='watermelon-frame'||frame==='neon-splatter-frame'||frame==='crimson-bloom-frame'||frame==='neon-punk-frame'||frame==='red-tech-frame'||frame==='citrus-frame'||frame==='thorn-garden-frame'||frame==='glitched-frame'||frame==='emo-kitty-frame')return frame;
  if(frame==='black-rose-frame'||itemId==='22c45a25-ffa2-4757-8ab7-501e0eec90c4')return 'black-rose-frame';
  if(itemId==='1a48d530-1e6b-4bde-9c99-c242bda3990c')return 'equipped-neon-frame orange-fruit-frame';
  return frame?'equipped-neon-frame '+frame:'equipped-neon-frame';
@@ -15425,6 +15426,7 @@ const WIRED_SHARED_BROWSER_INVITE='WIRED shared browser invitation';
 const WIRED_WATCH_SPOILER_PREFIX='[WIRED Watch Party spoiler] ';
 function wiredWatchSpoilerBody(body){return typeof body==='string'&&body.startsWith(WIRED_WATCH_SPOILER_PREFIX)?body.slice(WIRED_WATCH_SPOILER_PREFIX.length):null;}
 const chatBubbleStyles=[
+ {sku:'wired-staff-livewire-chat-bubble',id:'8fd620e5-0188-4f99-96df-2e887ddf0025',family:'wired-staff-livewire'},
  {sku:'wired-staff-anarchy-chat-bubble',id:'8fd620e5-0188-4f99-96df-2e887ddf0015',family:'wired-staff-anarchy'},
  {sku:'wired-staff-chat-bubble',id:'8fd620e5-0188-4f99-96df-2e887ddf0005',family:'wired-staff'},
  {sku:'tech-fox-chat-bubble',id:'aab25272-055d-420d-ad15-180256c60a2c',family:'tech-fox'},
