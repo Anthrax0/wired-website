@@ -31,8 +31,24 @@ with sync_playwright() as p:
         page.goto(url)
         page.wait_for_selector("html[data-lw-wordmark-ready][data-lw-emblem-ready]", state="attached")
         expect(page.locator("html")).to_have_attribute("data-wired-theme", "livewire")
-        # New artwork is the default, and real Home titles match in rendered height.
+        # Classic is restored for new and existing devices without losing preferences.
+        expect(page.locator("html")).to_have_attribute("data-lw-finish", "classic")
+        assert "livewire-rebellion/header.webp" not in page.locator(".topbar").evaluate("el => getComputedStyle(el).backgroundImage")
+        page.evaluate("""() => localStorage.setItem('wired.appearance.livewire.v1', JSON.stringify({theme:'livewire',finish:'rebellion',accent:'blue',chat:'dark'}))""")
+        page.reload()
+        expect(page.locator("html")).to_have_attribute("data-lw-finish", "classic")
+        expect(page.locator("html")).to_have_attribute("data-lw-accent", "blue")
+        expect(page.locator("html")).to_have_attribute("data-lw-chat", "dark")
+        page.locator("#accountSettingsPanel [data-wired-appearance]").click()
+        restore_dialog = page.locator("#wiredAppearanceDialog")
+        restore_dialog.locator("[data-lw-reset]").click()
+        expect(restore_dialog.locator("select[name=finish]")).to_have_value("classic")
+        restore_dialog.locator("select[name=finish]").select_option("rebellion")
+        restore_dialog.locator("button[type=submit]").click()
+        restore_dialog.wait_for(state="detached")
+        page.reload()
         expect(page.locator("html")).to_have_attribute("data-lw-finish", "rebellion")
+        # Optional Rebellion still renders its artwork and correctly sized titles.
         assert "livewire-rebellion/header.webp" in page.locator(".topbar").evaluate("el => getComputedStyle(el).backgroundImage")
         new_titles = page.locator("#wiredHomeFeaturedHeading,#wiredHomeJoinedHeading,#wiredHomeCommunities h2")
         assert new_titles.evaluate_all("els => els.map(el => Math.round(el.getBoundingClientRect().height))") == [54,54,54]

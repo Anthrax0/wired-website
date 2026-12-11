@@ -2,13 +2,13 @@
 (function(){
  'use strict';
  const KEY='wired.appearance.livewire.v1';
- const defaults={theme:'livewire',accent:'crimson',surface:'brushed',background:'cables',edge:'industrial',effects:'static',density:'normal',type:'normal',chat:'graphite',nav:'glow',community:'respect',glow:'standard',trim:'standard',backdrop:'normal',panelopacity:'solid',finish:'rebellion'};
+ const defaults={theme:'livewire',accent:'crimson',surface:'brushed',background:'cables',edge:'industrial',effects:'static',density:'normal',type:'normal',chat:'graphite',nav:'glow',community:'respect',glow:'standard',trim:'standard',backdrop:'normal',panelopacity:'solid',finish:'classic'};
  const fields=[
  ['theme','App theme',[['livewire','Livewire (default)'],['anarchy','Anarchy'],['neon','Neon']]],
  ['chat','Chat bubble style',[['graphite','Graphite'],['dark','Black'],['tinted','Accent tint']]],
  ['type','Chat text size',[['normal','Standard'],['large','Large'],['small','Small']]],
  ['accent','Accent color',[['crimson','Electric red'],['blue','Electric blue'],['violet','Violet'],['amber','Amber'],['green','Acid green'],['silver','Silver']]],
- ['finish','Artwork style',[['rebellion','Rebellion (new)'],['classic','Classic Livewire']]],
+ ['finish','Artwork style',[['classic','Classic Livewire (default)'],['rebellion','Rebellion (optional)']]],
  ['surface','Panel finish',[['brushed','Brushed steel'],['graphite','Graphite'],['matte','Matte black']]],
  ['background','App background',[['cables','Electrical cable rails'],['steel','Dark steel'],['carbon','Carbon weave'],['signal','Red signal glow'],['plain','Plain black'],['grid','Crimson grid'],['arc','Arc flash'],['silver-plate','Silver plate'],['stripe','Hazard stripes']]],
  ['edge','Frame shape',[['industrial','Industrial'],['square','Square'],['rounded','Rounded'],['cables','Electrical Cables']]],
@@ -24,7 +24,11 @@
  const initial={...defaults};
  const normalize=value=>Object.fromEntries(fields.map(([key,,opts])=>[key,opts.some(([v])=>v===value?.[key])?value[key]:initial[key]]));
  let saved=initial;
- try{saved=normalize(JSON.parse(localStorage.getItem(KEY)||'null'));}catch{}
+ try{
+  const previous=JSON.parse(localStorage.getItem(KEY)||'null');
+  saved=normalize(previous?.finishRevision===2?previous:{...previous,finish:'classic'});
+  if(previous&&previous.finishRevision!==2)localStorage.setItem(KEY,JSON.stringify({...saved,finishRevision:2}));
+ }catch{}
  const root=document.documentElement;
  const neonAssets={
   icon:'assets/wired-electric-icon.svg?v=electric-3',
@@ -167,7 +171,7 @@
   });
   actions.querySelector('[data-lw-reset]').onclick=()=>{for(const [key,value] of Object.entries(defaults))form.elements.namedItem(key).value=value;apply(defaults);status.textContent='Livewire defaults previewed.';};
   actions.querySelector('[data-lw-cancel]').onclick=()=>dialog.close();
-  form.addEventListener('submit',e=>{e.preventDefault();const next=values();try{localStorage.setItem(KEY,JSON.stringify(next));}catch{status.textContent='Device storage is unavailable. Changes were not saved.';return;}saved=next;dialog.close();});
+  form.addEventListener('submit',e=>{e.preventDefault();const next=values();try{localStorage.setItem(KEY,JSON.stringify({...next,finishRevision:2}));}catch{status.textContent='Device storage is unavailable. Changes were not saved.';return;}saved=next;dialog.close();});
   currentDialog.addEventListener('close',()=>{if(currentDialog.open||dialog!==currentDialog)return;clearPreview();apply(saved);currentDialog.remove();dialog=null;});
   try{dialog.showModal();}catch(error){apply(saved);dialog.remove();dialog=null;console.error('WIRED appearance dialog could not open',error);}
  }
