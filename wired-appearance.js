@@ -2,7 +2,7 @@
 (function(){
  'use strict';
  const KEY='wired.appearance.livewire.v1';
- const defaults={theme:'livewire',accent:'crimson',surface:'brushed',background:'cables',edge:'industrial',effects:'static',density:'normal',type:'normal',chat:'graphite',nav:'glow',community:'respect',glow:'standard',trim:'standard',backdrop:'normal',panelopacity:'solid',finish:'classic'};
+ const defaults={theme:'livewire',accent:'crimson',surface:'brushed',background:'cables',edge:'industrial',effects:'static',density:'normal',type:'normal',chat:'graphite',nav:'glow',community:'respect',glow:'standard',trim:'standard',backdrop:'normal',panelopacity:'solid',finish:'classic',contrast:'standard',heading:'metal',border:'steel',controlfinish:'standard',framefinish:'standard'};
  const fields=[
  ['theme','App theme',[['livewire','Livewire (default)'],['anarchy','Anarchy'],['neon','Neon']]],
  ['chat','Chat bubble style',[['graphite','Graphite'],['dark','Black'],['tinted','Accent tint']]],
@@ -13,12 +13,17 @@
  ['background','App background',[['cables','Electrical cable rails'],['steel','Dark steel'],['carbon','Carbon weave'],['signal','Red signal glow'],['plain','Plain black'],['grid','Crimson grid'],['arc','Arc flash'],['silver-plate','Silver plate'],['stripe','Hazard stripes']]],
  ['edge','Frame shape',[['industrial','Industrial'],['square','Square'],['rounded','Rounded'],['cables','Electrical Cables']]],
  ['trim','Frame Thickness',[['minimal','Minimal'],['standard','Standard'],['heavy','Heavy']]],
- ['effects','Electrical effects',[['static','Static glow'],['subtle','Gentle pulse'],['off','Off']]],
+ ['controlfinish','Control finish',[['standard','Standard'],['machined','Machined metal']]],
+ ['framefinish','Frame finish',[['standard','Standard steel'],['cable','Layered cable trim'],['rail','Polished rail']]],
+ ['effects','Electrical effects',[['static','Static glow'],['subtle','Gentle pulse'],['flow','Traveling current'],['current','Slow electrical current'],['off','Off']]],
  ['density','Card spacing',[['normal','Standard'],['compact','Compact'],['spacious','Spacious']]],
  ['nav','Active navigation',[['glow','Glow'],['line','Underline']]],
  ['glow','Glow intensity',[['low','Low'],['standard','Standard'],['high','High']]],
  ['backdrop','Background intensity',[['normal','Original'],['dim','Dimmed'],['muted','Very subtle']]],
  ['panelopacity','Panel material opacity',[['solid','Solid'],['soft','Soft translucency'],['glass','Translucent']]],
+ ['contrast','Text contrast',[['standard','Standard'],['high','High contrast']]],
+ ['heading','Section titles',[['metal','Steel plate'],['line','Accent underline'],['plain','Minimal']]],
+ ['border','Panel border',[['steel','Brushed steel'],['cable','Insulated cable'],['electric','Electric edge'],['minimal','Minimal graphite']]],
  ['community','Community Color Override',[['respect','Keep community colors'],['personal','Use my accent']]]
  ];
  const initial={...defaults};
@@ -73,6 +78,15 @@
   img.src=path;
  }
  new MutationObserver(syncBrand).observe(root,{attributes:true,attributeFilter:['data-wired-theme']});
+ function attachCurrent(panel){
+  if(!panel||panel.querySelector(':scope > .lw-current-track'))return;
+  const ns='http://www.w3.org/2000/svg';
+  const svg=document.createElementNS(ns,'svg');
+  svg.setAttribute('class','lw-current-track');svg.setAttribute('viewBox','0 0 300 100');svg.setAttribute('preserveAspectRatio','none');svg.setAttribute('aria-hidden','true');svg.setAttribute('focusable','false');
+  const rect=document.createElementNS(ns,'rect');
+  for(const [k,v] of Object.entries({x:1.5,y:1.5,width:297,height:97,rx:4,pathLength:100,'vector-effect':'non-scaling-stroke'}))rect.setAttribute(k,v);
+  svg.append(rect);panel.append(svg);
+ }
  let dialog;
  function open(){
   if(dialog?.open||document.querySelector('dialog[open]'))return;
@@ -84,12 +98,26 @@
   preview.className='lw-preview';
   preview.setAttribute('aria-labelledby','lwPreviewTitle');
   preview.innerHTML='<h3 id="lwPreviewTitle">Chat preview</h3><p class="lw-preview-message">See you in chat!</p><p class="lw-preview-help">Try a bubble style or text size below.</p>';
+  const groups=[
+   ['Materials & lighting',['accent','finish','surface','background','edge','trim','border','framefinish','controlfinish','effects','glow','backdrop','panelopacity']],
+   ['Layout & readability',['density','nav','contrast','heading']],
+   ['Communities',['community']]
+  ];
+  const groupGrids=new Map();
+  form.append(grid);
+  for(const [title,keys] of groups){
+   const section=document.createElement('details');section.className='lw-group';section.dataset.lwOnly='';section.open=true;
+   const summary=document.createElement('summary');summary.textContent=title;
+   const fieldsGrid=document.createElement('div');fieldsGrid.className='lw-fields';
+   section.append(summary,fieldsGrid);form.append(section);
+   for(const key of keys)groupGrids.set(key,fieldsGrid);
+  }
   for(const [key,label,opts] of fields){
    const row=document.createElement('label');row.textContent=label;
    if(key!=='theme')row.dataset.lwOnly='';
    const select=document.createElement('select');select.name=key;
    for(const [value,title] of opts){const o=new Option(title,value);select.add(o);}
-   select.value=saved[key];row.append(select);grid.append(row);
+   select.value=saved[key];row.append(select);(groupGrids.get(key)||grid).append(row);
    if(key==='theme')grid.append(preview);
    if(key==='background'){
     const sample=document.createElement('span');
@@ -98,7 +126,9 @@
     row.append(sample);
    }
   }
-  form.append(grid);
+  const sample=document.createElement('div');sample.className='lw-style-preview';sample.dataset.lwOnly='';
+  sample.textContent='Panel border preview';
+  attachCurrent(sample);form.append(sample);
   const actions=document.createElement('div');actions.className='lw-actions';
   actions.innerHTML='<button type="button" data-lw-preview-page data-lw-only>Preview full page</button><button type="button" data-lw-edit>Back to settings</button><button type="submit">Save appearance</button><button type="button" data-lw-reset data-lw-only>Reset Livewire</button><button type="button" data-lw-cancel>Cancel</button>';
   const status=document.createElement('p');status.setAttribute('role','status');
@@ -228,7 +258,7 @@
     viewObserver.disconnect();observedView=view;
     if(view)viewObserver.observe(view,{childList:true,subtree:true,attributes:true,attributeFilter:['src']});
    }
-   injectDrawer();injectAccount();syncCommunityCardFallbacks();
+   injectDrawer();injectAccount();syncCommunityCardFallbacks();attachCurrent(document.querySelector('#app > .hero'));
   }
   new MutationObserver(attach).observe(document.body,{childList:true});
   const app=document.getElementById('app');

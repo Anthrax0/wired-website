@@ -22,3 +22,7 @@ All seven approved WebP assets are present in the branch. Separate Livewire cosm
 ## Opt-in preview rollout
 
 Anarchy remains the default when no appearance preference exists; select Livewire (preview) in App Appearance and save to enable it on the current device. Reset Livewire explicitly selects the Livewire defaults. The preview is opt-in, not access restricted, and must not be described as a completed authenticated test. Staff grants follow verified frontend deployment. No forced global switch.
+
+## Appearance controls
+
+App Appearance groups Livewire materials, layout and community settings. Panel border, section title style, text contrast and traveling current are optional device-local settings. The current preview and welcome banner respect reduced motion. The Home preview uses the live layout.

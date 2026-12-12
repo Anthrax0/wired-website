@@ -245,7 +245,26 @@ with sync_playwright() as p:
         for preference, animation in [("no-preference", "lw-signal"), ("reduce", "none")]:
             page.emulate_media(reduced_motion=preference)
             for indicator in (tab, active_link, community_tab):
-                assert indicator.evaluate("(el) => getComputedStyle(el, '::after').animationName") == animation
+                # Force layout after changing reduced-motion emulation and
+                # retain diagnostics if the actual pseudo-element does not animate.
+                try:
+                    page.wait_for_function(
+                        """([el, animation]) => {
+                            el.getBoundingClientRect();
+                            return getComputedStyle(el, '::after').animationName === animation;
+                        }""",
+                        arg=[indicator.element_handle(), animation],
+                        timeout=5000,
+                    )
+                except Exception as exc:
+                    state = indicator.evaluate("""el => {
+                        const s = getComputedStyle(el, '::after');
+                        return {element: el.outerHTML, animation: s.animationName,
+                            display: s.display, content: s.content,
+                            reduced: matchMedia('(prefers-reduced-motion: reduce)').matches,
+                            effects: document.documentElement.dataset.lwEffects};
+                    }""")
+                    raise AssertionError((engine.name, preference, animation, state)) from exc
                 if animation == "lw-signal":
                     display, content, height, left, right, bottom = indicator.evaluate("""(el) => {
                         const style = getComputedStyle(el, '::after');
@@ -276,7 +295,56 @@ with sync_playwright() as p:
         assert page.locator(".wired-staff-livewire-chat-text p").evaluate("(el)=>getComputedStyle(el).color") == "rgb(255, 255, 255)"
         page.locator("#accountSettingsPanel [data-wired-appearance]").click()
         dlg = page.locator("#wiredAppearanceDialog")
-        assert dlg.locator("select").count() == 16
+        assert dlg.locator("select").count() == 21
+        materials = dlg.locator(".lw-group").filter(has_text="Materials & lighting")
+        materials.locator("summary").click()
+        expect(dlg.locator("select[name=border]")).to_be_hidden()
+        materials.locator("summary").click()
+        dlg.locator("select[name=border]").select_option("electric")
+        expect(page.locator("html")).to_have_attribute("data-lw-border", "electric")
+        dlg.locator("select[name=contrast]").select_option("high")
+        expect(page.locator("html")).to_have_attribute("data-lw-contrast", "high")
+        dlg.locator("select[name=heading]").select_option("plain")
+        expect(page.locator("html")).to_have_attribute("data-lw-heading", "plain")
+        dlg.locator("select[name=effects]").select_option("flow")
+        track = dlg.locator(".lw-current-track")
+        expect(track).to_be_hidden()
+        page.emulate_media(reduced_motion="no-preference")
+        expect(track).to_be_visible()
+        expect(track.locator("rect")).to_have_css("animation-name", "lw-current-flow")
+        page.emulate_media(reduced_motion="reduce")
+        dlg.locator("select[name=border]").select_option("steel")
+        dlg.locator("select[name=contrast]").select_option("standard")
+        dlg.locator("select[name=heading]").select_option("metal")
+        dlg.locator("select[name=effects]").select_option("static")
+        page.locator("#view").evaluate("""el => el.insertAdjacentHTML('beforeend',
+          '<div id="precision-controls-test"><button class="primary">Continue</button><button class="primary danger">Delete</button></div>')""")
+        test_controls = page.locator("#precision-controls-test")
+        primary, danger = test_controls.locator("button").all()
+        background = "(el) => getComputedStyle(el).backgroundImage"
+        standard = primary.evaluate(background)
+        destructive = danger.evaluate(background)
+        dlg.locator("select[name=controlfinish]").select_option("machined")
+        assert primary.evaluate(background) != standard
+        assert danger.evaluate(background) == destructive
+        heading = page.locator("#wiredHomeFeaturedHeading")
+        standard_shadow = heading.evaluate("(el) => getComputedStyle(el).boxShadow")
+        dlg.locator("select[name=framefinish]").select_option("cable")
+        cable_shadow = heading.evaluate("(el) => getComputedStyle(el).boxShadow")
+        dlg.locator("select[name=framefinish]").select_option("rail")
+        expect(page.locator("html")).to_have_attribute("data-lw-framefinish", "rail")
+        rail_shadow = heading.evaluate("(el) => getComputedStyle(el).boxShadow")
+        assert len({standard_shadow, cable_shadow, rail_shadow}) == 3
+        dlg.locator("select[name=effects]").select_option("current")
+        expect(heading).not_to_have_css("animation-name", "lw-current-rail")
+        page.emulate_media(reduced_motion="no-preference")
+        expect(heading).to_have_css("animation-name", "lw-current-rail")
+        page.emulate_media(reduced_motion="reduce")
+        dlg.locator("select[name=effects]").select_option("static")
+        dlg.locator("select[name=framefinish]").select_option("standard")
+        dlg.locator("select[name=controlfinish]").select_option("standard")
+        assert primary.evaluate(background) == standard
+        test_controls.evaluate("el => el.remove()")
         for key, value, prop, expected in [
             ("glow", "high", "--lw-glow-radius", "14px"),
             ("trim", "heavy", "--lw-frame-width", "2px"),
@@ -341,7 +409,7 @@ with sync_playwright() as p:
         expect(dlg.locator("select:visible")).to_have_count(1)
         expect(dlg.locator("[data-lw-reset]")).to_be_hidden()
         dlg.locator("select[name=theme]").select_option("livewire")
-        expect(dlg.locator("select:visible")).to_have_count(16)
+        expect(dlg.locator("select:visible")).to_have_count(21)
         expect(dlg.locator("select[name=community]")).to_be_visible()
         dlg.locator("[data-lw-reset]").click()
         dlg.locator("button[type=submit]").click()
@@ -373,7 +441,7 @@ with sync_playwright() as p:
         expect(page.locator("#wiredSocialTheme")).to_have_attribute("media", "all")
         expect(dlg.locator("select:visible")).to_have_count(1)
         dlg.locator("select[name=theme]").select_option("livewire")
-        expect(dlg.locator("select:visible")).to_have_count(16)
+        expect(dlg.locator("select:visible")).to_have_count(21)
         expect(dlg.locator("select[name=community]")).to_be_visible()
         expect(dlg.locator("select[name=chat]")).to_have_value("tinted")
         dlg.locator("[data-lw-cancel]").click()
