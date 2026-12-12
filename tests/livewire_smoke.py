@@ -391,6 +391,32 @@ with sync_playwright() as p:
         expect(page.locator("html")).to_have_attribute("data-lw-background", "cables")
         expect(page.locator("html")).to_have_attribute("data-lw-edge", "cables")
         expect(page.locator("html")).to_have_attribute("data-lw-trim", "heavy")
+        # Exercise the production shop filter functions with a small isolated DOM.
+        source = (ROOT / "app.js").read_text(encoding="utf-8")
+        start = source.index("  const applyFilter=()=>{", source.index("function renderGlobalStore()"))
+        end = source.index("  search.value=wiredShopSearch;", start)
+        result = page.evaluate("""() => {
+          const v=document.createElement('div');
+          v.innerHTML='<div data-shop-browse><article data-shop-kind="frame" data-shop-search="silver frame"></article><article data-shop-kind="banner" data-shop-search="red banner"></article><p data-shop-empty></p></div><div data-shop-inventory><article data-shop-inventory-kind="frame" data-shop-inventory-search="silver frame" data-shop-equipped="true"></article><article data-shop-inventory-kind="banner" data-shop-inventory-search="red banner" data-shop-equipped="false"></article><p data-shop-inventory-empty></p></div><div data-shop-owned-filters></div><button data-shop-filter="theme-set"></button><p data-shop-result-count></p>';
+          const cards=[...v.querySelectorAll('[data-shop-kind]')],ownedRows=[...v.querySelectorAll('[data-shop-inventory-kind]')],cosmeticKinds=[['all','All'],['frame','Profile Frames'],['banner','Banners']];
+          let wiredShopKind='all',wiredShopMode='inventory',wiredShopSearch='',wiredShopOwnedFilter='all';
+          """ + source[start:end] + """
+          const count=()=>v.querySelector('[data-shop-result-count]').textContent;
+          applyMode();
+          const all=count()==='2 items'&&!v.querySelector('[data-shop-inventory]').hidden&&v.querySelector('[data-shop-browse]').hidden;
+          wiredShopOwnedFilter='equipped';applyFilter();
+          const equipped=count()==='1 item'&&!ownedRows[0].hidden&&ownedRows[1].hidden;
+          wiredShopOwnedFilter='unequipped';applyFilter();
+          const unequipped=count()==='1 item'&&ownedRows[0].hidden&&!ownedRows[1].hidden;
+          wiredShopKind='frame';applyFilter();
+          const empty=count()==='0 items'&&!v.querySelector('[data-shop-inventory-empty]').hidden;
+          wiredShopKind='all';wiredShopOwnedFilter='all';wiredShopSearch='RED';applyFilter();
+          const search=count()==='1 item'&&ownedRows[0].hidden&&!ownedRows[1].hidden;
+          wiredShopMode='browse';applyMode();
+          const browse=count()==='1 item'&&cards[0].hidden&&!cards[1].hidden&&v.querySelector('[data-shop-owned-filters]').hidden;
+          return [all,equipped,unequipped,empty,search,browse];
+        }""")
+        assert all(result), result
         assert not errors, errors
         browser.close()
         print(f"{engine.name} appearance smoke test passed")
