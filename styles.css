@@ -3266,3 +3266,31 @@ body .wired-member-quick-actions > button.small:enabled:hover{
 
 /* Approved Kappa GIFs already animate; avoid double motion. */
 .yokai-motion .yokai-portrait-image[src*="/kappa-stage-"]{animation:none!important;}
+
+
+/* Shared profile geometry: all profile themes use the same aperture and banner
+   slot, including unloaded frames, plain portraits, and profile previews.
+   Cosmetic artwork changes the overlay only, never the portrait footprint. */
+:root body :is(#view,dialog) :is(.profile-unified-card,.profile-custom-card,.community-local-profile-detail) .profile-portrait {
+  --portrait-size:clamp(88px,24vw,96px);
+  box-sizing:border-box;
+  width:var(--portrait-size)!important;height:var(--portrait-size)!important;
+  min-width:var(--portrait-size);min-height:var(--portrait-size);
+  aspect-ratio:1;flex:none;
+  margin:32px!important;margin-block-end:34px!important;
+}
+:root body :is(#view,dialog) :is(.profile-unified-card,.profile-custom-card,.community-local-profile-detail) .profile-portrait > .profile-portrait-photo {
+  box-sizing:border-box;width:100%!important;height:100%!important;
+  aspect-ratio:1;border-radius:50%;object-fit:cover;object-position:center;
+}
+:root body :is(#view,dialog) :is(.profile-unified-card,.profile-custom-card,.community-local-profile-detail) > .profile-cover {
+  box-sizing:border-box;width:100%!important;max-width:100%!important;
+  aspect-ratio:3/1;height:auto!important;min-height:0!important;max-height:none!important;
+  margin:0!important;overflow:hidden;
+}
+:root body :is(#view,dialog) :is(.profile-unified-card,.profile-custom-card,.community-local-profile-detail) > .profile-cover > img {
+  display:block;width:100%;height:100%;object-fit:cover;
+}
+:root body :is(#view,dialog) :is(.profile-unified-card,.profile-custom-card,.community-local-profile-detail) > .wired-standard-cosmetic-banner > img {
+  object-fit:contain!important;
+}
