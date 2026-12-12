@@ -1,10 +1,16 @@
 name: Validate WIRED JavaScript
 on:
   workflow_dispatch:
+  pull_request:
+    paths:
+      - "app.js"
+      - "tests/universal-search-smoke.cjs"
+      - ".github/workflows/validate-app.yml"
   push:
     branches: [main]
     paths:
       - "app.js"
+      - "tests/universal-search-smoke.cjs"
       - ".github/workflows/validate-app.yml"
 jobs:
   syntax:
@@ -16,3 +22,5 @@ jobs:
           node-version: 22
       - name: Check app.js syntax
         run: node --check app.js
+      - name: Run universal search regression test
+        run: node tests/universal-search-smoke.cjs
