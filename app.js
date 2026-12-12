@@ -14014,7 +14014,7 @@ function mountWiredWatchParty(){
   <div data-watch-browser-options>
   <p data-watch-browser-roles hidden></p>
   <div class="watch-party-actions">
-  <button type="button" class="ghost small" data-watch-browser-share>Share with chat</button> <button type="button" class="ghost small" data-watch-browser-link hidden>Share link</button>
+  <button type="button" class="ghost small" data-watch-browser-share data-stream-ready>Stream to chat</button> <button type="button" class="ghost small" data-watch-browser-link hidden>Share link</button>
   <details data-watch-browser-manage hidden><summary>Manage Co-hosts</summary>
   <div data-watch-browser-members>
   </div>
@@ -15395,7 +15395,8 @@ function mountWiredHyperbeam(q,thread,valid){
   visibility.textContent=room?(setupPrivate?'Private setup':'Live in chat'):'';
   const share=q('browser-share');
   share.hidden=setupPrivate&&!room?.can_manage;
-  share.textContent=setupPrivate?'Share with chat':'Invite this chat';
+  share.textContent=setupPrivate?'Stream to chat':'Invite this chat';
+  share.toggleAttribute('data-stream-ready',setupPrivate);
   q('browser-link').hidden=!room||setupPrivate;
   start.textContent=!room?'Open private browser':setupPrivate?'Open site privately':'Open site in shared browser';
   manage.hidden=!room?.can_manage||setupPrivate;

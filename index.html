@@ -439,6 +439,15 @@
   </style>
   <link rel="stylesheet" href="wired-livewire.css?v=classic-heading-size-1">
   <script src="wired-appearance.js?v=classic-restore-1"></script>
+  <style>
+    /* The private-to-live action is distinct from ordinary Watch Party controls. */
+    :root body #view #wiredWatchParty button[data-watch-browser-share][data-stream-ready]:not([disabled]) {
+      background:#15803d!important;color:#fff!important;border-color:#4ade80!important;
+      box-shadow:0 0 10px rgba(34,197,94,.28)!important;font-weight:700!important;
+    }
+    :root body #view #wiredWatchParty button[data-watch-browser-share][data-stream-ready]:not([disabled]):hover {background:#166534!important;}
+    :root body #view #wiredWatchParty button[data-watch-browser-share][data-stream-ready]:focus-visible {outline:2px solid #86efac!important;outline-offset:3px;}
+  </style>
 </head>
 <body>
   <header class="topbar">
@@ -526,7 +535,7 @@
         script.src = sources[index];
         script.onload = function () {
           const app = document.createElement("script");
-          app.src = "app.js?v=watch-manual-size-1";
+          app.src = "app.js?v=watch-stream-green-1";
           app.onerror = function () {
             document.getElementById("view").innerHTML =
               '<div class="card"><h2>WIRED could not start</h2><p>The app script did not load. Please reload the page.</p><button class="primary" onclick="location.reload()">Reload WIRED</button></div>';
