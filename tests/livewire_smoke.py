@@ -471,6 +471,20 @@ with sync_playwright() as p:
                 danger = popup.locator(".wired-dialog-danger")
                 assert cancel.evaluate("el => getComputedStyle(el).borderColor") != danger.evaluate("el => getComputedStyle(el).borderColor"), theme
             page.locator("#shared-dialog-test").evaluate("el => el.remove()")
+            # Exercise existing drawer geometry without changing real navigation.
+            page.set_viewport_size({"width": 320, "height": 844})
+            drawer = page.locator("#wiredGlobalMenu")
+            drawer.evaluate("""el => {
+              el.querySelector('.wired-drawer-group[open] .wired-drawer-items').insertAdjacentHTML('beforeend','<button id="long-drawer-test"><span class="wired-drawer-icon" aria-hidden="true">+</span>ExtraordinarilyLongNavigationLabelWithoutSpaces</button>');
+              el.showModal();
+            }""")
+            long_item = drawer.locator("#long-drawer-test")
+            expect(long_item).to_be_visible()
+            bounds = long_item.bounding_box()
+            frame = drawer.bounding_box()
+            assert bounds and frame and bounds["x"] >= frame["x"] - 1 and bounds["x"] + bounds["width"] <= frame["x"] + frame["width"] + 1, (theme, bounds, frame)
+            assert bounds["height"] >= 44 and long_item.evaluate("el => el.scrollWidth <= el.clientWidth + 1"), theme
+            drawer.evaluate("el => {el.querySelector('#long-drawer-test').remove();el.close()}")
         page.set_viewport_size(viewport)
         # The layered welcome is real text and a real button, with independent art.
         page.locator("#app").evaluate("""el => el.insertAdjacentHTML('afterbegin', '<section class="hero"><div class="eyebrow">Your People</div><h1>Get <span>Connected.</span></h1><p>Find your people.</p><button id="homeExploreCommunities">Explore communities</button></section>')""")
