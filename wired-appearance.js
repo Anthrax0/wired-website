@@ -191,7 +191,8 @@
   function injectDrawer(){
    const drawer=observedDrawer;
    if(!drawer||!drawer.isConnected||drawer.querySelector('[data-wired-appearance]'))return;
-   const target=drawer.querySelector('[data-drawer-section="account"] .wired-drawer-items')||
+   const target=drawer.querySelector('[data-drawer-section="customization"] .wired-drawer-items')||
+    drawer.querySelector('[data-drawer-section="account"] .wired-drawer-items')||
     drawer.querySelector('[data-drawer-section="navigation"] .wired-drawer-items')||
     drawer.querySelector('.wired-drawer-scroll');
    if(!target)return;
