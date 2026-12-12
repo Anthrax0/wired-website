@@ -1,0 +1,24 @@
+name: Circular frame asset conversion
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - tools/normalize_profile_frames.py
+      - .github/workflows/frame-asset-conversion.yml
+permissions:
+  contents: read
+jobs:
+  convert:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: pip install pillow numpy
+      - run: python tools/normalize_profile_frames.py
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: circular-frame-assets
+          path: assets/profile/**/frame-circular.png
