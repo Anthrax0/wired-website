@@ -70,15 +70,15 @@ async function loadCommunityMemberLevels(communityId){
  }catch(error){console.warn('Community levels unavailable',error);}
 }
 // Accessible WIRED-themed replacement for native browser confirmation and input popups.
-function wiredDialog(message,{input=false,defaultValue='',danger=true,multiline=false,maxLength=4000}={}){
+function wiredDialog(message,{input=false,defaultValue='',danger=true,multiline=false,maxLength=4000,heading='',acceptLabel=''}={}){
  return new Promise(resolve=>{
   const overlay=document.createElement('div');overlay.className='wired-dialog-overlay';
   const dialog=document.createElement('section');dialog.className='wired-dialog';dialog.setAttribute('role','dialog');dialog.setAttribute('aria-modal','true');dialog.setAttribute('aria-labelledby','wiredDialogTitle');
-  const title=document.createElement('h2');title.id='wiredDialogTitle';title.textContent=input?(multiline?message:'WIRED · Member Management'):danger?'Confirm Action':'WIRED';
+  const title=document.createElement('h2');title.id='wiredDialogTitle';title.textContent=heading||(input?(multiline?message:'WIRED · Member Management'):danger?'Confirm Action':'WIRED');
   const body=document.createElement('p');body.textContent=message;body.hidden=multiline;
   const actions=document.createElement('div');actions.className='wired-dialog-actions';
   const cancel=document.createElement('button');cancel.type='button';cancel.className='wired-dialog-cancel';cancel.textContent='Cancel';
-  const accept=document.createElement('button');accept.type='button';accept.className=danger?'wired-dialog-danger':'wired-dialog-accept';accept.textContent=input?(multiline?'Save':'Submit'):/recycl/i.test(message)?'Recycle':/release/i.test(message)?'Release':'Confirm';
+  const accept=document.createElement('button');accept.type='button';accept.className=danger?'wired-dialog-danger':'wired-dialog-accept';accept.textContent=acceptLabel||(input?(multiline?'Save':'Submit'):/recycl/i.test(message)?'Recycle':/release/i.test(message)?'Release':'Confirm');
   dialog.append(title,body);
   let field=null;if(input){field=document.createElement(multiline?'textarea':'input');if(multiline){field.rows=5;field.maxLength=maxLength;field.style.width='100%';}field.className='wired-dialog-input';field.value=defaultValue;field.setAttribute('aria-label',message);dialog.append(field);}
   actions.append(cancel,accept);dialog.append(actions);overlay.append(dialog);document.body.append(overlay);
@@ -450,14 +450,36 @@ function notificationPageQuery(userId, source, scope, communityId, cursor){
  if(cursor)query=query.or("created_at.lt."+cursor.created_at+",and(created_at.eq."+cursor.created_at+",id.lt."+cursor.id+")");
  return query.order("created_at",{ascending:false}).order("id",{ascending:false}).limit(notificationPageSize+1);
 }
+const notificationImportantTypes=['community_moderation','community_broadcast','report_resolved','global_yokai_adoption','event_reminder','event_rescheduled','event_cancelled','wiki_approved','wiki_declined'];
+function notificationGroup(row){
+ if(row.request_status==='pending'||(row.notification_type==='global_duel'&&row.details==='Duel invitation'))return 'requests';
+ if(notificationImportantTypes.includes(row.notification_type))return 'important';
+ if(['global_chat_message','global_chat_leave','community_chat','community_reply','community_mention'].includes(row.notification_type))return 'chat';
+ return 'activity';
+}
+async function fetchPriorityNotifications(userId,source,scope,communityId){
+ const {table,columns}=notificationSources[source];
+ let query=sb.from(table).select(columns).eq('recipient_id',userId);
+ const types=notificationImportantTypes.join(',');
+ if(source==='global')query=query.or('request_status.eq.pending,and(read_at.is.null,notification_type.in.('+types+')),and(read_at.is.null,notification_type.eq.global_duel,details.eq.Duel invitation)');
+ else query=query.is('read_at',null).in('notification_type',notificationImportantTypes);
+ query=filterNotificationScope(query,source,scope,communityId);
+ const {data,error}=await query.order('created_at',{ascending:false}).order('id',{ascending:false}).limit(notificationPageSize);
+ if(error)throw error;
+ return data||[];
+}
 async function fetchNotificationPage(userId, scope, communityId, cursors={}){
  const sources=scope==="global"?["global"]:["global","community"];
  const pages=await Promise.all(sources.map(async source=>{
   if(cursors[source]===null)return {source,rows:[],next:null};
-  const {data,error}=await notificationPageQuery(userId,source,scope,communityId,cursors[source]);
+  const [{data,error},priority]=await Promise.all([
+   notificationPageQuery(userId,source,scope,communityId,cursors[source]),
+   cursors[source]===undefined?fetchPriorityNotifications(userId,source,scope,communityId).catch(error=>{console.warn('Priority notifications unavailable',error);return [];}):Promise.resolve([])
+  ]);
   if(error)throw error;
-  const rows=(data||[]).slice(0,notificationPageSize);
-  return {source,rows,next:data?.length>notificationPageSize?rows.at(-1):null};
+  const regular=(data||[]).slice(0,notificationPageSize);
+  const rows=[...new Map([...regular,...priority].map(row=>[row.id,row])).values()].sort((a,b)=>new Date(b.created_at)-new Date(a.created_at));
+  return {source,rows,next:data?.length>notificationPageSize?regular.at(-1):null};
  }));
  const rows=pages.flatMap(({source,rows})=>source==="community"?rows.map(row=>({...row,isCommunity:true})):rows);
  return {rows,cursors:Object.fromEntries(pages.map(({source,next})=>[source,next]))};
@@ -675,13 +697,18 @@ async function openNotifications(){
 }
 let mobileNotificationSection="global";
 const notificationSelections=new WeakMap();
+// Only select loaded, visible and eligible rows; never select pending requests
+// or silently include the other mobile notification tab.
+function notificationShownSelectableKeys(host,selectable){
+ return [...host.querySelectorAll(".notification-open[data-notification-key]")].filter(button=>selectable.has(button.dataset.notificationKey)&&!button.closest("[hidden]")&&button.getClientRects().length>0&&getComputedStyle(button).visibility==="visible").map(button=>button.dataset.notificationKey);
+}
 
 function renderNotifications(communityId=null,host=$("view")){
  const v=host,pages=notificationPages?.userId===state.user?.id?notificationPages:null;
  const local=pages?.communityId===communityId?pages?.local:null;
  const items=communityId?(local?.rows||[]):[...(pages?.global.rows||[]),...(pages?.community.rows||[])];
  const rows=items.filter(n=>!n.read_at||n.request_status==="pending").sort((a,b)=>new Date(b.created_at)-new Date(a.created_at));
- const olderButton=(scope,page)=>page&&Object.values(page.cursors).some(Boolean)?'<button type="button" class="ghost" data-older-notifications="'+scope+'">Load older notifications</button>':'';
+ const olderButton=(scope,page)=>page&&Object.values(page.cursors).some(Boolean)?'<button type="button" class="ghost" data-older-notifications="'+scope+'">Load Older Notifications</button>':'';
  let selection=notificationSelections.get(host);
  if(selection?.userId!==state.user?.id||selection?.communityId!==communityId||
     !host.querySelector("[data-notification-selection]")){
@@ -694,11 +721,11 @@ function renderNotifications(communityId=null,host=$("view")){
   const hasUnread=page?.rows.some(row=>!row.read_at)||Object.values(page?.cursors||{}).some(Boolean);
   const busy=pendingNotificationReads.has(notificationReadKey(state.user?.id,scope,communityId));
   const label=scope==='global'?'Mark all global notifications as read':scope==='community'?'Mark all community notifications as read':'Mark all notifications in this community as read';
-  return '<button type="button" class="ghost" data-mark-notifications-read="'+scope+'" aria-label="'+label+'"'+(!selection&&hasUnread&&!busy?'':' disabled')+'>'+(busy?'Marking as read…':'Mark all as read')+'</button>';
+  return '<button type="button" class="ghost" data-mark-notifications-read="'+scope+'" aria-label="'+label+'"'+(!selection&&hasUnread&&!busy?'':' disabled')+'>'+(busy?'Marking as read…':'Mark All as Read')+'</button>';
  };
- const heading='<div class="section-head"><h2>'+(communityId?'Community notifications':'Notifications')+'</h2>'+(communityId?markReadButton('local',local):'')+'</div>'+
+ const heading='<div class="section-head"><h2>'+(communityId?'Community Notifications':'Notifications')+'</h2>'+(communityId?markReadButton('local',local):'')+'</div>'+
   '<div class="wired-notification-selection" data-notification-selection>'+
-  (selection?'<button type="button" class="ghost" data-notification-select>Cancel</button><button type="button" class="danger" data-notification-delete disabled>Delete selected</button>':
+  (selection?'<button type="button" class="ghost" data-notification-select>Cancel</button><button type="button" class="ghost" data-notification-select-shown>Select All Shown</button><button type="button" class="danger" data-notification-delete disabled>Delete Selected</button><p class="hint" data-notification-selected-count role="status" style="flex-basis:100%;margin:0"></p>':
    '<button type="button" class="ghost" data-notification-select '+(selectable.size?'':'disabled')+'>Select</button>')+'</div>';
  const renderList=(items,empty)=>'<div class="notification-list">'+(items.length?items.map(n=>{
   const who=escapeHTML(n.actor?.username||"WIRED member"),isComment=n.notification_type==="profile_comment";
@@ -710,16 +737,28 @@ function renderNotifications(communityId=null,host=$("view")){
   const detail=n.community_id?'<span class="notification-excerpt notification-community"><span class="notification-community-icon" aria-hidden="true">'+communityIcon+'</span><span>'+escapeHTML(n.communityName)+(n.details?' · '+escapeHTML(n.details):'')+'</span></span>':isComment&&n.comment?.body?'<span class="notification-excerpt">'+escapeHTML(n.comment.body)+'</span>':'';
   return '<div class="notification-item '+(n.read_at?'':'unread')+'"><button type="button" class="notification-open" data-notification-key="'+escapeHTML(notificationRowKey(n))+'" data-notification-id="'+escapeHTML(n.id)+'" data-notification-actor="'+escapeHTML(n.actor_id)+'" data-notification-type="'+escapeHTML(n.notification_type)+'" data-notification-comment="'+escapeHTML(n.profile_comment_id||'')+'" data-notification-community="'+escapeHTML(n.community_id||'')+'"><span class="notification-avatar wired-presence-avatar">'+(n.actor?.avatar_url?'<img loading="lazy" decoding="async" src="'+escapeHTML(n.actor.avatar_url)+'" alt="">':'W')+accountPresenceMarkup(n.actor_id)+'</span><span class="notification-copy">'+(isReportResolved?'<strong>Your report has been reviewed and resolved.</strong>':isAdoption?'<strong>'+escapeHTML(n.details||'Yokai adoption completed.')+'</strong>':isDuel?duelSummary:'<strong>'+who+'</strong> '+(isLeave?'has left the chat':isCommunity?({'community_chat':'sent a community chat message in ','community_reply':'replied to you in ','community_mention':'mentioned you in ','community_relationship':'sent a relationship update from ','community_moderation':'sent a moderation notice from ','event_created':'posted a new event in ','event_reminder':'has an upcoming event in ','wiki_approved':'approved your wiki in ','wiki_declined':'declined your wiki submission in ','event_rescheduled':'rescheduled an event in ','event_cancelled':'cancelled an event in ','community_broadcast':'broadcast an announcement in ','community_post':'posted in '}[n.notification_type]||'updated ')+escapeHTML(n.communityName):isChat?(n.community_id?'invited you to a chat in '+escapeHTML(n.communityName):'invited you to a global chat'):n.notification_type==="global_chat_message"?'sent you a global chat message':isComment?'commented on your profile':isFollow?'started following you':'sent you a notification'))+detail+'<time>'+escapeHTML(new Date(n.created_at).toLocaleString())+'</time></span><span class="notification-kind">'+(isReportResolved?'REPORT UPDATE':isAdoption?'YOKAI ADOPTION':isLeave?'CHAT DEPARTURE':isCommunity?({'community_chat':'CHAT','community_reply':'REPLY','community_mention':'MENTION','community_relationship':'RELATIONSHIP','community_moderation':'MODERATION','event_created':'NEW EVENT','event_reminder':'EVENT REMINDER','wiki_approved':'WIKI APPROVED','wiki_declined':'WIKI DECLINED','event_rescheduled':'EVENT RESCHEDULED','event_cancelled':'EVENT CANCELLED','community_broadcast':'ANNOUNCEMENT','community_post':'COMMUNITY'}[n.notification_type]||'COMMUNITY'):isChat?'CHAT REQUEST':n.notification_type==="global_chat_message"?'CHAT MESSAGE':isComment?'COMMENT':isDuel?'DUEL':isFollow?'FOLLOW':'UPDATE')+'</span>'+(n.read_at?'':'<i class="notification-unread-dot"></i>')+'</button>'+(isChat&&n.request_status==='pending'?'<div class="chat-request-actions"><button type="button" class="primary" data-chat-request="'+escapeHTML(n.id)+'" data-thread="'+escapeHTML(n.thread_id)+'" data-status="accepted">Accept</button><button type="button" class="ghost" data-chat-request="'+escapeHTML(n.id)+'" data-thread="'+escapeHTML(n.thread_id)+'" data-status="declined">Decline</button></div>':isChat?'<span class="chat-request-status">'+escapeHTML(n.request_status||'closed')+'</span>':'')+'</div>';
  }).join(''):'<div class="empty">'+empty+'</div>')+'</div>';
+ const renderGroupedList=(rows,empty)=>{
+  if(!rows.length)return renderList([],empty);
+  const groups=[['requests','Requests'],['important','Important Updates'],['chat','Chat Activity'],['activity','Other Activity']];
+  return groups.map(([id,label])=>{
+   const group=rows.filter(row=>notificationGroup(row)===id);
+   if(!group.length)return '';
+   return '<section class="wired-notification-group" data-notification-group="'+id+'"><div class="wired-notification-group-heading"><h4>'+label+'</h4><span aria-label="'+group.length+' loaded notifications">'+group.length+'</span></div>'+renderList(group,'')+'</section>';
+  }).join('');
+ };
  const isCommunityNotification=n=>Boolean(n.isCommunity||n.community_id);
- v.innerHTML=heading+(communityId ? renderList(rows,'No unread notifications in this community.')+olderButton('local',local) :
-  '<div class="wired-notification-switch" role="group" aria-label="Notification categories"><button type="button" class="ghost" data-notification-section="global" aria-pressed="'+(mobileNotificationSection==="global")+'">Global</button><button type="button" class="ghost" data-notification-section="community" aria-pressed="'+(mobileNotificationSection==="community")+'">Community</button></div><div class="notification-columns" data-mobile-notification-section="'+mobileNotificationSection+'"><section aria-labelledby="global-notifications-heading"><div class="section-head"><h3 id="global-notifications-heading">Global Notifications</h3>'+markReadButton('global',pages?.global)+'</div>'+
-  renderList(rows.filter(n=>!isCommunityNotification(n)),'No unread global notifications.')+olderButton('global',pages?.global)+'</section>'+
+ const globalRows=rows.filter(n=>!isCommunityNotification(n)),communityRows=rows.filter(isCommunityNotification);
+ const scopeLabel=(label,items)=>label+(items.length?' ('+items.length+')':'');
+ v.innerHTML=heading+(communityId ? renderGroupedList(rows,'No unread notifications in this community.')+olderButton('local',local) :
+  '<div class="wired-notification-switch" role="group" aria-label="Notification categories"><button type="button" class="ghost" data-notification-section="global" aria-pressed="'+(mobileNotificationSection==="global")+'">'+scopeLabel('Global',globalRows)+'</button><button type="button" class="ghost" data-notification-section="community" aria-pressed="'+(mobileNotificationSection==="community")+'">'+scopeLabel('Community',communityRows)+'</button></div><div class="notification-columns" data-mobile-notification-section="'+mobileNotificationSection+'"><section aria-labelledby="global-notifications-heading"><div class="section-head"><h3 id="global-notifications-heading">Global Notifications</h3>'+markReadButton('global',pages?.global)+'</div>'+
+  renderGroupedList(globalRows,'No unread global notifications.')+olderButton('global',pages?.global)+'</section>'+
   '<section aria-labelledby="community-notifications-heading"><div class="section-head"><h3 id="community-notifications-heading">Community Notifications</h3>'+markReadButton('community',pages?.community)+'</div>'+
-  renderList(rows.filter(isCommunityNotification),'No unread community notifications.')+olderButton('community',pages?.community)+'</section></div>');
+  renderGroupedList(communityRows,'No unread community notifications.')+olderButton('community',pages?.community)+'</section></div>');
  v.querySelectorAll("[data-notification-section]").forEach(button=>button.addEventListener("click",()=>{
   mobileNotificationSection=button.dataset.notificationSection;
   v.querySelector(".notification-columns").dataset.mobileNotificationSection=mobileNotificationSection;
   v.querySelectorAll("[data-notification-section]").forEach(option=>option.setAttribute("aria-pressed",String(option===button)));
+  updateSelection();
  }));
  v.querySelectorAll("[data-mark-notifications-read]").forEach(button=>button.addEventListener("click",()=>
   markNotificationsRead(button,button.dataset.markNotificationsRead,communityId,host)
@@ -728,13 +767,32 @@ function renderNotifications(communityId=null,host=$("view")){
  const rowsByKey=new Map(rows.map(row=>[notificationRowKey(row),row]));
  const selectButton=v.querySelector("[data-notification-select]");
  const deleteButton=v.querySelector("[data-notification-delete]");
+ const selectShownButton=v.querySelector("[data-notification-select-shown]");
+ const selectedCount=v.querySelector("[data-notification-selected-count]");
  function updateSelection(){
   if(!selection)return;
   const count=selection.keys.size;
+  const shown=notificationShownSelectableKeys(v,selectable);
+  const shownSelected=shown.filter(key=>selection.keys.has(key)).length;
   selectButton.disabled=selection.busy;
   deleteButton.disabled=!count||selection.busy;
-  deleteButton.textContent=selection.busy?"Deleting…":count?"Delete selected ("+count+")":"Delete selected";
+  deleteButton.textContent=selection.busy?"Deleting…":count?"Delete Selected ("+count+")":"Delete Selected";
+  selectShownButton.disabled=selection.busy||!shown.length;
+  selectShownButton.textContent=shown.length&&shownSelected===shown.length?"Deselect All Shown":"Select All Shown";
+  selectedCount.textContent=count+" selected"+(count>shownSelected?" · "+(count-shownSelected)+" in another view":"")+". Pending requests cannot be selected.";
  }
+ if(selectShownButton)selectShownButton.onclick=()=>{
+  if(selection.busy)return;
+  const shown=notificationShownSelectableKeys(v,selectable);
+  const deselect=shown.every(key=>selection.keys.has(key));
+  for(const key of shown){if(deselect)selection.keys.delete(key);else selection.keys.add(key);}
+  for(const button of v.querySelectorAll(".notification-open[data-notification-key]")){
+   const marker=button.querySelector(".wired-notification-check");if(!marker)continue;
+   const checked=selection.keys.has(button.dataset.notificationKey);
+   marker.textContent=checked?"☑":"☐";button.setAttribute("aria-pressed",String(checked));
+  }
+  updateSelection();
+ };
  selectButton.onclick=()=>{
   if(selection)notificationSelections.delete(host);
   else notificationSelections.set(host,{userId:state.user?.id,communityId,keys:new Set(),busy:false});
@@ -1447,15 +1505,21 @@ function renderProfilePage(view){
  const body=view.querySelector("#profilePageBody");
  view.querySelector("#profilePageBack").onclick=()=>openProfilePage(["profile-menu","profile-edit"].includes(page)?"profile":"profile-menu");
  if(page==="profile-menu"){
-  const items=["profile-communities","profile-saved","profile-settings","profile-account","profile-points","store","profile-blocked"];
+  const groups=[["Account",["profile-account","profile-settings","profile-points"]],["Social",["profile-communities","profile-saved","profile-blocked"]],["Customization",["profile-edit","store"]]];
   body.classList.add("wired-profile-rows");
-  for(const target of items){
+  for(const [heading,items] of groups){
+   const section=document.createElement("section");
+   section.className="wired-profile-rows";
+   const title=document.createElement("h3");title.textContent=heading;section.append(title);
+   for(const target of items){
    const button=document.createElement("button");
    button.type="button";
    button.className="wired-profile-row";
    button.innerHTML=profilePageRow(PROFILE_PAGES[target]||"Store");
    button.onclick=()=>openProfilePage(target);
-   body.appendChild(button);
+   section.appendChild(button);
+   }
+   body.append(section);
   }
   if(wiredStaffAccess){
    const button=document.createElement("button");
@@ -1513,10 +1577,17 @@ function renderProfilePage(view){
   body.querySelector("#wiredAvatarUpload").onchange=e=>uploadProfileImage(e,"avatar");
   body.querySelector("#wiredCoverUpload").onchange=e=>uploadProfileImage(e,"cover");
  }else if(page==="profile-settings"){
-  mountWiredAppAudioSetting(body);
-  void mountOnlineVisibilitySetting(body);
-  void mountInboundChatSettings(body);
-  void mountCommunityChatSettings(body);
+  const group=(heading)=>{
+   const section=document.createElement("section");
+   section.className="wired-profile-rows";
+   const title=document.createElement("h3");title.textContent=heading;section.append(title);
+   body.append(section);return section;
+  };
+  const privacy=group("Global Privacy");
+  void mountOnlineVisibilitySetting(privacy);
+  void mountInboundChatSettings(privacy);
+  void mountCommunityChatSettings(group("Community Chat Permissions"));
+  mountWiredAppAudioSetting(group("Audio"));
  }else if(page==="profile-account"){
   body.innerHTML=profileAccountForms()+'<button class="ghost" id="accountLogoutBtn" type="button">Log Out</button>';
   body.querySelector("#accountLogoutBtn").onclick=()=>{if(state.user)void logout().catch(error=>toast(errorText(error)));};
@@ -1813,6 +1884,7 @@ function bindBondedChallenge(root,member,companion){
 
 async function refreshBondedChallenges(viewer){
  const buttons=[...document.querySelectorAll('[data-bonded-challenge-owner]')];
+ const lookups=new Map();
  await Promise.all(buttons.map(async button=>{
   const owner=button.dataset.bondedChallengeOwner;
   if(accountPresenceStatuses.get(owner)!==true){
@@ -1820,12 +1892,13 @@ async function refreshBondedChallenges(viewer){
    return;
   }
   try{
-   const {data,error}=await sb.rpc('available_duel_pets',{p_target:owner});
+   if(!lookups.has(owner))lookups.set(owner,Promise.resolve().then(()=>sb.rpc('available_duel_pets',{p_target:owner})));
+   const {data,error}=await lookups.get(owner);
    if(!button.isConnected||state.user?.id!==viewer)return;
    button.disabled=!!error||accountPresenceStatuses.get(owner)!==true||
     Object.hasOwn(button.dataset,'openingChallenge')||
     !(Array.isArray(data)&&data.some(pet=>String(pet.id)===button.dataset.bondedChallengePet));
-  }catch{if(button.isConnected)button.disabled=true;}
+  }catch{if(button.isConnected&&state.user?.id===viewer)button.disabled=true;}
  }));
 }
 
@@ -2535,7 +2608,9 @@ async function refreshAccountPresence(){
    }
   }
   paintAccountPresence();
-  await Promise.all([refreshProfileStaffEmblems(batches,viewer),refreshBondedChallenges(viewer)]);
+  const emblemIds=[...new Set(Array.from(document.querySelectorAll('[data-wired-profile-staff-emblem]'),badge=>badge.dataset.wiredProfileStaffEmblem).filter(Boolean))];
+ const emblemBatches=[];for(let i=0;i<emblemIds.length;i+=100)emblemBatches.push(emblemIds.slice(i,i+100));
+ await Promise.all([refreshProfileStaffEmblems(emblemBatches,viewer),refreshBondedChallenges(viewer)]);
  }finally{
   accountPresenceRequest=null;
  }
@@ -4512,7 +4587,7 @@ function storeCosmeticType(item){
  if(staff)return 'wired-staff'+(staff[1]?'-'+staff[1].slice(0,-1):'')+'-'+staff[2].replace(/^profile-/,'');
  const key=String([item?.sku,item?.name].filter(Boolean).join(' ')).toLowerCase();
  const families=[
- ['wired-staff-anarchy',/wired[ -]staff[ -]anarchy|anarchy[ -]staff/],['wired-staff',/wired[ -]staff/],['tech-fox',/tech[ -]fox/],['electric-aura',/electric[ -]aura/],['boneyard',/boneyard|aged[ -]bone/],['green-iguana',/green[ -]iguana/],['pink-pig',/pink[ -]pig/],['black-serpent',/black[ -]serpent/],['watermelon',/\bwatermelon\b/],['neon-splatter',/neon[ -]splatter/],['crimson-bloom',/crimson[ -]bloom/],['neon-punk',/neon[ -]punk/],['red-tech',/red[ -]tech/],['citrus',/\bcitrus\b/],['emo-kitty',/emo[ -]kitty/],['glitched',/\bglitched\b/],['thorn-garden',/thorn[ -]garden/],['black-rose',/black[ -]?rose/],['orange',/orange[ -]?fruit/],
+ ['wired-staff-anarchy',/wired[ -]staff[ -]anarchy|anarchy[ -]staff/],['wired-staff',/wired[ -]staff/],['tech-fox',/tech[ -]fox/],['electric-aura',/electric[ -]aura/],['boneyard',/boneyard|aged[ -]bone/],['green-iguana',/green[ -]iguana/],['pink-pig',/pink[ -]pig/],['black-serpent',/black[ -]serpent/],['watermelon',/\bwatermelon\b/],['neon-splatter',/neon[ -]splatter/],['crimson-bloom',/crimson[ -]bloom/],['neon-punk',/neon[ -]punk/],['fluffy-dog',/fluffy[ -]dog/],['red-tech',/red[ -]tech/],['citrus',/\bcitrus\b/],['emo-kitty',/emo[ -]kitty/],['glitched',/\bglitched\b/],['thorn-garden',/thorn[ -]garden/],['black-rose',/black[ -]?rose/],['orange',/orange[ -]?fruit/],
  ['frostbound',/frostbound/],['inferno',/inferno/],
  ['moonlit',/moonlit/],['shinobi',/shinobi|shadow[ -]?ninja/],
  ['kitsune',/kitsune/],['violet',/violet/],['cyberpunk',/cyberpunk/],['neon',/neon/]
@@ -4558,13 +4633,14 @@ function storeItemArt(item){
  if(type==='neon-splatter-frame')return '<img class="store-cosmetic-image" src="assets/profile/neon-splatter/frame.webp" alt="" loading="lazy">';
  if(type==='crimson-bloom-frame')return '<img class="store-cosmetic-image" src="assets/profile/crimson-bloom/frame.webp" alt="" loading="lazy">';
  if(type==='neon-punk-frame')return '<img class="store-cosmetic-image" src="assets/profile/neon-punk/frame.webp" alt="" loading="lazy">';
+ if(type==='fluffy-dog-frame')return '<img class="store-cosmetic-image" src="assets/profile/fluffy-dog/frame.webp" alt="" loading="lazy">';
  if(type==='red-tech-frame')return '<img class="store-cosmetic-image" src="assets/profile/red-tech/frame.webp" alt="" loading="lazy">';
  const citrus=type==='citrus-frame'||type==='citrus-nameplate';
  if(citrus)return '<img class="store-cosmetic-image" src="assets/profile/citrus/'+type.slice('citrus-'.length)+'.webp'+(type==='citrus-frame'?'?v=slim-1':'')+'" alt="" loading="lazy">';
  const artwork=banner||profileArtworkUrl(item,'background');
  if(artwork)return '<img class="store-cosmetic-image '+(banner?'store-cosmetic-banner':'store-cosmetic-background')+'" src="'+artwork+'" alt="" loading="lazy">';
  const kind=/frame$/.test(type)?'frame':/nameplate$/.test(type)?'nameplate':/theme$|orange-fruit$/.test(type)?'theme':/hoodie$|apparel$/.test(type)?'apparel':'generic';
- const known=['citrus-frame','citrus-nameplate','emo-kitty-frame','emo-kitty-nameplate','emo-kitty-theme','glitched-frame','glitched-nameplate','glitched-theme','thorn-garden-frame','thorn-garden-nameplate','thorn-garden-theme','black-rose-frame','black-rose-nameplate','black-rose-theme','orange-frame','orange-nameplate','orange-fruit','frostbound-frame','frostbound-nameplate','frostbound-theme','inferno-frame','inferno-nameplate','inferno-theme','moonlit-frame','shinobi-frame','shinobi-nameplate','shadow-ninja-theme','kitsune-hoodie'].includes(type);
+ const known=['fluffy-dog-frame','citrus-frame','citrus-nameplate','emo-kitty-frame','emo-kitty-nameplate','emo-kitty-theme','glitched-frame','glitched-nameplate','glitched-theme','thorn-garden-frame','thorn-garden-nameplate','thorn-garden-theme','black-rose-frame','black-rose-nameplate','black-rose-theme','orange-frame','orange-nameplate','orange-fruit','frostbound-frame','frostbound-nameplate','frostbound-theme','inferno-frame','inferno-nameplate','inferno-theme','moonlit-frame','shinobi-frame','shinobi-nameplate','shadow-ninja-theme','kitsune-hoodie'].includes(type);
  if(known)return storeCosmeticArt(type);
  const title=escapeHTML(item?.name||'WIRED cosmetic');
  const symbol=kind==='frame'?'✦':kind==='nameplate'?'◆':kind==='theme'?'◈':'✧';
@@ -4579,6 +4655,7 @@ function equippedCosmeticClass(itemId,kind){
  const type=item?storeCosmeticType(item):'';
  if(type==='moonlit-'+kind||type==='shinobi-'+kind||type==='shadow-ninja-'+kind||type==='frostbound-'+kind||type==='inferno-'+kind||type==='kitsune-'+kind)return 'equipped-'+type;
  if(kind==='frame'&&(type==='green-iguana-frame'||type==='pink-pig-frame'))return type;
+ if(type==='fluffy-dog-frame'&&kind==='frame')return type;
  if(type==='wired-staff-livewire-'+kind||type==='wired-staff-anarchy-'+kind||type==='wired-staff-'+kind||type==='tech-fox-'+kind||type==='electric-aura-'+kind||type==='boneyard-'+kind||type==='black-serpent-'+kind||type==='watermelon-'+kind||type==='neon-splatter-'+kind||type==='crimson-bloom-'+kind||type==='neon-punk-'+kind||type==='red-tech-'+kind||type==='citrus-'+kind||type==='thorn-garden-'+kind||type==='glitched-'+kind||type==='emo-kitty-'+kind)return type;
  if(type==='black-rose-'+kind)return 'black-rose-'+kind;
  if((kind==='theme'&&type==='orange-fruit')||type==='orange-'+kind)return 'orange-fruit-'+kind;
@@ -4587,6 +4664,7 @@ function equippedCosmeticClass(itemId,kind){
 function profileAvatarFrameClass(itemId){
  if(!itemId)return '';
  const frame=equippedCosmeticClass(itemId,'frame');
+ if(frame==='fluffy-dog-frame')return frame;
  if(frame==='wired-staff-livewire-frame'||frame==='wired-staff-anarchy-frame'||frame==='wired-staff-frame'||frame==='tech-fox-frame'||frame==='electric-aura-frame'||frame==='boneyard-frame'||frame==='green-iguana-frame'||frame==='pink-pig-frame'||frame==='black-serpent-frame'||frame==='watermelon-frame'||frame==='neon-splatter-frame'||frame==='crimson-bloom-frame'||frame==='neon-punk-frame'||frame==='red-tech-frame'||frame==='citrus-frame'||frame==='thorn-garden-frame'||frame==='glitched-frame'||frame==='emo-kitty-frame')return frame;
  if(frame==='black-rose-frame'||itemId==='22c45a25-ffa2-4757-8ab7-501e0eec90c4')return 'black-rose-frame';
  if(itemId==='1a48d530-1e6b-4bde-9c99-c242bda3990c')return 'equipped-neon-frame orange-fruit-frame';
@@ -4747,10 +4825,6 @@ function yokaiBackgroundInventory(purchases){
  }).join('');
  return '<section class="store-purchases" id="myYokaiBackgrounds" tabindex="-1"><div class="section-head"><h2>My Backgrounds</h2></div>'+picker+(rows||'<p class="empty">You haven’t purchased a background yet.</p>')+'</section>';
 }
-function petStoreEmoji(item){
- const sku=String(item?.sku||"");
- return ({'pet-ear-crown':'🔔','pet-bunny-ears':'🦊','pet-rainbow-halo':'🌑','pet-bow-collar':'⛓️','pet-star-collar':'🧿','pet-rubber-duck':'🪆','pet-crystal-ball':'🔮','pet-cloud-bed':'⚰️','pet-mushroom-house':'⛩️' ,'sanctuary-bundle':'🪦','yokai-plushie':'👻'})[sku]||'🕯️';
-}
 async function recycleStorePurchase(purchaseId){
  return wiredRunTransaction('recycleStorePurchase',()=>wiredTransaction_recycleStorePurchase(purchaseId));
 }
@@ -4770,12 +4844,6 @@ async function wiredTransaction_recycleStorePurchase(purchaseId){
  }catch(error){toast(errorText(error));return;}
  await refreshAfterStoreTransaction(userId,'Recycled '+name+'. +'+Number(result?.refund||0).toLocaleString()+' points.',
   [loadGlobalStore,loadProfile,loadPetParadise]);
-}
-async function equipPetStoreItem(itemId,petId,button){
- if(!itemId||!petId){toast("Choose one of your yokai first.");return;}
- if(button){button.disabled=true;button.textContent="Equipping…";}
- try{const {error}=await sb.rpc("equip_pet_store_item",{p_pet_id:petId,p_item_id:itemId});if(error)throw error;await loadPetParadise();toast("Yokai merchandise equipped! ✨");render();}
- catch(e){toast(errorText(e));if(button){button.disabled=false;button.textContent="Equip to yokai";}}
 }
 let wiredStoreSection='home';
 try{const savedStoreSection=sessionStorage.getItem('wired:storeSection');if(['home','profile','yokai','gifts'].includes(savedStoreSection))wiredStoreSection=savedStoreSection;}catch(e){}
@@ -5198,7 +5266,7 @@ function openStoreCosmeticPreview(item){
   openProfileReportDialog('Preview · '+(item.name||'Cosmetic'),'<p class="hint">Artwork preview · no changes saved</p><div class="store-item-art">'+storeItemArt(item)+'</div><p>'+escapeHTML(item.description||'')+'</p>');
  }
 }
-let wiredShopKind='all',wiredShopMode='browse',wiredShopSearch='';
+let wiredShopKind='all',wiredShopMode='browse',wiredShopSearch='',wiredShopOwnedFilter='all';
 function renderGlobalStore(){
  const v=$('view');
  if(!state.user){v.innerHTML='<div class="section-head"><h2>Global Store</h2></div><div class="card"><p>Log in to browse the WIRED-wide store and use your points.</p><button class="primary" id="storeLoginBtn">Log in</button></div>';v.querySelector('#storeLoginBtn')?.addEventListener('click',openAuth);return;}
@@ -5212,7 +5280,7 @@ function renderGlobalStore(){
   return 'other';
  };
  if(wiredShopKind==='theme')wiredShopKind='theme-set';
- const allCosmetics=[...wiredThemeSets(),...state.globalStoreItems.filter(x=>!String(x.category||"").startsWith("Yokai ")&&cosmeticKind(x)!=='theme')].filter(item=>!String(item.sku||'').startsWith('wired-staff-')||item.owned||(state.globalStorePurchases||[]).some(p=>String(p.item_id)===String(item.id)));
+ const allCosmetics=[...wiredThemeSets(),...state.globalStoreItems.filter(x=>!String(x.category||"").startsWith("Yokai ")&&x.category!=="Pet Accessories"&&cosmeticKind(x)!=='theme')].filter(item=>!String(item.sku||'').startsWith('wired-staff-')||item.owned||(state.globalStorePurchases||[]).some(p=>String(p.item_id)===String(item.id)));
  const sectionTab=(id,label)=>'<button type="button" data-store-section="'+id+'" aria-pressed="'+String(wiredStoreSection===id)+'">'+label+'</button>';
  const storeTabs='<nav class="wired-shop-tabs" aria-label="Store categories">'+sectionTab('home','Explore')+sectionTab('profile','Profile Aesthetics')+sectionTab('yokai','Yokai')+sectionTab('gifts','Gifts')+'</nav>';
  const showYokai=wiredStoreSection==='yokai';
@@ -5222,15 +5290,13 @@ function renderGlobalStore(){
  const profileItems=showProfile?[...allCosmetics].sort((a,b)=>cosmeticKinds.findIndex(([k])=>k===cosmeticKind(a))-cosmeticKinds.findIndex(([k])=>k===cosmeticKind(b))):[];
  const purchases=state.globalStorePurchases||[];
  const ownedItemIds=new Set([...purchases.map(p=>String(p.item_id)),...allCosmetics.filter(item=>item.theme_set&&item.owned).map(item=>item.id)]);
- const petPurchases=showYokai?purchases.filter(p=>String(p.global_store_items?.category||"").startsWith("Yokai ")&&p.global_store_items.category!=="Yokai Backgrounds"):[];
  const backgroundPurchases=showYokai?purchases.filter(p=>p.global_store_items?.category==="Yokai Backgrounds"):[];
- const profilePurchases=showProfile?purchases.filter(p=>!String(p.global_store_items?.category||"").startsWith("Yokai ")):[];
+ const allProfilePurchases=purchases.filter(p=>!String(p.global_store_items?.category||"").startsWith("Yokai ")&&p.global_store_items?.category!=="Pet Accessories");
+ const profilePurchases=showProfile?allProfilePurchases:[];
  const petShop=petItems.length?'<section class="store-category-section"><div class="section-head"><h2>Yokai Backgrounds</h2><button type="button" class="ghost" data-open-yokai-backgrounds>My Backgrounds ↓</button></div><div class="store-grid">'+petItems.map(item=>yokaiBackgroundCard(item,ownedItemIds.has(String(item.id)))).join('')+'</div></section>':'';
  const profileShop=profileItems.length?'<section class="store-category-section wired-cosmetics-catalog"><div class="section-head"><h2 data-shop-category-title>All Profile Aesthetics</h2></div><div class="store-grid">'+profileItems.map(item=>{const id=escapeHTML(item.id),owned=ownedItemIds.has(String(item.id)),price=Number(item.price_points),kind=cosmeticKind(item),pieces=item.theme_set?item.pieces:[item],equipped=owned&&pieces.every(piece=>{const slot=cosmeticPreviewSlot(piece);return !!slot&&String(state.profile?.['equipped_'+slot+'_item_id']||'')===String(piece.id);});return '<article class="card store-item wired-compact-cosmetic" data-shop-kind="'+kind+'" data-shop-search="'+escapeHTML([item.name,item.category,item.description,item.sku].filter(Boolean).join(' ').toLowerCase())+'" data-shop-owned="'+String(owned)+'"><button type="button" class="wired-cosmetic-art-button" data-store-cosmetic-preview="'+id+'" aria-label="Preview '+escapeHTML(item.name)+'"><div class="store-item-art store-art-'+storeCosmeticType(item)+'">'+storeItemArt(item)+'</div><span class="wired-cosmetic-try">Try on</span></button><h3>'+escapeHTML(item.name)+'</h3><div class="wired-cosmetic-price">◉ '+price.toLocaleString()+' pts'+(owned?' <span>Owned</span>':'')+'</div>'+(item.theme_set?'<small class="wired-cosmetic-set-price">Set '+item.full_discount+' · separate '+item.full_price+'</small>':'')+(owned?'<button type="button" class="primary wired-cosmetic-purchase" '+(item.theme_set?'data-store-equip-set="'+id+'" '+(equipped?'disabled':''):'data-store-equip="'+id+'"')+'>'+(equipped?(item.theme_set?'Equipped':'Unequip'):(item.theme_set?'Equip Set':'Equip'))+'</button>':'<button type="button" class="primary wired-cosmetic-purchase" data-store-buy="'+id+'" '+(Number(state.globalStoreBalance)<price?'disabled':'')+'>Purchase</button>')+'<details class="wired-cosmetic-details"><summary>Details</summary><p>'+escapeHTML(item.description||'')+'</p></details></article>';}).join('')+'</div></section>':'';
- const isYokaiItemEquipped=(itemId,petId)=>{const sku=(state.globalStoreItems||[]).find(i=>String(i.id)===String(itemId))?.sku;return (state.petEquipment||[]).some(e=>String(e.pet_id)===String(petId)&&(String(e.item_id||'')===String(itemId)||!!sku&&String(e.global_store_items?.sku||e.sku||'')===String(sku)));};
- const petInventory=showYokai?(petPurchases.length?petPurchases.map(p=>'<article class="store-purchase-row pet-merch-inventory"><span class="store-purchase-icon pet-inventory-emoji">'+petStoreEmoji({sku:p.global_store_items?.sku})+'</span><div><b>'+escapeHTML(p.global_store_items?.name||'Yokai merchandise')+'</b><small>'+escapeHTML(p.global_store_items?.description||'')+'</small>'+yokaiCompanionPicker(state.userPets||[],{name:'equip-'+p.item_id,label:'Equip to',selected:state.userPets?.[0]?.id,attributes:'data-yokai-target="'+escapeHTML(p.item_id)+'"'})+'</div><div class="yokai-wardrobe-actions"><button class="ghost" data-pet-equip-item="'+escapeHTML(p.item_id)+'" '+(!(state.userPets||[]).length||isYokaiItemEquipped(p.item_id,state.userPets[0]?.id)?'disabled':'')+'>'+(isYokaiItemEquipped(p.item_id,state.userPets[0]?.id)?'Equipped':'Equip to yokai')+'</button>'+('<button class="ghost" data-store-recycle="'+escapeHTML(p.id)+'">Recycle · +'+Math.floor(Math.max(0,Number(p.price_points)||0)*.25)+' points</button>')+'</div></article>').join(''):'<div class="empty">Your yokai wardrobe is empty. Choose a charm or relic above!</div>'):'';
  const equippedProfileIds=new Set([state.profile?.equipped_frame_item_id,state.profile?.equipped_nameplate_item_id,state.profile?.equipped_theme_item_id,state.profile?.equipped_banner_item_id,state.profile?.equipped_background_item_id,state.profile?.equipped_chat_bubble_item_id].filter(Boolean).map(String));
- const profileInventory=showProfile?(profilePurchases.length?profilePurchases.map(p=>'<article class="store-purchase-row profile-purchase-row purchase-'+storeCosmeticType(p.global_store_items||p)+'"><span class="store-purchase-icon">'+storeItemArt(p.global_store_items||p)+'</span><div><b>'+escapeHTML(p.global_store_items?.name||'WIRED store item')+'</b><small>'+escapeHTML(p.global_store_items?.description||'')+'</small></div><button type="button" class="ghost" data-store-cosmetic-preview="'+escapeHTML(p.item_id)+'">Preview</button><button class="ghost" data-store-equip="'+escapeHTML(p.item_id)+'" '+(equippedProfileIds.has(String(p.item_id))?'aria-label="Unequip item"':'')+'>'+(equippedProfileIds.has(String(p.item_id))?'Unequip':'Equip')+'</button>'+('<button class="ghost" data-store-recycle="'+escapeHTML(p.id)+'">Recycle · +'+Math.floor(Math.max(0,Number(p.price_points)||0)*.25)+' points</button>')+'</article>').join(''):'<div class="empty">No profile aesthetics purchased yet.</div>'):'';
+ const profileInventory=showProfile?(profilePurchases.length?profilePurchases.map(p=>'<article class="store-purchase-row profile-purchase-row purchase-'+storeCosmeticType(p.global_store_items||p)+'" data-shop-inventory-kind="'+(cosmeticKind(p.global_store_items)==='theme'?'theme-set':cosmeticKind(p.global_store_items))+'" data-shop-inventory-search="'+escapeHTML([p.global_store_items?.name,p.global_store_items?.category,p.global_store_items?.description,p.global_store_items?.sku].filter(Boolean).join(' ').toLowerCase())+'" data-shop-equipped="'+String(equippedProfileIds.has(String(p.item_id)))+'"><span class="store-purchase-icon">'+storeItemArt(p.global_store_items||p)+'</span><div><b>'+escapeHTML(p.global_store_items?.name||'WIRED store item')+'</b>'+(equippedProfileIds.has(String(p.item_id))?'<small>Equipped</small>':'')+'<small>'+escapeHTML(p.global_store_items?.description||'')+'</small></div><button type="button" class="ghost" data-store-cosmetic-preview="'+escapeHTML(p.item_id)+'">Preview</button><button class="ghost" data-store-equip="'+escapeHTML(p.item_id)+'" '+(equippedProfileIds.has(String(p.item_id))?'aria-label="Unequip item"':'')+'>'+(equippedProfileIds.has(String(p.item_id))?'Unequip':'Equip')+'</button>'+('<button class="ghost" data-store-recycle="'+escapeHTML(p.id)+'">Recycle · +'+Math.floor(Math.max(0,Number(p.price_points)||0)*.25)+' points</button>')+'</article>').join(''):'<div class="empty">No profile aesthetics purchased yet.</div>'):'';
  const shopColors={frame:'pink','chat-bubble':'cyan',nameplate:'lime',banner:'violet',background:'gold','theme-set':'pink',theme:'orange',other:'cyan'};
  const shopSymbols={frame:'◎','chat-bubble':'▱',nameplate:'◇',banner:'▰',background:'▧','theme-set':'✦',theme:'✦',other:'✧'};
  const shopCategoryCards=cosmeticKinds.filter(([kind])=>kind!=='all'&&kind!=='other').map(([kind,label])=>'<button type="button" class="wired-shop-category shop-'+shopColors[kind]+'" data-store-section="profile" data-shop-open-kind="'+kind+'"><span aria-hidden="true">'+shopSymbols[kind]+'</span><strong>'+label+'</strong></button>').join('');
@@ -5239,13 +5305,11 @@ function renderGlobalStore(){
   if(!items.length)return '';
   return '<section class="wired-shop-shelf shop-'+shopColors[kind]+'"><div class="wired-shop-shelf-head"><h3>'+label+'</h3><button type="button" data-store-section="profile" data-shop-open-kind="'+kind+'">See all ›</button></div><div class="wired-shop-shelf-track">'+items.slice(0,6).map(item=>'<button type="button" class="wired-shop-shelf-item" data-shop-home-preview="'+escapeHTML(item.id)+'"><div class="store-item-art">'+storeItemArt(item)+'</div><strong>'+escapeHTML(item.name)+'</strong><small>'+(ownedItemIds.has(String(item.id))?'Owned':'◉ '+Number(item.price_points).toLocaleString())+'</small></button>').join('')+'</div></section>';
  }).join('');
- const storeHome='<div class="wired-shop-home"><button type="button" class="wired-shop-inventory-link" data-store-section="profile" data-shop-open-inventory><span>My Profile Aesthetics</span><small>'+purchases.filter(p=>!String(p.global_store_items?.category||'').startsWith('Yokai ')).length+' owned · View inventory ›</small></button><div class="wired-shop-category-grid">'+shopCategoryCards+'</div>'+shelves+'<div class="wired-shop-specials"><button type="button" class="shop-lime" data-store-section="yokai"><strong>Yokai Shop</strong><small>Backgrounds &amp; wardrobe ›</small></button><button type="button" class="shop-violet" data-store-section="gifts"><strong>Gift Shop</strong><small>Browse &amp; send gifts ›</small></button></div></div>';
- const profileTools='<button type="button" class="ghost wired-store-back" data-store-section="home">← Shop home</button><div class="wired-shop-tools"><div class="wired-shop-mode" role="group" aria-label="Profile Aesthetics view"><button type="button" data-shop-mode="browse" aria-pressed="true">Browse</button><button type="button" data-shop-mode="inventory" aria-pressed="false">My inventory</button></div><div data-shop-filters><label class="wired-shop-search"><span class="sr-only">Search profile aesthetics</span><input type="search" data-shop-search-input placeholder="Search profile aesthetics…" aria-label="Search profile aesthetics"></label><div class="wired-shop-filters" aria-label="Cosmetic categories">'+cosmeticKinds.map(([kind,label])=>'<button type="button" data-shop-filter="'+kind+'" aria-pressed="'+String(kind==='all')+'">'+label+'</button>').join('')+'</div><p class="hint" data-shop-result-count aria-live="polite"></p></div></div>';
- const back='<button type="button" class="ghost wired-store-back" data-store-section="home">← All Shop Categories</button>';
- const inventoryProfile='<section class="store-purchases"><div class="section-head"><h2>✨ My Profile Purchases</h2><span>Your account inventory</span></div>'+profileInventory+'</section>';
- const inventoryYokai='<section class="store-purchases"><div class="section-head"><div><h2>🐾 Yokai Wardrobe</h2><span>Choose a companion to equip each item to.</span></div></div>'+petInventory+'</section>';
+ const storeHome='<div class="wired-shop-home"><button type="button" class="wired-shop-inventory-link" data-store-section="profile" data-shop-open-inventory><span>My Profile Aesthetics</span><small>'+allProfilePurchases.length+' owned · View inventory ›</small></button><div class="wired-shop-category-grid">'+shopCategoryCards+'</div>'+shelves+'<div class="wired-shop-specials"><button type="button" class="shop-lime" data-store-section="yokai"><strong>Yokai Shop</strong><small>Companion backgrounds ›</small></button><button type="button" class="shop-violet" data-store-section="gifts"><strong>Gift Shop</strong><small>Browse &amp; send gifts ›</small></button></div></div>';
+ const profileTools='<div class="wired-shop-tools"><div class="wired-shop-mode" role="group" aria-label="Profile Aesthetics view"><button type="button" data-shop-mode="browse" aria-pressed="true">Browse</button><button type="button" data-shop-mode="inventory" aria-pressed="false">My Inventory</button></div><div class="wired-shop-filters" data-shop-owned-filters role="group" aria-label="Inventory status" hidden><button type="button" data-shop-owned-filter="all" aria-pressed="true">All Owned</button><button type="button" data-shop-owned-filter="equipped" aria-pressed="false">Equipped</button><button type="button" data-shop-owned-filter="unequipped" aria-pressed="false">Not Equipped</button></div><div data-shop-filters><label class="wired-shop-search"><span class="sr-only">Search profile aesthetics</span><input type="search" data-shop-search-input placeholder="Search profile aesthetics…" aria-label="Search profile aesthetics"></label><div class="wired-shop-filters" aria-label="Cosmetic categories">'+cosmeticKinds.map(([kind,label])=>'<button type="button" data-shop-filter="'+kind+'" aria-pressed="'+String(kind==='all')+'">'+label+'</button>').join('')+'</div><p class="hint" data-shop-result-count aria-live="polite"></p></div></div>';
+ const inventoryProfile='<section class="store-purchases"><div class="section-head"><h2>My Profile Aesthetics</h2></div>'+profileInventory+'<div class="empty" data-shop-inventory-empty hidden>No matching owned items.</div></section>';
  const giftShop=showGifts?('<section class="card wired-gift-shop"><div class="section-head"><h2>🎁 Gifts</h2></div><p>Purchase gifts first and save them in your gift inventory. Send gifts to any WIRED member, without following or friendship requirements. Recipients receive the gift value plus a 10% bonus when accepted.</p><form id="purchaseFriendGiftForm"><label class="field">Choose a gift<select id="giftTypeSelect" required>'+WIRED_FRIEND_GIFTS.map(g=>'<option value="'+g[0]+'">'+g[1]+' '+g[2]+' · '+g[3]+' points</option>').join('')+'</select></label><div class="wired-gift-grid">'+WIRED_FRIEND_GIFTS.map(g=>'<button type="button" class="wired-gift-tile" data-select-gift="'+g[0]+'"><span>'+g[1]+'</span><strong>'+g[2]+'</strong><small>'+g[3]+' points</small></button>').join('')+'</div><p class="hint" id="friendGiftPrice"></p><button type="submit" class="primary">Purchase gift</button></form><details id="myGiftWishlist"><summary>My Gift Wishlist</summary><p class="hint">Members who can send you gifts can see your picks.</p><div class="wired-gift-grid" data-gift-wishes></div><p class="hint" role="status"></p></details><section class="wired-returned-gifts"><h3>🎁 My Gift Inventory</h3><p class="hint">Purchased and rejected gifts are stored here. Sending a gift costs no additional points.</p><div class="field"><span>Send inventory gift to member</span><select id="giftFriendRecipient" aria-label="Choose a gift recipient"><option value="">Choose a recipient</option>'+(wiredGiftTarget&&!wiredGiftFriends.some(f=>f.id===wiredGiftTarget.id)?'<option value="'+escapeHTML(wiredGiftTarget.id)+'">'+escapeHTML(wiredGiftTarget.username)+' (selected profile)</option>':'')+wiredGiftFriends.map(f=>'<option value="'+escapeHTML(f.id)+'">'+escapeHTML(f.username)+'</option>').join('')+'</select></div><section id="recipientGiftWishlist" hidden></section><div class="wired-gift-grid">'+(wiredGiftInventory.map(g=>'<article class="wired-gift-tile"><span>'+escapeHTML(g.gift_emoji)+'</span><strong>'+escapeHTML(g.gift_name)+'</strong><small>Purchased for '+Number(g.base_points)+' points</small><button type="button" class="ghost" data-resend-gift="'+escapeHTML(g.id)+'">Send gift</button><button type="button" class="ghost" data-recycle-gift="'+escapeHTML(g.id)+'">Recycle · +'+giftRecycleRefund(g).toLocaleString()+' points</button></article>').join('')||'<p class="hint">Your gift inventory is empty.</p>')+'</div></section></section>'):'';
- const contents=showProfile?profileTools+'<div data-shop-browse>'+(profileShop||'<div class="empty">No profile aesthetics available yet.</div>')+'<div class="empty" data-shop-empty hidden>No matching profile aesthetics.</div></div><div data-shop-inventory hidden>'+inventoryProfile+'</div>':showYokai?(petShop||'<div class="empty">No yokai backgrounds available yet.</div>')+yokaiBackgroundInventory(backgroundPurchases)+(petPurchases.length?inventoryYokai:''):showGifts?giftShop:storeHome;
+ const contents=showProfile?profileTools+'<div data-shop-browse>'+(profileShop||'<div class="empty">No profile aesthetics available yet.</div>')+'<div class="empty" data-shop-empty hidden>No matching profile aesthetics.</div></div><div data-shop-inventory hidden>'+inventoryProfile+'</div>':showYokai?(petShop||'<div class="empty">No yokai backgrounds available yet.</div>')+yokaiBackgroundInventory(backgroundPurchases):showGifts?giftShop:storeHome;
  v.innerHTML='<div class="store-heading wired-shop-heading"><div class="section-head"><div><h2>WIRED Store</h2><p class="hint">Make it yours.</p></div><button type="button" class="store-wallet store-wallet-history" aria-label="View points transaction history" title="View points earned and spent"><span>Your points</span><b>◉ '+Number(state.globalStoreBalance||0)+'</b></button></div></div>'+storeTabs+'<div class="wired-shop-content">'+contents+'</div>';
  v.querySelector('#purchaseFriendGiftForm')?.addEventListener('submit',purchaseFriendGift);
  if(wiredGiftTarget){const recipient=v.querySelector('#giftFriendRecipient');if(recipient)recipient.value=wiredGiftTarget.id;}
@@ -5256,30 +5320,48 @@ function renderGlobalStore(){
  if(wiredStoreSection==='gifts'){updateGiftPrice();mountGiftRecipientPicker(v);mountGiftWishlists(v);}
  v.querySelector('.store-wallet-history')?.addEventListener('click',()=>void openPointsHistory());
  v.querySelectorAll('[data-shop-home-preview]').forEach(button=>button.addEventListener('click',()=>{const item=allCosmetics.find(x=>String(x.id)===button.dataset.shopHomePreview);if(item)openStoreCosmeticPreview(item);}));
- v.querySelectorAll('[data-store-section]').forEach(b=>b.addEventListener('click',()=>{wiredShopKind=b.dataset.shopOpenKind||'all';wiredShopMode=b.hasAttribute('data-shop-open-inventory')?'inventory':'browse';wiredShopSearch='';const openItem=b.dataset.shopOpenItem;wiredStoreSection=b.dataset.storeSection;if(wiredStoreSection!=='gifts')wiredGiftTarget=null;try{sessionStorage.setItem('wired:storeSection',wiredStoreSection);}catch(e){}saveWiredRoute();if(wiredStoreSection==='gifts')Promise.all([loadGiftFriends(),loadReturnedGiftInventory()]).then(()=>{if(state.page==='store'&&wiredStoreSection==='gifts')renderGlobalStore()}).catch(e=>toast(errorText(e)));renderGlobalStore();if(openItem){const target=Array.from(v.querySelectorAll('[data-store-buy]')).find(el=>el.dataset.storeBuy===openItem)?.closest('.store-item');target?.scrollIntoView({block:'nearest'});}}));
+ v.querySelectorAll('[data-store-section]').forEach(b=>b.addEventListener('click',()=>{wiredShopKind=b.dataset.shopOpenKind||'all';wiredShopMode=b.hasAttribute('data-shop-open-inventory')?'inventory':'browse';wiredShopSearch='';wiredShopOwnedFilter='all';const openItem=b.dataset.shopOpenItem;wiredStoreSection=b.dataset.storeSection;if(wiredStoreSection!=='gifts')wiredGiftTarget=null;try{sessionStorage.setItem('wired:storeSection',wiredStoreSection);}catch(e){}saveWiredRoute();if(wiredStoreSection==='gifts')Promise.all([loadGiftFriends(),loadReturnedGiftInventory()]).then(()=>{if(state.page==='store'&&wiredStoreSection==='gifts')renderGlobalStore()}).catch(e=>toast(errorText(e)));renderGlobalStore();if(openItem){const target=Array.from(v.querySelectorAll('[data-store-buy]')).find(el=>el.dataset.storeBuy===openItem)?.closest('.store-item');target?.scrollIntoView({block:'nearest'});}}));
  if(showProfile){
   const search=v.querySelector('[data-shop-search-input]');
   const cards=[...v.querySelectorAll('[data-shop-kind]')];
+  const ownedRows=[...v.querySelectorAll('[data-shop-inventory-kind]')];
   const applyFilter=()=>{
-   let visible=0;
-   for(const card of cards){const match=(wiredShopKind==='all'||card.dataset.shopKind===wiredShopKind)&&(!wiredShopSearch||card.dataset.shopSearch.includes(wiredShopSearch.toLowerCase()));card.hidden=!match;if(match)visible++;}
+   let visible=0,ownedVisible=0;
+   const query=wiredShopSearch.toLowerCase();
+   for(const card of cards){const match=(wiredShopKind==='all'||card.dataset.shopKind===wiredShopKind)&&(!query||card.dataset.shopSearch.includes(query));card.hidden=!match;if(match)visible++;}
+   for(const row of ownedRows){
+    const equipped=row.dataset.shopEquipped==='true';
+    const statusMatch=wiredShopOwnedFilter==='all'||(wiredShopOwnedFilter==='equipped'?equipped:!equipped);
+    const match=statusMatch&&(wiredShopKind==='all'||row.dataset.shopInventoryKind===wiredShopKind)&&(!query||row.dataset.shopInventorySearch.includes(query));
+    row.hidden=!match;if(match)ownedVisible++;
+   }
    v.querySelectorAll('[data-shop-filter]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.shopFilter===wiredShopKind)));
+   v.querySelectorAll('[data-shop-owned-filter]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.shopOwnedFilter===wiredShopOwnedFilter)));
    const empty=v.querySelector('[data-shop-empty]');if(empty)empty.hidden=visible!==0||cards.length===0;
-   const count=v.querySelector('[data-shop-result-count]');if(count)count.textContent=visible+' item'+(visible===1?'':'s');
+   const ownedEmpty=v.querySelector('[data-shop-inventory-empty]');if(ownedEmpty)ownedEmpty.hidden=ownedVisible!==0||ownedRows.length===0;
+   const n=wiredShopMode==='inventory'?ownedVisible:visible;
+   const count=v.querySelector('[data-shop-result-count]');if(count)count.textContent=n+' item'+(n===1?'':'s');
    const heading=v.querySelector('[data-shop-category-title]');if(heading)heading.textContent=wiredShopKind==='all'?'All Profile Aesthetics':(cosmeticKinds.find(([kind])=>kind===wiredShopKind)?.[1]||'Profile Aesthetics');
   };
   const applyMode=()=>{
    const inventory=wiredShopMode==='inventory';
    v.querySelector('[data-shop-browse]').hidden=inventory;
    v.querySelector('[data-shop-inventory]').hidden=!inventory;
-   v.querySelector('[data-shop-filters]').hidden=inventory;
+   v.querySelector('[data-shop-owned-filters]').hidden=!inventory;
    v.querySelectorAll('[data-shop-mode]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.shopMode===wiredShopMode)));
+   // A complete theme set is not a separate purchase row. Show its individual
+   // owned pieces in inventory rather than an empty synthetic set category.
+   const sets=v.querySelector('[data-shop-filter="theme-set"]');
+   if(sets)sets.hidden=inventory&&!ownedRows.some(row=>row.dataset.shopInventoryKind==='theme-set');
+   if(sets?.hidden&&wiredShopKind==='theme-set')wiredShopKind='all';
+   applyFilter();
   };
   search.value=wiredShopSearch;
   search.addEventListener('input',()=>{wiredShopSearch=search.value.trim();applyFilter();});
   v.querySelectorAll('[data-shop-filter]').forEach(b=>b.addEventListener('click',()=>{wiredShopKind=b.dataset.shopFilter;applyFilter();}));
   v.querySelectorAll('[data-shop-mode]').forEach(b=>b.addEventListener('click',()=>{wiredShopMode=b.dataset.shopMode;applyMode();}));
-  applyFilter();applyMode();
+  v.querySelectorAll('[data-shop-owned-filter]').forEach(b=>b.addEventListener('click',()=>{wiredShopOwnedFilter=b.dataset.shopOwnedFilter;applyFilter();}));
+  applyMode();
   v.querySelectorAll('[data-store-cosmetic-preview]').forEach(button=>button.addEventListener('click',()=>{
    const id=button.dataset.storeCosmeticPreview;
    const item=allCosmetics.find(entry=>String(entry.id)===id)||profilePurchases.find(p=>String(p.item_id)===id)?.global_store_items;
@@ -5313,20 +5395,7 @@ function renderGlobalStore(){
  v.querySelectorAll('[data-store-equip]').forEach(b=>b.addEventListener('click',()=>toggleGlobalStoreCosmetic(b.dataset.storeEquip,b)));
  v.querySelectorAll('[data-store-equip-set]').forEach(b=>b.addEventListener('click',()=>equipOwnedThemeSet(b.dataset.storeEquipSet,b)));
  v.querySelectorAll('[data-store-recycle]').forEach(b=>b.addEventListener('click',()=>recycleStorePurchase(b.dataset.storeRecycle)));
- v.querySelectorAll('[data-pet-equip-item]').forEach(button=>{
-  const id=button.dataset.petEquipItem;
-  const picker=button.closest('.store-purchase-row').querySelector('[data-yokai-target]');
-  const selected=()=>picker?.querySelector('input:checked')?.value;
-  const update=()=>{
-   const petId=selected();
-   const equipped=petId&&isYokaiItemEquipped(id,petId);
-   button.textContent=equipped?'Equipped':'Equip to yokai';
-   button.disabled=equipped||!petId;
-  };
-  picker?.addEventListener('change',update);
-  update();
-  button.addEventListener('click',()=>equipPetStoreItem(id,selected(),button));
- });
+
 }
 function isGlobalGroupThread(thread){return thread.type==="group"||thread.kind==="group"||thread.thread_type==="group"||thread.is_group===true||thread.is_group_chat===true||Number(thread.member_count||thread.participant_count||0)>2;}
 function isGlobalThread(thread){return !thread.community_id&&!thread.communityId&&thread.type!=="community"&&thread.kind!=="community";}
@@ -6117,7 +6186,7 @@ function bindYokaiCareSkills(section, pet) {
 }
 
 setInterval(()=>{
- if(state.page!=="pets")return;
+ if(document.hidden||state.page!=="pets")return;
  updateYokaiCareButtons();
  updateYokaiExpeditionCountdown();
  document.querySelectorAll('[data-yokai-care-skills] [data-care-skill]').forEach(button=>{
@@ -6192,7 +6261,8 @@ async function renderYokaiPound(panel) {
   }
   async function manageTransaction(action, id, price, listingOptions) {
     if (busy || !panel.isConnected || state.user?.id !== owner) return;
-    if (action === 'settle' && !window.confirm('Accept the highest adoption offer of ' + points(price) + ' and send this companion to their new home?')) return;
+    if (action === 'settle' && !await wiredDialog('Accept the highest adoption offer of ' + points(price) + ' and send this companion to their new home?',{heading:'Accept Adoption Offer',acceptLabel:'Accept Offer'})) return;
+    if (busy || !panel.isConnected || state.user?.id !== owner) return;
     busy = true;
     status.textContent = 'Updating Yokai Pound…';
     try {
@@ -6346,7 +6416,7 @@ async function renderYokaiAdoptionExchanges(panel) {
     syncRequestedRarity();
   }
 
-  panel.addEventListener('submit',event => {
+  panel.addEventListener('submit',async event => {
     const form = event.target;
     if (!form.matches('[data-list-exchange], [data-accept-exchange]')) return;
     event.preventDefault();
@@ -6359,8 +6429,9 @@ async function renderYokaiAdoptionExchanges(panel) {
       return;
     }
     const pet = (state.userPets || []).find(pet => String(pet.id) === values.get('offered-pet'));
-    if (!pet || !window.confirm('Exchange ' + (yokaiCompanionName(pet.nickname,pet.pet_species?.name) || 'your companion') +
-      ' for ' + form.dataset.companionName + '? Both companions will move to their new homes immediately.')) return;
+    if (!pet || !await wiredDialog('Exchange ' + (yokaiCompanionName(pet.nickname,pet.pet_species?.name) || 'your companion') +
+      ' for ' + form.dataset.companionName + '? Both companions will move to their new homes immediately.',{heading:'Confirm Adoption Exchange',acceptLabel:'Exchange Companions'})) return;
+    if (busy || !panel.isConnected || !form.isConnected || state.user?.id !== member) return;
     void manage('accept_yokai_adoption_exchange',{p_listing:form.dataset.acceptExchange,p_pet:pet.id},'Companions exchanged.',true);
   });
   panel.addEventListener('click',event => {
@@ -7305,7 +7376,7 @@ function bindYokaiDuelArena(host) {
     const card = form.closest('[data-duel-id]');
     if (card) void submit(card, 'accept', {p_pet:data.get('pet')});
   });
-  host.addEventListener('click', event => {
+  host.addEventListener('click', async event => {
     const button = event.target.closest('button');
     if (button?.hasAttribute('data-resume-bot-duel')) {
       const id = button.form.dataset.activeBotDuel;
@@ -7320,7 +7391,11 @@ function bindYokaiDuelArena(host) {
     } else if (button.hasAttribute('data-spectator-consent')) {
       void submit(card,'spectator-consent',{p_allowed:button.dataset.spectatorConsent==='true'});
     } else if (button.hasAttribute('data-duel-leave')) {
-      if (card.dataset.status !== 'active' || window.confirm('Forfeit this duel?')) void submit(card, 'leave');
+      const duelId=card.dataset.duelId, member=state.user?.id, wasActive=card.dataset.status==='active';
+      if (wasActive && !await wiredDialog('Forfeit this duel?',{heading:'Forfeit Duel',acceptLabel:'Forfeit'})) return;
+      if(!host.isConnected||state.user?.id!==member)return;
+      const fresh=[...host.querySelectorAll('[data-duel-id]')].find(node=>node.dataset.duelId===duelId);
+      if(fresh&&(!wasActive||fresh.dataset.status==='active'))void submit(fresh,'leave');
     }
   });
   void refreshYokaiDuels();
@@ -7329,7 +7404,7 @@ function bindYokaiDuelArena(host) {
 let yokaiDuelLastPoll = 0;
 setInterval(() => {
   const host = document.querySelector('[data-duel-arena]');
-  if (host) updateYokaiDuelCountdowns(host);
+  if (host && !document.hidden) updateYokaiDuelCountdowns(host);
   if (Date.now() - yokaiDuelLastPoll < (host ? 1500 : 15000)) return;
   yokaiDuelLastPoll = Date.now();
   void refreshYokaiDuels();
@@ -7932,64 +8007,6 @@ function globalChatListMarkup(list,items,empty,renderCards){
   (items.length>limit?`<button type="button" class="ghost small" data-more-global-chats="${list}">Load more conversations</button>`:'');
 }
 
-let chatFolders={userId:null,folders:[],assignments:new Map()};
-let chatFolderSelection='';
-let chatFolderLoading=null;
-async function loadChatFolders(){
- const userId=state.user?.id;
- if(!userId)return;
- const request={userId};
- chatFolderLoading=request;
- try{
-  const [folders,assignments]=await Promise.all([
-   sb.from('chat_folders').select('id,name').order('name'),
-   sb.from('chat_folder_threads').select('thread_id,folder_id')
-  ]);
-  if(chatFolderLoading!==request||state.user?.id!==userId)return;
-  if(folders.error||assignments.error)throw folders.error||assignments.error;
-  if(chatFolders.userId!==userId)chatFolderSelection='';
-  chatFolders={userId,folders:folders.data,assignments:new Map(assignments.data.map(row=>[row.thread_id,row.folder_id]))};
-  if(!chatFolders.folders.some(folder=>folder.id===chatFolderSelection))chatFolderSelection='';
-  if(state.page==='chats'&&!state.activeThread)render();
- }catch(error){
-  if(state.user?.id===userId)toast(errorText(error));
- }finally{if(chatFolderLoading===request)chatFolderLoading=null;}
-}
-function chatFolderOptions(selected){
- return chatFolders.folders.map(folder=>'<option value="'+escapeHTML(folder.id)+'" '+(selected===folder.id?'selected':'')+'>'+escapeHTML(folder.name)+'</option>').join('');
-}
-async function manageChatFolder(action){
- const userId=state.user?.id;
- const folder=chatFolders.folders.find(item=>item.id===chatFolderSelection);
- if(!userId||chatFolders.userId!==userId||(action!=='create'&&!folder))return;
- const choice=action==='delete'?await wiredDialog('Delete this folder? Its conversations will remain in All Chats.'):
-  await wiredDialog(action==='create'?'New chat folder name':'Rename chat folder',{input:true,multiline:true,maxLength:40,defaultValue:action==='rename'?folder.name:''});
- if(choice==null||choice===false||state.user?.id!==userId)return;
- const name=typeof choice==='string'?choice.trim():'';
- if(action!=='delete'&&(!name||name.length>40)){toast('Enter a folder name of 1–40 characters.');return;}
- try{
-  const table=sb.from('chat_folders');
-  const {error}=action==='delete'?await table.delete().eq('id',folder.id):
-   action==='rename'?await table.update({name}).eq('id',folder.id):await table.insert({name});
-  if(error)throw error;
-  if(state.user?.id===userId)await loadChatFolders();
- }catch(error){toast(error.code==='23505'?'You already have a folder with that name.':errorText(error));}
-}
-async function assignChatFolder(control){
- const userId=state.user?.id,threadId=control.dataset.chatFolderThread,next=control.value;
- if(!userId||chatFolders.userId!==userId)return;
- const previous=chatFolders.assignments.get(threadId);
- control.disabled=true;
- try{
-  const table=sb.from('chat_folder_threads');
-  const {error}=!next?await table.delete().eq('thread_id',threadId).eq('owner_id',userId):
-   previous?await table.update({folder_id:next}).eq('thread_id',threadId).eq('owner_id',userId):
-   await table.insert({thread_id:threadId,folder_id:next});
-  if(error)throw error;
-  if(state.user?.id===userId)await loadChatFolders();
- }catch(error){control.value=previous||'';toast(errorText(error));}
- finally{control.disabled=false;}
-}
 function unreadOnlyInbox(){
  try{return Boolean(state.user?.id&&sessionStorage.getItem('wired:unreadInbox:'+state.user.id)==='1');}
  catch{return unreadOnlyInboxFallback===state.user?.id;}
@@ -8091,12 +8108,11 @@ async function openInboxRequests(){
  });
  await refresh();
 }
-function inboxFilterMatches(thread,mode,folder,unreadOnly,communityId=inboxSelectedCommunity()?.id){
+function inboxFilterMatches(thread,mode,unreadOnly,communityId=inboxSelectedCommunity()?.id){
  const global=isGlobalThread(thread);
  if(thread.direct_archived&&!thread.last_body)return false;
  if((mode==='global'&&!global)||(mode==='communities'&&global))return false;
  if(mode==='communities'&&communityId&&(thread.community_id||thread.communityId)!==communityId)return false;
- if(folder&&mode!=='communities'&&chatFolders.assignments.get(thread.id)!==folder)return false;
  return inboxTypeMatches(thread,inboxTypeFilter())&&(!unreadOnly||inboxThreadUnread(thread)>0);
 }
 function redrawInboxPreservingSearch(){
@@ -8119,8 +8135,7 @@ function refreshUnreadOnlyInbox(){
  const list=$('view')?.querySelector('[data-unread-inbox-list]');
  if(!list||state.page!=='chats'||state.activeThread||!unreadOnlyInbox())return;
  const mode=list.dataset.unreadInboxList;
- const folder=chatFolders.userId===state.user?.id?chatFolderSelection:'';
- const ids=state.threads.filter(thread=>inboxFilterMatches(thread,mode,folder,true)).map(thread=>thread.id).sort().join(',');
+ const ids=state.threads.filter(thread=>inboxFilterMatches(thread,mode,true)).map(thread=>thread.id).sort().join(',');
  if(ids!==list.dataset.unreadInboxIds)redrawInboxPreservingSearch();
 }
 function pinnedInboxThreads(){
@@ -8233,7 +8248,6 @@ document.addEventListener('visibilitychange',()=>{if(!document.hidden)void refre
 function bindGlobalChatCards(root){
  queueMicrotask(()=>void refreshWiredLiveList());
  bindChatProfiles(root);
- root.querySelectorAll("[data-chat-folder-thread]").forEach(control=>control.addEventListener("change",()=>void assignChatFolder(control)));
  root.querySelectorAll("[data-open-thread]").forEach(button=>button.addEventListener("click",()=>void openInboxThread(button.dataset.openThread)));
  root.querySelectorAll('[data-inbox-chat-options]').forEach(options=>options.addEventListener('toggle',()=>{
   if(!options.open||options.querySelector('[data-thread-mute]'))return;
@@ -8412,15 +8426,8 @@ function render(){
   const requestCount=inboxPendingRequests().length;
   const pins=pinnedInboxThreads();
   const inboxUnread=inboxThreadUnread;
-  const folderReady=chatFolders.userId===state.user?.id;
-  const selected=folderReady?chatFolderSelection:'';
-  const folderControls=folderReady?
-   '<label class="field">Chat folder<select id="chatFolderFilter"><option value="">All Chats</option>'+chatFolderOptions(selected)+'</select></label>'+
-   '<button type="button" class="ghost small" data-manage-chat-folder="create">New folder</button> '+
-   (selected?'<button type="button" class="ghost small" data-manage-chat-folder="rename">Rename folder</button> <button type="button" class="ghost small" data-manage-chat-folder="delete">Delete folder</button>':''):
-   '<button type="button" class="ghost small" id="retryChatFolders">Load folders</button>';
   const unreadOnly=unreadOnlyInbox(),typeFilter=inboxTypeFilter();
-  const threads=state.threads.filter(thread=>inboxFilterMatches(thread,mode,selected,unreadOnly))
+  const threads=state.threads.filter(thread=>inboxFilterMatches(thread,mode,unreadOnly))
    .sort((first,second)=>Number(pins.has(String(second.id)))-Number(pins.has(String(first.id)))||
     Number(inboxUnread(second)>0)-Number(inboxUnread(first)>0));
   const chatCards=items=>items.map(thread=>{
@@ -8436,17 +8443,16 @@ function render(){
     '<details class="inbox-chat-options" data-inbox-chat-options="'+id+'"><summary aria-label="Options for '+escapeHTML(title)+'">⋯</summary>'+
     '<div class="inbox-row-actions"><button type="button" class="ghost small" data-pin-inbox-thread="'+id+'" aria-pressed="'+pinned+'" aria-label="'+(pinned?'Unpin ':'Pin ')+escapeHTML(title)+'">'+(pinned?'Unpin':'Pin')+'</button>'+
     (thread.kind==='community'?'':'<button type="button" class="chat-delete" data-delete-thread="'+id+'" aria-label="Delete '+escapeHTML(title)+' from your inbox">Delete</button>')+
-    (!community&&folderReady&&chatFolders.folders.length?'<label class="field">Folder<select data-chat-folder-thread="'+id+'"><option value="">No folder</option>'+chatFolderOptions(chatFolders.assignments.get(thread.id))+'</select></label>':'')+'</div></details></article>';
+    '</div></details></article>';
   }).join('');
   const back='<button type="button" class="ghost small" data-global-chat-section="all">← Back to Chats</button>';
-  const direct=`<section class="global-chat-section"><div class="section-head"><h2>New Direct Chat</h2>${back}</div><div class="card form-card"><label class="field">Invite a member<input id="dmMemberSearch" type="search" placeholder="Search your followers"></label><div id="dmMemberChoices" style="max-height:320px;overflow:auto">Loading followers…</div><p class="hint">Invite one member to a private chat. They must accept your request.</p></div></section>`;
-  const groups=`<section class="global-chat-section"><div class="section-head"><h2>New Group Chat</h2>${back}</div><div class="card form-card"><form id="groupForm"><label class="field">Invite members<input id="groupMemberSearch" type="search" placeholder="Search your followers"></label><div id="groupMemberChoices" style="max-height:320px;overflow:auto" aria-live="polite">Loading followers…</div><p id="groupSelectedCount" class="hint">0 selected · 998 available spaces</p><p class="hint">Members join after accepting your invitation.</p><button class="primary" id="groupSendInvites" disabled>Send chat requests</button></form></div></section>`;
+  const direct=`<section class="global-chat-section"><div class="section-head"><h2>New Direct Chat</h2>${back}</div><div class="card form-card"><strong>Invite a Member</strong>${inviteSourceMarkup()}<label class="field"><input id="dmMemberSearch" aria-label="Search Invitees" type="search" placeholder="Search Your Followers"></label><div id="dmMemberChoices" style="max-height:320px;overflow:auto">Loading followers…</div><p class="hint">Invite one member to a private chat. They must accept your request.</p></div></section>`;
+  const groups=`<section class="global-chat-section"><div class="section-head"><h2>New Group Chat</h2>${back}</div><div class="card form-card"><form id="groupForm"><strong>Invite Members</strong>${inviteSourceMarkup()}<label class="field"><input id="groupMemberSearch" aria-label="Search Invitees" type="search" placeholder="Search Your Followers"></label><div id="groupMemberChoices" style="max-height:320px;overflow:auto" aria-live="polite">Loading followers…</div><p id="groupSelectedCount" class="hint">0 selected · 998 available spaces</p><p class="hint">Members join after accepting your invitation.</p><button class="primary" id="groupSendInvites" disabled>Send Chat Requests</button></form></div></section>`;
   const unreadIds=unreadOnly?threads.map(thread=>thread.id).sort().join(','):'';
   const requests='<button type="button" class="ghost inbox-requests-button" id="openInboxRequests"><span>Chat requests</span>'+
    (requestCount?'<span class="inbox-unread">'+(requestCount>99?'99+':requestCount)+'</span>':'')+'<span aria-hidden="true">›</span></button>';
   const quickFilters='<nav aria-label="Conversation type" style="display:flex;gap:6px;overflow-x:auto;padding:4px 0;scrollbar-width:thin">'+[['all','All'],['direct','Direct'],['group','Groups'],['public','Public'],['pinned','Pinned']].map(([id,label])=>'<button type="button" class="'+(typeFilter===id?'primary':'ghost')+' small" style="white-space:nowrap;flex:none;min-height:36px;border-radius:999px" data-inbox-type="'+id+'" aria-pressed="'+(typeFilter===id)+'">'+label+'</button>').join('')+'</nav>';
   const unreadToggle='<label class="inbox-unread-toggle" style="display:inline-flex;align-items:center;gap:6px"><input type="checkbox" id="inboxUnreadOnly" '+(unreadOnly?'checked':'')+'> Unread only</label>';
-  const tools=mode==='communities'?'':'<details class="inbox-tools" '+(selected?'open':'')+'><summary>Folders'+(selected?' •':'')+'</summary>'+folderControls+'</details>';
   const rooms=selection?'<button type="button" class="ghost small" id="openInboxCommunityRooms">Browse community rooms</button>':
    !unreadOnly&&mode!=='communities'?'<details class="inbox-room-directory"><summary>Browse public rooms</summary>'+memberChatRoomDirectoryMarkup(null)+'</details>':'';
   const list=globalChatListMarkup(mode+(unreadOnly?'-unread':''),threads,'<div class="empty">'+(unreadOnly?'No unread conversations here.':'No conversations here yet.')+'</div>',chatCards);
@@ -8456,7 +8462,7 @@ function render(){
    '<details class="inbox-compose"><summary>＋ <span>New chat</span></summary><div class="inbox-row-actions">'+
    '<button type="button" class="ghost" data-global-chat-section="direct">Direct chat</button>'+
    '<button type="button" class="ghost" data-global-chat-section="groups">Group chat</button></div></details></div>'+
-   globalChatSearchMarkup(requests+list,quickFilters+'<div class="inbox-secondary">'+unreadToggle+tools+rooms+'</div>')+
+   globalChatSearchMarkup(requests+list,quickFilters+'<div class="inbox-secondary">'+unreadToggle+rooms+'</div>')+
    '</div></section>';
   v.innerHTML=state.user?(composing?(mode==='direct'?direct:groups):inbox):'<div class="section-head"><h2>Chats</h2></div><div class="empty">Log in to use WIRED messages.</div>';
   if(!composing&&state.user){
@@ -8495,10 +8501,6 @@ function render(){
    const toggle=$('inboxUnreadOnly');
    if(toggle)toggle.focus({preventScroll:true});
   });
-  $('chatFolderFilter')?.addEventListener('change',event=>{chatFolderSelection=event.currentTarget.value;redrawInboxPreservingSearch();$('chatFolderFilter')?.focus({preventScroll:true});});
-  $('retryChatFolders')?.addEventListener('click',()=>void loadChatFolders());
-  v.querySelectorAll('[data-manage-chat-folder]').forEach(button=>button.addEventListener('click',()=>void manageChatFolder(button.dataset.manageChatFolder)));
-  if(state.user&&!composing&&mode!=='communities'&&!folderReady&&!chatFolderLoading)void loadChatFolders();
  }
  if(state.page==="member-profile"){renderMemberProfile();return;}
   if(state.page==="profile-social"){renderProfileSocialPage();return;}
@@ -9153,20 +9155,20 @@ document.addEventListener('click',async event=>{
  }catch(error){toast(errorText(error));}
 });
 function communitySidebarMarkup(community){
- const manager=['owner','mod'].includes(state.activeCommunityRole);
  const sectionButton=key=>'<button type="button" data-community-destination="'+key+'" '+
-  (state.communityTab===key&&!state.managerOpen?'aria-current="page"':'')+'>'+COMMUNITY_SECTIONS[key][0]+
+  (state.communityTab===key&&!state.managerOpen?'aria-current="page"':'')+'>'+(key==='overview'?'Home':key==='profile'?'My Profile':key==='compose'?'New Post':COMMUNITY_SECTIONS[key][0])+
   (key==='notifications'?'<span class="notification-count" data-community-unread hidden></span>':'')+'</button>';
- const group=(label,keys)=>wiredDrawerGroup('community',label,label,keys.map(sectionButton).join(''),label==='Feeds');
+ const group=(key,label,keys,extra='',open=false)=>wiredDrawerGroup('community',key,label,keys.map(sectionButton).join('')+extra,open);
  const modules=communityModules(community);
  return '<div class="community-side-identity">'+(community.icon_url?
   '<img src="'+escapeHTML(community.icon_url)+'" alt="">':'<span aria-hidden="true">W</span>')+
   '<strong>'+escapeHTML(community.name||'Community')+'</strong></div>'+
   '<nav class="community-side-links" aria-label="Community menu">'+
   (state.activeCommunityRole?
-   group('Feeds',['overview',...modules.filter(key=>['featured','latest','wiki','activities'].includes(key)),'compose','saved'])+
-   group('Community',['chats','gallery',...modules.filter(key=>['events','members','online','guidelines'].includes(key))])+
-   group('Your account',['profile','notifications','settings'])+'<div class="community-side-group"><button type="button" data-my-submitted-reports>My Reports</button></div>'+
+   group('Community','Social',['overview','chats',...modules.filter(key=>['members','online','events'].includes(key))],'',true)+
+   group('Feeds','Posts &amp; Media',[...modules.filter(key=>['featured','latest','wiki','activities'].includes(key)),'compose','saved','gallery'])+
+   group('Your account','Your Account',['profile','notifications','settings'])+
+   group('support','Support',modules.filter(key=>key==='guidelines'),'<button type="button" data-my-submitted-reports>My Reports</button>')+
    wiredDrawerGroup('community','manager','Community Manager',communityManagerLinks(community),false):
    '<div class="community-side-group"><button type="button" data-community-destination="discover">Browse communities</button></div>')+'</nav>';
 }
@@ -9454,7 +9456,7 @@ function renderCommunityChatList(communityId){
   '<button type="button" class="ghost" data-chat-tab="mine" aria-controls="communityMyChats">My Chats</button>'+
   '<button type="button" class="ghost" data-chat-tab="rooms" aria-controls="communityPublicRooms">Public Rooms</button></div>'+
   '<section id="communityMyChats"><div class="community-chat-list-tools">'+
-  '<button type="button" class="ghost small" id="communityChatMembers">Find a member</button></div>'+
+  '<button type="button" class="ghost small" id="communityChatMembers">Find a member</button><button type="button" class="primary small" id="communityNewDirectChat">New Direct Chat</button></div><div id="communityInvitePicker" class="card" hidden></div>'+
   globalChatSearchMarkup(threads.length?'<div class="community-chat-rows">'+renderCards(threads)+'</div>':'<p class="hint">No community conversations yet.</p>')+'</section>'+
   '<section id="communityPublicRooms">'+
   chatRow('id="openPublicCommunityChat"',publicThread?.public_chat_name||'Public chat',publicThread?.public_chat_description||'Join the community conversation',publicUnread)+
@@ -9474,6 +9476,7 @@ function renderCommunityChatList(communityId){
  selectTab(communityChatTab?.communityId===communityId&&communityChatTab.userId===state.user?.id?
   communityChatTab.tab:threads.length?'mine':'rooms');
  host.querySelector('#communityChatMembers').addEventListener('click',()=>openCommunitySection('members'));
+ host.querySelector('#communityNewDirectChat').onclick=()=>openCommunityInvitePicker(communityId);
  const publicRow=host.querySelector('#openPublicCommunityChat');
  if(publicThread)publicRow.dataset.liveThread=publicThread.id;
  publicRow.addEventListener('click',()=>openCommunityChat(communityId));
@@ -9737,7 +9740,7 @@ async function openCommunity(id,section='latest',{restoreThreadId}={}){
   state.communityFeedLoading=false;
   if(!state.activeThread)renderCommunity();
   if(!restoreThreadId&&state.activeCommunityRole&&state.communityTab==='chats'&&!wiredBackBusy&&!wiredRestoringRoute){
-   await Promise.all([loadThreads(),refreshCommunityChatUnread()]);
+   await loadThreads(); // loadThreads already refreshes community unread counts.
    if(isCurrent()&&isCommunitySection(id,'chats'))renderCommunityChatList(id);
   }
   if(!state.activeCommunityRole&&!state.canFeatureCommunityPosts)return;
@@ -10348,7 +10351,7 @@ async function openSharedWatchParty(){
    if(error)throw error;
    if(!current())return true;
    const available=Array.isArray(data)&&data.some(room=>room.thread_id===thread&&room.provider===provider);
-   if(available&&window.confirm('Join this public chat to watch together?')){
+   if(available&&await wiredDialog('Join this public chat to watch together?',{heading:'Join Watch Party',acceptLabel:'Join chat',danger:false})&&current()){ 
     const result=await sb.rpc('join_member_chat_room',{p_thread_id:thread});
     if(result.error)throw result.error;
     if(!current())return true;
@@ -10794,9 +10797,9 @@ function communityActivityMarkup(){
 function communityNavigationTabs(community){
  const modules=communityModules(community);
  return [
-  ['overview','Home'],
+  ['overview','Home'],['chats','Chats'],['profile','My Profile'],
   ...modules.filter(key=>['featured','latest','wiki','activities','events'].includes(key)).map(key=>[key,COMMUNITY_SECTIONS[key][0]]),
-  ['chats','Chats'],['gallery','Photos']
+  ['gallery',COMMUNITY_SECTIONS.gallery[0]]
  ];
 }
 
@@ -13337,19 +13340,40 @@ async function loadThreads({throwOnError=false}={}){
   else if(isCommunitySection(state.activeCommunity?.id,'chats'))renderCommunityChatList(state.activeCommunity.id);
  }catch(e){if(!isCurrent())return;console.warn("Chat inbox refresh failed",e);if(throwOnError)throw e;toast(errorText(e));}
 }
-async function initDirectMemberPicker(){const list=$("dmMemberChoices"),search=$("dmMemberSearch");if(!list||!search||!state.user)return;try{const {data:f,error}=await sb.from("profile_follows").select("follower_id").eq("following_id",state.user.id);if(error)throw error;const ids=[...new Set((f||[]).map(x=>x.follower_id))].filter(x=>x!==state.user.id);let members=[];for(let i=0;i<ids.length;i+=100){const {data,error}=await sb.from("profiles").select("id,username,avatar_url").in("id",ids.slice(i,i+100));if(error)throw error;members.push(...(data||[]));}members.sort((a,b)=>String(a.username).localeCompare(String(b.username)));const sent=new Set();const draw=()=>{list.innerHTML=members.filter(m=>String(m.username).toLowerCase().includes(search.value.trim().toLowerCase())).map(m=>'<div style="display:flex;align-items:center;gap:10px;padding:10px 4px;border-bottom:1px solid #333"><span class="wired-presence-avatar" style="width:40px;height:40px;flex-shrink:0;border-radius:50%;overflow:hidden;display:grid;place-items:center;background:#000">'+(m.avatar_url?'<img loading="lazy" decoding="async" style="width:100%;height:100%;object-fit:cover" src="'+escapeHTML(m.avatar_url)+'" alt="">':'W')+accountPresenceMarkup(m.id)+'</span><strong style="flex:1;overflow-wrap:anywhere">'+escapeHTML(m.username)+'</strong><button type="button" class="primary small" data-dm-invite="'+escapeHTML(m.id)+'" '+(sent.has(m.id)?'disabled':'')+'>'+(sent.has(m.id)?'Invited':'Invite to chat')+'</button></div>').join('')||'<p class="hint">No matching followers.</p>';list.querySelectorAll('[data-dm-invite]').forEach(btn=>btn.onclick=async()=>{const m=members.find(x=>x.id===btn.dataset.dmInvite);btn.disabled=true;try{const d=await api('/threads/dm','POST',{username:m.username});if(d.id){state.deletedThreadIds?.delete(String(d.id));await loadThreads();await openThread(d.id);return;}sent.add(m.id);draw();toast(d.pending?'Chat request already pending.':'Chat request sent.');}catch(e){btn.disabled=false;toast(errorText(e));}});};search.oninput=draw;draw();}catch(e){list.textContent=errorText(e);}}
-async function initGroupMemberPicker(){
- const list=$("groupMemberChoices"),search=$("groupMemberSearch"),form=$("groupForm");if(!list||!search||!form||!state.user)return;
- const selected=new Map();form.groupSelected=selected;
- try{const {data:f,error:fe}=await sb.from("profile_follows").select("follower_id").eq("following_id",state.user.id);if(fe)throw fe;
- const ids=[...new Set((f||[]).map(x=>x.follower_id))].filter(x=>x!==state.user.id);let members=[];
- for(let i=0;i<ids.length;i+=100){const {data,error}=await sb.from("profiles").select("id,username,avatar_url").in("id",ids.slice(i,i+100));if(error)throw error;members.push(...(data||[]));}
- members.sort((a,b)=>String(a.username).localeCompare(String(b.username)));
- const draw=()=>{const q=search.value.trim().toLowerCase();const visible=members.filter(m=>String(m.username).toLowerCase().includes(q));list.innerHTML=visible.map(m=>`<label style="display:flex;align-items:center;gap:12px;padding:10px 4px;border-bottom:1px solid #333"><span class="wired-presence-avatar" style="width:40px;height:40px;border-radius:50%;overflow:hidden;display:grid;place-items:center;background:#000">${m.avatar_url?'<img loading="lazy" decoding="async" style="width:100%;height:100%;object-fit:cover" src="'+escapeHTML(m.avatar_url)+'" alt="">':'W'}${accountPresenceMarkup(m.id)}</span><strong style="flex:1">${escapeHTML(m.username)}</strong><input style="width:20px;height:20px;accent-color:var(--neon-pink,#ff36b5)" type="checkbox" data-group-member="${escapeHTML(m.id)}" ${selected.has(m.id)?"checked":""}></label>`).join("")||'<p class="hint">No matching followers.</p>';list.querySelectorAll("[data-group-member]").forEach(c=>c.addEventListener("change",()=>{const m=members.find(x=>x.id===c.dataset.groupMember);if(c.checked&&selected.size<998)selected.set(m.id,m.username);else selected.delete(m.id);if(!selected.has(m.id))c.checked=false;update();}));};
- const update=()=>{$("groupSelectedCount").textContent=selected.size+" selected · "+(998-selected.size)+" available spaces";$("groupSendInvites").disabled=selected.size<2;};search.addEventListener("input",draw);draw();update();
- }catch(e){list.textContent=errorText(e);}
+function inviteSourceMarkup(){return '<div role="group" aria-label="Invite Member Source" style="display:flex;gap:8px;margin:8px 0"><button type="button" class="primary" data-invite-source="followers" aria-pressed="true" style="flex:1;min-width:0;white-space:normal;min-height:44px">Show All Followers</button><button type="button" class="ghost" data-invite-source="all" aria-pressed="false" style="flex:1;min-width:0;white-space:normal;min-height:44px">Show All Members</button></div>';}
+function mountInviteDirectory({host,list,search,path,community=false,render,bind}){
+ const uid=state.user?.id;let source="followers",members=[],offset=0,more=false,revision=0,timer;
+ const current=()=>host.isConnected&&state.user?.id===uid;
+ const draw=()=>{if(!current())return;list.innerHTML=members.map(render).join("")||'<p class="hint">No matching '+(source==="followers"?"followers":"members")+'.</p>';bind(members,draw);
+ if(more){const button=document.createElement("button");button.type="button";button.className="ghost small";button.textContent="Load More Members";button.onclick=()=>{button.disabled=true;void load(true);};list.append(button);}};
+ async function load(append=false){
+  const rev=++revision;if(!append){members=[];offset=0;more=false;list.textContent="Loading members…";}
+  try{const params=new URLSearchParams({scope:source,q:search.value.trim(),offset:String(offset)});const data=await api(path+(path.includes("?")?"&":"?")+params.toString());if(!current()||rev!==revision)return;const page=data.items||[];members=append?[...new Map([...members,...page].map(m=>[m.id,m])).values()]:page;offset=data.next_offset||0;more=data.has_more===true;draw();}
+  catch(e){if(!current()||rev!==revision)return;list.textContent=errorText(e);const retry=document.createElement("button");retry.type="button";retry.className="ghost small";retry.textContent="Retry";retry.onclick=()=>void load();list.append(retry);}
+ }
+ const buttons=[...host.querySelectorAll("[data-invite-source]")];
+ for(const button of buttons)button.onclick=()=>{clearTimeout(timer);search.value="";source=button.dataset.inviteSource;for(const b of buttons){const active=b===button;b.classList.toggle("primary",active);b.classList.toggle("ghost",!active);b.setAttribute("aria-pressed",String(active));}search.placeholder=source==="followers"?"Search Your Followers":community?"Search Community Members":"Search All WIRED Members";void load();};
+ search.oninput=()=>{clearTimeout(timer);revision++;list.textContent="Searching…";timer=setTimeout(()=>{if(current())void load();},250);};void load();return draw;
 }
-async function startGroupChat(e){e.preventDefault();const form=e.currentTarget,btn=$("groupSendInvites");try{const usernames=[...(form.groupSelected||new Map()).values()];if(usernames.length<2)throw new Error("Select at least two members.");btn.disabled=true;const d=await api("/threads/group","POST",{usernames});toast("Chat requests sent.");await loadThreads();await openThread(d.id);}catch(err){toast(errorText(err));if(btn)btn.disabled=false;}}
+function inviteMemberIdentity(m){return '<span class="wired-presence-avatar" style="width:40px;height:40px;flex-shrink:0;border-radius:50%;overflow:hidden;display:grid;place-items:center;background:#000">'+(m.avatar_url?'<img loading="lazy" decoding="async" style="width:100%;height:100%;object-fit:cover" src="'+escapeHTML(m.avatar_url)+'" alt="">':'W')+accountPresenceMarkup(m.id)+'</span><strong style="flex:1;overflow-wrap:anywhere">'+escapeHTML(m.username)+'</strong>';}
+function inviteCheckboxRow(m,selected,sent){return '<label style="display:flex;align-items:center;gap:12px;padding:10px 4px;border-bottom:1px solid #333">'+inviteMemberIdentity(m)+(sent?.has(m.id)?'Invited':'<input type="checkbox" style="width:20px;height:20px" data-invite-choice="'+escapeHTML(m.id)+'" '+(selected.has(m.id)?'checked':'')+'>')+'</label>';}
+function openCommunityInvitePicker(communityId){
+ const host=$("communityInvitePicker");if(!host||state.activeCommunity?.id!==communityId)return;if(!host.hidden){host.hidden=true;return;}host.hidden=false;
+ host.innerHTML='<div class="chat-invite-heading"><strong>Invite Community Members</strong><button type="button" class="ghost small" data-close-community-invites>Close</button></div>'+inviteSourceMarkup()+'<input type="search" aria-label="Search Community Invitees" placeholder="Search Your Followers" data-community-invite-search><div data-community-invite-results style="max-height:320px;overflow:auto" aria-live="polite"></div>';
+ const list=host.querySelector("[data-community-invite-results]"),search=host.querySelector("[data-community-invite-search]"),sent=new Set();
+ host.querySelector("[data-close-community-invites]").onclick=()=>host.hidden=true;
+ mountInviteDirectory({host,list,search,community:true,path:"/chat-invite-members?community="+encodeURIComponent(communityId),render:m=>'<div style="display:flex;align-items:center;gap:10px;padding:10px 4px;border-bottom:1px solid #333">'+inviteMemberIdentity(m)+'<button type="button" class="primary small" data-dm-invite="'+escapeHTML(m.id)+'" '+(sent.has(m.id)?'disabled':'')+'>'+(sent.has(m.id)?'Invited':'Invite to Chat')+'</button></div>',bind:(members,draw)=>{list.querySelectorAll("[data-dm-invite]").forEach(btn=>btn.onclick=async()=>{btn.disabled=true;try{const result=await api("/threads/dm","POST",{user_id:btn.dataset.dmInvite,community_id:communityId});if(state.activeCommunity?.id!==communityId||!host.isConnected)return;if(result.id){await loadThreads();await openThread(result.id);return;}sent.add(btn.dataset.dmInvite);draw();toast(result.pending?"Chat request already pending.":"Community chat request sent.");}catch(e){btn.disabled=false;toast(errorText(e));}});}});
+}
+function initDirectMemberPicker(){
+ const list=$("dmMemberChoices"),search=$("dmMemberSearch");if(!list||!search||!state.user)return;const host=list.closest(".form-card"),sent=new Set();
+ mountInviteDirectory({host,list,search,path:"/chat-invite-members",render:m=>'<div style="display:flex;align-items:center;gap:10px;padding:10px 4px;border-bottom:1px solid #333">'+inviteMemberIdentity(m)+'<button type="button" class="primary small" data-dm-invite="'+escapeHTML(m.id)+'" '+(sent.has(m.id)?'disabled':'')+'>'+(sent.has(m.id)?'Invited':'Invite to Chat')+'</button></div>',bind:(members,draw)=>{list.querySelectorAll("[data-dm-invite]").forEach(btn=>btn.onclick=async()=>{btn.disabled=true;try{const d=await api("/threads/dm","POST",{user_id:btn.dataset.dmInvite});if(d.id){state.deletedThreadIds?.delete(String(d.id));await loadThreads();await openThread(d.id);return;}sent.add(btn.dataset.dmInvite);draw();toast(d.pending?"Chat request already pending.":"Chat request sent.");}catch(e){btn.disabled=false;toast(errorText(e));}});}});
+}
+function initGroupMemberPicker(){
+ const list=$("groupMemberChoices"),search=$("groupMemberSearch"),form=$("groupForm");if(!list||!search||!form||!state.user)return;const selected=new Map();form.groupSelected=selected;
+ const update=()=>{$("groupSelectedCount").textContent=selected.size+" selected · "+(998-selected.size)+" available spaces";$("groupSendInvites").disabled=selected.size<2;};
+ mountInviteDirectory({host:form,list,search,path:"/chat-invite-members",render:m=>inviteCheckboxRow(m,selected),bind:members=>{list.querySelectorAll("[data-invite-choice]").forEach(c=>c.onchange=()=>{const m=members.find(x=>x.id===c.dataset.inviteChoice);if(!m)return;if(c.checked&&selected.size<998)selected.set(m.id,m.username);else selected.delete(m.id);c.checked=selected.has(m.id);update();});}});update();
+}
+async function startGroupChat(e){e.preventDefault();const form=e.currentTarget,btn=$("groupSendInvites");try{const user_ids=[...(form.groupSelected||new Map()).keys()];if(user_ids.length<2)throw new Error("Select at least two members.");btn.disabled=true;const d=await api("/threads/group","POST",{user_ids});toast("Chat requests sent.");await loadThreads();await openThread(d.id);}catch(err){toast(errorText(err));if(btn)btn.disabled=false;}}
 async function openCommunityChat(id){try{const d=await api("/communities/"+encodeURIComponent(id)+"/chat","POST",{});await loadThreads();await openThread(d.id)}catch(err){toast(errorText(err))}}
 async function deleteThread(id){const thread=state.threads.find(t=>String(t.id)===String(id));const name=thread?.title||"this chat";if(!await wiredDialog("Delete "+name+" from your chat list? This only removes it from your inbox; other participants keep their copies."))return;const btn=[...document.querySelectorAll("[data-delete-thread]")].find(b=>b.dataset.deleteThread===String(id));if(btn){btn.disabled=true;btn.textContent="Deleting…";}try{const result=await api("/threads/"+encodeURIComponent(id)+"/delete","POST",{});if(result.ok!==true)throw new Error("The server did not confirm chat deletion.");
   state.deletedThreadIds??=new Set();state.deletedThreadIds.add(String(id));
@@ -13868,34 +13892,43 @@ function wiredChatMediaMenu(){
  const actions=document.querySelector('.chat-window-actions');if(!actions)return null;
  let menu=actions.querySelector('[data-wired-media-menu]');if(menu)return menu;
  const details=document.createElement('details');details.style.cssText='position:relative;flex:none;margin-left:auto';
- const summary=document.createElement('summary');summary.textContent='⋯';summary.setAttribute('aria-label','Chat options');summary.title='Chat options';summary.style.cssText='list-style:none;cursor:pointer;color:var(--neon-pink,#ff36b5);font-size:26px;line-height:1;padding:10px;min-width:44px;min-height:44px;text-align:center;box-sizing:border-box';
+ const summary=document.createElement('summary');summary.textContent='⋯';summary.setAttribute('aria-label','Chat Options');summary.title='Chat Options';summary.style.cssText='list-style:none;cursor:pointer;color:var(--neon-pink,#ff36b5);font-size:26px;line-height:1;padding:10px;min-width:44px;min-height:44px;text-align:center;box-sizing:border-box';
  menu=document.createElement('div');menu.dataset.wiredMediaMenu='';menu.style.cssText='position:absolute;right:0;top:100%;z-index:100;display:flex;flex-direction:column;gap:4px;width:min(240px,75vw);max-height:min(55dvh,380px);overflow-y:auto;overscroll-behavior:contain;padding:8px;background:#111;border:1px solid var(--neon-pink,#ff36b5);border-radius:12px;box-shadow:0 6px 20px #0008';
- const sectionLabel=(label,order)=>{const node=document.createElement('span');node.textContent=label;node.style.cssText='font-size:11px;font-weight:700;color:#aaa;padding:8px 6px 2px;order:'+order;menu.append(node);return node;};
- sectionLabel('Conversation',0);const mediaLabel=sectionLabel('Calls & watch party',20);mediaLabel.hidden=true;
- const roomLabel=sectionLabel('Room & moderation',40);roomLabel.hidden=true;
- sectionLabel('Leave conversation',90);
+ menu.setAttribute('aria-label','Chat Options');
+ const sectionLabel=(label,order)=>{const node=document.createElement('span');node.textContent=label;node.className='wired-chat-menu-heading';node.style.order=String(order);menu.append(node);return node;};
+ const conversationLabel=sectionLabel('Conversation',0);
+ const mediaLabel=sectionLabel('Calls & Watch Party',20);
+ const settingsLabel=sectionLabel('Chat Settings',40);
+ const roomLabel=sectionLabel('Room & Moderation',60);
+ const leaveLabel=sectionLabel('Leave Conversation',90);
  const organize=()=>{
   if(!menu.isConnected)return;
-  let media=false,roomActions=false;
+  const visible=new Set();
   for(const button of menu.querySelectorAll(':scope > button')){
-   const label=button.textContent.trim();let order=10;
-   if(button.id==='leaveChatBtn'){order=99;button.style.color='#ff7979';}
-   else if(button.matches('[data-watch-open],[data-group-media]')||/^(☎|▣)/.test(label)){order=30;media=true;}
-   else if(/room|guidelines/i.test(label)&&!button.id){order=50;roomActions=true;}
-   button.style.order=String(order);button.style.textAlign='left';button.style.minHeight='40px';button.style.whiteSpace='normal';
+   const label=button.textContent.trim();let order=15,group=conversationLabel;
+   if(button.id==='leaveChatBtn'){order=99;group=leaveLabel;button.classList.add('wired-chat-menu-danger');}
+   else if(button.id==='inviteFollowersBtn'){order=10;}
+   else if(button.id==='openChatMessageSearch'){order=11;}
+   else if(button.dataset.chatMenuAction==='shared-media'){order=12;}
+   else if(button.matches('[data-watch-open]')){order=21;group=mediaLabel;}
+   else if(button.matches('[data-group-media]')||/^(☎|▣)/.test(label)){order=label.startsWith('▣')?23:22;group=mediaLabel;}
+   else if(button.matches('[data-thread-mute]')||button.dataset.chatMenuAction==='display'){order=button.hasAttribute('data-thread-mute')?42:41;group=settingsLabel;}
+   else if(/room|guidelines/i.test(label)){order=/^flag/i.test(label)?69:/information/i.test(label)?61:/appearance/i.test(label)?63:62;group=roomLabel;}
+   if(!button.hidden)visible.add(group);
+   button.style.order=String(order);button.style.textAlign='left';button.style.minHeight='44px';button.style.whiteSpace='normal';
   }
-  mediaLabel.hidden=!media;roomLabel.hidden=!roomActions;
+  for(const label of [conversationLabel,mediaLabel,settingsLabel,roomLabel,leaveLabel])label.hidden=!visible.has(label);
  };
  const menuObserver=new MutationObserver(organize);menuObserver.observe(menu,{childList:true});
  details.append(summary,menu);actions.append(details);
  for(const id of ['openChatMessageSearch','inviteFollowersBtn','leaveChatBtn']){const button=$(id);if(button)menu.append(button);}
- const gallery=document.createElement('button');gallery.type='button';gallery.className='ghost small';gallery.textContent='Shared media';gallery.onclick=openWiredSharedMedia;menu.append(gallery);
- const display=document.createElement('button');display.type='button';display.className='ghost small';display.textContent='Chat display';display.onclick=openWiredChatDisplaySettings;menu.append(display);
+ const gallery=document.createElement('button');gallery.type='button';gallery.className='ghost small';gallery.textContent='Shared Media';gallery.dataset.chatMenuAction='shared-media';gallery.onclick=openWiredSharedMedia;menu.append(gallery);
+ const display=document.createElement('button');display.type='button';display.className='ghost small';display.textContent='Chat Display';display.dataset.chatMenuAction='display';display.onclick=openWiredChatDisplaySettings;menu.append(display);
  mountThreadMuteButton(menu);
  const room=state.threads.find(t=>t.id===state.activeThread);
  if(room&&['group','community'].includes(room.kind)){
-  const roomInfo=document.createElement('button');roomInfo.type='button';roomInfo.className='ghost small';roomInfo.textContent='Room information';roomInfo.onclick=()=>toggleWiredRoomInfo(true);menu.append(roomInfo);
-  const flag=document.createElement('button');flag.type='button';flag.className='ghost small';flag.textContent='Flag chat room';flag.onclick=()=>openExtendedFlag('chat_room',room.id,'chat room');menu.append(flag);
+  const roomInfo=document.createElement('button');roomInfo.type='button';roomInfo.className='ghost small';roomInfo.textContent='Room Information';roomInfo.onclick=()=>toggleWiredRoomInfo(true);menu.append(roomInfo);
+  const flag=document.createElement('button');flag.type='button';flag.className='ghost small';flag.textContent='Flag Chat Room';flag.onclick=()=>openExtendedFlag('chat_room',room.id,'chat room');menu.append(flag);
  }
  actions.style.cssText='flex:0 0 auto;min-width:0;overflow:visible;margin-left:auto';
  const header=actions.closest('.chat-window-header'),title=header?.querySelector('.chat-window-title');
@@ -13904,12 +13937,40 @@ function wiredChatMediaMenu(){
  summary.style.display='block';summary.style.whiteSpace='nowrap';
 
  organize();
+ const closeOutside=event=>{if(!details.isConnected||!details.contains(event.target)){details.open=false;document.removeEventListener('pointerdown',closeOutside,true);}};
+ details.addEventListener('toggle',()=>{
+  if(details.open&&details.isConnected){
+   menu.scrollTop=0;
+   const viewport=window.visualViewport,available=(viewport?viewport.offsetTop+viewport.height:window.innerHeight)-summary.getBoundingClientRect().bottom-16;
+   menu.style.maxHeight=Math.max(100,Math.min(420,available))+'px';
+   document.addEventListener('pointerdown',closeOutside,true);
+  }else document.removeEventListener('pointerdown',closeOutside,true);
+ });
  menu.addEventListener('click',e=>{if(e.target.closest('button'))details.open=false;});
  details.addEventListener('keydown',e=>{if(e.key==='Escape'){details.open=false;summary.focus();}});
  details.addEventListener('focusout',e=>{if(e.relatedTarget&&!details.contains(e.relatedTarget))details.open=false;});
  return menu;
 }
 let wiredWatchReturn=null;
+let wiredWatchDocked=null,wiredWatchMini=null;
+const wiredWatchProtectedViews=new WeakSet();
+function protectWiredWatchView(view){
+ if(!view||wiredWatchProtectedViews.has(view)||typeof document.body.moveBefore!=='function')return;
+ const descriptor=Object.getOwnPropertyDescriptor(Element.prototype,'innerHTML');
+ if(!descriptor?.get||!descriptor?.set)return;
+ // WIRED replaces the contents of this one route container; rescue the connected
+ // player before replacement, using the state-preserving DOM move operation only.
+ try{
+  Object.defineProperty(view,'innerHTML',{configurable:true,enumerable:descriptor.enumerable,
+   get(){return descriptor.get.call(this);},
+   set(value){
+    const active=wiredWatchDocked;
+    if(active&&this.contains(active.panel))active.minimize();
+    descriptor.set.call(this,value);
+   }});
+  wiredWatchProtectedViews.add(view);
+ }catch{}
+}
 function clearWiredWatchReturn(){
  if(!wiredWatchReturn)return;
  wiredWatchReturn.bar.remove();clearInterval(wiredWatchReturn.timer);wiredWatchReturn=null;
@@ -13942,7 +14003,18 @@ function showWiredWatchReturn(user,thread,route,source,title){
 }
 function mountWiredWatchParty(){
  const thread=state.activeThread,user=state.user?.id,header=document.querySelector('.chat-window-header');
- if(!thread||!user||!header||document.getElementById('wiredWatchParty'))return;
+ if(!thread||!user||!header)return;
+ if(wiredWatchMini){
+  if(wiredWatchMini.user===user&&wiredWatchMini.thread===thread&&wiredWatchMini.attach(header))return;
+  const existing=wiredWatchMini;
+  const menu=wiredChatMediaMenu();
+  if(menu&&!menu.querySelector('[data-watch-open]')){
+   const b=document.createElement('button');b.type='button';b.className='ghost small';b.dataset.watchOpen='';b.textContent='Return to active Watch Party';b.onclick=()=>void existing.resume();menu.insertBefore(b,menu.querySelector('#leaveChatBtn'));
+  }
+  $('chatLog')?.addEventListener('click',event=>{if(wiredWatchMini===existing&&event.target.closest('[data-wired-join-watch]'))toast('Close your current mini-player before joining another Watch Party.');});
+  return;
+ }
+ if(document.getElementById('wiredWatchParty'))return;
  const partyRoute=state.page==='community'&&state.activeCommunity?.id
   ?{userId:user,page:'community',communityId:state.activeCommunity.id,communitySection:'chats',communityThreadId:thread}
   :{userId:user,page:'chats',threadId:thread,globalChatSection:state.globalChatSection};
@@ -13950,15 +14022,34 @@ function mountWiredWatchParty(){
  const partyTitle=partyThread?.room_name||partyThread?.public_chat_name||partyThread?.title||'Conversation';
  if(wiredWatchReturn?.user===user&&wiredWatchReturn.thread===thread)clearWiredWatchReturn();
  const panel=document.createElement('section');panel.id='wiredWatchParty';panel.className='card';
+ protectWiredWatchView(document.getElementById('view'));
  panel.innerHTML=`
   <button type="button" class="ghost small" data-watch-open>Watch Party</button>
   <div data-watch-panel hidden>
+  <section data-watch-entry hidden aria-labelledby="wiredWatchEntryTitle">
+   <div class="watch-entry-heading"><h3 id="wiredWatchEntryTitle">Watch together</h3><button type="button" class="ghost small" data-entry-close aria-label="Close Watch Party">×</button></div>
+   <p class="meta" data-entry-hint>Start watching or join friends in this chat.</p>
+   <div data-entry-actions>
+    <button type="button" class="primary" data-entry-mode="join">Join a party</button>
+    <button type="button" class="ghost" data-entry-mode="start">Start a party</button>
+   </div>
+   <div data-entry-services hidden>
+    <button type="button" class="ghost small" data-entry-back>‹ Back</button>
+    <button type="button" data-entry-provider="youtube"><strong>YouTube</strong><small>Videos and music</small></button>
+    <button type="button" data-entry-provider="hyperbeam"><strong>Shared browser</strong><small>Streaming services and websites</small></button>
+   </div>
+  </section>
+  <div data-watch-recovery hidden role="group" aria-label="Playback connection"><span data-watch-recovery-label role="status" aria-live="polite"></span><button type="button" class="ghost small" data-watch-reconnect>Reconnect</button></div>
+  <button type="button" class="ghost small" data-watch-entry-back hidden>‹ Party options</button>
   <button type="button" class="ghost small" data-watch-fold hidden aria-expanded="true">Hide Watch Party ▴</button>
+  <button type="button" class="ghost small" data-watch-gesture hidden aria-expanded="true" aria-label="Toggle playback toolbar. Swipe down for chat view, swipe up for video view, double-tap for full screen." title="Tap controls · swipe to resize · double-tap full screen"><span aria-hidden="true" class="watch-gesture-grip"></span><span data-watch-gesture-label>Playback controls</span></button>
   <div class="watch-party-header">
   <div data-watch-sources role="group" aria-label="Watch Party source">
   <button type="button" class="primary" aria-pressed="true" data-watch-source-youtube>YouTube</button>
   <button type="button" class="ghost" aria-pressed="false" data-watch-source-hyperbeam>Hyperbeam</button>
   </div>
+  <button type="button" class="ghost small" data-watch-sheet-shortcut="queue" hidden aria-label="Up Next queue" title="Up Next"><svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M3 6h12M3 12h12M3 18h8"/><path d="m17 14 4 3-4 3z"/></svg></button>
+  <button type="button" class="ghost small" data-watch-sheet-shortcut="search" hidden aria-label="Find video" title="Find video"><svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m16 16 5 5"/></svg></button>
   <button type="button" class="ghost small" data-watch-options aria-expanded="true" aria-label="Watch Party options">Hide options ▴</button>
   <button type="button" class="ghost small" data-watch-chat-view aria-pressed="false">Chat view</button>
   <button type="button" class="ghost small" data-watch-theater aria-pressed="false">Full screen</button>
@@ -13992,7 +14083,7 @@ function mountWiredWatchParty(){
   <div data-watch-browser-options>
   <p data-watch-browser-roles hidden></p>
   <div class="watch-party-actions">
-  <button type="button" class="ghost small" data-watch-browser-share>Share with chat</button> <button type="button" class="ghost small" data-watch-browser-link hidden>Share link</button>
+  <button type="button" class="ghost small" data-watch-browser-share data-stream-ready>Stream to chat</button> <button type="button" class="ghost small" data-watch-browser-link hidden>Share link</button>
   <details data-watch-browser-manage hidden><summary>Manage Co-hosts</summary>
   <div data-watch-browser-members>
   </div>
@@ -14061,13 +14152,14 @@ function mountWiredWatchParty(){
  `;
  const viewers=document.createElement('div');
  viewers.className='meta';
+ viewers.setAttribute('data-watch-viewer-count','');
  viewers.hidden=true;
  viewers.setAttribute('role','status');
  viewers.style.cssText='padding:4px 12px;text-align:end';
  header.after(viewers,panel);
  const liveActions=document.createElement('div');liveActions.dataset.liveChatActions=thread;liveActions.hidden=true;liveActions.style.cssText='display:none;flex-wrap:wrap;gap:6px;padding:4px 10px';header.after(liveActions);
  queueMicrotask(()=>void refreshWiredLiveList());
- const openButton=panel.querySelector('[data-watch-open]'),mediaMenu=wiredChatMediaMenu();if(mediaMenu){mediaMenu.insertBefore(openButton,mediaMenu.querySelector('#leaveChatBtn'));panel.hidden=true;}
+ const openButton=panel.querySelector('[data-watch-open]');let mediaMenu=wiredChatMediaMenu();if(mediaMenu){mediaMenu.insertBefore(openButton,mediaMenu.querySelector('#leaveChatBtn'));panel.hidden=true;}
  const q=k=>k==='open'?openButton:panel.querySelector('[data-watch-'+k+']'),status=t=>q('status').textContent=t;
  const theaterButton=q('theater');
  const theaterStyle=document.createElement('style');
@@ -14088,7 +14180,7 @@ function mountWiredWatchParty(){
 `;
  panel.append(theaterStyle);
  function setTheater(open){
-  if(open){setPop(false);browser.dock();}
+  if(open){setGestureControls(false);setPop(false);browser.dock();}
   panel.toggleAttribute('data-theater',open);
   theaterButton.setAttribute('aria-pressed',String(open));
   theaterButton.textContent=open?'Back to chat':'Full screen';
@@ -14102,18 +14194,96 @@ function mountWiredWatchParty(){
  theaterButton.onclick=()=>setTheater(!panel.hasAttribute('data-theater'));
  const theaterEscape=event=>{if(event.key==='Escape'&&panel.hasAttribute('data-theater'))setTheater(false);};
  document.addEventListener('keydown',theaterEscape);
+ for(const [key,label] of Object.entries({play:'Play',pause:'Pause',skip:'Skip video','chat-view':'Switch chat or video layout',theater:'Toggle full screen',pop:'Pop out or return to chat','browser-size':'Pop out or return to chat','browser-media-toggle':'Play or pause movie','browser-pip':'Picture in Picture'})){q(key).setAttribute('aria-label',label);q(key).title=label;}
  const optionsButton=q('options');
- optionsButton.onclick=()=>{
-  const collapsed=panel.toggleAttribute('data-options-collapsed');
+ const sheet=document.createElement('dialog');sheet.setAttribute('data-watch-sheet','');sheet.setAttribute('aria-labelledby','wiredWatchSheetTitle');
+ sheet.innerHTML=`<div class="watch-sheet-heading"><h3 id="wiredWatchSheetTitle">Watch Party</h3><button type="button" class="ghost small" data-sheet-close aria-label="Close options">×</button></div><nav class="watch-sheet-tabs" aria-label="Watch Party sections"><button type="button" data-sheet-tab="queue">Up Next</button><button type="button" data-sheet-tab="search">Find video</button><button type="button" data-sheet-tab="people">People</button><button type="button" data-sheet-tab="settings">Settings</button></nav><div data-sheet-content></div>`;
+ panel.append(sheet);
+ const sheetContent=sheet.querySelector('[data-sheet-content]');
+ const sheetItems=[];
+ function restoreSheetItems(){
+  for(const {node,marker,wasOpen} of sheetItems.splice(0)){if(marker.parentNode)marker.replaceWith(node);if(node.tagName==='DETAILS')node.open=wasOpen;}
+  sheetContent.replaceChildren();
+ }
+ function closeWatchSheet(){
+  restoreSheetItems();
+  if(sheet.open)try{sheet.close();}catch{sheet.removeAttribute('open');}
+  if(panel.hasAttribute('data-options-collapsed'))optionsButton.setAttribute('aria-expanded','false');
+ }
+ function paintWatchSheet(section){
+  restoreSheetItems();
+  const youtube=!q('youtube').hidden;
+  if(!youtube&&['queue','search'].includes(section))section='settings';
+  for(const tab of sheet.querySelectorAll('[data-sheet-tab]')){
+   tab.hidden=!youtube&&['queue','search'].includes(tab.dataset.sheetTab);
+   tab.setAttribute('aria-pressed',String(tab.dataset.sheetTab===section));
+  }
+  const take=node=>{
+   if(!node||!node.parentNode)return;
+   const marker=document.createComment('watch-sheet-origin');
+   const wasOpen=node.open;node.before(marker);sheetItems.push({node,marker,wasOpen});sheetContent.append(node);
+   if(node.tagName==='DETAILS')node.open=true;
+  };
+  if(section==='queue')take(q('queue'));
+  else if(section==='search'){
+   take(q('search-box'));take(q('url').closest('.watch-party-field'));take(q('add').closest('.watch-party-actions'));
+  }else if(section==='people'){
+   if(youtube){take(q('roles'));take(q('manage'));take(q('share'));take(q('link'));}
+   else {take(q('browser-view'));take(q('browser-preview-editor'));}
+  }else{
+   take(q('extra-audio'));take(q('feedback'));take(q('report'));take(q('sources'));
+   if(youtube){take(q('join'));if(!q('controls').hidden){take(q('seek').closest('.watch-party-seek'));take(q('restart-track'));take(q('shuffle-next'));take(q('end'));}}
+   else {take(q('browser-zoom').closest('details'));take(q('browser-preview-editor'));take(q('browser-setup'));}
+   const expand=document.createElement('button');expand.type='button';expand.className='ghost small';expand.textContent='Show all controls';expand.onclick=()=>setOptionsCollapsed(false);sheetContent.append(expand);
+  }
+  if(!sheetItems.some(({node})=>!node.hidden)){const note=document.createElement('p');note.className='meta';note.textContent='No options available in this section right now.';sheetContent.append(note);}
+ }
+ function openWatchSheet(section='settings'){
+  if(!valid()||q('panel').hidden||!panel.hasAttribute('data-watch-active'))return;
+  paintWatchSheet(section);
+  if(!sheet.open){try{sheet.showModal();}catch{restoreSheetItems();setOptionsCollapsed(false);return;}}
+  optionsButton.setAttribute('aria-expanded','true');
+ }
+ sheet.querySelector('[data-sheet-close]').onclick=closeWatchSheet;
+ sheet.addEventListener('cancel',event=>{event.preventDefault();closeWatchSheet();});
+ sheet.addEventListener('keydown',event=>{if(event.key==='Escape'){event.stopPropagation();event.preventDefault();closeWatchSheet();}});
+ sheet.addEventListener('close',()=>{if(!sheet.open)restoreSheetItems();});
+ sheet.addEventListener('click',event=>{if(event.target===sheet){const r=sheet.getBoundingClientRect();if(event.clientX<r.left||event.clientX>r.right||event.clientY<r.top||event.clientY>r.bottom)closeWatchSheet();}});
+ for(const tab of sheet.querySelectorAll('[data-sheet-tab]'))tab.onclick=()=>paintWatchSheet(tab.dataset.sheetTab);
+ for(const shortcut of panel.querySelectorAll('[data-watch-sheet-shortcut]'))shortcut.onclick=()=>openWatchSheet(shortcut.dataset.watchSheetShortcut);
+ let autoFoldedOptions=false;
+ function setOptionsCollapsed(collapsed,focus=false){
+  if(!collapsed)closeWatchSheet();
+  panel.toggleAttribute('data-options-collapsed',collapsed);
+  const compact=collapsed&&panel.hasAttribute('data-watch-active');
   optionsButton.setAttribute('aria-expanded',String(!collapsed));
-  optionsButton.textContent=collapsed?'Show options ▾':'Hide options ▴';
+  optionsButton.textContent=compact?'⋯':collapsed?'Show options ▾':'Hide options ▴';
+  optionsButton.title=compact?'Watch Party options':'';
+  for(const shortcut of panel.querySelectorAll('[data-watch-sheet-shortcut]'))shortcut.hidden=!compact||q('youtube').hidden;
   if(collapsed)panel.querySelectorAll('[data-watch-panel] details[open]').forEach(detail=>{detail.open=false;});
-  optionsButton.focus({preventScroll:true});
- };
- const valid=()=>panel.isConnected&&state.activeThread===thread&&state.user?.id===user;
+  if(focus)optionsButton.focus({preventScroll:true});
+ }
+ function autoFoldWatchOptions(){
+  if(autoFoldedOptions||q('panel').hidden||!valid())return;
+  autoFoldedOptions=true;
+  panel.setAttribute('data-watch-active','');
+  q('gesture').hidden=false;
+  q('entry-back').hidden=true;
+  setOptionsCollapsed(true);
+  applyChatView();
+ }
+ optionsButton.onclick=()=>{if(panel.hasAttribute('data-watch-active')&&panel.hasAttribute('data-options-collapsed'))openWatchSheet();else setOptionsCollapsed(!panel.hasAttribute('data-options-collapsed'),true);};
+ panel.addEventListener('wired-watch-stream-playing',()=>{if(!q('hyperbeam').hidden)autoFoldWatchOptions();});
+ panel.addEventListener('wired-watch-stream-recovery',()=>{if(!q('hyperbeam').hidden)setOptionsCollapsed(false);});
+ let mini=false,disposed=false;
+ const valid=()=>!disposed&&panel.isConnected&&(mini||state.activeThread===thread)&&state.user?.id===user;
+ function setWatchRecovery(message='',manual=false){
+  q('recovery').hidden=!message;q('recovery-label').textContent=message;q('reconnect').hidden=!manual;q('reconnect').disabled=false;
+  if(mini)requestAnimationFrame(placeMini);
+ }
+ panel.addEventListener('wired-watch-connection',event=>{if(!q('hyperbeam').hidden&&valid())setWatchRecovery(event.detail.message,event.detail.manual);});
  const restoreKey=`wired:watch-party:${user}:${thread}`;
- const layoutKey=`wired:watch-party-layout:${user}:${thread}`;
- const chat=panel.closest('.chat-window'),layoutButton=q('chat-view');
+ let chat=panel.closest('.chat-window');const layoutButton=q('chat-view');
  let chatView=false,floatingMode='';
  const foldButton=q('fold');
  function setFolded(folded){
@@ -14132,28 +14302,79 @@ function mountWiredWatchParty(){
  }
  foldButton.onclick=()=>setFolded(!panel.hasAttribute('data-watch-folded'));
  panel.addEventListener('wired-watch-floating-change',syncFloatingMode);
- try{chatView=localStorage.getItem(layoutKey)==='chat';}catch{}
  function applyChatView(){
-  chat.toggleAttribute('data-watch-chat-view',chatView&&!q('panel').hidden&&!panel.hasAttribute('data-watch-folded')&&!panel.hasAttribute('data-theater'));
+  chat?.toggleAttribute('data-watch-chat-view',!mini&&chatView&&!q('panel').hidden&&!panel.hasAttribute('data-watch-entry-open')&&!panel.hasAttribute('data-watch-folded')&&!panel.hasAttribute('data-theater'));
   layoutButton.setAttribute('aria-pressed',String(chatView));
+  layoutButton.setAttribute('aria-label',chatView?'Expand video':'Minimize video for chat');
+  layoutButton.title=chatView?'Expand video':'Minimize video for chat';
   layoutButton.textContent=chatView?'Expand video':'Chat view';
   updateChatKeyboard();
  }
- layoutButton.onclick=()=>{
-  chatView=!chatView;
+ function chooseWatchLayout(compact){
+  chatView=compact;
   if(chatView){setPop(false);browser.dock();}
-  try{localStorage.setItem(layoutKey,chatView?'chat':'expanded');}catch{}
   applyChatView();
- };
+ }
+ layoutButton.onclick=()=>chooseWatchLayout(!chatView);
+ const gesture=q('gesture');
+ let gesturePointer=null,gestureTapTimer=null,lastGestureTap=0;
+ const gestureAvailable=()=>valid()&&!mini&&!q('panel').hidden&&!sheet.open&&panel.hasAttribute('data-watch-active')&&!panel.hasAttribute('data-watch-folded');
+ function setGestureControls(hidden){
+  panel.toggleAttribute('data-watch-toolbar-hidden',hidden);
+  gesture.setAttribute('aria-expanded',String(!hidden));
+  q('gesture-label').textContent=hidden?'Show controls':'Playback controls';
+ }
+ function clearGestureTap(){clearTimeout(gestureTapTimer);gestureTapTimer=null;lastGestureTap=0;}
+ function resetWatchGestures(){clearGestureTap();gesturePointer=null;setGestureControls(false);gesture.hidden=true;}
+ function gestureSingle(){
+  if(gestureAvailable())setGestureControls(!panel.hasAttribute('data-watch-toolbar-hidden'));
+ }
+ function gestureResize(compact){
+  if(!gestureAvailable())return;
+  setGestureControls(false);
+  if(panel.hasAttribute('data-theater'))setTheater(false);
+  if(floatingMode){setPop(false);browser.dock();}
+  chooseWatchLayout(compact);
+ }
+ gesture.addEventListener('pointerdown',event=>{
+  if(!gestureAvailable()||!event.isPrimary||event.button!==0)return;
+  gesturePointer={id:event.pointerId,x:event.clientX,y:event.clientY,time:performance.now()};
+  try{gesture.setPointerCapture(event.pointerId);}catch{}
+ });
+ gesture.addEventListener('pointerup',event=>{
+  const start=gesturePointer;gesturePointer=null;
+  if(!start||start.id!==event.pointerId||!gestureAvailable())return;
+  const dx=event.clientX-start.x,dy=event.clientY-start.y,elapsed=performance.now()-start.time;
+  if(Math.abs(dy)>=45&&Math.abs(dy)>Math.abs(dx)*1.35&&elapsed<900){
+   clearGestureTap();gestureResize(dy>0);return;
+  }
+  if(Math.hypot(dx,dy)>12||elapsed>500){clearGestureTap();return;}
+  const now=performance.now();
+  if(lastGestureTap&&now-lastGestureTap<300){
+   clearGestureTap();setGestureControls(false);setTheater(!panel.hasAttribute('data-theater'));return;
+  }
+  clearGestureTap();lastGestureTap=now;
+  gestureTapTimer=setTimeout(()=>{clearGestureTap();gestureSingle();},300);
+ });
+ for(const type of ['pointercancel','lostpointercapture'])gesture.addEventListener(type,()=>{gesturePointer=null;});
+ gesture.addEventListener('click',event=>{if(event.detail===0){clearGestureTap();gestureSingle();}});
+ gesture.addEventListener('keydown',event=>{
+  if(!gestureAvailable()||!['ArrowDown','ArrowUp'].includes(event.key))return;
+  event.preventDefault();clearGestureTap();gestureResize(event.key==='ArrowDown');
+ });
  function rememberWatchParty(){
   try{
-   if(q('panel').hidden)sessionStorage.removeItem(restoreKey);
+   if(q('panel').hidden||panel.hasAttribute('data-watch-entry-open'))sessionStorage.removeItem(restoreKey);
    else if(!q('youtube').hidden)sessionStorage.setItem(restoreKey,'youtube');
    else if(browser.hasRoom()&&!browser.isPrivate())sessionStorage.setItem(restoreKey,'hyperbeam');
    else sessionStorage.removeItem(restoreKey);
   }catch{}
  }
  function setWatchPartyOpen(open){
+  if(mini){if(!open)endMini();return;}
+  panel.removeAttribute('data-watch-entry-open');
+  q('entry').hidden=true;
+  q('entry-back').hidden=true;
   q('panel').hidden=!open;
   if(mediaMenu)panel.hidden=!open;
   if(!open){setFolded(false);setTheater(false);q('voice-slot').querySelector('dialog[open]')?.close();stop();}
@@ -14223,14 +14444,15 @@ function mountWiredWatchParty(){
    return;
   }
   const privateSetup=browser.isPrivate();
-  if(privateSetup&&!window.confirm('Share this browser with the chat? Make sure your video is on screen and any sign-in, account, or payment screens are closed. Once you share, chat members can see the browser.'))return;
+  if(privateSetup&&!await wiredDialog('Make sure your video is on screen and any sign-in, account, or payment screens are closed. Once you stream, chat members can see the browser.',{heading:'Stream to chat',acceptLabel:'Start streaming',danger:false}))return;
+  if(!valid()||shareBrowser.disabled||!browser.hasRoom()||browser.isPrivate()!==privateSetup)return;
   shareBrowser.disabled=true;
   try{
    if(privateSetup){
     feedback.textContent='Sharing the browser…';
     if(!await browser.connect('share'))return;
    }
-   if(!valid())return;
+   if(!valid()||mini||state.activeThread!==thread)return;
    feedback.textContent='Sending invitation…';
    shareBrowser.disabled=false;
    const sent=await sendChatBody(WIRED_SHARED_BROWSER_INVITE,shareBrowser);
@@ -14252,14 +14474,14 @@ function mountWiredWatchParty(){
  const spoilerForm=q('spoiler-form'),spoilerText=q('spoiler-text');
  spoilerForm.onsubmit=async event=>{
   event.preventDefault();
-  if(!valid()||!feedbackSession())return;
+  if(!valid()||mini||state.activeThread!==thread||!feedbackSession())return;
   const body=spoilerText.value.trim(),button=spoilerForm.querySelector('button');
   if(!body||body.length>500||button.disabled)return;
   if(await sendChatBody(WIRED_WATCH_SPOILER_PREFIX+body,button)){spoilerText.value='';q('spoiler-options').open=false;}
  };
  const postReaction=q('post-reaction');
  postReaction.onclick=async()=>{
-  if(postReaction.disabled||!valid()||feedbackSession()?.provider!=='youtube'||!ready||!player||loadedItem!==row?.current_item)return;
+  if(postReaction.disabled||!valid()||mini||state.activeThread!==thread||feedbackSession()?.provider!=='youtube'||!ready||!player||loadedItem!==row?.current_item)return;
   let seconds;try{seconds=Math.floor(player.getCurrentTime());}catch{return;}
   const emoji=q('timed-emoji').value;if(!emojis.has(emoji)||!Number.isFinite(seconds)||seconds<0||seconds>86400)return;
   const stamp=seconds>=3600?Math.floor(seconds/3600)+':'+String(Math.floor(seconds/60)%60).padStart(2,'0')+':'+String(seconds%60).padStart(2,'0'):Math.floor(seconds/60)+':'+String(seconds%60).padStart(2,'0');
@@ -14388,6 +14610,14 @@ function mountWiredWatchParty(){
   q('timeline').hidden=true;
  }
  function stop(){
+  closeWatchSheet();
+  autoFoldedOptions=false;
+  setWatchRecovery();
+  resetWatchGestures();
+  panel.removeAttribute('data-watch-active');
+  chatView=false;
+  setOptionsCollapsed(false);
+  applyChatView();
   resetFeedback();closeBrowser();
   close();
   clearInterval(interval);
@@ -14425,12 +14655,21 @@ function mountWiredWatchParty(){
   catch(error){console.debug('Watch Party XP heartbeat failed',error);}
   finally{activityPending=false;}
  },30000);
- const logoutWatch=()=>{try{sessionStorage.removeItem(restoreKey);}catch{}setWatchPartyOpen(false);};
+ const logoutWatch=()=>{try{sessionStorage.removeItem(restoreKey);}catch{}if(mini)endMini(false);else setWatchPartyOpen(false);};
  document.addEventListener('wired-stop-live-media',logoutWatch);
  const observer=new MutationObserver(()=>{
   if(valid())return;
+  if(mini){endMini(false);return;}
+  disposeWatch();
+ });
+ function disposeWatch(){
+  if(disposed)return;
+  disposed=true;
+  if(wiredWatchDocked?.panel===panel)wiredWatchDocked=null;
+  if(wiredWatchMini?.panel===panel)wiredWatchMini=null;
   document.removeEventListener('wired-stop-live-media',logoutWatch);
   document.removeEventListener('keydown',theaterEscape);
+  closeWatchSheet();
   setTheater(false);
   clearInterval(timelineTimer);
   const sharedBrowser=!q('hyperbeam').hidden&&browser.hasRoom()&&!browser.isPrivate()&&browser.isStreaming();
@@ -14445,6 +14684,7 @@ function mountWiredWatchParty(){
   document.removeEventListener('visibilitychange',refreshViewerCount);
   document.removeEventListener('visibilitychange',recoverWatchPlayback);
   window.removeEventListener('online',recoverWatchPlayback);
+  window.removeEventListener('offline',watchOffline);
   clearInterval(activityTimer);clearInterval(feedbackTimer);resetFeedback();
   q('voice-slot').querySelector('dialog[open]')?.close();
   stop();
@@ -14452,7 +14692,10 @@ function mountWiredWatchParty(){
   window.removeEventListener('resize',clampPop);
   window.visualViewport?.removeEventListener('resize',clampPop);
   window.visualViewport?.removeEventListener('scroll',clampPop);
- });
+  window.visualViewport?.removeEventListener('resize',placeMini);
+  window.visualViewport?.removeEventListener('scroll',placeMini);
+  window.removeEventListener('resize',placeMini);
+ }
  observer.observe(document.getElementById('view'),{childList:true,subtree:true});
  const action=fn=>async(...args)=>{try{await fn(...args);}catch(error){if(valid()){const message=errorText(error);if(!q('hyperbeam').hidden)q('browser-status').textContent=message;else status(message);}}};
  const button=(label,handler)=>{
@@ -14491,6 +14734,7 @@ function mountWiredWatchParty(){
  const timelineTimer=setInterval(updateTimeline,500);
  function render(){
   updateTimeline();
+  panel.toggleAttribute('data-watch-playing',!!row?.playing);
   q('share').hidden=!row?.video_id;
   q('link').hidden=!row?.video_id;
   const original=row?.host_id===user,operator=canControl();
@@ -14528,7 +14772,7 @@ function mountWiredWatchParty(){
     const entry=document.createElement('p');
     entry.append(document.createTextNode(member.name+' '),
      button(cohost?'Remove co-host':'Make co-host',()=>command(cohost?'revoke':'appoint',{item:member.id})),
-     button('Transfer host',()=>{if(window.confirm('Transfer Watch Party hosting to '+member.name+'? Playback and the queue will continue.'))return command('transfer_host',{item:member.id});}));
+     button('Transfer host',async()=>{if(await wiredDialog('Transfer Watch Party hosting to '+member.name+'? Playback and the queue will continue.',{heading:'Transfer host',acceptLabel:'Transfer host'})&&valid()&&row?.host_id===user)return command('transfer_host',{item:member.id});}));
     q('members').append(entry);
    }
    if(!original&&operator&&row?.host_active===false)q('roles').append(button('Take over as host',()=>command('claim_host')));
@@ -14663,7 +14907,7 @@ function mountWiredWatchParty(){
     const received=performance.now();
     const age=Math.max(0,Date.parse(row.server_time)-Date.parse(row.updated_at))||0;
     row.playbackAnchor=received-age-(received-before)/2;
-   }else if(joined)close();
+   }else if(joined){if(mini){endMini();return;}close();}
    if(recoveryPending){
     recoveryPending=false;
     // Reapply the fresh host snapshot once, even when its revision has not changed.
@@ -14724,7 +14968,7 @@ function mountWiredWatchParty(){
      if(!valid()||!ready||token!==generation)return;
      if(event.data===0)void advance();
      if(event.data===1){
-      if(row?.playing&&player.getVideoData?.()?.video_id===row.video_id)playedItem=loadedItem;
+      if(row?.playing&&player.getVideoData?.()?.video_id===row.video_id){playedItem=loadedItem;autoFoldWatchOptions();}
       q('resume').hidden=true;
       if(!row?.playing)player.pauseVideo();
      }
@@ -14734,27 +14978,54 @@ function mountWiredWatchParty(){
      if(valid()&&token===generation&&row?.playing)q('resume').hidden=false;
     },
     onError:()=>{
-     if(valid()&&token===generation)status('Video unavailable for embedded playback. Choose another video or skip it.');
+     if(valid()&&token===generation){setOptionsCollapsed(false);status('Video unavailable for embedded playback. Choose another video or skip it.');}
     }
    }});
   }catch(error){if(token===generation)close();throw error;}
  }
- let snapshotFailures=0;
- const poll=async()=>{
-  if(!youtubeVisible())return;
-  if(!navigator.onLine){recoveryPending=true;status('Offline — waiting to reconnect…');return;}
-  try{await refresh();snapshotFailures=0;}
-  catch{if(youtubeVisible()){recoveryPending=true;snapshotFailures++;if(snapshotFailures>=2)status('Connection interrupted — reconnecting…');}}
+ let snapshotFailures=0,nextSnapshotRetry=0,polling=false;
+ const poll=async(force=false)=>{
+  if(!youtubeVisible()||panel.hasAttribute('data-watch-entry-open')||polling)return;
+  if(!navigator.onLine){recoveryPending=true;setWatchRecovery('Offline · waiting for internet');return;}
+  if(!force&&Date.now()<nextSnapshotRetry)return;
+  polling=true;
+  try{
+   await refresh();
+   if(!youtubeVisible())return;
+   snapshotFailures=0;nextSnapshotRetry=0;setWatchRecovery();
+  }catch{
+   if(youtubeVisible()){
+    recoveryPending=true;snapshotFailures++;
+    nextSnapshotRetry=Date.now()+Math.min(15000,1000*2**Math.min(snapshotFailures,4));
+    setWatchRecovery(snapshotFailures>=3?'Connection interrupted.':'Reconnecting…',snapshotFailures>=3);
+   }
+  }finally{polling=false;}
  };
- function recoverWatchPlayback(){
-  if(!valid()||q('panel').hidden||document.visibilityState!=='visible')return;
-  if(youtubeVisible()){recoveryPending=true;void poll();}
-  else browser.recover();
+ function watchOffline(){
+  if(!valid()||q('panel').hidden||panel.hasAttribute('data-watch-entry-open'))return;
+  if(youtubeVisible())recoveryPending=true;
+  else if(!browser.hasRoom())return;
+  setWatchRecovery('Offline · waiting for internet');
  }
+ function recoverWatchPlayback(){
+  if(!valid()||q('panel').hidden||panel.hasAttribute('data-watch-entry-open')||document.visibilityState!=='visible')return;
+  if(!navigator.onLine){watchOffline();return;}
+  if(youtubeVisible()){recoveryPending=true;void poll(true);}
+  else browser.recover(true);
+ }
+ q('reconnect').onclick=async()=>{
+  if(!valid()||q('panel').hidden)return;
+  if(!navigator.onLine){watchOffline();return;}
+  setWatchRecovery('Reconnecting…');
+  if(youtubeVisible()){recoveryPending=true;await poll(true);}
+  else browser.recover(true);
+ };
  document.addEventListener('visibilitychange',recoverWatchPlayback);
  window.addEventListener('online',recoverWatchPlayback);
+ window.addEventListener('offline',watchOffline);
  function startYouTubePolling(){
   if(!youtubeVisible()||interval!==null)return;
+  snapshotFailures=0;nextSnapshotRetry=0;
   interval=setInterval(poll,2000);
   return refresh();
  }
@@ -14772,9 +15043,9 @@ function mountWiredWatchParty(){
   }
   return startYouTubePolling();
  }
- $('chatLog')?.addEventListener('click',action(async event=>{
+ const handleWatchInvite=action(async event=>{
   const invite=event.target.closest('[data-wired-join-watch]');
-  if(!invite||!valid())return;
+  if(!invite||!valid()||mini||state.activeThread!==thread)return;
   setWatchPartyOpen(true);
   if(invite.dataset.wiredJoinWatch==='hyperbeam'){
    selectSource('hyperbeam');
@@ -14787,9 +15058,11 @@ function mountWiredWatchParty(){
   q('status').scrollIntoView({block:'nearest'});
   if(!row?.video_id){status('There is no active Watch Party in this chat.');return;}
   await join();
- }));
+ });
+ $('chatLog')?.addEventListener('click',handleWatchInvite);
  panel.addEventListener('wired-open-live-party',action(async event=>{
   if(!valid()||!['youtube','hyperbeam'].includes(event.detail))return;
+  if(mini||state.activeThread!==thread){toast('Close your current mini-player before joining another Watch Party.');return;}
   setWatchPartyOpen(true);
   if(event.detail==='hyperbeam'){
    if(q('hyperbeam').hidden)selectSource('hyperbeam');
@@ -14803,14 +15076,64 @@ function mountWiredWatchParty(){
  q('link').onclick=action(async()=>{if(youtubeVisible()&&row?.video_id)await shareWiredWatchLink(thread,'youtube');});
  q('browser-link').onclick=action(async()=>{if(valid()&&browser.hasRoom()&&!browser.isPrivate())await shareWiredWatchLink(thread,'hyperbeam');});
  q('share').onclick=action(async()=>{
-  if(!youtubeVisible()||!row?.video_id)return;
+  if(!youtubeVisible()||mini||state.activeThread!==thread||!row?.video_id)return;
   await sendChatBody(WIRED_YOUTUBE_PARTY_INVITE,q('share'),()=>toast('Watch Party invitation posted in chat.'));
  });
  q('source-hyperbeam').onclick=action(()=>selectSource('hyperbeam'));
  q('source-youtube').onclick=action(()=>selectSource('youtube'));
+ const entry=q('entry'),entryActions=entry.querySelector('[data-entry-actions]'),entryServices=entry.querySelector('[data-entry-services]'),entryHint=entry.querySelector('[data-entry-hint]');
+ let entryMode='join',entryBusy=false;
+ function setEntryStep(mode=null){
+  if(mode)entryMode=mode;
+  entryActions.hidden=!!mode;entryServices.hidden=!mode;
+  entryHint.textContent=!mode?'Start watching or join friends in this chat.':mode==='join'?'Choose the type of party your friends are watching.':'Choose what you want to watch.';
+ }
+ function showPartyEntry(){
+  panel.setAttribute('data-watch-entry-open','');entry.hidden=false;q('entry-back').hidden=true;
+  setEntryStep();applyChatView();rememberWatchParty();
+ }
+ function finishPartyEntry(){
+  panel.removeAttribute('data-watch-entry-open');entry.hidden=true;
+  q('entry-back').hidden=false;applyChatView();rememberWatchParty();
+ }
+ entry.querySelector('[data-entry-close]').onclick=()=>setWatchPartyOpen(false);
+ entry.querySelector('[data-entry-back]').onclick=()=>setEntryStep();
+ for(const button of entry.querySelectorAll('[data-entry-mode]'))button.onclick=()=>setEntryStep(button.dataset.entryMode);
+ for(const button of entry.querySelectorAll('[data-entry-provider]'))button.onclick=action(async()=>{
+  if(entryBusy||!valid())return;
+  entryBusy=true;
+  try{
+   const provider=button.dataset.entryProvider,mode=entryMode;
+   finishPartyEntry();
+   if(provider==='youtube'){
+    await (selectSource('youtube')||startYouTubePolling()||refresh());
+    if(!youtubeVisible())return;
+    if(row?.video_id){
+     status('There is already a YouTube party in this chat. Join to watch together.');
+     if(mode==='join')await join();
+     else q('join').focus({preventScroll:true});
+    }else if(mode==='join'){
+     status('No YouTube party is playing. Start one by finding a video or pasting a link.');
+     q('search-box').open=true;
+    }else{
+     q('search-box').open=true;
+     status('Find a video or paste a YouTube link to start.');
+    }
+   }else{
+    selectSource('hyperbeam');
+    if(mode==='join')await browser.connect('join');
+    else q('browser-status').textContent='Choose a service, open your private browser, and share when your video is ready.';
+   }
+  }finally{entryBusy=false;}
+ });
+ q('entry-back').onclick=()=>{
+  if(panel.hasAttribute('data-watch-active')||browser.hasRoom()||joined)return;
+  stop();showPartyEntry();
+ };
  q('open').onclick=action(()=>{
-  setWatchPartyOpen(q('panel').hidden);
-  if(!q('panel').hidden)return startYouTubePolling();
+  const opening=q('panel').hidden;
+  setWatchPartyOpen(opening);
+  if(opening)showPartyEntry();
  });
  async function submit(operation){
   const id=wiredYouTubeId(q('url').value);
@@ -14841,7 +15164,7 @@ function mountWiredWatchParty(){
   paintMusicMode();
  }
  q('music').onclick=()=>setMusicMode(!musicMode);
- panel.addEventListener('wired-listening-mode',()=>{setMusicMode(true);q('search-box').open=true;});
+ panel.addEventListener('wired-listening-mode',()=>{if(mini||state.activeThread!==thread)return;setMusicMode(true);q('search-box').open=true;});
  paintMusicMode();
  searchInput.oninput=()=>{externalSearch.href='https://www.youtube.com/results?search_query='+encodeURIComponent(musicSearchQuery(searchInput.value,musicMode));};
  searchForm.onsubmit=async event=>{
@@ -14871,7 +15194,8 @@ function mountWiredWatchParty(){
      if(!valid()||!youtubeVisible()||busy)return;
      if(operation==='add'&&!row)return;
      if(operation!=='add'&&row&&!canControl())return;
-     if(operation==='replace'&&!window.confirm('Replace the current video for everyone?'))return;
+     if(operation==='replace'&&!await wiredDialog('Replace the current video for everyone?',{heading:'Replace video',acceptLabel:'Replace video'}))return;
+     if(!valid()||!youtubeVisible()||busy||(operation==='replace'&&(!row||!canControl())))return;
      try{if(await command(operation,{media:video.id,label:video.title},operation!=='add')){searchStatus.textContent=operation==='add'?'Added to Up Next.':'Video selected for the party.';if(operation==='start'&&row&&!row.playing&&canControl())await command('playback',{should_play:true,at_seconds:0});}}
      catch(e){if(valid())searchStatus.textContent=errorText(e);}
     }
@@ -14927,6 +15251,82 @@ function mountWiredWatchParty(){
   await startYouTubePolling();
   if(youtubeVisible()&&row?.video_id)await join();
  });
+ const miniHeader=document.createElement('div');miniHeader.className='wired-watch-mini-header';
+ const miniReturn=document.createElement('button');miniReturn.type='button';miniReturn.className='ghost small';miniReturn.textContent='Return to party';miniReturn.title=partyTitle;
+ const miniDrag=document.createElement('button');miniDrag.type='button';miniDrag.className='ghost small';miniDrag.textContent='⠿';miniDrag.setAttribute('aria-label','Move mini-player');
+ const miniClose=document.createElement('button');miniClose.type='button';miniClose.className='ghost small';miniClose.textContent='×';miniClose.setAttribute('aria-label','Close mini-player');
+ const miniHit=document.createElement('button');miniHit.type='button';miniHit.className='wired-watch-mini-hit';miniHit.setAttribute('aria-label','Return to '+partyTitle+' Watch Party');
+ miniHeader.append(miniDrag,miniReturn,miniClose);panel.prepend(miniHeader);panel.append(miniHit);
+ let miniPosition=null,miniPointer=null;
+ function placeMini(){
+  if(!mini)return;
+  const v=window.visualViewport,rect=panel.getBoundingClientRect(),left=v?.offsetLeft||0,top=v?.offsetTop||0,w=v?.width||innerWidth,h=v?.height||innerHeight;
+  const x=Math.max(left+8,Math.min(miniPosition?.x??left+w-rect.width-12,left+w-rect.width-8));
+  const y=Math.max(top+8,Math.min(miniPosition?.y??top+h-rect.height-82,top+h-rect.height-8));
+  panel.style.setProperty('--watch-mini-x',x+'px');panel.style.setProperty('--watch-mini-y',y+'px');
+ }
+ async function resumeMini(){
+  if(!mini||!valid())return;
+  miniReturn.disabled=true;miniHit.disabled=true;
+  try{
+   await restoreWiredRoute(partyRoute);
+   if(mini&&valid())toast('The original conversation is unavailable. Close the mini-player to leave.');
+  }catch(error){toast(errorText(error));}
+  finally{miniReturn.disabled=false;miniHit.disabled=false;}
+ }
+ function endMini(remount=true){
+  if(!mini)return;
+  try{sessionStorage.removeItem(restoreKey);}catch{}
+  mini=false;panel.removeAttribute('data-watch-mini');wiredWatchMini=null;
+  q('panel').hidden=true;
+  disposeWatch();panel.remove();openButton.remove();
+  if(remount&&state.user?.id===user&&state.activeThread&&document.querySelector('.chat-window-header')){
+   document.querySelector('[data-wired-media-menu] [data-watch-open]')?.remove();
+   mountWiredWatchParty();
+  }
+ }
+ miniReturn.onclick=miniHit.onclick=()=>void resumeMini();
+ miniClose.onclick=()=>endMini();
+ miniDrag.onpointerdown=event=>{
+  if(!mini||!event.isPrimary||event.button!==0)return;
+  const r=panel.getBoundingClientRect();miniPointer={id:event.pointerId,x:event.clientX-r.left,y:event.clientY-r.top};
+  miniDrag.setPointerCapture(event.pointerId);
+ };
+ miniDrag.onpointermove=event=>{if(miniPointer?.id===event.pointerId){miniPosition={x:event.clientX-miniPointer.x,y:event.clientY-miniPointer.y};placeMini();}};
+ for(const type of ['pointerup','pointercancel','lostpointercapture'])miniDrag.addEventListener(type,()=>{miniPointer=null;});
+ miniDrag.onkeydown=event=>{const d={ArrowLeft:[-20,0],ArrowRight:[20,0],ArrowUp:[0,-20],ArrowDown:[0,20]}[event.key];if(d){event.preventDefault();const r=panel.getBoundingClientRect();miniPosition={x:r.left+d[0],y:r.top+d[1]};placeMini();}};
+ function minimizeWatch(){
+  if(mini||disposed||!panel.isConnected||q('panel').hidden||state.user?.id!==user||typeof document.body.moveBefore!=='function')return false;
+  const youtube=!q('youtube').hidden&&joined&&ready&&!!row?.video_id;
+  const shared=!q('hyperbeam').hidden&&browser.hasRoom()&&!browser.isPrivate()&&browser.isStreaming();
+  if(!youtube&&!shared)return false;
+  clearGestureTap();setGestureControls(false);
+  closeWatchSheet();setTheater(false);setPop(false);browser.dock();setFolded(false);
+  q('voice-slot').querySelector('dialog[open]')?.close();
+  try{document.body.moveBefore(panel,null);}catch{return false;}
+  mini=true;panel.setAttribute('data-watch-mini',youtube?'youtube':'hyperbeam');
+  chat?.removeAttribute('data-watch-chat-view');openButton.remove();
+  wiredWatchMini={panel,user,thread,attach:attachWatch,resume:resumeMini};
+  wiredWatchDocked=null;placeMini();rememberWatchParty();
+  return true;
+ }
+ function attachWatch(nextHeader){
+  if(!mini||!valid()||state.activeThread!==thread||typeof nextHeader.parentNode?.moveBefore!=='function')return false;
+  try{nextHeader.parentNode.moveBefore(panel,nextHeader.nextSibling);}catch{return false;}
+  mini=false;panel.removeAttribute('data-watch-mini');panel.style.removeProperty('--watch-mini-x');panel.style.removeProperty('--watch-mini-y');wiredWatchMini=null;
+  chat=nextHeader.closest('.chat-window');
+  nextHeader.after(liveActions,viewers);
+  mediaMenu=wiredChatMediaMenu();
+  if(mediaMenu)mediaMenu.insertBefore(openButton,mediaMenu.querySelector('#leaveChatBtn'));
+  $('chatLog')?.addEventListener('click',handleWatchInvite);
+  wiredWatchDocked={panel,minimize:minimizeWatch};
+  applyChatView();queueMicrotask(()=>void refreshWiredLiveList());return true;
+ }
+ panel.addEventListener('wired-watch-stream-ended',()=>{if(mini)endMini();});
+ window.visualViewport?.addEventListener('resize',placeMini);
+ window.visualViewport?.addEventListener('scroll',placeMini);
+ window.addEventListener('resize',placeMini);
+ wiredWatchDocked={panel,minimize:minimizeWatch};
  void restoreWatchParty();
 }
 function mountWiredHyperbeam(q,thread,valid){
@@ -14935,7 +15335,7 @@ function mountWiredHyperbeam(q,thread,valid){
  const fallback=q('browser-fallback'),direct=q('browser-direct'),retry=q('browser-retry');
  const site=q('browser-site'),view=q('browser-view');
  const popout=q('browser-popout'),zoom=q('browser-zoom'),size=q('browser-size');
- const panel=details.closest('#wiredWatchParty'),chat=panel.closest('.chat-window');
+ const panel=details.closest('#wiredWatchParty');
  const shell=q('browser-shell'),grip=q('browser-drag'),windowButton=q('browser-window');
  const viewport=window.visualViewport;
  let drag=null,position=null;
@@ -14944,7 +15344,7 @@ function mountWiredHyperbeam(q,thread,valid){
   const left=viewport?.offsetLeft??0,top=viewport?.offsetTop??0;
   const right=left+(viewport?.width??innerWidth);
   const bottom=top+(viewport?.height??innerHeight);
-  const composer=chat.querySelector('.chat-composer')?.getBoundingClientRect();
+  const composer=panel.closest('.chat-window')?.querySelector('.chat-composer')?.getBoundingClientRect();
   const availableBottom=composer&&composer.top>top+rect.height+16&&composer.top<bottom?composer.top:bottom;
   shell.style.left=Math.max(left+8,Math.min(x,right-rect.width-8))+'px';
   shell.style.top=Math.max(top+8,Math.min(y,availableBottom-rect.height-8))+'px';
@@ -14970,7 +15370,7 @@ function mountWiredHyperbeam(q,thread,valid){
    position=null;
    shell.style.removeProperty('left');
    shell.style.removeProperty('top');
-   if(!chat.classList.contains('community-chat-window'))chat.classList.remove('chat-keyboard-open');
+   const chat=panel.closest('.chat-window');if(chat&&!chat.classList.contains('community-chat-window'))chat.classList.remove('chat-keyboard-open');
   }
   panel.dispatchEvent(new Event('wired-watch-floating-change'));
   updateChatKeyboard();
@@ -15034,6 +15434,18 @@ function mountWiredHyperbeam(q,thread,valid){
  },{capture:true,passive:false});
  for(const type of ['touchend','touchcancel'])player.addEventListener(type,()=>{pinch=null;},{capture:true});
  let request=null,expiry=null,expiresAt=0,currentUrl=null,client=null,needsReconnect=false,sessionId=null,streaming=false,setupPrivate=false,movieVolume=1;
+ let reconnectTimer=null,reconnectAttempts=0,reconnectBusy=false,reconnectEpoch=0;
+ const connectionNotice=(message='',manual=false)=>panel.dispatchEvent(new CustomEvent('wired-watch-connection',{detail:{message,manual}}));
+ function cancelReconnect(){clearTimeout(reconnectTimer);reconnectTimer=null;reconnectAttempts=0;reconnectBusy=false;reconnectEpoch++;}
+ function scheduleReconnect(){
+  if(!valid()||details.hidden||q('panel').hidden||Date.now()>=expiresAt)return;
+  if(!navigator.onLine){connectionNotice('Offline · waiting for internet');return;}
+  if(reconnectAttempts>=3){connectionNotice('Connection interrupted.',true);return;}
+  connectionNotice('Reconnecting…');
+  if(reconnectTimer!==null||reconnectBusy)return;
+  const epoch=reconnectEpoch;
+  reconnectTimer=setTimeout(()=>{reconnectTimer=null;if(epoch===reconnectEpoch)void recover(false);},[1500,4000,9000][reconnectAttempts]);
+ }
  function setVolume(value){movieVolume=Math.min(1,Math.max(0,value));player.firstElementChild?.shadowRoot?.querySelectorAll('video,audio').forEach(media=>{try{media.volume=movieVolume;}catch{}});}
  const roles=q('browser-roles'),manage=q('browser-manage'),members=q('browser-members'),mediaToggle=q('browser-media-toggle');
  let canControlMovie=false;
@@ -15043,6 +15455,7 @@ function mountWiredHyperbeam(q,thread,valid){
   roles.replaceChildren();
   members.replaceChildren();
   setupPrivate=room?.setup_private===true;
+  if(room)q('entry-back').hidden=true;
   canControlMovie=!!room&&(room.can_manage===true||(room.members||[]).some(m=>m.id===state.user?.id&&['host','cohost'].includes(m.role)));
   mediaToggle.hidden=!canControlMovie;
   const editor=q('browser-preview-editor');editor.hidden=!canControlMovie||setupPrivate||!!state.threads.find(t=>t.id===thread)?.community_id;
@@ -15053,7 +15466,8 @@ function mountWiredHyperbeam(q,thread,valid){
   visibility.textContent=room?(setupPrivate?'Private setup':'Live in chat'):'';
   const share=q('browser-share');
   share.hidden=setupPrivate&&!room?.can_manage;
-  share.textContent=setupPrivate?'Share with chat':'Invite this chat';
+  share.textContent=setupPrivate?'Stream to chat':'Invite this chat';
+  share.toggleAttribute('data-stream-ready',setupPrivate);
   q('browser-link').hidden=!room||setupPrivate;
   start.textContent=!room?'Open private browser':setupPrivate?'Open site privately':'Open site in shared browser';
   manage.hidden=!room?.can_manage||setupPrivate;
@@ -15086,6 +15500,7 @@ function mountWiredHyperbeam(q,thread,valid){
  }
  function clearRoom(){
   clearTimeout(expiry);
+  cancelReconnect();connectionNotice();
   expiresAt=0;
   popout.removeAttribute('href');
   direct.removeAttribute('href');fallback.hidden=true;
@@ -15099,7 +15514,7 @@ function mountWiredHyperbeam(q,thread,valid){
   if(!valid()||Date.now()>=expiresAt)event.preventDefault();
  };
  direct.onclick=event=>{if(!valid()||Date.now()>=expiresAt||!direct.hasAttribute('href'))event.preventDefault();};
- retry.onclick=()=>{if(!valid()||request)return;if(client&&needsReconnect){try{Promise.resolve(client.reconnect()).catch(()=>{if(valid())void connect('join');});}catch{void connect('join');}}else void connect('join');};
+ retry.onclick=()=>{if(!valid()||request)return;if(Date.now()<expiresAt)void recover(true);else void connect('join');};
  windowButton.onclick=()=>{
   if(valid()&&Date.now()<expiresAt&&popout.href){
    window.open(popout.href,'_blank','popup,width=960,height=600,noopener,noreferrer');
@@ -15107,6 +15522,8 @@ function mountWiredHyperbeam(q,thread,valid){
  };
  function clearPlayer(){
   panel.removeAttribute('data-watch-native-pip');
+  q('browser-pip').setAttribute('aria-pressed','false');
+  q('browser-pip').textContent='Picture in Picture';
   setCompact(false);
   shell.hidden=true;
   client?.destroy();
@@ -15156,6 +15573,7 @@ function mountWiredHyperbeam(q,thread,valid){
    if(sharing){
     renderRoles(room);
     status.textContent='Browser shared. Chat members can now join.';
+    if(streaming&&!setupPrivate)panel.dispatchEvent(new Event('wired-watch-stream-playing'));
     return true;
    }
    if(member){
@@ -15190,7 +15608,7 @@ function mountWiredHyperbeam(q,thread,valid){
    clearTimeout(expiry);
    if(Number.isFinite(remaining))expiry=setTimeout(()=>{
     clearRoom();
-    if(valid())status.textContent='This shared browser session expired. Start a new one to continue.';
+    if(valid()){status.textContent='This shared browser session expired. Start a new one to continue.';panel.dispatchEvent(new Event('wired-watch-stream-ended'));}
    },remaining);
    if(currentUrl!==url.href){
     clearPlayer();
@@ -15214,13 +15632,13 @@ function mountWiredHyperbeam(q,thread,valid){
        applyWiredHyperbeamAudio(surface);
        setVolume(movieVolume);
        needsReconnect=connectionState==='failed';
-       if(connectionState==='playing'){fallback.hidden=true;status.textContent=setupPrivate?'Private setup. Finish signing in and close any account or payment screens before sharing.':'Shared browser connected.';}
-       if(connectionState==='reconnecting')status.textContent='Reconnecting the in-chat player…';
-       if(connectionState==='failed'){fallback.hidden=false;status.textContent='Connection lost. Retry the in-chat player or open the same browser in a new tab.';}
+       if(connectionState==='playing'){cancelReconnect();connectionNotice();fallback.hidden=true;status.textContent=setupPrivate?'Private setup. Finish signing in and close any account or payment screens before sharing.':'Shared browser connected.';if(!setupPrivate)panel.dispatchEvent(new Event('wired-watch-stream-playing'));}
+       if(connectionState==='reconnecting'){status.textContent='Reconnecting…';connectionNotice('Reconnecting…');}
+       if(connectionState==='failed'){fallback.hidden=false;status.textContent='Connection interrupted.';scheduleReconnect();}
       }
      });
     }catch{
-     if(current()&&isMounted()&&Date.now()<expiresAt){clearPlayer();view.hidden=false;fallback.hidden=false;status.textContent='The in-chat player could not connect. Retry or open the same browser in a new tab. Your room has not been closed.';}
+     if(current()&&isMounted()&&Date.now()<expiresAt){clearPlayer();needsReconnect=true;view.hidden=false;fallback.hidden=false;status.textContent='Connection interrupted.';scheduleReconnect();}
      return;
     }
     if(!current()||!isMounted()||Date.now()>=expiresAt){connection.destroy();return;}
@@ -15231,7 +15649,7 @@ function mountWiredHyperbeam(q,thread,valid){
     currentUrl=url.href;
     view.hidden=shell.hidden=false;
    }
-   status.textContent=setupPrivate?'Private setup. Finish signing in and close any account or payment screens before sharing.':'Tap Enable playback if the shared browser is paused.';
+   status.textContent=setupPrivate?'Private setup. Finish signing in and close any account or payment screens before sharing.':streaming?'Shared browser connected.':'Tap Enable playback if the shared browser is paused.';
    return true;
   }catch(error){
    if(current())feedback.textContent=pending.signal.aborted?'The shared browser took too long to respond. Try again.':error.message;
@@ -15250,6 +15668,8 @@ function mountWiredHyperbeam(q,thread,valid){
    if(!valid()||player.firstElementChild?.shadowRoot?.querySelector('video')!==video)return;
    const active=video.webkitPresentationMode==='picture-in-picture'||document.pictureInPictureElement===video;
    panel.toggleAttribute('data-watch-native-pip',!!active);
+   q('browser-pip').setAttribute('aria-pressed',String(!!active));
+   q('browser-pip').textContent=active?'Exit PiP':'Picture in Picture';
    panel.dispatchEvent(new Event('wired-watch-floating-change'));
   };
   for(const type of ['webkitpresentationmodechanged','enterpictureinpicture','leavepictureinpicture'])video.addEventListener(type,sync);
@@ -15299,7 +15719,7 @@ function mountWiredHyperbeam(q,thread,valid){
   if(surface!==player.firstElementChild)return;
   if(results.some(result=>result.status==='rejected')){
    status.textContent='Playback could not start. Retry the in-chat player or open the same browser in a new tab.';
-   clearPlayer();view.hidden=false;fallback.hidden=false;
+   clearPlayer();needsReconnect=true;view.hidden=false;fallback.hidden=false;scheduleReconnect();
   }else status.textContent='Shared browser connected.';
  };
  const previewEditor=q('browser-preview-editor'),previewForm=q('browser-title-form');
@@ -15374,11 +15794,28 @@ function mountWiredHyperbeam(q,thread,valid){
  };
  start.onclick=()=>connect(sessionId&&!setupPrivate?'switch':'start');
  join.onclick=()=>connect('join');
- function recover(){
-  if(!valid()||!client||!needsReconnect||request||Date.now()>=expiresAt)return;
-  status.textContent='Reconnecting the in-chat player…';
-  try{Promise.resolve(client.reconnect()).catch(()=>{if(valid()&&needsReconnect)status.textContent='Connection lost. Tap Enable playback to reconnect.';});}
-  catch{if(valid())status.textContent='Connection lost. Tap Enable playback to reconnect.';}
+ async function recover(manual=false){
+  if(!valid()||details.hidden||q('panel').hidden||Date.now()>=expiresAt)return;
+  if(!navigator.onLine){connectionNotice('Offline · waiting for internet');return;}
+  if(streaming&&!needsReconnect){connectionNotice();return;}
+  if(reconnectBusy)return;
+  if(manual){clearTimeout(reconnectTimer);reconnectTimer=null;reconnectAttempts=0;}
+  if(request){scheduleReconnect();return;}
+  if(reconnectAttempts>=3){connectionNotice('Connection interrupted.',true);return;}
+  reconnectAttempts++;reconnectBusy=true;
+  const epoch=reconnectEpoch;
+  connectionNotice('Reconnecting…');status.textContent='Reconnecting…';
+  try{
+   if(client){await Promise.resolve(client.reconnect());}
+   else if(!setupPrivate){await connect('join');}
+   else {connectionNotice('Private browser connection interrupted.',true);fallback.hidden=false;reconnectAttempts=3;return;}
+  }catch{needsReconnect=true;}
+  finally{
+   if(epoch===reconnectEpoch){
+    reconnectBusy=false;
+    if(valid()&&!streaming&&Date.now()<expiresAt)scheduleReconnect();
+   }
+  }
  }
  return {close,connect,recover,setVolume,dock:()=>setCompact(false),isPrivate:()=>setupPrivate,hasRoom:()=>Date.now()<expiresAt,
   sessionId:()=>sessionId,isStreaming:()=>streaming&&!!client&&Date.now()<expiresAt};
@@ -15658,11 +16095,9 @@ function renderThreadMessages(mode){
   const authorName=escapeHTML(message.display_name||message.username||'Member');
   const author=authorId?'<button type="button" class="chat-message-author" data-chat-profile="'+escapeHTML(authorId)+'">'+authorName+'</button>':authorName;
   const divider=log.dataset.wiredNewMessage===String(message.id)?'<div data-wired-new-divider role="separator" aria-label="New messages" style="flex:none;align-self:stretch;text-align:center;border-block-start:1px solid var(--neon-pink,#ff36b5);color:var(--neon-pink,#ff36b5);padding:6px;font-size:12px;font-weight:700">New messages</div>':'';
-  return divider+'<article class="message-bubble'+(own?' message-own':'')+'" data-chat-message-id="'+escapeHTML(message.id)+'" '+(actions||' tabindex="-1"')+'><div class="meta">'+compactMemberAvatarMarkup(message.avatar_url,authorId,message.username)+author+aiBotBadge(message)+' · '+escapeHTML(new Date(message.created_at).toLocaleString())+'</div>'+quote+
+  return divider+'<article class="message-bubble'+(own?' message-own':'')+'" data-chat-message-id="'+escapeHTML(message.id)+'" '+(actions||' tabindex="-1"')+'><div class="meta">'+compactMemberAvatarMarkup(message.avatar_url,authorId,message.username)+author+aiBotBadge(message)+' · '+escapeHTML(new Date(message.created_at).toLocaleString())+(!message.unsent_at?'<button type="button" class="wired-compact-message-menu" data-open-message-options aria-haspopup="dialog" aria-label="Message Actions" title="Message Actions">⋯</button>':'')+'</div>'+quote+
    (message.unsent_at?'<p class="hint message-unsent">Message unsent</p>' :message.image_path?'<div class="chat-image" data-chat-image="'+escapeHTML(message.id)+'"><button type="button" class="ghost small">Load '+(message.body==='Custom sticker'?'sticker':chatImageLabel(message.image_path))+'</button></div>':message.voice_path?'<button type="button" class="ghost small" data-play-voice="'+escapeHTML(message.id)+'">▶ Play voice clip</button>':chatStickerMarkup(message))+
-   (!message.unsent_at?'<button type="button" class="ghost small" data-open-chat-reply>Reply</button> ':'')+
-   (!message.unsent_at?'<button type="button" class="ghost small" data-open-message-options aria-haspopup="dialog" aria-label="Message options">⋯</button> ':'')+
-   (canReact?'<button type="button" class="ghost small" data-open-message-reactions>React</button> <span data-message-reaction-counts="'+escapeHTML(message.id)+'">'+reactionCountMarkup(message.id)+'</span>':'')+'</article>';
+   (canReact?'<span class="wired-compact-reactions" data-message-reaction-counts="'+escapeHTML(message.id)+'">'+reactionCountMarkup(message.id)+'</span>':'')+'</article>';
  }).join('')||'<div class="empty chat-empty">No messages yet. Say hello to start the conversation.</div>';
  for(const [id,audio] of playing){
   const button=log.querySelector('[data-play-voice="'+CSS.escape(id)+'"]');
@@ -15904,7 +16339,7 @@ function openMessageActions(bubble){
  dialog.id='messageActions';
  dialog.className='wired-message-actions';
  dialog.setAttribute('aria-labelledby','messageActionsTitle');
- dialog.innerHTML='<h2 id="messageActionsTitle">Message actions</h2><p class="wired-message-action-preview">'+escapeHTML(chatReplyLabel(message))+'</p><form method="dialog">'+
+ dialog.innerHTML='<h2 id="messageActionsTitle">Message Actions</h2><p class="wired-message-action-preview">'+escapeHTML(chatReplyLabel(message))+'</p><form method="dialog">'+
   (canReact?'<div class="wired-quick-reactions" role="group" aria-label="Quick reactions">'+Object.entries(MESSAGE_REACTIONS).map(([reaction,emoji])=>
    '<button type="submit" class="ghost" value="react:'+reaction+'" aria-label="'+reaction+'" title="'+reaction+'" aria-pressed="'+selected.has(reaction)+'">'+emoji+'</button>').join('')+'</div>':'')+
   '<div class="wired-message-action-list">'+
@@ -16236,6 +16671,7 @@ function attachChatImages(panel,log,thread){
  const image=preview.querySelector('img');
  const send=preview.querySelector('[data-send-chat-image]');
  const discard=preview.querySelector('[data-discard-chat-image]');
+ const form=panel.closest('.chat-window')?.querySelector('#messageForm');
  const user=state.user?.id;
  const connected=()=>panel.isConnected&&state.activeThread===thread&&state.user?.id===user;
  let draft=null;
@@ -16336,10 +16772,10 @@ function attachChatImages(panel,log,thread){
   draft={file,path:thread+'/'+user+'/'+crypto.randomUUID()+'.'+extension,uploaded:false};
   image.src=URL.createObjectURL(file);
   preview.hidden=false;
-  status.textContent='Preview your '+chatImageLabel(draft.path)+' before sending.';
+  status.textContent='Preview your '+chatImageLabel(draft.path)+'. Tap Send or Send attachment. Text is optional and stays in your draft.';
  });
  discard.addEventListener('click',()=>{clearDraft();status.textContent='';pick.focus();});
- send.addEventListener('click',async()=>{
+ async function sendAttachment(){
   if(!draft||!connected()||send.disabled||chatSlowModePreventsSend(thread))return;
   const attachment=draft;
   const label=chatImageLabel(attachment.path);
@@ -16367,7 +16803,13 @@ function attachChatImages(panel,log,thread){
   }catch(error){
    if(connected())status.textContent='Could not send '+label+'. '+errorText(error);
   }finally{pick.disabled=send.disabled=discard.disabled=false;void refreshChatSlowMode(thread);}
- });
+ }
+ send.addEventListener('click',sendAttachment);
+ if(form)form.sendPendingChatImage=()=>{
+  if(!draft)return false;
+  void sendAttachment();
+  return true;
+ };
 }
 function updateChatRejoinButton(){
  const button=$("invitePeerBtn");
@@ -16389,25 +16831,46 @@ function updateChatRejoinButton(){
   }finally{button.disabled=false;}
  };
 }
+let chatViewportWidth=0,chatViewportRestHeight=0;
 function updateChatKeyboard(){
  const viewport=window.visualViewport;
+ const width=viewport?.width||window.innerWidth,height=viewport?.height||window.innerHeight;
+ const focused=!!$('messageBody')&&document.activeElement===$('messageBody');
+ const normalScale=!viewport||Math.abs(viewport.scale-1)<0.05;
+ if(normalScale){
+  if(Math.abs(width-chatViewportWidth)>24){chatViewportWidth=width;chatViewportRestHeight=height;}
+  if(!focused)chatViewportRestHeight=height;
+  else chatViewportRestHeight=Math.max(chatViewportRestHeight,height);
+ }
  const chat=$('view')?.querySelector('.chat-window');
- if(!viewport||!chat)return;
- const keyboardOpen=document.activeElement===$('messageBody')&&viewport.width<=600&&
-  window.innerHeight-viewport.height>100&&Math.abs(viewport.scale-1)<0.05;
+ if(!chat)return;
+ const watchPanel=chat.querySelector('#wiredWatchParty:not([hidden]) [data-watch-panel]:not([hidden])');
+ // Only activate typing mode for a real viewport contraction, not retained focus
+ // after the iOS keyboard is dismissed. Track the pre-keyboard visible height.
+ const keyboardVisible=focused&&normalScale&&Math.max(window.innerHeight-height,chatViewportRestHeight-height)>100;
+ const watchTyping=keyboardVisible&&!!watchPanel&&width<=1049&&(matchMedia('(pointer:coarse)').matches||width<=600);
+ const keyboardOpen=watchTyping||(keyboardVisible&&width<=600);
  const log=$('chatLog');
  const nearBottom=log&&log.scrollHeight-log.scrollTop-log.clientHeight<80;
- const oldTop=log?.scrollTop;
+ const oldTop=log?.scrollTop,wasOpen=chat.classList.contains('chat-keyboard-open'),wasWatchTyping=chat.classList.contains('chat-watch-typing');
  if(keyboardOpen){
-  chat.style.setProperty('--chat-viewport-top',viewport.offsetTop+'px');
-  chat.style.setProperty('--chat-viewport-height',viewport.height+'px');
+  chat.style.setProperty('--chat-viewport-top',(viewport?.offsetTop||0)+'px');
+  chat.style.setProperty('--chat-viewport-height',Math.floor(height)+'px');
  }
- const wasOpen=chat.classList.contains('chat-keyboard-open');
  chat.classList.toggle('chat-keyboard-open',keyboardOpen);
+ chat.classList.toggle('chat-watch-typing',watchTyping);
+ if(watchTyping!==wasWatchTyping){
+  requestAnimationFrame(()=>{
+   if(!chat.isConnected||chat.classList.contains('chat-watch-typing')!==watchTyping)return;
+   chat.scrollTop=watchTyping?chat.scrollHeight:0;
+  });
+ }
  if(log&&keyboardOpen!==wasOpen){
   log.scrollTop=nearBottom?log.scrollHeight:oldTop;
+  requestAnimationFrame(()=>{if(log.isConnected&&chat.classList.contains('chat-keyboard-open')===keyboardOpen)log.scrollTop=nearBottom?log.scrollHeight:oldTop;});
  }
 }
+window.addEventListener('resize',updateChatKeyboard);
 window.visualViewport?.addEventListener('resize',updateChatKeyboard);
 window.visualViewport?.addEventListener('scroll',updateChatKeyboard);
 document.addEventListener('focusin',event=>{
@@ -16416,6 +16879,7 @@ document.addEventListener('focusin',event=>{
 document.addEventListener('focusout',event=>{
  if(event.target.id==='messageBody')requestAnimationFrame(updateChatKeyboard);
 });
+updateChatKeyboard();
 
 function chatDraftKey(user,thread){return 'wired:chat-draft:'+user+':'+thread;}
 function readChatDraft(key){try{return localStorage.getItem(key)||'';}catch{return '';}}
@@ -16540,6 +17004,7 @@ function chatSlowModeMessageSent(thread){
 }
 
 window.setInterval(()=>{
+ if(document.hidden)return;
  const status=activeChatSlowMode(state.activeThread);
  if(status)paintChatSlowMode(status);
 },1000);
@@ -16568,7 +17033,7 @@ async function mountMemberRoomManagement(windowElement,thread){
  paint();
  const menu=wiredChatMediaMenu();
  if(!menu)return;
- const manage=document.createElement('button');manage.type='button';manage.className='ghost small';manage.textContent='Room hosts & guidelines';menu.append(manage);
+ const manage=document.createElement('button');manage.type='button';manage.className='ghost small';manage.textContent='Room Hosts & Guidelines';menu.append(manage);
  manage.onclick=async()=>{
   if(!current())return;
   manage.disabled=true;
@@ -16647,7 +17112,7 @@ async function mountChatRoomAppearance(windowElement,thread){
   menu.append(button);
   if(thread.room_name){
    const manage=document.createElement('button');
-   manage.type='button';manage.className='ghost small';manage.textContent='Manage chat room';
+   manage.type='button';manage.className='ghost small';manage.textContent='Manage Chat Room';
    manage.onclick=()=>openMemberChatRoomListing(thread,current);
    menu.append(manage);
   }
@@ -16847,8 +17312,8 @@ function mountChatComposerShortcuts(view){
  const sendObserver=new MutationObserver(()=>{resizeInput();});sendObserver.observe(send,{attributes:true,attributeFilter:['disabled']});
  resizeInput();paint();
 }
-function renderThread(){updateCommunitySidebar();const v=$("view");const thread=state.threads.find(t=>t.id===state.activeThread);v.innerHTML=`<section class="chat-window${thread?.community_id?" community-chat-window":""}"><header class="chat-window-header"><button type="button" class="chat-back" id="backChats" aria-label="Back to messages">‹</button><div class="chat-window-title">${directChatIdentity(thread)||`<button type="button" id="wiredChatRoomTitle" aria-expanded="false" aria-controls="wiredChatRoomInfo" style="display:flex;align-items:center;gap:8px;min-width:0;background:transparent;border:0;padding:0;color:inherit;text-align:left;font:inherit;cursor:pointer"><span class="chat-window-avatar">W</span><span style="min-width:0"><strong style="display:block;overflow-wrap:anywhere">${escapeHTML(thread?.room_name||thread?.public_chat_name||thread?.title||"Conversation")}</strong><small style="color:#aaa">${thread?.kind==='community'?'Public chat':thread?.kind==='group'?'Group chat':'Conversation'} · Room info ›</small></span></button>`}</div>${thread?.direct_archived?'':`<div class="chat-window-actions"><button type="button" class="chat-invite-button" id="inviteFollowersBtn">Invite Members</button><button type="button" class="ghost small" id="leaveChatBtn">Leave chat</button></div>`}</header>${thread&&['community','group'].includes(thread.kind)?'<details class="chat-room-info" id="wiredChatRoomInfo" hidden><summary>Room information</summary><img class="wired-chat-room-cover" data-room-cover alt="Chat room cover" hidden><p class="wired-chat-room-description" data-room-description hidden></p><p class="hint" data-room-info-empty>No room description or cover has been set.</p></details>':''}<section class="chat-invite-panel" id="inviteFollowersPanel" hidden></section>${thread?.direct_archived?'<p class="hint">Archived conversation · Read-only</p>':'<button type="button" class="chat-invite-button" id="invitePeerBtn" hidden>Invite to chat</button>'}<button type="button" class="ghost small" id="openChatMessageSearch">Search messages</button>${thread&&!thread.direct_archived&&(thread.id==='ea97b71a-f726-422d-8503-33dff77bfe41'||(isGlobalThread(thread)&&thread.directPeer?.is_test_bot))?
- '<details class="hint" open id="wiredAiReplyControls"><summary>AI chat replies'+(thread.community_id?' · enabled by default':' · optional')+'</summary><p>'+(thread.community_id?'This public bot room uses OpenAI to respond to new messages by default. Up to 24 recent eligible text messages may be processed. Disable AI replies at any time to exclude your messages.':'Enable AI replies to let the labeled bot respond to future messages. OpenAI receives up to six recent opted-in text messages. Disable at any time.')+'</p><div class="card-actions"><button type="button" class="primary small" data-ai-consent="on">'+(thread.community_id?'Re-enable AI replies':'Enable AI replies')+'</button><button type="button" class="ghost small" data-ai-consent="off">Disable AI replies</button></div><p role="status" data-ai-consent-status></p></details>':''}<p id="wiredChatConnection" class="hint" role="status" hidden style="flex:none;padding:5px 12px;margin:0"></p><div class="chat-log" id="chatLog" tabindex="-1" aria-label="Chat messages"></div><div style="position:relative;flex:none;height:0;z-index:2"><button type="button" id="wiredJumpLatest" class="ghost small" hidden style="position:absolute;bottom:8px;right:12px;border:1px solid var(--neon-pink,#ff36b5);border-radius:999px;background:#111;color:#fff;min-height:40px;box-shadow:0 2px 10px #0009">↓ Jump to latest</button></div><p id="chatSlowMode" class="hint" hidden></p>${thread&&isGlobalThread(thread)&&!thread.direct_archived&&thread.directPeer?.is_test_bot?'<div id="wiredBotTyping" hidden role="status" style="color:var(--neon-pink,#ff36b5);padding:4px 12px;font-size:12px"><span aria-hidden="true" class="wired-typing-dots">● ● ●</span> <span data-typing-name></span></div>':''}${thread?.direct_archived?'':`<form id="messageForm" class="chat-composer"><textarea id="messageBody" required maxlength="4000" rows="1" placeholder="Write a message…" aria-label="Write a message"></textarea><button class="primary" type="submit" aria-label="Send message">Send</button></form><details class="chat-attachments"><summary>＋ <span>Attachments</span></summary>${chatStickerPickerMarkup()}<div class="chat-image-tools" id="chatImageTools">
+function renderThread(){updateCommunitySidebar();const v=$("view");const thread=state.threads.find(t=>t.id===state.activeThread);v.innerHTML=`<section class="chat-window${thread?.community_id?" community-chat-window":""}"><header class="chat-window-header"><button type="button" class="chat-back" id="backChats" aria-label="Back to messages">‹</button><div class="chat-window-title">${directChatIdentity(thread)||`<button type="button" id="wiredChatRoomTitle" aria-expanded="false" aria-controls="wiredChatRoomInfo" style="display:flex;align-items:center;gap:8px;min-width:0;background:transparent;border:0;padding:0;color:inherit;text-align:left;font:inherit;cursor:pointer"><span class="chat-window-avatar">W</span><span style="min-width:0"><strong style="display:block;overflow-wrap:anywhere">${escapeHTML(thread?.room_name||thread?.public_chat_name||thread?.title||"Conversation")}</strong><small style="color:#aaa">${thread?.kind==='community'?'Public chat':thread?.kind==='group'?'Group chat':'Conversation'} · Room info ›</small></span></button>`}</div>${thread?.direct_archived?'':`<div class="chat-window-actions"><button type="button" class="chat-invite-button" id="inviteFollowersBtn">Invite Members</button><button type="button" class="ghost small" id="leaveChatBtn">Leave Chat</button></div>`}</header>${thread&&['community','group'].includes(thread.kind)?'<details class="chat-room-info" id="wiredChatRoomInfo" hidden><summary>Room information</summary><img class="wired-chat-room-cover" data-room-cover alt="Chat room cover" hidden><p class="wired-chat-room-description" data-room-description hidden></p><p class="hint" data-room-info-empty>No room description or cover has been set.</p></details>':''}<section class="chat-invite-panel" id="inviteFollowersPanel" hidden></section>${thread?.direct_archived?'<p class="hint">Archived conversation · Read-only</p>':'<button type="button" class="chat-invite-button" id="invitePeerBtn" hidden>Invite to chat</button>'}<button type="button" class="ghost small" id="openChatMessageSearch">Search Messages</button>${thread&&!thread.direct_archived&&(thread.id==='ea97b71a-f726-422d-8503-33dff77bfe41'||(isGlobalThread(thread)&&thread.directPeer?.is_test_bot))?
+ '<details class="hint" open id="wiredAiReplyControls"><summary>AI chat replies'+(thread.community_id?' · enabled by default':' · optional')+'</summary><p>'+(thread.community_id?'This public bot room uses OpenAI to respond to new messages by default. Up to 24 recent eligible text messages may be processed. Disable AI replies at any time to exclude your messages.':'Enable AI replies to let the labeled bot respond to future messages. OpenAI receives up to six recent opted-in text messages. Disable at any time.')+'</p><div class="card-actions"><button type="button" class="primary small" data-ai-consent="on">'+(thread.community_id?'Re-enable AI replies':'Enable AI replies')+'</button><button type="button" class="ghost small" data-ai-consent="off">Disable AI replies</button></div><p role="status" data-ai-consent-status></p></details>':''}<p id="wiredChatConnection" class="hint" role="status" hidden style="flex:none;padding:5px 12px;margin:0"></p><div class="chat-log" id="chatLog" tabindex="-1" aria-label="Chat messages"></div><div style="position:relative;flex:none;height:0;z-index:2"><button type="button" id="wiredJumpLatest" class="ghost small" hidden style="position:absolute;bottom:8px;right:12px;border:1px solid var(--neon-pink,#ff36b5);border-radius:999px;background:#111;color:#fff;min-height:40px;box-shadow:0 2px 10px #0009">↓ Jump to latest</button></div><p id="chatSlowMode" class="hint" hidden></p>${thread&&isGlobalThread(thread)&&!thread.direct_archived&&thread.directPeer?.is_test_bot?'<div id="wiredBotTyping" hidden role="status" style="color:var(--neon-pink,#ff36b5);padding:4px 12px;font-size:12px"><span aria-hidden="true" class="wired-typing-dots">● ● ●</span> <span data-typing-name></span></div>':''}${thread?.direct_archived?'':`<form id="messageForm" class="chat-composer"><textarea id="messageBody" maxlength="4000" rows="1" placeholder="Write a message…" aria-label="Write a message"></textarea><button class="primary" type="submit" aria-label="Send message">Send</button></form><details class="chat-attachments"><summary>＋ <span>Attachments</span></summary>${chatStickerPickerMarkup()}<div class="chat-image-tools" id="chatImageTools">
  <button type="button" class="ghost small" data-pick-chat-image>Photo / GIF</button>
  <input type="file" accept="image/jpeg,image/png,image/webp,image/gif" hidden>
  <span class="hint" role="status"></span>
@@ -16865,7 +17330,7 @@ function renderThread(){updateCommunitySidebar();const v=$("view");const thread=
  if(isWiredInboxRoute(wiredRouteHistory.at(-1))){void wiredGoBack();return;}
  if(state.page==='community')void openCommunitySection('chats');
  else nav("chats",{chatSection:state.globalChatSection});
-});v.querySelectorAll('[data-ai-consent]').forEach(btn=>btn.addEventListener('click',async()=>{const enable=btn.dataset.aiConsent==='on';const panel=btn.closest('#wiredAiReplyControls');const status=panel?.querySelector('[data-ai-consent-status]');if(await sendChatBody(enable?'/ai on':'/ai off',btn,()=>{if(status)status.textContent=enable?'AI replies enabled for your next messages.':'AI replies disabled for your messages.';})){if(enable)toast('AI replies enabled. Send a new message to chat.');else toast('AI replies disabled.');}}));$('openChatMessageSearch').onclick=openChatMessageSearch;updateChatRejoinButton();$("inviteFollowersBtn")?.addEventListener("click",toggleFollowerInvitePanel);$("leaveChatBtn")?.addEventListener("click",async()=>{const tid=state.activeThread,cid=thread?.community_id;if(!confirm("Leave this chat? You will no longer receive its messages."))return;const btn=$("leaveChatBtn");btn.disabled=true;try{await api("/threads/"+encodeURIComponent(tid)+"/leave","POST",{});state.activeThread=null;try{sessionStorage.removeItem("wired:lastThread");}catch(e){}await loadThreads();if(cid&&state.activeCommunity)openCommunitySection("chats");else nav("chats",{chatSection:thread?.kind==="group"?"groups":"direct"});toast("You left the chat.");}catch(e){toast(errorText(e));btn.disabled=false;}});if(!thread?.direct_archived){$("messageForm").addEventListener("submit",sendMessage);bindChatDraft($("messageBody"),state.user?.id,state.activeThread);bindChatStickerPicker($("messageForm"));attachMessageActions($('chatLog'));renderChatReplyTarget();attachVoiceRecorder($('chatVoiceTools'),$('chatLog'),state.activeThread);attachChatImages($('chatImageTools'),$('chatLog'),state.activeThread);mountChatComposerShortcuts(v);mountWiredMentionSuggestions(v,thread);mountWiredChatSendStatus($('messageForm'));}renderThreadMessages();mountWiredJumpLatest($('chatLog'));applyWiredChatDisplayPrefs();
+});v.querySelectorAll('[data-ai-consent]').forEach(btn=>btn.addEventListener('click',async()=>{const enable=btn.dataset.aiConsent==='on';const panel=btn.closest('#wiredAiReplyControls');const status=panel?.querySelector('[data-ai-consent-status]');if(await sendChatBody(enable?'/ai on':'/ai off',btn,()=>{if(status)status.textContent=enable?'AI replies enabled for your next messages.':'AI replies disabled for your messages.';})){if(enable)toast('AI replies enabled. Send a new message to chat.');else toast('AI replies disabled.');}}));$('openChatMessageSearch').onclick=openChatMessageSearch;updateChatRejoinButton();$("inviteFollowersBtn")?.addEventListener("click",toggleFollowerInvitePanel);$("leaveChatBtn")?.addEventListener("click",async()=>{const tid=state.activeThread,cid=thread?.community_id;if(!await wiredDialog("Leave this chat? You will no longer receive its messages.",{heading:"Leave chat",acceptLabel:"Leave chat"})||state.activeThread!==tid)return;const btn=$("leaveChatBtn");if(!btn||btn.disabled)return;btn.disabled=true;try{await api("/threads/"+encodeURIComponent(tid)+"/leave","POST",{});state.activeThread=null;try{sessionStorage.removeItem("wired:lastThread");}catch(e){}await loadThreads();if(cid&&state.activeCommunity)openCommunitySection("chats");else nav("chats",{chatSection:thread?.kind==="group"?"groups":"direct"});toast("You left the chat.");}catch(e){toast(errorText(e));btn.disabled=false;}});if(!thread?.direct_archived){$("messageForm").addEventListener("submit",sendMessage);bindChatDraft($("messageBody"),state.user?.id,state.activeThread);bindChatStickerPicker($("messageForm"));attachMessageActions($('chatLog'));renderChatReplyTarget();attachVoiceRecorder($('chatVoiceTools'),$('chatLog'),state.activeThread);attachChatImages($('chatImageTools'),$('chatLog'),state.activeThread);mountChatComposerShortcuts(v);mountWiredMentionSuggestions(v,thread);mountWiredChatSendStatus($('messageForm'));}renderThreadMessages();mountWiredJumpLatest($('chatLog'));applyWiredChatDisplayPrefs();
  const roomTitle=$('wiredChatRoomTitle'),roomInfo=$('wiredChatRoomInfo');
  if(roomTitle&&roomInfo){roomTitle.onclick=()=>toggleWiredRoomInfo();roomInfo.addEventListener('toggle',()=>roomTitle.setAttribute('aria-expanded',String(roomInfo.open)));}
  else if(roomTitle){roomTitle.removeAttribute('aria-controls');roomTitle.removeAttribute('aria-expanded');roomTitle.disabled=true;roomTitle.querySelector('small').textContent='Conversation';}
@@ -16879,7 +17344,17 @@ function renderThread(){updateCommunitySidebar();const v=$("view");const thread=
  updateChatKeyboard();
  if(!thread?.community_id&&window.matchMedia('(pointer:fine)').matches)$("messageBody")?.focus({preventScroll:true});
 }
-async function toggleFollowerInvitePanel(){const panel=$("inviteFollowersPanel");if(!panel)return;if(!panel.hidden){panel.hidden=true;return;}panel.hidden=false;const tid=state.activeThread,communityChat=!!state.threads.find(t=>String(t.id)===String(tid))?.community_id;panel.textContent="Loading members…";try{const d=await api("/threads/"+encodeURIComponent(tid)+"/followers");const people=d.items||[],selected=new Set();for(let i=0;i<people.length;i+=100){const {data}=await sb.from("profiles").select("id,avatar_url").in("id",people.slice(i,i+100).map(p=>p.id));for(const p of data||[]){const target=people.find(x=>x.id===p.id);if(target)target.avatar_url=p.avatar_url;}}panel.innerHTML='<div class="chat-invite-heading"><strong>Invite '+(communityChat?'community':'global')+' members</strong><button type="button" class="chat-invite-close" id="closeFollowerInvite" aria-label="Close">×</button></div><input type="search" id="chatInviteSearch" placeholder="Search eligible members"><div id="chatInviteChoices" style="max-height:280px;overflow:auto"></div><p class="hint" id="chatInviteCount">0 selected</p><button type="button" class="primary" id="sendSelectedInvites" disabled>Send chat requests</button>';const sent=new Set(),draw=()=>{const q=$("chatInviteSearch").value.toLowerCase();$("chatInviteChoices").innerHTML=people.filter(p=>String(p.username).toLowerCase().includes(q)).map(p=>'<label style="display:flex;align-items:center;gap:12px;padding:10px 4px"><span class="wired-presence-avatar" style="width:36px;height:36px;border-radius:50%;overflow:hidden;display:grid;place-items:center;background:#38234e">'+(p.avatar_url?'<img loading="lazy" decoding="async" style="width:100%;height:100%;object-fit:cover" src="'+escapeHTML(p.avatar_url)+'" alt="">':'W')+accountPresenceMarkup(p.id)+'</span><strong style="flex:1">'+escapeHTML(p.username)+'</strong>'+(sent.has(p.id)?'Invited':'<input type="checkbox" style="width:20px;height:20px;accent-color:var(--neon-pink,#ff36b5)" data-invite-choice="'+escapeHTML(p.id)+'" '+(selected.has(p.id)?'checked':'')+'>')+'</label>').join('')||'<p class="hint">No matching eligible members.</p>';panel.querySelectorAll('[data-invite-choice]').forEach(c=>c.onchange=()=>{if(c.checked)selected.add(c.dataset.inviteChoice);else selected.delete(c.dataset.inviteChoice);update();});};const update=()=>{$("chatInviteCount").textContent=selected.size+" selected";$("sendSelectedInvites").disabled=!selected.size;};$("closeFollowerInvite").onclick=()=>panel.hidden=true;$("chatInviteSearch").oninput=draw;$("sendSelectedInvites").onclick=async()=>{const btn=$("sendSelectedInvites");btn.disabled=true;let count=0;for(const id of [...selected]){try{const result=await api("/threads/"+encodeURIComponent(tid)+"/invite","POST",{user_id:id});sent.add(id);selected.delete(id);if(result.pending)toast("Chat request already pending.");else count++;}catch(e){toast(errorText(e));}}if(state.activeThread!==tid||!$("chatInviteChoices"))return;draw();update();if(count)toast(count+" chat request(s) sent.");};draw();update();}catch(e){panel.textContent=errorText(e);}}
+async function toggleFollowerInvitePanel(){
+ const panel=$("inviteFollowersPanel");if(!panel)return;if(!panel.hidden){panel.hidden=true;return;}panel.hidden=false;
+ const tid=state.activeThread,community=!!state.threads.find(t=>String(t.id)===String(tid))?.community_id;
+ panel.innerHTML='<div class="chat-invite-heading"><strong>Invite '+(community?'Community':'Global')+' Members</strong><button type="button" class="chat-invite-close" id="closeFollowerInvite" aria-label="Close">×</button></div>'+inviteSourceMarkup()+'<input type="search" id="chatInviteSearch" aria-label="Search Invitees" placeholder="Search Your Followers"><div id="chatInviteChoices" style="max-height:280px;overflow:auto" aria-live="polite"></div><p class="hint" id="chatInviteCount">0 selected</p><button type="button" class="primary" id="sendSelectedInvites" disabled>Send Chat Requests</button>';
+ const list=$("chatInviteChoices"),search=$("chatInviteSearch"),btn=$("sendSelectedInvites"),selected=new Set(),sent=new Set();let sending=false;
+ const update=()=>{if(!panel.isConnected)return;$("chatInviteCount").textContent=selected.size+" selected";btn.disabled=sending||!selected.size;};
+ const draw=mountInviteDirectory({host:panel,list,search,community,path:"/threads/"+encodeURIComponent(tid)+"/followers",render:m=>inviteCheckboxRow(m,selected,sent),bind:()=>{list.querySelectorAll("[data-invite-choice]").forEach(c=>c.onchange=()=>{if(c.checked)selected.add(c.dataset.inviteChoice);else selected.delete(c.dataset.inviteChoice);update();});}});
+ $("closeFollowerInvite").onclick=()=>panel.hidden=true;
+ btn.onclick=async()=>{if(sending)return;sending=true;update();let count=0;for(const id of [...selected]){if(state.activeThread!==tid||!panel.isConnected)break;try{const result=await api("/threads/"+encodeURIComponent(tid)+"/invite","POST",{user_id:id});sent.add(id);selected.delete(id);if(result.pending)toast("Chat request already pending.");else count++;}catch(e){toast(errorText(e));}}sending=false;if(state.activeThread===tid&&panel.isConnected){draw();update();if(count)toast(count+" chat request(s) sent.");}};
+}
+
 async function sendChatBody(body,button,afterSend,reply=null,sendId=null){
  const thread=state.activeThread;
  const userId=state.user?.id;
@@ -16940,7 +17415,9 @@ async function sendMessage(e){
  e.preventDefault();
  const form=e.currentTarget,input=$('messageBody'),button=form.querySelector('button[type="submit"]'),status=$('wiredChatSendStatus');
  const body=input.value.trim(),user=state.user?.id,thread=state.activeThread;
- if(!body||button.disabled||form.dataset.sendChecking||!user||!thread)return;
+ if(button.disabled||form.dataset.sendChecking||!user||!thread)return;
+ if(form.sendPendingChatImage?.())return;
+ if(!body)return;
  const key=chatDraftKey(user,thread),original=input.value,reply=chatReplyTarget;
  const current=()=>form.isConnected&&state.user?.id===user&&state.activeThread===thread;
  const show=message=>{if(status&&current()){status.hidden=!message;status.textContent=message;}};
@@ -17506,20 +17983,23 @@ function installWiredGlobalDrawer(){
   if(drawer.open||document.querySelector('dialog[open]'))return;
   const pageButton=([key,label,icon])=>'<button type="button" data-wired-drawer-page="'+key+'" '+(state.page===key?'aria-current="page"':'')+'><span class="wired-drawer-icon" aria-hidden="true">'+icon+'</span>'+label+'</button>';
   const action=(attribute,label,icon)=>'<button type="button" '+attribute+'><span class="wired-drawer-icon" aria-hidden="true">'+icon+'</span>'+label+'</button>';
-  const links=[['home','Global Home','⌂'],['discover','Discover','◈'],['chats','My Chats','▤'],['pets','Yokai Hollow','♢'],['store','Store','▣'],['profile','My Profile','◉']];
-  const feedback=(state.user?pageButton(['feature-voting','Feature Voting','✓']):'')+(wiredStaffAccess?pageButton(['features','Add Features','+'])+pageButton(['bugs','Report a Bug','!']):'')+action('data-wired-changelog','What’s New','✧')+(state.user?action('data-wired-my-reports','My Reports','▤'):'');
+  const links=[['home','Global Home','⌂'],['all-communities','Discover Communities','◈'],['chats','My Chats','▤'],['pets','Yokai Hollow','♢']];
+  const feedback=(state.user?pageButton(['feature-voting','Feature Voting','✓']):'')+action('data-wired-changelog','What’s New','✧')+(state.user?action('data-wired-my-reports','My Reports','▤')+action('data-wired-my-discipline','My Disciplinary Records','▤'):'');
+  const staffFeedback=wiredStaffAccess?pageButton(['features','Add Features','+'])+pageButton(['bugs','Report a Bug','!']):'';
   const moderation=(wiredStaffAccess?action('data-wired-flag-center','Flag Center','⚑')+action('data-wired-moderation','Moderation Dashboard','◇')+action('data-wired-escalated-posts','Escalated Post Reports','!')+action('data-wired-disciplinary-appeals','Disciplinary Appeals','◇'):'');
   const administration=(state.user&&(wiredStaffAccess||state.communities.some(c=>c.owner_id===state.user.id||c.joined))?action('data-wired-community-manager','Community Manager','☷'):'')+(wiredMaintenance?.can_manage?action('data-wired-maintenance','Maintenance Mode','⚙'):'')+(wiredStaffAccess?action('data-rune-draft-review','Rune Draft Review','✧'):'');
-  const account=state.user?action('data-wired-invites="received"','Staff Invitations','✉')+action('data-wired-invites="redeem"','Redeem Community Invite Code','+')+action('data-wired-my-discipline','My Disciplinary Records','▤'):''; 
+  const account=state.user?pageButton(['profile','My Profile','◉'])+pageButton(['profile-account','Account Security','⚙'])+pageButton(['profile-settings','Settings','⚙']):pageButton(['profile','My Profile','◉']);
+  const invitations=state.user?action('data-wired-invites="received"','Staff Invitations','✉')+action('data-wired-invites="redeem"','Redeem Community Invite Code','+'):'';
+  const customization=(state.user?pageButton(['profile-edit','Edit Profile','◉']):'')+pageButton(['store','Store','▣']);
   const points=state.user?action('data-wired-drawer-action="headerPoints"','Points History · '+Number(state.globalStoreBalance||0).toLocaleString()+' points','◈'):'';
-  drawer.innerHTML='<header class="wired-drawer-header"><button class="wired-global-menu-brand" type="button" data-wired-drawer-page="home" aria-label="WIRED — Global Home">WIRED</button><form method="dialog"><button class="ghost" aria-label="Close navigation">×</button></form></header><nav class="community-side-links wired-drawer-scroll" aria-label="Global navigation">'+wiredDrawerGroup('global','navigation','Navigation',links.map(pageButton).join(''),true)+wiredDrawerGroup('global','feedback','Feedback &amp; Updates',feedback)+wiredDrawerGroup('global','moderation','Moderation',moderation)+wiredDrawerGroup('global','administration','Administration',administration)+wiredDrawerGroup('global','account','Account',account+points)+'</nav>';
+  drawer.innerHTML='<header class="wired-drawer-header"><button class="wired-global-menu-brand" type="button" data-wired-drawer-page="home" aria-label="WIRED — Global Home">WIRED</button><form method="dialog"><button class="ghost" aria-label="Close navigation">×</button></form></header><nav class="community-side-links wired-drawer-scroll" aria-label="Global navigation">'+wiredDrawerGroup('global','account','Account',account+points,true)+wiredDrawerGroup('global','navigation','Social',links.map(pageButton).join('')+invitations,true)+wiredDrawerGroup('global','customization','Customization',customization)+wiredDrawerGroup('global','feedback','Support &amp; Updates',feedback)+wiredDrawerGroup('global','moderation','Staff Tools',moderation+staffFeedback)+wiredDrawerGroup('global','administration','Community &amp; Administration',administration)+'</nav>';
   updateWiredChatBadges();drawer.showModal();button.setAttribute('aria-expanded','true');
  }
  button.addEventListener('click',open);
  drawer.addEventListener('close',()=>button.setAttribute('aria-expanded','false'));
  drawer.addEventListener('click',event=>{
   const target=event.target.closest('[data-wired-drawer-page]');
-  if(target){drawer.close();if(target.dataset.wiredDrawerPage==='home'){goGlobalHome();return;}nav(target.dataset.wiredDrawerPage);return;}
+  if(target){drawer.close();if(target.dataset.wiredDrawerPage==='home'){goGlobalHome();return;}nav(target.dataset.wiredDrawerPage,{forceGlobal:true});return;}
   if(event.target.closest('[data-wired-community-manager]')){drawer.close();void openGlobalCommunityManager();return;}
    if(event.target.closest('[data-wired-maintenance]')){drawer.close();openWiredMaintenanceSettings();return;}
   if(event.target.closest('[data-wired-changelog]')){drawer.close();openWiredChangelog(button);return;}
@@ -17738,7 +18218,7 @@ function mountWiredCallButtons(thread){
  const actions=wiredChatMediaMenu();if(!actions)return;
  const callButtons=new Map();
  for(const mode of ['voice','video']){
- const b=document.createElement('button');b.type='button';b.className='ghost small';b.textContent=mode==='voice'?'☎ Voice call':'▣ Video call';callButtons.set(mode,b);
+ const b=document.createElement('button');b.type='button';b.className='ghost small';b.textContent=mode==='voice'?'☎ Voice Call':'▣ Video Call';callButtons.set(mode,b);
  b.onclick=async()=>{if(wiredCallStarting||wiredCallDialog?.open||document.querySelector('dialog[data-group-media-room][open]')){toast('You already have an active call or live room.');return;}wiredCallStarting=true;b.disabled=true;try{
  const uid=state.user?.id;if(!uid||state.activeThread!==thread.id)return;
  const {data,error}=await sb.from('wired_live_calls').insert({thread_id:thread.id,caller_id:uid,callee_id:thread.directPeer.id,mode}).select().single();
@@ -17950,7 +18430,7 @@ function mountWiredGroupMediaButton(thread){
  button.type='button';
  button.className='ghost small';
  button.dataset.groupMedia='';
- button.textContent='Group voice & live';
+ button.textContent='Group Voice & Live';
  button.onclick=()=>openWiredGroupMedia(thread.id);
  menu.prepend(button);
 }

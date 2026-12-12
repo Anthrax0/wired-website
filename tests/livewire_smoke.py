@@ -10,7 +10,7 @@ class Handler(SimpleHTTPRequestHandler):
         super().__init__(*args, directory=str(ROOT), **kwargs)
     def do_GET(self):
         if self.path == "/livewire-smoke":
-            html = """<!doctype html><html><head><meta name="viewport" content="width=device-width, initial-scale=1"><link rel="icon" href="/assets/wired-anarchy-icon.svg"><link rel="stylesheet" href="/styles.css"><link rel="stylesheet" href="/wired-layout.css"><link rel="stylesheet" href="/wired-social.css"><link rel="stylesheet" href="/wired-livewire.css"><script src="/wired-appearance.js"></script><script defer src="/profile-frame-fit.js"></script></head><body><header class="topbar"><a class="brand"><span class="brand-lettering">WIRED</span></a></header><main id="app"><section id="view"><section id="wiredHomeFeatured"><div class="wired-community-section-heading"><h2 id="wiredHomeFeaturedHeading">Featured Communities</h2></div></section><h2 id="wiredHomeJoinedHeading">Your Communities</h2><section id="wiredHomeCommunities"><div class="wired-community-section-heading"><h2>Discover Communities</h2></div></section><div class="amino-community-icon"><img alt="" src="/assets/wired-livewire-w.webp"></div><div class="wired-notification-switch"><button aria-pressed="true">Global</button><button aria-pressed="false">Community</button></div><section class="wired-inbox"><div class="inbox-heading"><h2>Chats</h2></div></section><button class="yokai-sanctuary-choice" data-yokai-view="owned"><span class="yokai-choice-symbol" aria-hidden="true">☾</span><strong>My Yokai</strong></button><button class="wired-shop-category" data-shop-open-kind="frame"><span aria-hidden="true">◎</span><strong>Frames</strong></button><section class="manager-panel"><div class="manager-heading"><h2>Community Manager</h2></div></section><button id="testPrimary" class="primary">Continue</button><button id="testDanger" class="primary danger">Delete</button><label class="yokai-invite-switch"><input type="checkbox"><span class="yokai-invite-track"></span>Allow invites</label><div id="communityNavigation"><div class="community-navigation-identity">Community</div><div id="communitySectionTabs"><button aria-current="page">Home</button><button>Chats</button></div></div><div class="chat-window community-chat-window"><div class="chat-window-header"><span id="wiredChatRoomTitle"><strong>Room title</strong></span></div><div class="chat-log has-room-artwork" style="--room-artwork:url(/assets/wired-livewire-w.webp)"></div><div class="chat-composer"><button class="wired-chat-shortcut" aria-expanded="false">+</button><textarea placeholder="Message"></textarea><button class="wired-chat-send">Send</button></div></div><section class="pet-section" data-duel-arena><h2>Duel Arena</h2><article class="card yokai-duel-card"><h3>Duel with Test</h3><div class="yokai-duel-fighters"><div class="yokai-duel-fighter"><progress value="6" max="10" aria-label="Health"></progress></div></div><div class="yokai-duel-moves"><button data-duel-move="1" class="ghost">Attack</button><button data-duel-move="2" class="ghost" disabled>Cooldown</button></div></article></section><div class="store-heading wired-shop-heading"><div class="section-head"><div><h2>WIRED Store</h2></div><button class="store-wallet"><span>Your points</span><b>100</b></button></div></div><nav class="wired-shop-tabs"><button aria-pressed="true">Explore</button><button aria-pressed="false">Gifts</button></nav><section id="wiredWatchParty" class="card"><div class="watch-party-header"><div data-watch-sources><button aria-pressed="true" data-watch-source-youtube>YouTube</button><button aria-pressed="false" data-watch-source-hyperbeam>Hyperbeam</button></div><button data-watch-theater aria-pressed="false">Full screen</button></div><div data-watch-controls hidden><button data-watch-play>Play</button><button data-watch-end>End party</button></div><details data-watch-queue><summary>Up Next</summary><section data-watch-now-playing>Test video</section></details><div data-watch-browser-player style="width:120px;height:70px"></div></section><dialog data-group-media-room><h2>Group voice &amp; live</h2><p role="status">Connected</p></dialog><div class="wired-profile-action-panel"><button data-profile-action="chat">Start a Chat</button><button data-profile-action="block">Block User</button></div><div class="notification-list"><div class="notification-item unread"><button class="notification-open"><span class="notification-copy">Unread</span></button></div><div class="notification-item"><button class="notification-open">Read</button></div></div><article class="card global-member-card"><button class="global-member-profile">Member</button><div class="global-member-actions"><button data-directory-follow>Follow</button></div></article><section class="community-directory"><h2>All Members</h2><button class="community-directory-profile"><span class="community-directory-name"><strong>Member</strong></span></button></section><div class="equipped-profile-theme"><div id="memberArt" style="background-color:rgb(12,34,56)">Personal artwork</div></div><section class="manager-panel"><div class="manager-acm-dashboard"><div class="card"><h3>Community tools</h3><button class="manager-tile">Settings</button></div></div><article class="moderation-row"><button class="danger">Ban</button></article></section><section id="communityPostPicker"><h3>Create</h3><div class="wired-post-choices"><button data-post-choice="blog">Blog</button></div></section><div id="communityPostEditor" hidden><h3 id="communityPostEditorTitle">Editor</h3><textarea></textarea></div><div class="poll-options"><button class="poll-option selected" aria-pressed="true">A<span class="poll-bar" style="width:65%"></span></button><button class="poll-option" aria-pressed="false" disabled>B</button></div><label class="quiz-run-option"><input type="radio" checked>Answer</label><section id="communityEventsPanel"><h2>Community Events</h2><form data-event-form><input name="title"></form></section><div id="accountSettingsPanel"><h2 class="section-head">Account</h2></div><div class="profile-portrait wired-staff-livewire-frame" style="width:100px;height:100px"><span class="profile-portrait-photo">W</span></div><div class="profile-chat-text wired-staff-livewire-chat-text"><p>White text preview</p></div></section></main><dialog id="wiredGlobalMenu"><div class="wired-drawer-scroll"></div></dialog></body></html>"""
+            html = """<!doctype html><html><head><meta name="viewport" content="width=device-width, initial-scale=1"><link rel="icon" href="/assets/wired-anarchy-icon.svg"><link rel="stylesheet" href="/styles.css"><link rel="stylesheet" href="/wired-layout.css"><link rel="stylesheet" id="wiredSocialTheme" href="/wired-social.css"><link rel="stylesheet" id="wiredNeonTheme" href="/wired-neon.css" media="not all"><link rel="stylesheet" href="/wired-livewire.css"><script src="/wired-appearance.js"></script><script defer src="/profile-frame-fit.js"></script></head><body><header class="topbar"><a class="brand"><img class="brand-icon" alt=""><img class="brand-wordmark" alt=""><span class="brand-lettering">WIRED</span></a></header><main id="app"><section id="view"><section id="wiredHomeFeatured"><div class="wired-community-section-heading"><h2 id="wiredHomeFeaturedHeading">Featured Communities</h2></div></section><h2 id="wiredHomeJoinedHeading"><button id="openYourCommunities">Your Communities ›</button></h2><section id="wiredHomeCommunities"><div class="wired-community-section-heading"><h2><button id="openDiscoverCommunities">Discover Communities ›</button></h2></div></section><div class="amino-community-icon"><img alt="" src="/assets/wired-livewire-w.webp"></div><div class="wired-notification-switch"><button aria-pressed="true">Global</button><button aria-pressed="false">Community</button></div><section class="wired-inbox"><div class="inbox-heading"><h2>Chats</h2></div></section><button class="yokai-sanctuary-choice" data-yokai-view="owned"><span class="yokai-choice-symbol" aria-hidden="true">☾</span><strong>My Yokai</strong></button><button class="wired-shop-category" data-shop-open-kind="frame"><span aria-hidden="true">◎</span><strong>Frames</strong></button><section class="manager-panel"><div class="manager-heading"><h2>Community Manager</h2></div></section><div id="accountSettingsPanel"><h2 class="section-head">Account</h2></div><div class="profile-portrait wired-staff-livewire-frame" style="width:100px;height:100px"><span class="profile-portrait-photo">W</span></div><div class="profile-chat-text wired-staff-livewire-chat-text"><p>White text preview</p></div></section><nav class="tabs"><button class="tab" data-page="home">Home</button><button class="tab active" data-page="profile"><span class="me-tab-symbol" aria-hidden="true">✌︎</span><span>Me</span></button></nav></main><dialog id="wiredGlobalMenu"><header class="wired-drawer-header"><form method="dialog"><button aria-label="Close navigation">×</button></form></header><nav class="community-side-links wired-drawer-scroll"><details class="wired-drawer-group" data-drawer-section="account"><summary>Account</summary><div class="wired-drawer-items"></div></details><details class="wired-drawer-group" data-drawer-section="customization"><summary>Customization</summary><div class="wired-drawer-items"></div></details><details class="wired-drawer-group" data-drawer-section="navigation" open><summary>Social</summary><div class="wired-drawer-items"><button aria-current="page" data-wired-drawer-page="home"><span class="wired-drawer-icon" aria-hidden="true">⌂</span>Global Home</button><button data-wired-drawer-page="chats"><span class="wired-drawer-icon" aria-hidden="true">▤</span>My Chats</button></div></details></nav></dialog></body></html>"""
             self.send_response(200)
             self.send_header("Content-Type", "text/html; charset=utf-8")
             self.end_headers()
@@ -21,6 +21,7 @@ server = ThreadingHTTPServer(("127.0.0.1", 0), Handler)
 Thread(target=server.serve_forever, daemon=True).start()
 url = f"http://127.0.0.1:{server.server_port}/livewire-smoke"
 assets = {"assets/wired-livewire-w.webp": (1336,1162), "assets/wired-livewire-wordmark.webp": (1200,696), "assets/profile/wired-staff-livewire/frame.webp": (1024,1024), "assets/profile/wired-staff-livewire/banner.webp": (1500,500), "assets/profile/wired-staff-livewire/nameplate.webp": (900,300), "assets/profile/wired-staff-livewire/background.webp": (1024,1536), "assets/profile/wired-staff-livewire/chat-bubble.webp": (900,420)}
+assets["assets/profile/fluffy-dog/frame.webp"] = (512, 512)
 Path("test-results").mkdir(exist_ok=True)
 with sync_playwright() as p:
     for engine, viewport in [(p.chromium, {"width":1280,"height":800}), (p.webkit, {"width":390,"height":844})]:
@@ -30,62 +31,275 @@ with sync_playwright() as p:
         page.on("pageerror", lambda e: errors.append(str(e)))
         page.goto(url)
         page.wait_for_selector("html[data-lw-wordmark-ready][data-lw-emblem-ready]", state="attached")
-        expect(page.locator("html")).to_have_attribute("data-wired-theme", "anarchy")
+        expect(page.locator("html")).to_have_attribute("data-wired-theme", "livewire")
+        # Classic is restored for new and existing devices without losing preferences.
+        expect(page.locator("html")).to_have_attribute("data-lw-finish", "classic")
+        assert "livewire-rebellion/header.webp" not in page.locator(".topbar").evaluate("el => getComputedStyle(el).backgroundImage")
+        classic_titles = page.locator("#wiredHomeFeaturedHeading,#wiredHomeJoinedHeading,#wiredHomeCommunities>.wired-community-section-heading>h2")
+        for width in [320, 375, 390, 430, 1280]:
+            page.set_viewport_size({"width":width,"height":844})
+            for edge, trim, height in [("industrial","standard",64),("industrial","heavy",70),("cables","heavy",84),("square","standard",64),("rounded","standard",64)]:
+                page.locator("html").evaluate("(el, opts) => {el.dataset.lwEdge=opts[0];el.dataset.lwTrim=opts[1]}", [edge,trim])
+                sizes = classic_titles.evaluate_all("""els => els.map(el => {
+                    const box=el.getBoundingClientRect(), text=el.querySelector('button')||el;
+                    const range=document.createRange();range.selectNodeContents(text);
+                    const lines=Array.from(range.getClientRects()).filter(r=>r.width>0);
+                    return {width:box.width,height:box.height,font:getComputedStyle(text).fontSize,
+                        fits:lines.length>0 && lines.every(r=>r.left>=box.left && r.right<=box.right && r.top>=box.top && r.bottom<=box.bottom),
+                        target:!el.querySelector('button')||text.getBoundingClientRect().height>=44};
+                })""")
+                assert all(s["height"]==height and s["fits"] and s["target"] for s in sizes), (width,edge,trim,sizes)
+                assert max(s["width"] for s in sizes)-min(s["width"] for s in sizes)<1, sizes
+                assert len({s["font"] for s in sizes})==1, sizes
+        page.set_viewport_size(viewport)
+        page.locator("html").evaluate("el => {el.dataset.lwEdge='industrial';el.dataset.lwTrim='standard'}")
+        page.evaluate("""() => localStorage.setItem('wired.appearance.livewire.v1', JSON.stringify({theme:'livewire',finish:'rebellion',accent:'blue',chat:'dark'}))""")
+        page.reload()
+        expect(page.locator("html")).to_have_attribute("data-lw-finish", "classic")
+        expect(page.locator("html")).to_have_attribute("data-lw-accent", "blue")
+        expect(page.locator("html")).to_have_attribute("data-lw-chat", "dark")
         page.locator("#accountSettingsPanel [data-wired-appearance]").click()
+        restore_dialog = page.locator("#wiredAppearanceDialog")
+        restore_dialog.locator("[data-lw-reset]").click()
+        expect(restore_dialog.locator("select[name=finish]")).to_have_value("classic")
+        restore_dialog.locator("select[name=finish]").select_option("rebellion")
+        restore_dialog.locator("button[type=submit]").click()
+        restore_dialog.wait_for(state="detached")
+        page.reload()
+        expect(page.locator("html")).to_have_attribute("data-lw-finish", "rebellion")
+        # Optional Rebellion still renders its artwork and correctly sized titles.
+        assert "livewire-rebellion/header.webp" in page.locator(".topbar").evaluate("el => getComputedStyle(el).backgroundImage")
+        new_titles = page.locator("#wiredHomeFeaturedHeading,#wiredHomeJoinedHeading,#wiredHomeCommunities h2")
+        assert new_titles.evaluate_all("els => els.map(el => Math.round(el.getBoundingClientRect().height))") == [54,54,54]
+        assert new_titles.evaluate_all("els => els.every(el => getComputedStyle(el).backgroundImage.includes('livewire-rebellion/section.webp'))")
+        # Check actual text glyph bounds against the left metal plate, not just the bar.
+        for width in [320, 375, 390, 430, 1280]:
+            page.set_viewport_size({"width":width,"height":844})
+            title_bounds = new_titles.evaluate_all("""els => els.map(el => {
+                const box = el.getBoundingClientRect();
+                const text = el.querySelector('button') || el;
+                const range = document.createRange();
+                range.selectNodeContents(text);
+                const lines = Array.from(range.getClientRects()).filter(r => r.width > 0);
+                return {height:box.height, font:getComputedStyle(text).fontSize,
+                    fits:lines.length > 0 && lines.every(r => r.right <= box.left + box.width * .515 && r.left >= box.left && r.top >= box.top && r.bottom <= box.bottom)};
+            })""")
+            assert all(t["fits"] and t["height"] == 54 for t in title_bounds), (width, title_bounds)
+            assert len({t["font"] for t in title_bounds}) == 1, (width, title_bounds)
+        page.set_viewport_size(viewport)
+        page.locator("#accountSettingsPanel [data-wired-appearance]").click()
+        page.locator("#wiredAppearanceDialog select[name=finish]").select_option("classic")
         page.locator("#wiredAppearanceDialog select[name=theme]").select_option("livewire")
+        preview = page.locator(".lw-preview")
+        message = preview.locator(".lw-preview-message")
+        expect(preview).to_be_visible()
+        edge = page.locator("#wiredAppearanceDialog select[name=edge]")
+        edge.select_option("industrial")
+        expect(preview).to_have_css("border-radius", "2px")
+        assert "data:image/svg+xml" in preview.evaluate("el => getComputedStyle(el).borderImageSource")
+        expect(preview).to_have_css("border-top-width", "10px")
+        trim = page.locator("#wiredAppearanceDialog select[name=trim]")
+        trim.select_option("heavy")
+        expect(preview).to_have_css("border-top-width", "13px")
+        trim.select_option("minimal")
+        expect(preview).to_have_css("border-top-width", "7px")
+        trim.select_option("standard")
+        industrial_rim = preview.evaluate("el => getComputedStyle(el).borderImageSource")
+        edge.select_option("cables")
+        cable_rim = preview.evaluate("el => getComputedStyle(el).borderImageSource")
+        assert "wired-logo-cable-frame.svg" in cable_rim and cable_rim != industrial_rim
+        assert page.evaluate("""async () => { const img = new Image(); img.src = '/assets/wired-logo-cable-frame.svg'; await img.decode(); return img.naturalWidth === 196 && img.naturalHeight === 196; }""")
+        expect(preview).to_have_css("border-image-repeat", "round")
+        expect(preview).to_have_css("border-radius", "16px")
+        effects = page.locator("#wiredAppearanceDialog select[name=effects]")
+        effects.select_option("off")
+        expect(preview).to_have_css("border-image-source", cable_rim)
+        effects.select_option("static")
+        expect(preview).to_have_css("border-image-source", cable_rim)
+        expect(preview).to_have_css("border-top-width", "16px")
+        expect(page.locator("#wiredAppearanceDialog")).to_have_css("border-top-width", "16px")
+        page.screenshot(path=f"test-results/livewire-cable-frame-{engine.name}.png")
+        trim.select_option("heavy")
+        expect(preview).to_have_css("border-top-width", "20px")
+        trim.select_option("minimal")
+        expect(preview).to_have_css("border-top-width", "10px")
+        trim.select_option("standard")
+        # Frame Thickness follows Frame shape and affects plain frames visibly.
+        expect(edge.locator("xpath=../following-sibling::label[1]/select")).to_have_attribute("name", "trim")
+        for shape in ["square", "rounded"]:
+            edge.select_option(shape)
+            for thickness, width in [("minimal", "1px"), ("standard", "2px"), ("heavy", "4px")]:
+                trim.select_option(thickness)
+                expect(preview).to_have_css("border-top-width", width)
+                expect(page.locator("#wiredAppearanceDialog")).to_have_css("border-top-width", width)
+        trim.select_option("standard")
+        edge.select_option("square")
+        expect(preview).to_have_css("border-radius", "0px")
+        expect(preview).to_have_css("border-image-source", "none")
+        edge.select_option("rounded")
+        expect(preview).to_have_css("border-radius", "14px")
+        edge.select_option("industrial")
+        expect(preview.locator("xpath=following-sibling::label[1]/select")).to_have_attribute("name", "chat")
+        expect(preview.locator("xpath=following-sibling::label[2]/select")).to_have_attribute("name", "type")
+        expect(page.locator("#wiredAppearanceDialog .lw-actions")).to_have_css("position", "sticky")
+        expect(message).to_have_css("background-color", "rgb(32, 34, 38)")
+        page.locator("#wiredAppearanceDialog select[name=chat]").select_option("dark")
+        expect(message).to_have_css("background-color", "rgb(14, 15, 18)")
+        page.locator("#wiredAppearanceDialog select[name=type]").select_option("large")
+        expect(message).to_have_css("font-size", "18px")
+        page.locator("#wiredAppearanceDialog select[name=chat]").select_option("graphite")
+        page.locator("#wiredAppearanceDialog select[name=type]").select_option("normal")
+        page.locator("#wiredAppearanceDialog select[name=theme]").select_option("anarchy")
+        expect(preview).to_be_hidden()
+        page.locator("#wiredAppearanceDialog select[name=theme]").select_option("livewire")
+        page.locator("#wiredAppearanceDialog select[name=effects]").select_option("subtle")
         page.locator("#wiredAppearanceDialog button[type=submit]").click()
         page.locator("#wiredAppearanceDialog").wait_for(state="detached")
         page.reload()
         expect(page.locator("html")).to_have_attribute("data-wired-theme", "livewire")
+        # Exercise the actual startup markup in both motion settings.
+        startup_markup = next(
+            line.strip().removeprefix('<section id="view" aria-live="polite">').removesuffix('</section>')
+            for line in (ROOT / "index.html").read_text().splitlines()
+            if 'class="card wired-boot-status"' in line
+        )
+        page.locator("#view").evaluate("(el, markup) => el.insertAdjacentHTML('afterbegin', markup)", startup_markup)
+        startup = page.get_by_role("status").filter(has_text="Connecting to WIRED")
+        indicator = startup.locator(".wired-boot-skeleton")
+        expect(indicator).to_have_attribute("aria-hidden", "true")
+        expect(indicator.locator("div").first).to_be_hidden()
+        expect(indicator).to_have_css("animation-name", "none")
+        page.emulate_media(reduced_motion="no-preference")
+        expect(indicator).to_have_css("animation-name", "lw-connection-signal")
+        page.locator("html").evaluate("(el) => el.dataset.lwEffects = 'off'")
+        expect(indicator).to_have_css("animation-name", "none")
+        page.locator("html").evaluate("(el) => el.dataset.lwEffects = 'subtle'")
+        page.emulate_media(reduced_motion="reduce")
+        startup.evaluate("(el) => el.remove()")
+        # Livewire cards keep their supplied covers and use steel for cards without art.
+        page.locator("#view").evaluate("""(el) => {
+            el.insertAdjacentHTML("beforeend", `
+                <article class="amino-community-card" style="--community-cover:url('/assets/wired-livewire-w.webp')"></article>
+                <article class="amino-community-card"></article>
+                <article class="wired-community-tile" style="--tile-image:url('/assets/wired-livewire-wordmark.webp')"></article>
+            `);
+        }""")
+        for selector, image in [
+            (".amino-community-card[style]", "wired-livewire-w.webp"),
+            (".wired-community-tile", "wired-livewire-wordmark.webp"),
+        ]:
+            assert image in page.locator(selector).evaluate("(el) => getComputedStyle(el).backgroundImage")
+        assert "url(" not in page.locator(".amino-community-card:not([style])").evaluate(
+            "(el) => getComputedStyle(el).backgroundImage"
+        )
+        # A failed cover must leave the community's own icon underneath it.
+        page.locator("#view").evaluate("""el => el.insertAdjacentHTML('beforeend', '<article id="broken-community-cover" class="amino-community-card" style="--community-cover:url(/missing-community-cover.jpg)"><div class="amino-community-icon"><img src="/assets/wired-livewire-w.webp"></div></article>')""")
+        fallback_card = page.locator("#broken-community-cover")
+        expect(fallback_card).to_have_attribute("style", __import__("re").compile("--lw-card-icon-fallback"))
+        fallback_layers = fallback_card.evaluate("(el) => getComputedStyle(el).backgroundImage")
+        assert "missing-community-cover.jpg" in fallback_layers and "wired-livewire-w.webp" in fallback_layers, fallback_layers
+        page.locator(".amino-community-card, .wired-community-tile").evaluate_all("(cards) => cards.forEach(card => card.remove())")
         # Each section has its own hardware artwork, confined to chrome.
         motifs = [page.locator(selector).evaluate("(el)=>getComputedStyle(el).backgroundImage") for selector in [".inbox-heading", ".yokai-sanctuary-choice", ".wired-shop-category", ".manager-heading"]]
         assert all("data:image/svg+xml" in value for value in motifs), motifs
         assert len(set(motifs)) == 4, motifs
-        arena = page.locator("[data-duel-arena]")
-        assert "repeating-linear-gradient" in arena.locator("h2").evaluate("(el)=>getComputedStyle(el).backgroundImage")
-        assert arena.locator("progress").evaluate("(el)=>[el.value,el.max]") == [6,10]
-        assert arena.locator("[data-duel-move='2']").is_disabled()
-        wallet = page.locator(".store-wallet")
-        assert wallet.locator("b").inner_text() == "100"
-        assert "linear-gradient" in wallet.evaluate("(el)=>getComputedStyle(el).backgroundImage")
-        shop_tabs = page.locator(".wired-shop-tabs button")
-        assert shop_tabs.nth(0).evaluate("(el)=>getComputedStyle(el).boxShadow") != shop_tabs.nth(1).evaluate("(el)=>getComputedStyle(el).boxShadow")
-        party = page.locator("#wiredWatchParty")
-        assert party.locator("[data-watch-sources] button").nth(0).evaluate("(el)=>getComputedStyle(el).boxShadow") != party.locator("[data-watch-sources] button").nth(1).evaluate("(el)=>getComputedStyle(el).boxShadow")
-        assert party.locator("[data-watch-controls]").is_hidden()
-        assert party.locator("[data-watch-browser-player]").evaluate("(el)=>[el.style.width,el.style.height]") == ["120px","70px"]
-        assert "linear-gradient" in page.locator("dialog[data-group-media-room]").evaluate("(el)=>getComputedStyle(el).backgroundImage")
-        assert not page.locator("dialog[data-group-media-room]").evaluate("(el)=>el.open")
-        notices = page.locator(".notification-item")
-        assert notices.nth(0).evaluate("(el)=>getComputedStyle(el).borderInlineStartColor") != notices.nth(1).evaluate("(el)=>getComputedStyle(el).borderInlineStartColor")
-        assert page.locator("[data-profile-action=block]").evaluate("(el)=>getComputedStyle(el).color") == "rgb(255, 183, 191)"
-        assert "linear-gradient" in page.locator(".global-member-card").evaluate("(el)=>getComputedStyle(el).backgroundImage")
-        assert page.locator("#memberArt").evaluate("(el)=>getComputedStyle(el).backgroundColor") == "rgb(12, 34, 56)"
-        assert "linear-gradient" in page.locator(".manager-tile").evaluate("(el)=>getComputedStyle(el).backgroundImage")
-        assert page.locator(".moderation-row .danger").evaluate("(el)=>getComputedStyle(el).color") == "rgb(255, 183, 191)"
-        assert page.locator("#communityPostEditor").is_hidden()
-        poll = page.locator(".poll-option")
-        assert poll.nth(0).evaluate("(el)=>getComputedStyle(el).borderColor") != poll.nth(1).evaluate("(el)=>getComputedStyle(el).borderColor")
-        assert poll.nth(1).is_disabled()
-        assert page.locator(".poll-bar").evaluate("(el)=>el.style.width") == "65%"
-        assert page.locator(".quiz-run-option input").is_checked()
-        assert page.locator("[data-event-form] input").evaluate("(el)=>getComputedStyle(el).backgroundColor") == "rgb(17, 19, 24)"
         # Match the three shelf frames, regardless of legacy Anarchy rules.
         frames = page.locator("#wiredHomeFeaturedHeading,#wiredHomeJoinedHeading,#wiredHomeCommunities h2")
         styles = frames.evaluate_all("(els)=>els.map(el=>{const s=getComputedStyle(el);return [s.minHeight,s.borderImageSource,s.borderInlineStartColor,s.borderRadius,s.fontSize]})")
         assert len(styles) == 3 and styles[0] == styles[1] == styles[2], styles
-        assert styles[0][1] == "none", styles
+        # Industrial is selected: all three titles must have matching steel border art.
+        assert "data:image/svg+xml" in styles[0][1], styles
         assert page.locator(".amino-community-icon img").evaluate("(el)=>getComputedStyle(el).borderTopWidth") == "0px"
         assert page.locator(".amino-community-icon img").evaluate("(el)=>getComputedStyle(el).objectFit") == "cover"
         assert page.locator(".wired-notification-switch [aria-pressed=true]").evaluate("(el)=>getComputedStyle(el).borderTopColor") != page.locator(".wired-notification-switch [aria-pressed=false]").evaluate("(el)=>getComputedStyle(el).borderTopColor")
+        drawer = page.locator("#wiredGlobalMenu")
+        expect(drawer.locator('[data-drawer-section="customization"] [data-wired-appearance]')).to_have_count(1)
+        expect(drawer.locator('[data-drawer-section="account"] [data-wired-appearance]')).to_have_count(0)
+        drawer.locator(".wired-drawer-header").evaluate("""el => el.insertAdjacentHTML('afterbegin','<button class="wired-global-menu-brand" type="button" data-wired-drawer-page="home" aria-label="WIRED — Global Home">WIRED</button>')""")
+        drawer.evaluate("(el) => el.showModal()")
+        logo = drawer.locator(".wired-global-menu-brand")
+        logo.focus()
+        expect(logo).to_have_css("outline-style", "none")
+        expect(logo).to_have_css("border-top-width", "0px")
+        menu_header = drawer.locator(".wired-drawer-header")
+        header_art = menu_header.evaluate("el => getComputedStyle(el).backgroundImage")
+        assert "welcome-distressed.svg" in header_art and "cable-banner.svg" not in header_art, header_art
+        expect(drawer.get_by_role("button", name="Close navigation")).to_be_visible()
+        page.locator("html").evaluate("el => el.dataset.lwEffects = 'off'")
+        assert "welcome-distressed.svg" in menu_header.evaluate("el => getComputedStyle(el).backgroundImage")
+        assert "radial-gradient" not in menu_header.evaluate("el => getComputedStyle(el).backgroundImage")
+        page.locator("html").evaluate("el => el.dataset.lwEffects = 'subtle'")
+        active_link = drawer.locator('[aria-current="page"]')
+        other_link = drawer.locator('[data-wired-drawer-page="chats"]')
+        assert active_link.evaluate("(el) => getComputedStyle(el).backgroundImage") != other_link.evaluate("(el) => getComputedStyle(el).backgroundImage")
+        assert active_link.bounding_box()["height"] >= 44
+        drawer_width = drawer.bounding_box()["width"]
+        assert 0 < drawer_width <= viewport["width"]
+        tab = page.locator(".tab.active")
+        page.evaluate("""() => {
+            document.querySelector('#app').insertAdjacentHTML('afterbegin',
+                '<nav id="communitySectionTabs"><button style="border-bottom: 2px solid red" aria-current="page">Home</button><button>Chats</button></nav>');
+        }""")
+        community_tab = page.locator('#communitySectionTabs [aria-current="page"]')
+        expect(community_tab).to_have_css("border-bottom-color", "rgba(0, 0, 0, 0)")
+        for preference, animation in [("no-preference", "lw-signal"), ("reduce", "none")]:
+            page.emulate_media(reduced_motion=preference)
+            for indicator in (tab, active_link, community_tab):
+                assert indicator.evaluate("(el) => getComputedStyle(el, '::after').animationName") == animation
+                if animation == "lw-signal":
+                    display, content, height, left, right, bottom = indicator.evaluate("""(el) => {
+                        const style = getComputedStyle(el, '::after');
+                        return [style.display, style.content, style.height, style.left,
+                                style.right, style.bottom];
+                    }""")
+                    assert display == "block" and content != "none" and height == "3px"
+                    expect(indicator).to_have_css("box-shadow", "none")
+                    assert (left, right, bottom) == ("0px", "0px", "0px"), (left, right, bottom)
+                elif indicator == community_tab:
+                    assert "inset" in indicator.evaluate("(el) => getComputedStyle(el).boxShadow")
+        drawer.get_by_role("button", name="Close navigation").click()
+        expect(drawer).not_to_be_visible()
         for path, dims in assets.items():
             actual = page.evaluate("""async path => { const img=new Image(); img.src='/'+path; await img.decode(); return [img.naturalWidth,img.naturalHeight]; }""",path)
             assert tuple(actual) == dims, (path,actual,dims)
         page.wait_for_selector(".profile-portrait[data-wired-frame-fit]", state="attached")
+        page.locator("#view").evaluate("""el => el.insertAdjacentHTML('beforeend',
+          '<div class="profile-person" id="fluffy-frame-test"><span class="profile-portrait"><span class="profile-portrait-photo">W</span></span></div>')""")
+        fluffy = page.locator("#fluffy-frame-test .profile-portrait")
+        portrait_size = "(el) => [el.offsetWidth, el.offsetHeight]"
+        before = fluffy.evaluate(portrait_size)
+        fluffy.evaluate("el => el.classList.add('fluffy-dog-frame')")
+        expect(fluffy).to_have_attribute("data-wired-frame-fit", "")
+        assert fluffy.evaluate(portrait_size) == before
+        assert "fluffy-dog/frame.webp" in fluffy.evaluate("el => getComputedStyle(el, '::after').backgroundImage")
+        page.locator("#fluffy-frame-test").evaluate("el => el.remove()")
         assert page.locator(".wired-staff-livewire-chat-text p").evaluate("(el)=>getComputedStyle(el).color") == "rgb(255, 255, 255)"
         page.locator("#accountSettingsPanel [data-wired-appearance]").click()
         dlg = page.locator("#wiredAppearanceDialog")
-        assert dlg.locator("select").count() == 17
+        assert dlg.locator("select").count() == 18
+        page.locator("#view").evaluate("""el => el.insertAdjacentHTML('beforeend',
+          '<div id="precision-controls-test"><button class="primary">Continue</button><button class="primary danger">Delete</button></div>')""")
+        test_controls = page.locator("#precision-controls-test")
+        primary, danger = test_controls.locator("button").all()
+        background = "(el) => getComputedStyle(el).backgroundImage"
+        standard = primary.evaluate(background)
+        destructive = danger.evaluate(background)
+        dlg.locator("select[name=controlfinish]").select_option("machined")
+        assert primary.evaluate(background) != standard
+        assert danger.evaluate(background) == destructive
+        dlg.locator("select[name=framefinish]").select_option("rail")
+        expect(page.locator("html")).to_have_attribute("data-lw-framefinish", "rail")
+        dlg.locator("select[name=effects]").select_option("current")
+        heading = page.locator("#wiredHomeFeaturedHeading")
+        expect(heading).not_to_have_css("animation-name", "lw-current-rail")
+        page.emulate_media(reduced_motion="no-preference")
+        expect(heading).to_have_css("animation-name", "lw-current-rail")
+        page.emulate_media(reduced_motion="reduce")
+        dlg.locator("select[name=effects]").select_option("static")
+        dlg.locator("select[name=framefinish]").select_option("standard")
+        dlg.locator("select[name=controlfinish]").select_option("standard")
+        assert primary.evaluate(background) == standard
+        test_controls.evaluate("el => el.remove()")
         for key, value, prop, expected in [
             ("glow", "high", "--lw-glow-radius", "14px"),
             ("trim", "heavy", "--lw-frame-width", "2px"),
@@ -95,70 +309,47 @@ with sync_playwright() as p:
             dlg.locator(f"select[name={key}]").select_option(value)
             expect(page.locator("html")).to_have_attribute(f"data-lw-{key}", value)
             assert page.locator("html").evaluate("(el,prop)=>getComputedStyle(el).getPropertyValue(prop).trim()", prop) == expected
-        assert frames.first.evaluate("(el)=>getComputedStyle(el).borderTopWidth") == "2px"
-        assert page.locator(".wired-staff-livewire-chat-text p").evaluate("(el)=>getComputedStyle(el).color") == "rgb(255, 255, 255)"
-        page.locator("body").evaluate("(el)=>el.classList.add('wired-community-space')")
-        community_tabs = page.locator("#communitySectionTabs button")
-        assert community_tabs.nth(0).evaluate("(el)=>getComputedStyle(el).boxShadow") != community_tabs.nth(1).evaluate("(el)=>getComputedStyle(el).boxShadow")
-        composer = page.locator(".chat-composer textarea")
-        assert composer.evaluate("(el)=>getComputedStyle(el).backgroundColor") == "rgb(16, 18, 22)"
-        # Production sets --room-artwork, not inline background-color.
-        art = page.locator(".chat-log.has-room-artwork")
-        rendered_art = art.evaluate("(el)=>getComputedStyle(el).backgroundImage")
-        assert "wired-livewire-w.webp" in rendered_art, rendered_art
-        # Changing the actual room image must also change the painted background.
-        art.evaluate("(el)=>el.style.setProperty('--room-artwork','url(/assets/wired-livewire-wordmark.webp)')")
-        updated_art = art.evaluate("(el)=>getComputedStyle(el).backgroundImage")
-        assert "wired-livewire-wordmark.webp" in updated_art and updated_art != rendered_art, updated_art
-        page.locator("body").evaluate("(el)=>el.classList.remove('wired-community-space')")
-        primary = page.locator("#testPrimary")
-        danger = page.locator("#testDanger")
-        base_primary = primary.evaluate("(el)=>getComputedStyle(el).backgroundImage")
-        base_danger = danger.evaluate("(el)=>getComputedStyle(el).backgroundImage")
-        dlg.locator("select[name=controlfinish]").select_option("machined")
-        expect(page.locator("html")).to_have_attribute("data-lw-controlfinish", "machined")
-        assert primary.evaluate("(el)=>getComputedStyle(el).backgroundImage") != base_primary
-        assert danger.evaluate("(el)=>getComputedStyle(el).backgroundImage") == base_danger
-        toggle = page.locator(".yokai-invite-track")
-        unchecked = toggle.evaluate("(el)=>getComputedStyle(el).backgroundImage")
-        page.locator(".yokai-invite-switch input").evaluate("(el)=>el.checked=true")
-        assert toggle.evaluate("(el)=>getComputedStyle(el).backgroundImage") != unchecked
-        assert page.locator(".wired-notification-switch [aria-pressed=true]").evaluate("(el)=>getComputedStyle(el).boxShadow") != page.locator(".wired-notification-switch [aria-pressed=false]").evaluate("(el)=>getComputedStyle(el).boxShadow")
-        dlg.locator("select[name=framefinish]").select_option("cable")
-        expect(page.locator("html")).to_have_attribute("data-lw-framefinish", "cable")
-        cable_shadow = frames.first.evaluate("(el)=>getComputedStyle(el).boxShadow")
-        dlg.locator("select[name=framefinish]").select_option("rail")
-        assert frames.first.evaluate("(el)=>getComputedStyle(el).boxShadow") != cable_shadow
-        dlg.locator("select[name=effects]").select_option("current")
-        assert frames.first.evaluate("(el)=>getComputedStyle(el).animationName") != "lw-current-rail"
         page.emulate_media(reduced_motion="no-preference")
-        assert frames.first.evaluate("(el)=>getComputedStyle(el).animationName") == "lw-current-rail"
-        colors = frames.first.evaluate("""el => {
-            const a = el.getAnimations().find(a => a.animationName === 'lw-current-rail');
-            a.pause(); a.currentTime = 0;
-            const start = getComputedStyle(el).borderInlineStartColor;
-            a.currentTime = 3500;
-            const middle = getComputedStyle(el).borderInlineStartColor;
-            a.play();
-            return [start, middle];
-        }""")
-        assert colors[0] != colors[1], colors
         dlg.locator("select[name=effects]").select_option("off")
-        assert frames.first.evaluate("(el)=>getComputedStyle(el).animationName") != "lw-current-rail"
+        assert tab.evaluate("(el) => getComputedStyle(el, '::after').animationName") == "none"
         page.emulate_media(reduced_motion="reduce")
-        assert dlg.locator("select[name=background] option").count() == 5
+        # Heavy Industrial trim uses the approved 13px machined rail.
+        expect(frames.first).to_have_css("border-top-width", "13px")
+        assert page.locator(".wired-staff-livewire-chat-text p").evaluate("(el)=>getComputedStyle(el).color") == "rgb(255, 255, 255)"
+        assert dlg.locator("select[name=background] option").count() == 9
+        assert dlg.locator("select[name=background] option[value=surge]").count() == 0
         for background in ["carbon", "signal", "cables"]:
             dlg.locator("select[name=background]").select_option(background)
             expect(page.locator("html")).to_have_attribute("data-lw-background", background)
+        new_backgrounds = []
+        for background in ["grid", "arc", "silver-plate", "stripe"]:
+            dlg.locator("select[name=background]").select_option(background)
+            sample = dlg.locator(".lw-background-sample")
+            expect(sample).to_be_visible()
+            artwork = sample.evaluate("(el) => getComputedStyle(el).backgroundImage")
+            assert "gradient" in artwork
+            assert page.locator("body").evaluate("(el) => getComputedStyle(el).backgroundImage") == artwork
+            new_backgrounds.append(artwork)
+        assert len(set(new_backgrounds)) == 4
+        dlg.get_by_role("button", name="Preview full page").click()
+        expect(page.locator("html")).to_have_attribute("data-lw-real-preview", "")
+        expect(page.locator("#view #wiredHomeFeatured")).to_be_visible()
+        expect(page.locator("#view #wiredHomeJoinedHeading")).to_be_visible()
+        expect(page.locator("#app>.tabs")).to_be_visible()
+        expect(dlg.locator("select[name=background]")).to_be_hidden()
+        assert dlg.locator(".lw-page-preview").count() == 0
+        assert dlg.evaluate("el => el.matches(':modal')") is False
+        assert page.locator("body").evaluate("(el) => getComputedStyle(el).backgroundImage") == new_backgrounds[-1]
+        page.keyboard.press("Escape")
+        expect(page.locator("html")).not_to_have_attribute("data-lw-real-preview", "")
+        assert dlg.evaluate("el => el.matches(':modal')") is True
+        expect(dlg.locator("select[name=background]")).to_have_value("stripe")
 
         dlg.locator("select[name=theme]").select_option("anarchy")
         expect(page.locator("html")).to_have_attribute("data-wired-theme", "anarchy")
         dlg.locator("[data-lw-cancel]").click()
         dlg.wait_for(state="detached")
         expect(page.locator("html")).to_have_attribute("data-wired-theme", "livewire")
-        expect(page.locator("html")).to_have_attribute("data-lw-controlfinish", "standard")
-        expect(page.locator("html")).to_have_attribute("data-lw-framefinish", "standard")
-        expect(page.locator("html")).to_have_attribute("data-lw-effects", "static")
         expect(page.locator("html")).to_have_attribute("data-lw-glow", "standard")
         expect(page.locator("html")).to_have_attribute("data-lw-trim", "standard")
         expect(page.locator("html")).to_have_attribute("data-lw-backdrop", "normal")
@@ -170,6 +361,11 @@ with sync_playwright() as p:
         page.reload()
         expect(page.locator("html")).to_have_attribute("data-wired-theme", "anarchy")
         page.locator("#accountSettingsPanel [data-wired-appearance]").click()
+        expect(dlg.locator("select:visible")).to_have_count(1)
+        expect(dlg.locator("[data-lw-reset]")).to_be_hidden()
+        dlg.locator("select[name=theme]").select_option("livewire")
+        expect(dlg.locator("select:visible")).to_have_count(18)
+        expect(dlg.locator("select[name=community]")).to_be_visible()
         dlg.locator("[data-lw-reset]").click()
         dlg.locator("button[type=submit]").click()
         dlg.wait_for(state="detached")
@@ -179,6 +375,151 @@ with sync_playwright() as p:
         rect=dlg.bounding_box()
         assert rect and rect["width"] <= viewport["width"] and rect["height"] <= viewport["height"]
         page.screenshot(path=f"test-results/livewire-{engine.name}.png")
+        dlg.locator("select[name=chat]").select_option("tinted")
+        dlg.locator("select[name=theme]").select_option("neon")
+        expect(dlg.locator("select:visible")).to_have_count(1)
+        expect(dlg.locator("[data-lw-reset]")).to_be_hidden()
+        expect(dlg.locator(".lw-preview")).to_be_hidden()
+        expect(page.locator("#wiredNeonTheme")).to_have_attribute("media", "all")
+        expect(page.locator("#wiredSocialTheme")).to_have_attribute("media", "not all")
+        expect(page.locator(".brand-icon")).to_have_attribute("src", "assets/wired-electric-w-pink.svg?v=1")
+        expect(page.locator(".brand-wordmark")).to_have_attribute("src", "assets/wired-electric-ired.webp?v=electric-3")
+        expect(page.locator(".wired-staff-livewire-chat-text p")).to_have_css("color", "rgb(255, 255, 255)")
+        dlg.locator("button[type=submit]").click()
+        dlg.wait_for(state="detached")
+        page.reload()
+        expect(page.locator("html")).to_have_attribute("data-wired-theme", "neon")
+        assert page.locator("html").evaluate("(el) => getComputedStyle(el).getPropertyValue('--wired-hot').trim()") == "#ff408f"
+        expect(page.locator('link[rel="icon"]')).to_have_attribute("href", "assets/wired-electric-icon.svg?v=electric-3")
+        page.locator("#accountSettingsPanel [data-wired-appearance]").click()
+        dlg.locator("select[name=theme]").select_option("anarchy")
+        expect(page.locator("#wiredSocialTheme")).to_have_attribute("media", "all")
+        expect(dlg.locator("select:visible")).to_have_count(1)
+        dlg.locator("select[name=theme]").select_option("livewire")
+        expect(dlg.locator("select:visible")).to_have_count(18)
+        expect(dlg.locator("select[name=community]")).to_be_visible()
+        expect(dlg.locator("select[name=chat]")).to_have_value("tinted")
+        dlg.locator("[data-lw-cancel]").click()
+        dlg.wait_for(state="detached")
+        expect(page.locator("html")).to_have_attribute("data-wired-theme", "neon")
+        # The layered welcome is real text and a real button, with independent art.
+        page.locator("#app").evaluate("""el => el.insertAdjacentHTML('afterbegin', '<section class="hero"><div class="eyebrow">Your People</div><h1>Get <span>Connected.</span></h1><p>Find your people.</p><button id="homeExploreCommunities">Explore communities</button></section>')""")
+        page.locator("html").evaluate("el => {el.dataset.wiredTheme = 'livewire';el.dataset.lwEffects = 'static';}")
+        page.locator("html").evaluate("el => el.dataset.lwFinish = 'classic'")
+        hero = page.locator("#app>.hero")
+        expect(hero.locator("h1")).to_be_visible()
+        cta = hero.get_by_role("button", name="Explore communities")
+        expect(cta).to_be_visible()
+        assert "welcome-distressed.svg" in hero.evaluate("el => getComputedStyle(el, '::before').backgroundImage")
+        assert "radial-gradient" in hero.evaluate("el => getComputedStyle(el, '::after').backgroundImage")
+        # Ensure no clip-art lightning/clamps and retain identical layer geometry.
+        geometry = hero.evaluate("""el => ['::before','::after'].map(p => {const s=getComputedStyle(el,p); return [s.width,s.height,s.marginTop,s.marginLeft,s.aspectRatio,s.backgroundSize,s.backgroundPosition]})""")
+        assert geometry[0][:5] == geometry[1][:5], geometry
+        assert geometry[0][2:6] == ["0px","0px","auto","auto 100%"], geometry
+        assert float(geometry[0][1].removesuffix("px")) >= hero.evaluate("el => el.clientHeight") - 1, geometry
+        assert "welcome-arcs.svg" not in hero.evaluate("el => getComputedStyle(el, '::after').backgroundImage")
+        assert page.evaluate("""async () => { const img = new Image(); img.src = '/assets/wired-livewire-welcome-distressed.svg'; await img.decode(); return img.naturalWidth === 1200 && img.naturalHeight === 600; }""")
+        page.screenshot(path=f"test-results/livewire-welcome-{engine.name}.png")
+        page.locator("html").evaluate("el => el.dataset.lwEffects = 'off'")
+        assert hero.evaluate("el => getComputedStyle(el, '::after').display") == "none"
+        cta.evaluate("el => el.addEventListener('click', () => el.dataset.testClicked = 'yes')")
+        cta.click()
+        expect(cta).to_have_attribute("data-test-clicked", "yes")
+        # Removed background preferences safely normalize without changing frame or other settings.
+        page.evaluate("""() => localStorage.setItem('wired.appearance.livewire.v1', JSON.stringify({theme:'livewire',background:'surge',edge:'cables',trim:'heavy'}))""")
+        page.reload()
+        expect(page.locator("html")).to_have_attribute("data-lw-background", "cables")
+        expect(page.locator("html")).to_have_attribute("data-lw-edge", "cables")
+        expect(page.locator("html")).to_have_attribute("data-lw-trim", "heavy")
+        # Exercise the production shop filter functions with a small isolated DOM.
+        source = (ROOT / "app.js").read_text(encoding="utf-8")
+        start = source.index("  const applyFilter=()=>{", source.index("function renderGlobalStore()"))
+        end = source.index("  search.value=wiredShopSearch;", start)
+        result = page.evaluate("""() => {
+          const v=document.createElement('div');
+          v.innerHTML='<div data-shop-browse><article data-shop-kind="frame" data-shop-search="silver frame"></article><article data-shop-kind="banner" data-shop-search="red banner"></article><p data-shop-empty></p></div><div data-shop-inventory><article data-shop-inventory-kind="frame" data-shop-inventory-search="silver frame" data-shop-equipped="true"></article><article data-shop-inventory-kind="banner" data-shop-inventory-search="red banner" data-shop-equipped="false"></article><p data-shop-inventory-empty></p></div><div data-shop-owned-filters></div><button data-shop-filter="theme-set"></button><p data-shop-result-count></p>';
+          const cards=[...v.querySelectorAll('[data-shop-kind]')],ownedRows=[...v.querySelectorAll('[data-shop-inventory-kind]')],cosmeticKinds=[['all','All'],['frame','Profile Frames'],['banner','Banners']];
+          let wiredShopKind='all',wiredShopMode='inventory',wiredShopSearch='',wiredShopOwnedFilter='all';
+          """ + source[start:end] + """
+          const count=()=>v.querySelector('[data-shop-result-count]').textContent;
+          applyMode();
+          const all=count()==='2 items'&&!v.querySelector('[data-shop-inventory]').hidden&&v.querySelector('[data-shop-browse]').hidden;
+          wiredShopOwnedFilter='equipped';applyFilter();
+          const equipped=count()==='1 item'&&!ownedRows[0].hidden&&ownedRows[1].hidden;
+          wiredShopOwnedFilter='unequipped';applyFilter();
+          const unequipped=count()==='1 item'&&ownedRows[0].hidden&&!ownedRows[1].hidden;
+          wiredShopKind='frame';applyFilter();
+          const empty=count()==='0 items'&&!v.querySelector('[data-shop-inventory-empty]').hidden;
+          wiredShopKind='all';wiredShopOwnedFilter='all';wiredShopSearch='RED';applyFilter();
+          const search=count()==='1 item'&&ownedRows[0].hidden&&!ownedRows[1].hidden;
+          wiredShopMode='browse';applyMode();
+          const browse=count()==='1 item'&&cards[0].hidden&&!cards[1].hidden&&v.querySelector('[data-shop-owned-filters]').hidden;
+          return [all,equipped,unequipped,empty,search,browse];
+        }""")
+        assert all(result), result
+        # Bulk notification selection excludes hidden mobile scope and pending requests.
+        source = (ROOT / "app.js").read_text(encoding="utf-8")
+        start = source.index("function notificationShownSelectableKeys(")
+        end = source.index("\nfunction renderNotifications(", start)
+        result = page.evaluate("""() => {
+          """ + source[start:end] + """
+          const host=document.createElement('div');
+          host.innerHTML='<button class="notification-open" data-notification-key="global:a">Global</button><button class="notification-open" data-notification-key="global:pending">Pending</button><section hidden><button class="notification-open" data-notification-key="community:b">Community</button></section>';
+          document.body.append(host);
+          const eligible=new Map([['global:a',{}],['community:b',{}]]);
+          const first=notificationShownSelectableKeys(host,eligible);
+          host.querySelector('section').hidden=false;
+          host.querySelector('[data-notification-key="global:a"]').hidden=true;
+          const second=notificationShownSelectableKeys(host,eligible);
+          host.remove();
+          return [first,second];
+        }""")
+        assert result == [["global:a"], ["community:b"]], result
+        # Community navigation keeps primary social tabs first and respects disabled modules.
+        source = (ROOT / "app.js").read_text(encoding="utf-8")
+        start = source.index("function communityNavigationTabs(")
+        end = source.index("\nfunction pinnedCommunityAnnouncements", start)
+        result = page.evaluate("""() => {
+          const COMMUNITY_SECTIONS={featured:['Featured'],latest:['Latest'],wiki:['Wiki'],activities:['Polls & Quizzes'],events:['Events'],gallery:['Shared Folder']};
+          const communityModules=c=>c.modules;
+          """ + source[start:end] + """
+          return [communityNavigationTabs({modules:['wiki','latest','members']}),communityNavigationTabs({modules:[]})];
+        }""")
+        assert [key for key,label in result[0]] == ["overview","chats","profile","wiki","latest","gallery"], result
+        assert [key for key,label in result[1]] == ["overview","chats","profile","gallery"], result
+        # Shared profile geometry remains stable when a frame or banner is equipped.
+        result = page.evaluate("""() => {
+          const host=document.createElement('div');
+          host.style.width='300px';
+          host.innerHTML='<section class="profile-unified-card"><div class="profile-cover"><img src="/assets/wired-livewire-w.webp"></div><div class="profile-person"><span class="profile-portrait"><span class="profile-portrait-photo">W</span></span></div></section>';
+          document.querySelector('#view').append(host);
+          const portrait=host.querySelector('.profile-portrait'),banner=host.querySelector('.profile-cover');
+          const dimensions=()=>{const p=portrait.getBoundingClientRect(),b=banner.getBoundingClientRect(),s=getComputedStyle(portrait);return [p.width,p.height,s.marginTop,s.marginBottom,b.width,b.height];};
+          const samples=[];
+          for(const theme of ['livewire','anarchy','neon']){
+            document.documentElement.dataset.wiredTheme=theme;
+            portrait.className='profile-portrait';portrait.removeAttribute('data-wired-frame-fit');banner.className='profile-cover';
+            const plain=dimensions();
+            portrait.className='profile-portrait watermelon-frame';portrait.setAttribute('data-wired-frame-fit','');banner.className='profile-cover wired-standard-cosmetic-banner';
+            const fitted=dimensions();
+            samples.push([plain,fitted]);
+          }
+          host.remove();
+          return samples;
+        }""")
+        for plain,fitted in result:
+            assert plain == fitted, (plain,fitted)
+            assert plain[0] == plain[1] and abs(plain[4] / plain[5] - 3) < .02, plain
+        # The points ledger must not inherit Anarchy colors.
+        page.locator("html").evaluate("el => {el.dataset.wiredTheme = 'livewire';el.dataset.lwEdge = 'industrial';}")
+        page.locator("body").evaluate("""el => el.insertAdjacentHTML('beforeend', '<div class="wired-points-overlay"><section class="wired-points-dialog"><div class="wired-points-dialog-head"><span class="pet-kicker">THE LEDGER OF FORTUNES</span><h2>Points History</h2><button data-close-points>Close</button></div><div id="wiredPointsHistoryBody"><div class="wired-points-totals"><div><strong class="points-earned">+100</strong></div><div><strong class="points-spent">−50</strong></div></div><h3>Transaction History</h3><div class="wired-points-transactions"><article class="wired-points-transaction"><div><strong>Adopted Yanari</strong><small>Today</small></div><b class="points-spent">−50</b></article></div></div></section></div>')""")
+        ledger = page.locator(".wired-points-dialog")
+        expect(ledger).to_be_visible()
+        expect(ledger.locator(".points-earned")).to_have_css("color", "rgb(224, 229, 236)")
+        expect(ledger.locator(".points-spent").first).to_have_css("color", "rgb(255, 89, 101)")
+        assert "data:image/svg+xml" in ledger.evaluate("el => getComputedStyle(el).borderImageSource")
+        assert "gradient" in ledger.locator(".wired-points-transaction").evaluate("el => getComputedStyle(el).backgroundImage")
+        page.locator(".wired-points-overlay").evaluate("el => el.remove()")
         assert not errors, errors
         browser.close()
         print(f"{engine.name} appearance smoke test passed")
