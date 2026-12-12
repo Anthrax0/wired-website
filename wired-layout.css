@@ -1016,9 +1016,9 @@ body #view .chat-window[data-watch-chat-view] .chat-log {flex:1 1 auto;min-heigh
  [data-watch-browser-preview-editor],[data-watch-browser-view],
  [data-watch-browser-toolbar] .watch-party-display,
  [data-watch-youtube] > :is([data-watch-roles],[data-watch-manage],[data-watch-queue])
-) {display:none!important;}
-:root body #view #wiredWatchParty[data-options-collapsed]:has([data-watch-hyperbeam]:not([hidden]) [data-watch-browser-shell]:not([hidden]) .wired-hyperbeam-surface) :is([data-watch-sources],[data-watch-browser-setup]),
-:root body #view #wiredWatchParty[data-options-collapsed]:has([data-watch-youtube]:not([hidden]) [data-watch-video] iframe) :is([data-watch-sources],[data-watch-youtube] > [data-watch-status],[data-watch-youtube] > [data-watch-search-box],[data-watch-youtube] > .watch-party-field,[data-watch-youtube] > .watch-party-actions,[data-watch-youtube] > [data-watch-controls] > :not([data-watch-play],[data-watch-pause])) {
+):not([data-watch-sheet] *) {display:none!important;}
+:root body #view #wiredWatchParty[data-options-collapsed]:has([data-watch-hyperbeam]:not([hidden]) [data-watch-browser-shell]:not([hidden]) .wired-hyperbeam-surface) :is([data-watch-sources],[data-watch-browser-setup]):not([data-watch-sheet] *),
+:root body #view #wiredWatchParty[data-options-collapsed]:has([data-watch-youtube]:not([hidden]) [data-watch-video] iframe) :is([data-watch-sources],[data-watch-youtube] > [data-watch-status],[data-watch-youtube] > [data-watch-search-box],[data-watch-youtube] > .watch-party-field,[data-watch-youtube] > .watch-party-actions,[data-watch-youtube] > [data-watch-controls] > :not([data-watch-play],[data-watch-pause],[data-watch-skip])):not([data-watch-sheet] *) {
  display:none!important;
 }
 :root body #view #wiredWatchParty[data-options-collapsed] [data-watch-browser-toolbar] {
@@ -1027,6 +1027,59 @@ body #view .chat-window[data-watch-chat-view] .chat-log {flex:1 1 auto;min-heigh
 :root body #view #wiredWatchParty[data-options-collapsed] [data-watch-browser-toolbar] > :is([data-watch-browser-visibility],[data-watch-browser-pip]):not([hidden]) {display:none!important;}
 :root body #view #wiredWatchParty[data-options-collapsed] .watch-party-header {gap:5px!important;padding-block:4px!important;}
 /* A hidden voice dialog slot remains mounted; folding options does not stop a call. */
+
+/* Compact active-player shortcuts and a bottom sheet for the existing controls. */
+:root body #view #wiredWatchParty [data-watch-sheet-shortcut][hidden],
+:root body #view #wiredWatchParty [data-watch-sheet] [hidden] {display:none!important;}
+:root body #view #wiredWatchParty[data-watch-active][data-options-collapsed] .watch-party-header {justify-content:flex-start;gap:5px;}
+:root body #view #wiredWatchParty[data-watch-active][data-options-collapsed] :is([data-watch-options],[data-watch-sheet-shortcut],[data-watch-leave]) {
+ flex:none;min-width:36px;padding:4px 9px!important;font-size:20px;line-height:1;
+}
+:root body #view #wiredWatchParty[data-watch-active][data-options-collapsed] :is(
+ [data-watch-play],[data-watch-pause],[data-watch-skip],[data-watch-chat-view],[data-watch-theater],
+ [data-watch-pop],[data-watch-browser-size],[data-watch-browser-media-toggle]
+):not([data-watch-sheet] *) {font-size:0!important;min-width:36px;padding:4px 9px!important;}
+:root body #view #wiredWatchParty[data-watch-active][data-options-collapsed] :is(
+ [data-watch-play],[data-watch-pause],[data-watch-skip],[data-watch-chat-view],[data-watch-theater],
+ [data-watch-pop],[data-watch-browser-size],[data-watch-browser-media-toggle]
+):not([data-watch-sheet] *)::before {font-size:18px;line-height:1.15;}
+#wiredWatchParty[data-watch-active][data-options-collapsed] [data-watch-play]::before {content:"▶";}
+#wiredWatchParty[data-watch-active][data-options-collapsed] [data-watch-pause]::before {content:"Ⅱ";}
+#wiredWatchParty[data-watch-active][data-options-collapsed] [data-watch-skip]::before {content:"⏭";}
+#wiredWatchParty[data-watch-active][data-options-collapsed] [data-watch-chat-view]::before {content:"▤";}
+#wiredWatchParty[data-watch-active][data-options-collapsed] [data-watch-chat-view][aria-pressed="true"]::before {content:"▣";}
+#wiredWatchParty[data-watch-active][data-options-collapsed] [data-watch-theater]::before {content:"⛶";}
+#wiredWatchParty[data-watch-active][data-options-collapsed] [data-watch-theater][aria-pressed="true"]::before {content:"↙";}
+#wiredWatchParty[data-watch-active][data-options-collapsed] :is([data-watch-pop],[data-watch-browser-size])::before {content:"↗";}
+#wiredWatchParty[data-watch-active][data-options-collapsed] :is([data-watch-pop][aria-pressed="true"],[data-watch-browser-size][aria-expanded="false"])::before {content:"↙";}
+#wiredWatchParty[data-watch-active][data-options-collapsed] [data-watch-browser-media-toggle]::before {content:"▶Ⅱ";}
+:root body #view #wiredWatchParty[data-watch-active][data-options-collapsed][data-watch-playing] [data-watch-play],
+:root body #view #wiredWatchParty[data-watch-active][data-options-collapsed]:not([data-watch-playing]) [data-watch-pause] {display:none!important;}
+:root body #view #wiredWatchParty [data-watch-sheet]:not([open]) {display:none!important;}
+:root body #view #wiredWatchParty [data-watch-sheet][open] {
+ position:fixed!important;inset:auto 0 0!important;margin:0 auto!important;
+ width:min(100%,600px)!important;max-width:100%!important;max-height:75dvh!important;
+ overflow:auto!important;overscroll-behavior:contain;box-sizing:border-box;
+ background:var(--wired-surface,#101014)!important;color:inherit;
+ border:1px solid var(--wired-divider,#666)!important;border-radius:14px 14px 0 0!important;
+ padding:12px 14px calc(14px + env(safe-area-inset-bottom,0px))!important;
+ z-index:13000;box-shadow:0 -10px 30px #0006;
+}
+#wiredWatchParty [data-watch-sheet]::backdrop {background:#0004;}
+#wiredWatchParty .watch-sheet-heading {display:flex;align-items:center;justify-content:space-between;gap:8px;}
+#wiredWatchParty .watch-sheet-heading h3 {margin:0;font-size:16px;}
+#wiredWatchParty .watch-sheet-tabs {display:flex;gap:5px;flex-wrap:wrap;margin:10px 0;}
+#wiredWatchParty .watch-sheet-tabs button {flex:1 1 auto;font-size:13px;padding:6px 8px!important;}
+:root body #view #wiredWatchParty .watch-sheet-tabs button[aria-pressed="true"] {outline:2px solid currentColor;outline-offset:-2px;}
+#wiredWatchParty [data-sheet-content] {display:grid;gap:10px;min-width:0;}
+#wiredWatchParty [data-sheet-content] > :is(details,div,p) {margin:0;min-width:0;}
+#wiredWatchParty [data-watch-sheet] .watch-party-display-options {position:static;width:100%;max-width:none;}
+:root body #view #wiredWatchParty:has([data-watch-controls][hidden]) [data-watch-sheet] :is(.watch-party-seek,[data-watch-restart-track],[data-watch-shuffle-next],[data-watch-end]) {display:none!important;}
+@media(max-width:1049px) {
+ :root body #view .chat-window[data-watch-chat-view] #wiredWatchParty[data-options-collapsed] .watch-party-header {flex-wrap:wrap;}
+ :root body #view #wiredWatchParty [data-watch-sheet][open] {max-height:70dvh!important;}
+}
+
 
 /* Shared surfaces and section dividers across WIRED. */
 :root {
