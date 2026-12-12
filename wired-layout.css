@@ -928,40 +928,62 @@ body #view .chat-window #wiredWatchParty :is([data-watch-start],[data-watch-brow
 body #view .chat-window[data-watch-chat-view] #wiredWatchParty {flex:none;}
 body #view .chat-window[data-watch-chat-view] .chat-log {flex:1 1 auto;min-height:0;overflow-y:auto;overscroll-behavior:contain;}
 @media(max-width:1049px) {
- body #view .chat-window[data-watch-chat-view] {max-height:78dvh;overflow:hidden;}
- body #view .chat-window[data-watch-chat-view] #wiredWatchParty {max-height:34dvh;overflow:auto;}
- .chat-window[data-watch-chat-view] #wiredWatchParty :is([data-watch-video] iframe,.wired-hyperbeam-surface) {
-  display:block;
-  width:100%;
-  height:clamp(78px,22vw,130px)!important;
-  min-height:0!important;
+ body #view .chat-window[data-watch-chat-view] {
+  height:78dvh;min-height:0;max-height:78dvh;overflow:hidden;
  }
- .chat-window[data-watch-chat-view] #wiredWatchParty:has([data-watch-video] iframe)
- :is([data-watch-youtube] > .watch-party-field,[data-watch-youtube] > .watch-party-actions,[data-watch-queue],[data-watch-controls],[data-watch-manage],[data-watch-roles]),
- .chat-window[data-watch-chat-view] #wiredWatchParty:has(.wired-hyperbeam-surface)
- :is([data-watch-browser-setup],[data-watch-browser-view],[data-watch-browser-size],[data-watch-browser-pip],.watch-party-display),
- .chat-window[data-watch-chat-view] #wiredWatchParty:has([data-watch-video] iframe,.wired-hyperbeam-surface) [data-watch-sources] {
-  display:none!important;
+ body #view .chat-window[data-watch-chat-view] .chat-log {
+  flex:1 1 0;min-height:0;max-height:none;margin:0;
+ }
+ body #view .chat-window[data-watch-chat-view] .chat-composer {flex:none;}
+ body #view .chat-window[data-watch-chat-view] #wiredWatchParty {
+  flex:none;min-height:0;max-height:42dvh;overflow:auto;padding:6px!important;margin-block:0;
+ }
+ .chat-window[data-watch-chat-view] #wiredWatchParty :is([data-watch-video] iframe,.wired-hyperbeam-surface) {
+  display:block;width:100%;height:clamp(78px,24dvh,175px)!important;min-height:0!important;
+ }
+ :root body #view .chat-window[data-watch-chat-view] #wiredWatchParty[data-options-collapsed] .watch-party-header {
+  margin:0 0 3px;padding:0 0 3px!important;justify-content:flex-start;gap:4px!important;
+ }
+ :root body #view .chat-window[data-watch-chat-view] #wiredWatchParty[data-options-collapsed] :is([data-watch-player-shell],[data-watch-controls],[data-watch-browser-toolbar]) {
+  margin:3px 0!important;gap:4px!important;
+ }
+ :root body #view .chat-window[data-watch-chat-view] #wiredWatchParty[data-options-collapsed] :is(.watch-party-header,[data-watch-controls],[data-watch-browser-toolbar],[data-watch-player-shell]) > button {
+  min-height:36px;padding:4px 8px!important;font-size:12px;
  }
 }
-@media(max-width:600px) {
- body #view .chat-window[data-watch-chat-view].chat-keyboard-open {
-  position:fixed;
-  inset:var(--chat-viewport-top) 0 auto;
-  z-index:100;
-  height:var(--chat-viewport-height);
-  min-height:0;
-  max-height:none;
-  max-width:none;
-  margin:0;
+@media(max-width:1049px) {
+ /* Keep the stream mounted; the keyboard only changes the presentation. */
+ :root body #view .chat-window.chat-keyboard-open:has(#wiredWatchParty[data-watch-active]:not([hidden],[data-theater],[data-watch-folded])) {
+  position:fixed;inset:var(--chat-viewport-top) 0 auto;z-index:100;
+  height:var(--chat-viewport-height);min-height:0;max-height:none;max-width:none;
+  margin:0;border-radius:0;overflow:hidden;box-sizing:border-box;
  }
- body #view .chat-window[data-watch-chat-view].chat-keyboard-open
- :is(.chat-window-header,#openChatMessageSearch,.chat-image-tools,.chat-voice-tools,.chat-invite-panel) {display:none;}
- body #view .chat-window[data-watch-chat-view].chat-keyboard-open .chat-composer {flex:none;}
- body #view .chat-window[data-watch-chat-view].chat-keyboard-open #wiredWatchParty {max-height:48%;}
- .chat-window[data-watch-chat-view].chat-keyboard-open #wiredWatchParty :is([data-watch-video] iframe,.wired-hyperbeam-surface) {
-  height:clamp(56px,calc(var(--chat-viewport-height) * .23),100px)!important;
+ :root body #view .chat-window.chat-keyboard-open:has(#wiredWatchParty[data-watch-active]:not([hidden],[data-theater],[data-watch-folded])) .chat-log {
+  flex:1 1 0;min-height:0;max-height:none;margin:0;padding:6px 10px;gap:7px;
+  overflow-y:auto;overscroll-behavior:contain;
  }
+ :root body #view .chat-window.chat-keyboard-open:has(#wiredWatchParty[data-watch-active]:not([hidden],[data-theater],[data-watch-folded])) :is(.chat-window-header,#openChatMessageSearch,.chat-image-tools,.chat-voice-tools,.chat-invite-panel) {
+  display:none!important;
+ }
+ :root body #view .chat-window.chat-keyboard-open:has(#wiredWatchParty[data-watch-active]:not([hidden],[data-theater],[data-watch-folded])) .chat-composer {
+  flex:none;padding:5px 8px;gap:6px;
+ }
+ :root body #view .chat-window.chat-keyboard-open:has(#wiredWatchParty[data-watch-active]:not([hidden],[data-theater],[data-watch-folded])) .chat-composer textarea {
+  font-size:16px;min-width:0;flex:1 1 auto;
+ }
+ :root body #view .chat-window.chat-keyboard-open #wiredWatchParty[data-watch-active]:not([hidden],[data-theater],[data-watch-folded]) {
+  flex:none;min-height:0;max-height:28%;overflow:auto;padding:3px!important;margin:0;
+ }
+ :root body #view .chat-window.chat-keyboard-open #wiredWatchParty[data-watch-active]:not([hidden],[data-theater],[data-watch-folded]) :is([data-watch-video] iframe,.wired-hyperbeam-surface) {
+  display:block;width:100%;height:clamp(36px,calc(var(--chat-viewport-height) * .21),90px)!important;min-height:0!important;
+ }
+ :root body #view .chat-window.chat-keyboard-open #wiredWatchParty[data-watch-active]:not([hidden],[data-theater],[data-watch-folded]) :is(
+ .watch-party-header,[data-watch-extra-audio],[data-watch-feedback],[data-watch-browser-preview-editor],
+ [data-watch-browser-setup],[data-watch-browser-view],[data-watch-browser-toolbar],
+ [data-watch-youtube] > :not([data-watch-player-shell]),
+ [data-watch-player-shell] > :not([data-watch-video])
+ ) {display:none!important;}
+ :root body #view .chat-window.chat-keyboard-open #wiredWatchParty[data-watch-active]:not([hidden],[data-theater],[data-watch-folded]) [data-watch-player-shell] {margin:0!important;}
 }
 @media(min-width:1050px) {
  body #view .chat-window[data-watch-chat-view]:not(:has([data-floating],.wired-watch-floating)) {
