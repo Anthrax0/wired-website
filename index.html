@@ -51,7 +51,14 @@
       pointer-events: none;
     }
   </style>
-  <script defer src="profile-frame-fit.js?v=watermelon-fit-2"></script>
+  <style>
+    /* Frame art adapts to the fixed portrait; never move or resize the photo. */
+    :root body .profile-portrait.watermelon-frame[data-wired-frame-fit]::after {
+      width: var(--wired-fit-width, var(--wired-fit-size)) !important;
+      height: var(--wired-fit-height, var(--wired-fit-size)) !important;
+    }
+  </style>
+  <script defer src="profile-frame-fit.js?v=watermelon-fit-3"></script>
   <style>
     .wired-presence-avatar {
       position: relative;
