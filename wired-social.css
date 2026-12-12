@@ -3941,3 +3941,13 @@ body .profile-chat-text.wired-staff-anarchy-chat-text {border:1px solid transpar
 :root body .wired-staff-livewire-nameplate .profile-nameplate-label > span:first-child{color:#fff!important;}
 :root body .profile-chat-text.wired-staff-livewire-chat-text{--chat-text-color:#fff;background:#111113!important;border:1px solid transparent!important;border-image:url("assets/profile/wired-staff-livewire/chat-bubble.webp") 100 150 120 150 fill / 18px 24px 24px 24px / 0 stretch!important;padding:19px 26px 25px!important;min-height:52px;max-width:100%;box-sizing:border-box;overflow-wrap:anywhere;}
 :root body .profile-chat-text.wired-staff-livewire-chat-text,:root body .profile-chat-text.wired-staff-livewire-chat-text :is(p,a,span,strong,em,li,code){color:#fff!important;text-shadow:0 1px 2px #000!important;}
+
+/* Fluffy Dog: align open center over the circular member photo. */
+body .profile-portrait.fluffy-dog-frame {
+ --portrait-rim:#b17743;
+ --frame-overlay-content:"";
+ --frame-art:url("assets/profile/fluffy-dog/frame.webp");
+ --frame-inset:-23%;
+ --frame-offset-y:6%;
+ --frame-clearance:28px;
+}
