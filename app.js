@@ -13973,6 +13973,7 @@ function mountWiredWatchParty(){
   <div data-watch-recovery hidden role="group" aria-label="Playback connection"><span data-watch-recovery-label role="status" aria-live="polite"></span><button type="button" class="ghost small" data-watch-reconnect>Reconnect</button></div>
   <button type="button" class="ghost small" data-watch-entry-back hidden>‹ Party options</button>
   <button type="button" class="ghost small" data-watch-fold hidden aria-expanded="true">Hide Watch Party ▴</button>
+  <button type="button" class="ghost small" data-watch-gesture hidden aria-expanded="true" aria-label="Toggle playback toolbar. Swipe down for chat view, swipe up for video view, double-tap for full screen." title="Tap controls · swipe to resize · double-tap full screen"><span aria-hidden="true" class="watch-gesture-grip"></span><span data-watch-gesture-label>Playback controls</span></button>
   <div class="watch-party-header">
   <div data-watch-sources role="group" aria-label="Watch Party source">
   <button type="button" class="primary" aria-pressed="true" data-watch-source-youtube>YouTube</button>
@@ -14109,7 +14110,7 @@ function mountWiredWatchParty(){
 `;
  panel.append(theaterStyle);
  function setTheater(open){
-  if(open){setPop(false);browser.dock();}
+  if(open){setGestureControls(false);setPop(false);browser.dock();}
   panel.toggleAttribute('data-theater',open);
   theaterButton.setAttribute('aria-pressed',String(open));
   theaterButton.textContent=open?'Back to chat':'Full screen';
@@ -14196,6 +14197,7 @@ function mountWiredWatchParty(){
   if(autoFoldedOptions||q('panel').hidden||!valid())return;
   autoFoldedOptions=true;
   panel.setAttribute('data-watch-active','');
+  q('gesture').hidden=false;
   q('entry-back').hidden=true;
   setOptionsCollapsed(true);
   if(!layoutPreference&&matchMedia('(max-width:1049px) and (pointer:coarse)').matches&&!panel.hasAttribute('data-theater')&&!floatingMode){
@@ -14241,13 +14243,60 @@ function mountWiredWatchParty(){
   layoutButton.textContent=chatView?'Expand video':'Chat view';
   updateChatKeyboard();
  }
- layoutButton.onclick=()=>{
-  chatView=!chatView;
+ function chooseWatchLayout(compact){
+  chatView=compact;
   if(chatView){setPop(false);browser.dock();}
   layoutPreference=chatView?'chat':'expanded';
   try{localStorage.setItem(layoutKey,layoutPreference);}catch{}
   applyChatView();
- };
+ }
+ layoutButton.onclick=()=>chooseWatchLayout(!chatView);
+ const gesture=q('gesture');
+ let gesturePointer=null,gestureTapTimer=null,lastGestureTap=0;
+ const gestureAvailable=()=>valid()&&!mini&&!q('panel').hidden&&!sheet.open&&panel.hasAttribute('data-watch-active')&&!panel.hasAttribute('data-watch-folded');
+ function setGestureControls(hidden){
+  panel.toggleAttribute('data-watch-toolbar-hidden',hidden);
+  gesture.setAttribute('aria-expanded',String(!hidden));
+  q('gesture-label').textContent=hidden?'Show controls':'Playback controls';
+ }
+ function clearGestureTap(){clearTimeout(gestureTapTimer);gestureTapTimer=null;lastGestureTap=0;}
+ function resetWatchGestures(){clearGestureTap();gesturePointer=null;setGestureControls(false);gesture.hidden=true;}
+ function gestureSingle(){
+  if(gestureAvailable())setGestureControls(!panel.hasAttribute('data-watch-toolbar-hidden'));
+ }
+ function gestureResize(compact){
+  if(!gestureAvailable())return;
+  setGestureControls(false);
+  if(panel.hasAttribute('data-theater'))setTheater(false);
+  if(floatingMode){setPop(false);browser.dock();}
+  chooseWatchLayout(compact);
+ }
+ gesture.addEventListener('pointerdown',event=>{
+  if(!gestureAvailable()||!event.isPrimary||event.button!==0)return;
+  gesturePointer={id:event.pointerId,x:event.clientX,y:event.clientY,time:performance.now()};
+  try{gesture.setPointerCapture(event.pointerId);}catch{}
+ });
+ gesture.addEventListener('pointerup',event=>{
+  const start=gesturePointer;gesturePointer=null;
+  if(!start||start.id!==event.pointerId||!gestureAvailable())return;
+  const dx=event.clientX-start.x,dy=event.clientY-start.y,elapsed=performance.now()-start.time;
+  if(Math.abs(dy)>=45&&Math.abs(dy)>Math.abs(dx)*1.35&&elapsed<900){
+   clearGestureTap();gestureResize(dy>0);return;
+  }
+  if(Math.hypot(dx,dy)>12||elapsed>500){clearGestureTap();return;}
+  const now=performance.now();
+  if(lastGestureTap&&now-lastGestureTap<300){
+   clearGestureTap();setGestureControls(false);setTheater(!panel.hasAttribute('data-theater'));return;
+  }
+  clearGestureTap();lastGestureTap=now;
+  gestureTapTimer=setTimeout(()=>{clearGestureTap();gestureSingle();},300);
+ });
+ for(const type of ['pointercancel','lostpointercapture'])gesture.addEventListener(type,()=>{gesturePointer=null;});
+ gesture.addEventListener('click',event=>{if(event.detail===0){clearGestureTap();gestureSingle();}});
+ gesture.addEventListener('keydown',event=>{
+  if(!gestureAvailable()||!['ArrowDown','ArrowUp'].includes(event.key))return;
+  event.preventDefault();clearGestureTap();gestureResize(event.key==='ArrowDown');
+ });
  function rememberWatchParty(){
   try{
    if(q('panel').hidden||panel.hasAttribute('data-watch-entry-open'))sessionStorage.removeItem(restoreKey);
@@ -14498,6 +14547,7 @@ function mountWiredWatchParty(){
   closeWatchSheet();
   autoFoldedOptions=false;
   setWatchRecovery();
+  resetWatchGestures();
   panel.removeAttribute('data-watch-active');
   if(!layoutPreference)chatView=false;
   setOptionsCollapsed(false);
@@ -15183,6 +15233,7 @@ function mountWiredWatchParty(){
   const youtube=!q('youtube').hidden&&joined&&ready&&!!row?.video_id;
   const shared=!q('hyperbeam').hidden&&browser.hasRoom()&&!browser.isPrivate()&&browser.isStreaming();
   if(!youtube&&!shared)return false;
+  clearGestureTap();setGestureControls(false);
   closeWatchSheet();setTheater(false);setPop(false);browser.dock();setFolded(false);
   q('voice-slot').querySelector('dialog[open]')?.close();
   try{document.body.moveBefore(panel,null);}catch{return false;}
