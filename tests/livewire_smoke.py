@@ -580,7 +580,8 @@ with sync_playwright() as p:
                         assert (ROOT / f"assets/profile/{frame}/frame.webp").is_file(), frame
                         portrait.evaluate("(el, frame) => el.className='profile-portrait '+frame+'-frame'", frame)
                         assert portrait.evaluate(geometry) == baseline, (theme, width, frame, baseline, portrait.evaluate(geometry))
-                        expect(portrait).to_have_attribute("data-wired-frame-fit", "")
+                        expect(portrait).to_have_attribute("data-wired-frame-fit", "", timeout=5000)
+                        assert frame in portrait.evaluate("el => getComputedStyle(el).getPropertyValue('--frame-art')"), (theme, width, frame)
                         assert portrait.evaluate(geometry) == baseline, (theme, width, frame, baseline, portrait.evaluate(geometry))
                         portrait.evaluate("el => el.className='profile-portrait'")
                         expect(portrait).not_to_have_attribute("data-wired-frame-fit", "")
