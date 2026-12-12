@@ -327,10 +327,15 @@ with sync_playwright() as p:
         dlg.locator("select[name=controlfinish]").select_option("machined")
         assert primary.evaluate(background) != standard
         assert danger.evaluate(background) == destructive
+        heading = page.locator("#wiredHomeFeaturedHeading")
+        standard_shadow = heading.evaluate("(el) => getComputedStyle(el).boxShadow")
+        dlg.locator("select[name=framefinish]").select_option("cable")
+        cable_shadow = heading.evaluate("(el) => getComputedStyle(el).boxShadow")
         dlg.locator("select[name=framefinish]").select_option("rail")
         expect(page.locator("html")).to_have_attribute("data-lw-framefinish", "rail")
+        rail_shadow = heading.evaluate("(el) => getComputedStyle(el).boxShadow")
+        assert len({standard_shadow, cable_shadow, rail_shadow}) == 3
         dlg.locator("select[name=effects]").select_option("current")
-        heading = page.locator("#wiredHomeFeaturedHeading")
         expect(heading).not_to_have_css("animation-name", "lw-current-rail")
         page.emulate_media(reduced_motion="no-preference")
         expect(heading).to_have_css("animation-name", "lw-current-rail")
