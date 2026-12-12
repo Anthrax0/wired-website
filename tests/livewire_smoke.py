@@ -10,7 +10,7 @@ class Handler(SimpleHTTPRequestHandler):
         super().__init__(*args, directory=str(ROOT), **kwargs)
     def do_GET(self):
         if self.path == "/livewire-smoke":
-            html = """<!doctype html><html><head><meta name="viewport" content="width=device-width, initial-scale=1"><link rel="icon" href="/assets/wired-anarchy-icon.svg"><link rel="stylesheet" href="/styles.css"><link rel="stylesheet" href="/wired-layout.css"><link rel="stylesheet" id="wiredSocialTheme" href="/wired-social.css"><link rel="stylesheet" id="wiredNeonTheme" href="/wired-neon.css" media="not all"><link rel="stylesheet" href="/wired-livewire.css"><script src="/wired-appearance.js"></script><script defer src="/profile-frame-fit.js"></script></head><body><header class="topbar"><a class="brand"><img class="brand-icon" alt=""><img class="brand-wordmark" alt=""><span class="brand-lettering">WIRED</span></a></header><main id="app"><section id="view"><section id="wiredHomeFeatured"><div class="wired-community-section-heading"><h2 id="wiredHomeFeaturedHeading">Featured Communities</h2></div></section><h2 id="wiredHomeJoinedHeading"><button id="openYourCommunities">Your Communities ›</button></h2><section id="wiredHomeCommunities"><div class="wired-community-section-heading"><h2><button id="openDiscoverCommunities">Discover Communities ›</button></h2></div></section><div class="amino-community-icon"><img alt="" src="/assets/wired-livewire-w.webp"></div><div class="wired-notification-switch"><button aria-pressed="true">Global</button><button aria-pressed="false">Community</button></div><section class="wired-inbox"><div class="inbox-heading"><h2>Chats</h2></div></section><button class="yokai-sanctuary-choice" data-yokai-view="owned"><span class="yokai-choice-symbol" aria-hidden="true">☾</span><strong>My Yokai</strong></button><button class="wired-shop-category" data-shop-open-kind="frame"><span aria-hidden="true">◎</span><strong>Frames</strong></button><section class="manager-panel"><div class="manager-heading"><h2>Community Manager</h2></div></section><div id="accountSettingsPanel"><h2 class="section-head">Account</h2></div><div class="profile-portrait wired-staff-livewire-frame" style="width:100px;height:100px"><span class="profile-portrait-photo">W</span></div><div class="profile-chat-text wired-staff-livewire-chat-text"><p>White text preview</p></div></section><nav class="tabs"><button class="tab" data-page="home">Home</button><button class="tab active" data-page="profile"><span class="me-tab-symbol" aria-hidden="true">✌︎</span><span>Me</span></button></nav></main><dialog id="wiredGlobalMenu"><header class="wired-drawer-header"><form method="dialog"><button aria-label="Close navigation">×</button></form></header><nav class="community-side-links wired-drawer-scroll"><details class="wired-drawer-group" open><summary>Navigation</summary><div class="wired-drawer-items"><button aria-current="page" data-wired-drawer-page="home"><span class="wired-drawer-icon" aria-hidden="true">⌂</span>Global Home</button><button data-wired-drawer-page="chats"><span class="wired-drawer-icon" aria-hidden="true">▤</span>My Chats</button></div></details></nav></dialog></body></html>"""
+            html = """<!doctype html><html><head><meta name="viewport" content="width=device-width, initial-scale=1"><link rel="icon" href="/assets/wired-anarchy-icon.svg"><link rel="stylesheet" href="/styles.css"><link rel="stylesheet" href="/wired-layout.css"><link rel="stylesheet" id="wiredSocialTheme" href="/wired-social.css"><link rel="stylesheet" id="wiredNeonTheme" href="/wired-neon.css" media="not all"><link rel="stylesheet" href="/wired-livewire.css"><script src="/wired-appearance.js"></script><script defer src="/profile-frame-fit.js"></script></head><body><header class="topbar"><a class="brand"><img class="brand-icon" alt=""><img class="brand-wordmark" alt=""><span class="brand-lettering">WIRED</span></a></header><main id="app"><section id="view"><section id="wiredHomeFeatured"><div class="wired-community-section-heading"><h2 id="wiredHomeFeaturedHeading">Featured Communities</h2></div></section><h2 id="wiredHomeJoinedHeading"><button id="openYourCommunities">Your Communities ›</button></h2><section id="wiredHomeCommunities"><div class="wired-community-section-heading"><h2><button id="openDiscoverCommunities">Discover Communities ›</button></h2></div></section><div class="amino-community-icon"><img alt="" src="/assets/wired-livewire-w.webp"></div><div class="wired-notification-switch"><button aria-pressed="true">Global</button><button aria-pressed="false">Community</button></div><section class="wired-inbox"><div class="inbox-heading"><h2>Chats</h2></div></section><button class="yokai-sanctuary-choice" data-yokai-view="owned"><span class="yokai-choice-symbol" aria-hidden="true">☾</span><strong>My Yokai</strong></button><button class="wired-shop-category" data-shop-open-kind="frame"><span aria-hidden="true">◎</span><strong>Frames</strong></button><section class="manager-panel"><div class="manager-heading"><h2>Community Manager</h2></div></section><div id="accountSettingsPanel"><h2 class="section-head">Account</h2></div><div class="profile-portrait wired-staff-livewire-frame" style="width:100px;height:100px"><span class="profile-portrait-photo">W</span></div><div class="profile-chat-text wired-staff-livewire-chat-text"><p>White text preview</p></div></section><nav class="tabs"><button class="tab" data-page="home">Home</button><button class="tab active" data-page="profile"><span class="me-tab-symbol" aria-hidden="true">✌︎</span><span>Me</span></button></nav></main><dialog id="wiredGlobalMenu"><header class="wired-drawer-header"><form method="dialog"><button aria-label="Close navigation">×</button></form></header><nav class="community-side-links wired-drawer-scroll"><details class="wired-drawer-group" data-drawer-section="account"><summary>Account</summary><div class="wired-drawer-items"></div></details><details class="wired-drawer-group" data-drawer-section="customization"><summary>Customization</summary><div class="wired-drawer-items"></div></details><details class="wired-drawer-group" data-drawer-section="navigation" open><summary>Social</summary><div class="wired-drawer-items"><button aria-current="page" data-wired-drawer-page="home"><span class="wired-drawer-icon" aria-hidden="true">⌂</span>Global Home</button><button data-wired-drawer-page="chats"><span class="wired-drawer-icon" aria-hidden="true">▤</span>My Chats</button></div></details></nav></dialog></body></html>"""
             self.send_response(200)
             self.send_header("Content-Type", "text/html; charset=utf-8")
             self.end_headers()
@@ -206,6 +206,8 @@ with sync_playwright() as p:
         assert page.locator(".amino-community-icon img").evaluate("(el)=>getComputedStyle(el).objectFit") == "cover"
         assert page.locator(".wired-notification-switch [aria-pressed=true]").evaluate("(el)=>getComputedStyle(el).borderTopColor") != page.locator(".wired-notification-switch [aria-pressed=false]").evaluate("(el)=>getComputedStyle(el).borderTopColor")
         drawer = page.locator("#wiredGlobalMenu")
+        expect(drawer.locator('[data-drawer-section="customization"] [data-wired-appearance]')).to_have_count(1)
+        expect(drawer.locator('[data-drawer-section="account"] [data-wired-appearance]')).to_have_count(0)
         drawer.locator(".wired-drawer-header").evaluate("""el => el.insertAdjacentHTML('afterbegin','<button class="wired-global-menu-brand" type="button" data-wired-drawer-page="home" aria-label="WIRED — Global Home">WIRED</button>')""")
         drawer.evaluate("(el) => el.showModal()")
         logo = drawer.locator(".wired-global-menu-brand")
@@ -322,7 +324,8 @@ with sync_playwright() as p:
         expect(dlg.locator("select:visible")).to_have_count(1)
         expect(dlg.locator("[data-lw-reset]")).to_be_hidden()
         dlg.locator("select[name=theme]").select_option("livewire")
-        expect(dlg.locator("select:visible")).to_have_count(15)
+        expect(dlg.locator("select:visible")).to_have_count(16)
+        expect(dlg.locator("select[name=community]")).to_be_visible()
         dlg.locator("[data-lw-reset]").click()
         dlg.locator("button[type=submit]").click()
         dlg.wait_for(state="detached")
@@ -353,7 +356,8 @@ with sync_playwright() as p:
         expect(page.locator("#wiredSocialTheme")).to_have_attribute("media", "all")
         expect(dlg.locator("select:visible")).to_have_count(1)
         dlg.locator("select[name=theme]").select_option("livewire")
-        expect(dlg.locator("select:visible")).to_have_count(15)
+        expect(dlg.locator("select:visible")).to_have_count(16)
+        expect(dlg.locator("select[name=community]")).to_be_visible()
         expect(dlg.locator("select[name=chat]")).to_have_value("tinted")
         dlg.locator("[data-lw-cancel]").click()
         dlg.wait_for(state="detached")
@@ -387,6 +391,85 @@ with sync_playwright() as p:
         expect(page.locator("html")).to_have_attribute("data-lw-background", "cables")
         expect(page.locator("html")).to_have_attribute("data-lw-edge", "cables")
         expect(page.locator("html")).to_have_attribute("data-lw-trim", "heavy")
+        # Exercise the production shop filter functions with a small isolated DOM.
+        source = (ROOT / "app.js").read_text(encoding="utf-8")
+        start = source.index("  const applyFilter=()=>{", source.index("function renderGlobalStore()"))
+        end = source.index("  search.value=wiredShopSearch;", start)
+        result = page.evaluate("""() => {
+          const v=document.createElement('div');
+          v.innerHTML='<div data-shop-browse><article data-shop-kind="frame" data-shop-search="silver frame"></article><article data-shop-kind="banner" data-shop-search="red banner"></article><p data-shop-empty></p></div><div data-shop-inventory><article data-shop-inventory-kind="frame" data-shop-inventory-search="silver frame" data-shop-equipped="true"></article><article data-shop-inventory-kind="banner" data-shop-inventory-search="red banner" data-shop-equipped="false"></article><p data-shop-inventory-empty></p></div><div data-shop-owned-filters></div><button data-shop-filter="theme-set"></button><p data-shop-result-count></p>';
+          const cards=[...v.querySelectorAll('[data-shop-kind]')],ownedRows=[...v.querySelectorAll('[data-shop-inventory-kind]')],cosmeticKinds=[['all','All'],['frame','Profile Frames'],['banner','Banners']];
+          let wiredShopKind='all',wiredShopMode='inventory',wiredShopSearch='',wiredShopOwnedFilter='all';
+          """ + source[start:end] + """
+          const count=()=>v.querySelector('[data-shop-result-count]').textContent;
+          applyMode();
+          const all=count()==='2 items'&&!v.querySelector('[data-shop-inventory]').hidden&&v.querySelector('[data-shop-browse]').hidden;
+          wiredShopOwnedFilter='equipped';applyFilter();
+          const equipped=count()==='1 item'&&!ownedRows[0].hidden&&ownedRows[1].hidden;
+          wiredShopOwnedFilter='unequipped';applyFilter();
+          const unequipped=count()==='1 item'&&ownedRows[0].hidden&&!ownedRows[1].hidden;
+          wiredShopKind='frame';applyFilter();
+          const empty=count()==='0 items'&&!v.querySelector('[data-shop-inventory-empty]').hidden;
+          wiredShopKind='all';wiredShopOwnedFilter='all';wiredShopSearch='RED';applyFilter();
+          const search=count()==='1 item'&&ownedRows[0].hidden&&!ownedRows[1].hidden;
+          wiredShopMode='browse';applyMode();
+          const browse=count()==='1 item'&&cards[0].hidden&&!cards[1].hidden&&v.querySelector('[data-shop-owned-filters]').hidden;
+          return [all,equipped,unequipped,empty,search,browse];
+        }""")
+        assert all(result), result
+        # Bulk notification selection excludes hidden mobile scope and pending requests.
+        source = (ROOT / "app.js").read_text(encoding="utf-8")
+        start = source.index("function notificationShownSelectableKeys(")
+        end = source.index("\nfunction renderNotifications(", start)
+        result = page.evaluate("""() => {
+          """ + source[start:end] + """
+          const host=document.createElement('div');
+          host.innerHTML='<button class="notification-open" data-notification-key="global:a">Global</button><button class="notification-open" data-notification-key="global:pending">Pending</button><section hidden><button class="notification-open" data-notification-key="community:b">Community</button></section>';
+          document.body.append(host);
+          const eligible=new Map([['global:a',{}],['community:b',{}]]);
+          const first=notificationShownSelectableKeys(host,eligible);
+          host.querySelector('section').hidden=false;
+          host.querySelector('[data-notification-key="global:a"]').hidden=true;
+          const second=notificationShownSelectableKeys(host,eligible);
+          host.remove();
+          return [first,second];
+        }""")
+        assert result == [["global:a"], ["community:b"]], result
+        # Community navigation keeps primary social tabs first and respects disabled modules.
+        source = (ROOT / "app.js").read_text(encoding="utf-8")
+        start = source.index("function communityNavigationTabs(")
+        end = source.index("\nfunction pinnedCommunityAnnouncements", start)
+        result = page.evaluate("""() => {
+          const COMMUNITY_SECTIONS={featured:['Featured'],latest:['Latest'],wiki:['Wiki'],activities:['Polls & Quizzes'],events:['Events'],gallery:['Shared Folder']};
+          const communityModules=c=>c.modules;
+          """ + source[start:end] + """
+          return [communityNavigationTabs({modules:['wiki','latest','members']}),communityNavigationTabs({modules:[]})];
+        }""")
+        assert [key for key,label in result[0]] == ["overview","chats","profile","wiki","latest","gallery"], result
+        assert [key for key,label in result[1]] == ["overview","chats","profile","gallery"], result
+        # Shared profile geometry remains stable when a frame or banner is equipped.
+        result = page.evaluate("""() => {
+          const host=document.createElement('div');
+          host.style.width='300px';
+          host.innerHTML='<section class="profile-unified-card"><div class="profile-cover"><img src="/assets/wired-livewire-w.webp"></div><div class="profile-person"><span class="profile-portrait"><span class="profile-portrait-photo">W</span></span></div></section>';
+          document.querySelector('#view').append(host);
+          const portrait=host.querySelector('.profile-portrait'),banner=host.querySelector('.profile-cover');
+          const dimensions=()=>{const p=portrait.getBoundingClientRect(),b=banner.getBoundingClientRect(),s=getComputedStyle(portrait);return [p.width,p.height,s.marginTop,s.marginBottom,b.width,b.height];};
+          const samples=[];
+          for(const theme of ['livewire','anarchy','neon']){
+            document.documentElement.dataset.wiredTheme=theme;
+            portrait.className='profile-portrait';portrait.removeAttribute('data-wired-frame-fit');banner.className='profile-cover';
+            const plain=dimensions();
+            portrait.className='profile-portrait watermelon-frame';portrait.setAttribute('data-wired-frame-fit','');banner.className='profile-cover wired-standard-cosmetic-banner';
+            const fitted=dimensions();
+            samples.push([plain,fitted]);
+          }
+          host.remove();
+          return samples;
+        }""")
+        for plain,fitted in result:
+            assert plain == fitted, (plain,fitted)
+            assert plain[0] == plain[1] and abs(plain[4] / plain[5] - 3) < .02, plain
         assert not errors, errors
         browser.close()
         print(f"{engine.name} appearance smoke test passed")
