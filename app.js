@@ -14201,10 +14201,7 @@ function mountWiredWatchParty(){
   q('gesture').hidden=false;
   q('entry-back').hidden=true;
   setOptionsCollapsed(true);
-  if(!layoutPreference&&matchMedia('(max-width:1049px) and (pointer:coarse)').matches&&!panel.hasAttribute('data-theater')&&!floatingMode){
-   chatView=true;
-   applyChatView();
-  }
+  applyChatView();
  }
  optionsButton.onclick=()=>{if(panel.hasAttribute('data-watch-active')&&panel.hasAttribute('data-options-collapsed'))openWatchSheet();else setOptionsCollapsed(!panel.hasAttribute('data-options-collapsed'),true);};
  panel.addEventListener('wired-watch-stream-playing',()=>{if(!q('hyperbeam').hidden)autoFoldWatchOptions();});
@@ -14217,9 +14214,8 @@ function mountWiredWatchParty(){
  }
  panel.addEventListener('wired-watch-connection',event=>{if(!q('hyperbeam').hidden&&valid())setWatchRecovery(event.detail.message,event.detail.manual);});
  const restoreKey=`wired:watch-party:${user}:${thread}`;
- const layoutKey=`wired:watch-party-layout:${user}:${thread}`;
  let chat=panel.closest('.chat-window');const layoutButton=q('chat-view');
- let chatView=false,floatingMode='',layoutPreference=null;
+ let chatView=false,floatingMode='';
  const foldButton=q('fold');
  function setFolded(folded){
   if(folded&&(!floatingMode||q('panel').hidden))return;
@@ -14237,18 +14233,17 @@ function mountWiredWatchParty(){
  }
  foldButton.onclick=()=>setFolded(!panel.hasAttribute('data-watch-folded'));
  panel.addEventListener('wired-watch-floating-change',syncFloatingMode);
- try{layoutPreference=localStorage.getItem(layoutKey);chatView=layoutPreference==='chat';}catch{}
  function applyChatView(){
   chat?.toggleAttribute('data-watch-chat-view',!mini&&chatView&&!q('panel').hidden&&!panel.hasAttribute('data-watch-entry-open')&&!panel.hasAttribute('data-watch-folded')&&!panel.hasAttribute('data-theater'));
   layoutButton.setAttribute('aria-pressed',String(chatView));
+  layoutButton.setAttribute('aria-label',chatView?'Expand video':'Minimize video for chat');
+  layoutButton.title=chatView?'Expand video':'Minimize video for chat';
   layoutButton.textContent=chatView?'Expand video':'Chat view';
   updateChatKeyboard();
  }
  function chooseWatchLayout(compact){
   chatView=compact;
   if(chatView){setPop(false);browser.dock();}
-  layoutPreference=chatView?'chat':'expanded';
-  try{localStorage.setItem(layoutKey,layoutPreference);}catch{}
   applyChatView();
  }
  layoutButton.onclick=()=>chooseWatchLayout(!chatView);
@@ -14550,7 +14545,7 @@ function mountWiredWatchParty(){
   setWatchRecovery();
   resetWatchGestures();
   panel.removeAttribute('data-watch-active');
-  if(!layoutPreference)chatView=false;
+  chatView=false;
   setOptionsCollapsed(false);
   applyChatView();
   resetFeedback();closeBrowser();
@@ -16759,17 +16754,25 @@ function updateChatRejoinButton(){
   }finally{button.disabled=false;}
  };
 }
+let chatViewportWidth=0,chatViewportRestHeight=0;
 function updateChatKeyboard(){
  const viewport=window.visualViewport;
+ const width=viewport?.width||window.innerWidth,height=viewport?.height||window.innerHeight;
+ const focused=!!$('messageBody')&&document.activeElement===$('messageBody');
+ const normalScale=!viewport||Math.abs(viewport.scale-1)<0.05;
+ if(normalScale){
+  if(Math.abs(width-chatViewportWidth)>24){chatViewportWidth=width;chatViewportRestHeight=height;}
+  if(!focused)chatViewportRestHeight=height;
+  else chatViewportRestHeight=Math.max(chatViewportRestHeight,height);
+ }
  const chat=$('view')?.querySelector('.chat-window');
  if(!chat)return;
- const width=viewport?.width||window.innerWidth,height=viewport?.height||window.innerHeight;
- const focused=document.activeElement===$('messageBody');
  const watchPanel=chat.querySelector('#wiredWatchParty:not([hidden]) [data-watch-panel]:not([hidden])');
- // iOS sometimes resizes both innerHeight and visualViewport, so comparing
- // them alone misses a visible keyboard. Focus is sufficient for mobile Watch Party.
- const watchTyping=focused&&!!watchPanel&&width<=1049&&(matchMedia('(pointer:coarse)').matches||width<=600);
- const keyboardOpen=watchTyping||(focused&&width<=600&&!!viewport&&window.innerHeight-height>100&&Math.abs(viewport.scale-1)<0.05);
+ // Only activate typing mode for a real viewport contraction, not retained focus
+ // after the iOS keyboard is dismissed. Track the pre-keyboard visible height.
+ const keyboardVisible=focused&&normalScale&&Math.max(window.innerHeight-height,chatViewportRestHeight-height)>100;
+ const watchTyping=keyboardVisible&&!!watchPanel&&width<=1049&&(matchMedia('(pointer:coarse)').matches||width<=600);
+ const keyboardOpen=watchTyping||(keyboardVisible&&width<=600);
  const log=$('chatLog');
  const nearBottom=log&&log.scrollHeight-log.scrollTop-log.clientHeight<80;
  const oldTop=log?.scrollTop,wasOpen=chat.classList.contains('chat-keyboard-open');
@@ -16784,6 +16787,7 @@ function updateChatKeyboard(){
   requestAnimationFrame(()=>{if(log.isConnected&&chat.classList.contains('chat-keyboard-open')===keyboardOpen)log.scrollTop=nearBottom?log.scrollHeight:oldTop;});
  }
 }
+window.addEventListener('resize',updateChatKeyboard);
 window.visualViewport?.addEventListener('resize',updateChatKeyboard);
 window.visualViewport?.addEventListener('scroll',updateChatKeyboard);
 document.addEventListener('focusin',event=>{
@@ -16792,6 +16796,7 @@ document.addEventListener('focusin',event=>{
 document.addEventListener('focusout',event=>{
  if(event.target.id==='messageBody')requestAnimationFrame(updateChatKeyboard);
 });
+updateChatKeyboard();
 
 function chatDraftKey(user,thread){return 'wired:chat-draft:'+user+':'+thread;}
 function readChatDraft(key){try{return localStorage.getItem(key)||'';}catch{return '';}}
