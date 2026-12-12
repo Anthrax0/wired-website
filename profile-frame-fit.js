@@ -59,7 +59,17 @@
           canvas.width=canvas.height=N;
           const ctx=canvas.getContext("2d",{willReadFrequently:true});
           ctx.drawImage(img,0,0,N,N);
-          resolve(measure(ctx.getImageData(0,0,N,N).data));
+          const result=measure(ctx.getImageData(0,0,N,N).data);
+          // Watermelon's vine rail is narrower than the alpha-aperture
+          // estimator suggests at its exposed upper arcs. Add a small
+          // centered overlap, preserving the common avatar dimensions.
+          if(result && /\/assets\/profile\/watermelon\/frame\.webp$/.test(new URL(url).pathname)) {
+            const scale=1.06;
+            result.size*=scale;
+            result.left=50+(result.left-50)*scale;
+            result.top=50+(result.top-50)*scale;
+          }
+          resolve(result);
         }catch(e){resolve(null);}
       };
       img.onerror=()=>resolve(null);
