@@ -415,32 +415,40 @@
 @layer wired-livewire-frame-current {
  :root[data-wired-theme="livewire"] {
   --lw-rail-finish:var(--lw-line);
+  --lw-current-frame-shadow:var(--lw-panel-shadow,0 2px 4px #0005);
  }
  :root[data-wired-theme="livewire"][data-lw-framefinish="cable"] {
   --lw-rail-finish:#959ba5;
+  --lw-current-frame-shadow:inset 0 -2px #0a0b0d,inset 0 -4px #a6adb6,inset 0 -6px #202329,inset 0 -8px #707782,var(--lw-panel-shadow,0 2px 4px #0005);
  }
  :root[data-wired-theme="livewire"][data-lw-framefinish="rail"] {
-  --lw-rail-finish:#c0c5cd;
+  --lw-rail-finish:#e1e5eb;
+  --lw-current-frame-shadow:inset 0 -2px #30343a,inset 0 -5px #c4cad2,inset 0 -7px #858c96,var(--lw-panel-shadow,0 2px 4px #0005);
  }
  :root[data-wired-theme="livewire"]:is([data-lw-framefinish="cable"],[data-lw-framefinish="rail"]) body #view :is(#wiredHomeFeaturedHeading,#wiredHomeJoinedHeading,#wiredHomeCommunities>.wired-community-section-heading>h2,.wired-inbox .inbox-heading,.yokai-sanctuary-choice,.wired-shop-category,.manager-panel .manager-heading):not([style*="background"]):not(:is(.equipped-profile-theme,.store-preview-profile,.profile-unified-card,.profile-custom-card,[class*="-profile-background"]) *) {
   border-block-end-color:var(--lw-rail-finish)!important;
-  box-shadow:inset 0 -2px #08090b,inset 0 -3px #777d86,var(--lw-panel-shadow)!important;
+  box-shadow:var(--lw-current-frame-shadow)!important;
  }
  :root[data-wired-theme="livewire"][data-lw-framefinish="cable"] body #view :is(#wiredHomeFeaturedHeading,#wiredHomeJoinedHeading,#wiredHomeCommunities>.wired-community-section-heading>h2,.wired-inbox .inbox-heading,.yokai-sanctuary-choice,.wired-shop-category,.manager-panel .manager-heading):not([style*="background"]):not(:is(.equipped-profile-theme,.store-preview-profile,.profile-unified-card,.profile-custom-card,[class*="-profile-background"]) *) {
-  box-shadow:inset 0 -1px #08090b,inset 0 -2px #949aa3,inset 0 -3px #25282e,inset 0 -4px #08090b,inset 0 -5px #777d86,var(--lw-panel-shadow)!important;
+  box-shadow:var(--lw-current-frame-shadow)!important;
  }
  @media (prefers-reduced-motion:no-preference) {
   :root[data-wired-theme="livewire"][data-lw-effects="current"] body #view :is(#wiredHomeFeaturedHeading,#wiredHomeJoinedHeading,#wiredHomeCommunities>.wired-community-section-heading>h2,.wired-inbox .inbox-heading,.manager-panel .manager-heading):not([style*="background"]):not(:is(.equipped-profile-theme,.store-preview-profile,.profile-unified-card,.profile-custom-card,[class*="-profile-background"]) *) {
    border-inline-start-color:var(--lw-current-color,var(--lw-accent))!important;
-   animation:lw-current-rail 7s ease-in-out infinite!important;
+   box-shadow:inset 4px 0 var(--lw-current-color,var(--lw-accent)),inset 9px 0 10px -8px var(--lw-current-color,var(--lw-accent)),var(--lw-current-frame-shadow)!important;
+   animation:lw-current-rail 4.5s ease-in-out infinite!important;
   }
-  :root[data-wired-theme="livewire"][data-lw-effects="current"] body #app>.tabs .tab.active {animation:lw-signal 7s ease-in-out infinite!important}
+  :root[data-wired-theme="livewire"][data-lw-effects="current"] body #app>.tabs .tab.active {position:relative}
+  :root[data-wired-theme="livewire"][data-lw-effects="current"] body #app>.tabs .tab.active::after {content:""!important;display:block!important;position:absolute;inset:auto 0 0;height:3px;background:var(--lw-accent);pointer-events:none;animation:lw-signal 4.5s ease-in-out infinite!important}
   :root[data-wired-theme="livewire"][data-lw-effects="current"] body #view .wired-boot-skeleton>div {animation:lw-boot-sweep 2.4s ease-in-out infinite!important}
+ }
+ @media (prefers-reduced-motion:reduce) {
+  :root[data-wired-theme="livewire"][data-lw-effects="current"] body #app>.tabs .tab.active::after {animation:none!important;content:none!important;display:none!important}
  }
  /* Animate a narrow accent rail, not content, layout or entire panels. */
  @keyframes lw-current-rail {
-  0%,100% {--lw-current-color:var(--lw-accent)}
-  50% {--lw-current-color:color-mix(in srgb,var(--lw-accent) 65%,#d8dce1)}
+  0%,100% {--lw-current-color:color-mix(in srgb,var(--lw-accent) 65%,#090b0e)}
+  50% {--lw-current-color:color-mix(in srgb,var(--lw-accent) 45%,#f6f8fb)}
  }
 }
 
