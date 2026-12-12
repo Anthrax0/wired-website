@@ -13932,6 +13932,8 @@ function mountWiredWatchParty(){
   <button type="button" class="primary" aria-pressed="true" data-watch-source-youtube>YouTube</button>
   <button type="button" class="ghost" aria-pressed="false" data-watch-source-hyperbeam>Hyperbeam</button>
   </div>
+  <button type="button" class="ghost small" data-watch-sheet-shortcut="queue" hidden aria-label="Up Next queue" title="Up Next">≡</button>
+  <button type="button" class="ghost small" data-watch-sheet-shortcut="search" hidden aria-label="Find video" title="Find video">⌕</button>
   <button type="button" class="ghost small" data-watch-options aria-expanded="true" aria-label="Watch Party options">Hide options ▴</button>
   <button type="button" class="ghost small" data-watch-chat-view aria-pressed="false">Chat view</button>
   <button type="button" class="ghost small" data-watch-theater aria-pressed="false">Full screen</button>
@@ -14075,12 +14077,71 @@ function mountWiredWatchParty(){
  theaterButton.onclick=()=>setTheater(!panel.hasAttribute('data-theater'));
  const theaterEscape=event=>{if(event.key==='Escape'&&panel.hasAttribute('data-theater'))setTheater(false);};
  document.addEventListener('keydown',theaterEscape);
+ for(const [key,label] of Object.entries({play:'Play',pause:'Pause',skip:'Skip video','chat-view':'Switch chat or video layout',theater:'Toggle full screen',pop:'Pop out or return to chat','browser-size':'Pop out or return to chat','browser-media-toggle':'Play or pause movie','browser-pip':'Picture in Picture'})){q(key).setAttribute('aria-label',label);q(key).title=label;}
  const optionsButton=q('options');
+ const sheet=document.createElement('dialog');sheet.setAttribute('data-watch-sheet','');sheet.setAttribute('aria-labelledby','wiredWatchSheetTitle');
+ sheet.innerHTML=`<div class="watch-sheet-heading"><h3 id="wiredWatchSheetTitle">Watch Party</h3><button type="button" class="ghost small" data-sheet-close aria-label="Close options">×</button></div><nav class="watch-sheet-tabs" aria-label="Watch Party sections"><button type="button" data-sheet-tab="queue">Up Next</button><button type="button" data-sheet-tab="search">Find video</button><button type="button" data-sheet-tab="people">People</button><button type="button" data-sheet-tab="settings">Settings</button></nav><div data-sheet-content></div>`;
+ panel.append(sheet);
+ const sheetContent=sheet.querySelector('[data-sheet-content]');
+ const sheetItems=[];
+ function restoreSheetItems(){
+  for(const {node,marker,wasOpen} of sheetItems.splice(0)){if(marker.parentNode)marker.replaceWith(node);if(node.tagName==='DETAILS')node.open=wasOpen;}
+  sheetContent.replaceChildren();
+ }
+ function closeWatchSheet(){
+  restoreSheetItems();
+  if(sheet.open)sheet.close();
+  if(panel.hasAttribute('data-options-collapsed'))optionsButton.setAttribute('aria-expanded','false');
+ }
+ function paintWatchSheet(section){
+  restoreSheetItems();
+  const youtube=!q('youtube').hidden;
+  if(!youtube&&['queue','search'].includes(section))section='settings';
+  for(const tab of sheet.querySelectorAll('[data-sheet-tab]')){
+   tab.hidden=!youtube&&['queue','search'].includes(tab.dataset.sheetTab);
+   tab.setAttribute('aria-pressed',String(tab.dataset.sheetTab===section));
+  }
+  const take=node=>{
+   if(!node||!node.parentNode)return;
+   const marker=document.createComment('watch-sheet-origin');
+   const wasOpen=node.open;node.before(marker);sheetItems.push({node,marker,wasOpen});sheetContent.append(node);
+   if(node.tagName==='DETAILS')node.open=true;
+  };
+  if(section==='queue')take(q('queue'));
+  else if(section==='search'){
+   take(q('search-box'));take(q('url').closest('.watch-party-field'));take(q('add').closest('.watch-party-actions'));
+  }else if(section==='people'){
+   if(youtube){take(q('roles'));take(q('manage'));take(q('share'));take(q('link'));}
+   else {take(q('browser-view'));take(q('browser-preview-editor'));}
+  }else{
+   take(q('extra-audio'));take(q('feedback'));take(q('report'));
+   if(youtube){take(q('join'));if(!q('controls').hidden){take(q('seek').closest('.watch-party-seek'));take(q('restart-track'));take(q('shuffle-next'));take(q('end'));}}
+   else {take(q('browser-pip'));take(q('browser-zoom').closest('details'));take(q('browser-preview-editor'));take(q('browser-setup'));}
+  }
+  if(!sheetItems.some(({node})=>!node.hidden)){const note=document.createElement('p');note.className='meta';note.textContent='No options available in this section right now.';sheetContent.append(note);}
+ }
+ function openWatchSheet(section='settings'){
+  if(!valid()||q('panel').hidden||!panel.hasAttribute('data-watch-active'))return;
+  paintWatchSheet(section);
+  if(!sheet.open){try{sheet.showModal();}catch{restoreSheetItems();setOptionsCollapsed(false);return;}}
+  optionsButton.setAttribute('aria-expanded','true');
+ }
+ sheet.querySelector('[data-sheet-close]').onclick=closeWatchSheet;
+ sheet.addEventListener('cancel',event=>{event.preventDefault();closeWatchSheet();});
+ sheet.addEventListener('keydown',event=>{if(event.key==='Escape'){event.stopPropagation();event.preventDefault();closeWatchSheet();}});
+ sheet.addEventListener('close',()=>{if(!sheet.open)restoreSheetItems();});
+ sheet.addEventListener('click',event=>{if(event.target===sheet){const r=sheet.getBoundingClientRect();if(event.clientX<r.left||event.clientX>r.right||event.clientY<r.top||event.clientY>r.bottom)closeWatchSheet();}});
+ for(const tab of sheet.querySelectorAll('[data-sheet-tab]'))tab.onclick=()=>paintWatchSheet(tab.dataset.sheetTab);
+ for(const shortcut of panel.querySelectorAll('[data-watch-sheet-shortcut]'))shortcut.onclick=()=>openWatchSheet(shortcut.dataset.watchSheetShortcut);
  let autoFoldedOptions=false;
  function setOptionsCollapsed(collapsed,focus=false){
+  if(!collapsed)closeWatchSheet();
   panel.toggleAttribute('data-options-collapsed',collapsed);
+  const compact=collapsed&&panel.hasAttribute('data-watch-active');
   optionsButton.setAttribute('aria-expanded',String(!collapsed));
-  optionsButton.textContent=collapsed?'Show options ▾':'Hide options ▴';
+  optionsButton.textContent=compact?'⋯':collapsed?'Show options ▾':'Hide options ▴';
+  optionsButton.title=compact?'Watch Party options':'';
+  for(const shortcut of panel.querySelectorAll('[data-watch-sheet-shortcut]'))shortcut.hidden=!compact||q('youtube').hidden;
   if(collapsed)panel.querySelectorAll('[data-watch-panel] details[open]').forEach(detail=>{detail.open=false;});
   if(focus)optionsButton.focus({preventScroll:true});
  }
@@ -14094,7 +14155,7 @@ function mountWiredWatchParty(){
    applyChatView();
   }
  }
- optionsButton.onclick=()=>setOptionsCollapsed(!panel.hasAttribute('data-options-collapsed'),true);
+ optionsButton.onclick=()=>{if(panel.hasAttribute('data-watch-active')&&panel.hasAttribute('data-options-collapsed'))openWatchSheet();else setOptionsCollapsed(!panel.hasAttribute('data-options-collapsed'),true);};
  panel.addEventListener('wired-watch-stream-playing',()=>{if(!q('hyperbeam').hidden)autoFoldWatchOptions();});
  panel.addEventListener('wired-watch-stream-recovery',()=>{if(!q('hyperbeam').hidden)setOptionsCollapsed(false);});
  const valid=()=>panel.isConnected&&state.activeThread===thread&&state.user?.id===user;
@@ -14376,6 +14437,7 @@ function mountWiredWatchParty(){
   q('timeline').hidden=true;
  }
  function stop(){
+  closeWatchSheet();
   autoFoldedOptions=false;
   panel.removeAttribute('data-watch-active');
   if(!layoutPreference)chatView=false;
@@ -14424,6 +14486,7 @@ function mountWiredWatchParty(){
   if(valid())return;
   document.removeEventListener('wired-stop-live-media',logoutWatch);
   document.removeEventListener('keydown',theaterEscape);
+  closeWatchSheet();
   setTheater(false);
   clearInterval(timelineTimer);
   const sharedBrowser=!q('hyperbeam').hidden&&browser.hasRoom()&&!browser.isPrivate()&&browser.isStreaming();
@@ -14484,6 +14547,7 @@ function mountWiredWatchParty(){
  const timelineTimer=setInterval(updateTimeline,500);
  function render(){
   updateTimeline();
+  panel.toggleAttribute('data-watch-playing',!!row?.playing);
   q('share').hidden=!row?.video_id;
   q('link').hidden=!row?.video_id;
   const original=row?.host_id===user,operator=canControl();
