@@ -476,6 +476,16 @@ with sync_playwright() as p:
         for plain,fitted in result:
             assert plain == fitted, (plain,fitted)
             assert plain[0] == plain[1] and abs(plain[4] / plain[5] - 3) < .02, plain
+        # The points ledger must not inherit Anarchy colors.
+        page.locator("html").evaluate("el => {el.dataset.wiredTheme = 'livewire';el.dataset.lwEdge = 'industrial';}")
+        page.locator("body").evaluate("""el => el.insertAdjacentHTML('beforeend', '<div class="wired-points-overlay"><section class="wired-points-dialog"><div class="wired-points-dialog-head"><span class="pet-kicker">THE LEDGER OF FORTUNES</span><h2>Points History</h2><button data-close-points>Close</button></div><div id="wiredPointsHistoryBody"><div class="wired-points-totals"><div><strong class="points-earned">+100</strong></div><div><strong class="points-spent">−50</strong></div></div><h3>Transaction History</h3><div class="wired-points-transactions"><article class="wired-points-transaction"><div><strong>Adopted Yanari</strong><small>Today</small></div><b class="points-spent">−50</b></article></div></div></section></div>')""")
+        ledger = page.locator(".wired-points-dialog")
+        expect(ledger).to_be_visible()
+        expect(ledger.locator(".points-earned")).to_have_css("color", "rgb(224, 229, 236)")
+        expect(ledger.locator(".points-spent").first).to_have_css("color", "rgb(255, 89, 101)")
+        assert "data:image/svg+xml" in ledger.evaluate("el => getComputedStyle(el).borderImageSource")
+        assert "gradient" in ledger.locator(".wired-points-transaction").evaluate("el => getComputedStyle(el).backgroundImage")
+        page.locator(".wired-points-overlay").evaluate("el => el.remove()")
         assert not errors, errors
         browser.close()
         print(f"{engine.name} appearance smoke test passed")
