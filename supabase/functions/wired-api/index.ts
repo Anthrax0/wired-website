@@ -532,6 +532,8 @@ const {data:t,error:te}=await admin.from('threads').insert({kind:'group',communi
    if(communityId){
     if(!b.user_id)return err('Choose a community member to invite.');
     peerId=b.user_id;
+   }else if(b.user_id){
+    const {data:peer,error}=await sb.from('profiles').select('id').eq('id',b.user_id).maybeSingle();if(error)throw error;if(!peer)return err('Member unavailable.');peerId=peer.id;
    }else{
     const {data:peer,error}=await sb.from('profiles').select('id')
       .ilike('username',String(b.username||'').trim()).maybeSingle();
@@ -545,21 +547,33 @@ const {data:t,error:te}=await admin.from('threads').insert({kind:'group',communi
    if(requestError)return err(requestError.message);
    return out(data,data.pending||data.id?200:201);
   }
-  if(p[0]==='threads'&&p.length>=3&&p[2]==='followers'){
-   const tid=p[1];const {data:thread,error:te}=await sb.from('threads').select('id,kind,community_id').eq('id',tid).maybeSingle();if(te)throw te;if(!thread)return err('Chat not found.',404);
-   const {data:member,error:me}=await sb.from('thread_members').select('user_id').eq('thread_id',tid).eq('user_id',uid).maybeSingle();if(me)throw me;if(!member)return err('You are not a member of this chat.',403);
-   if(thread.community_id){const {data:cm,error:ce}=await sb.from('community_members').select('user_id,banned').eq('community_id',thread.community_id).eq('user_id',uid).maybeSingle();if(ce)throw ce;if(!cm||cm.banned)return err('Join this community to invite followers.',403);}
-   const {data:followers,error:fe}=thread.community_id?await sb.from('community_profile_follows').select('follower_id').eq('community_id',thread.community_id).eq('following_id',uid):await sb.from('profile_follows').select('follower_id').eq('following_id',uid);if(fe)throw fe;
-   const followerIds=(followers||[]).map((x:any)=>x.follower_id).filter((id:string)=>id!==uid);if(!followerIds.length)return items([]);
-   const {data:members,error:me2}=await sb.from('thread_members').select('user_id').eq('thread_id',tid);if(me2)throw me2;const existing=new Set((members||[]).map((x:any)=>x.user_id));
-   let candidates=followerIds.filter((id:string)=>!existing.has(id));if(!candidates.length)return items([]);
-   if(thread.community_id){const {data:cm,error:ce}=await sb.from('community_members').select('user_id,banned').eq('community_id',thread.community_id).in('user_id',candidates);if(ce)throw ce;const active=new Set((cm||[]).filter((m:any)=>!m.banned).map((m:any)=>m.user_id));candidates=candidates.filter((id:string)=>active.has(id));if(!candidates.length)return items([]);}
-   const {data:blocked,error:be}=await sb.from('blocks').select('blocker_id,blocked_id').or('blocker_id.eq.'+uid+',blocked_id.eq.'+uid);if(be)throw be;const blockedIds=new Set((blocked||[]).flatMap((x:any)=>[x.blocker_id,x.blocked_id]));
-   const allowed=candidates.filter((id:string)=>!blockedIds.has(id));if(!allowed.length)return items([]);
-   const {data:profiles,error:pe}=await sb.from('profiles').select('id,username').in('id',allowed);if(pe)throw pe;return items(profiles||[]);
+  if(req.method==='GET'&&(path==='/chat-invite-members'||(p[0]==='threads'&&p.length===3&&p[2]==='followers'))){
+   if(!admin)return err('Chat service unavailable.',500);
+   let communityId:string|null=null,existing=new Set<string>([uid]);
+   if(p[0]==='threads'){
+    const {data:thread,error:te}=await sb.from('threads').select('id,community_id,direct_archived').eq('id',p[1]).maybeSingle();if(te)throw te;if(!thread||thread.direct_archived)return err('Chat unavailable.',404);
+    const {data:member,error:me}=await sb.from('thread_members').select('user_id').eq('thread_id',thread.id).eq('user_id',uid).maybeSingle();if(me)throw me;if(!member)return err('You are not a member of this chat.',403);
+    communityId=thread.community_id;
+    const {data:members,error:me2}=await admin.from('thread_members').select('user_id').eq('thread_id',thread.id);if(me2)throw me2;for(const m of members||[])existing.add(m.user_id);
+   }else communityId=u.searchParams.get('community');
+   if(communityId){const {data:cm,error:ce}=await admin.from('community_members').select('user_id,banned').eq('community_id',communityId).eq('user_id',uid).maybeSingle();if(ce)throw ce;if(!cm||cm.banned)return err('Join this community first.',403);}
+   const all=u.searchParams.get('scope')==='all',term=(u.searchParams.get('q')||'').trim().slice(0,80).replace(/^@/,'');
+   let offset=Math.max(0,Math.min(1000000,parseInt(u.searchParams.get('offset')||'0',10)||0)),results:any[]=[];
+   const {data:blocked,error:be}=await admin.from('blocks').select('blocker_id,blocked_id').or('blocker_id.eq.'+uid+',blocked_id.eq.'+uid);if(be)throw be;for(const b of blocked||[]){existing.add(b.blocker_id);existing.add(b.blocked_id);}
+   let more=true;
+   for(let scan=0;scan<12&&results.length<40&&more;scan++){
+    const query=sb.from('profiles').select('id,username,display_name,avatar_url').neq('id',uid).order('username').order('id');
+    if(term){const literal='"%'+term.replace(/[\\"]/g,ch=>'\\'+ch)+'%"';query.or('username.ilike.'+literal+',display_name.ilike.'+literal);}
+    const {data,error}=await query.range(offset,offset+39);if(error)throw error;const rows=data||[];offset+=rows.length;more=rows.length===40;
+    let candidates=rows.filter((row:any)=>!existing.has(row.id));if(!candidates.length)continue;
+    if(communityId){const {data,error}=await admin.from('community_members').select('user_id,banned').eq('community_id',communityId).in('user_id',candidates.map((x:any)=>x.id));if(error)throw error;const allowed=new Set((data||[]).filter((x:any)=>!x.banned).map((x:any)=>x.user_id));candidates=candidates.filter((x:any)=>allowed.has(x.id));}
+    if(!all&&candidates.length){let query=admin.from(communityId?'community_profile_follows':'profile_follows').select('follower_id').eq('following_id',uid).in('follower_id',candidates.map((x:any)=>x.id));if(communityId)query=query.eq('community_id',communityId);const {data,error}=await query;if(error)throw error;const allowed=new Set((data||[]).map((x:any)=>x.follower_id));candidates=candidates.filter((x:any)=>allowed.has(x.id));}
+    results.push(...candidates);
+   }
+   return out({items:results,next_offset:offset,has_more:more});
   }
   if(p[0]==='threads'&&p.length>=3&&p[2]==='invite'&&req.method==='POST'){
-   const tid=p[1],invitee=String(b.user_id||'');if(!invitee)return err('Choose a follower to invite.');
+   const tid=p[1],invitee=String(b.user_id||'');if(!invitee||invitee===uid)return err('Choose another member to invite.');
    const {data:thread,error:te}=await sb.from('threads').select('id,kind,community_id,direct_member_low,direct_member_high,direct_archived').eq('id',tid).maybeSingle();if(te)throw te;if(!thread)return err('Chat not found.',404);
    const {data:member,error:me}=await sb.from('thread_members').select('user_id').eq('thread_id',tid).eq('user_id',uid).maybeSingle();if(me)throw me;if(!member)return err('You are not a member of this chat.',403);
    if(thread.direct_archived)return err('This archived chat is read-only.');
@@ -571,7 +585,7 @@ const {data:t,error:te}=await admin.from('threads').insert({kind:'group',communi
     return out(data,data.pending?200:201);
    }
    if(thread.community_id){const {data:cm,error:ce}=await sb.from('community_members').select('user_id,banned').eq('community_id',thread.community_id).in('user_id',[uid,invitee]);if(ce)throw ce;if((cm||[]).filter((m:any)=>!m.banned).length!==2)return err('Both people must be active community members.',403);}
-   const {data:follow,error:fe}=thread.community_id?await sb.from('community_profile_follows').select('follower_id').eq('community_id',thread.community_id).eq('follower_id',invitee).eq('following_id',uid).maybeSingle():await sb.from('profile_follows').select('follower_id').eq('follower_id',invitee).eq('following_id',uid).maybeSingle();if(fe)throw fe;if(!follow)return err('You can only invite members who follow your profile in this chat’s scope.',403);
+   // Inbound chat preferences and block enforcement are also applied by the notification trigger.
    const {data:blocked,error:be}=await sb.from('blocks').select('blocker_id').or('and(blocker_id.eq.'+uid+',blocked_id.eq.'+invitee+'),and(blocker_id.eq.'+invitee+',blocked_id.eq.'+uid+')').limit(1);if(be)throw be;if(blocked?.length)return err('This member cannot be invited.',403);
    const {data:members,error:me2}=await sb.from('thread_members').select('user_id').eq('thread_id',tid);if(me2)throw me2;const memberIds=(members||[]).map((x:any)=>x.user_id);if(memberIds.includes(invitee))return err('This member is already in the chat.');if(memberIds.length>=(thread.community_id?50:999))return err('This chat has reached its member limit.');
    if(!admin)return err('Chat service is unavailable.',500);
