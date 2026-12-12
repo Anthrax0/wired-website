@@ -16871,9 +16871,14 @@ function updateChatKeyboard(){
   requestAnimationFrame(()=>{if(log.isConnected&&chat.classList.contains('chat-keyboard-open')===keyboardOpen)log.scrollTop=nearBottom?log.scrollHeight:oldTop;});
  }
 }
-window.addEventListener('resize',updateChatKeyboard);
-window.visualViewport?.addEventListener('resize',updateChatKeyboard);
-window.visualViewport?.addEventListener('scroll',updateChatKeyboard);
+let wiredKeyboardFrame=null;
+function queueWiredKeyboardUpdate(){
+ if(wiredKeyboardFrame!==null)return;
+ wiredKeyboardFrame=requestAnimationFrame(()=>{wiredKeyboardFrame=null;updateChatKeyboard();});
+}
+window.addEventListener('resize',queueWiredKeyboardUpdate);
+window.visualViewport?.addEventListener('resize',queueWiredKeyboardUpdate);
+window.visualViewport?.addEventListener('scroll',queueWiredKeyboardUpdate);
 document.addEventListener('focusin',event=>{
  if(event.target.id==='messageBody')updateChatKeyboard();
 });
@@ -17545,6 +17550,9 @@ function rememberWiredScroll(){
 async function restoreWiredScroll(route){
  const position=wiredScrollPositions.get(wiredScrollKey(route));
  if(!position)return;
+ const sequence=wiredBrowserRestoreSequence,userId=state.user?.id||null,page=state.page,communityId=state.activeCommunity?.id,activeThread=state.activeThread;
+ const current=()=>sequence===wiredBrowserRestoreSequence&&(state.user?.id||null)===userId&&state.page===page&&state.activeCommunity?.id===communityId&&state.activeThread===activeThread;
+ if(route.userId!==userId||!current())return;
  const log=$('chatLog');
  const threadId=route.communityThreadId||route.threadId;
  if(log&&threadId&&state.activeThread===threadId&&position.chatTop!==null){
@@ -17553,16 +17561,22 @@ async function restoreWiredScroll(route){
   for(let page=0;selector&&!anchor&&wiredOlderMessages.more&&page<10;page++){
    const first=state.messages[0]?.id;
    await loadWiredOlderMessages();
-   if(!log.isConnected||state.activeThread!==threadId)return;
+   if(!current()||!log.isConnected||state.activeThread!==threadId)return;
    anchor=log.querySelector(selector);
    if(state.messages[0]?.id===first)break;
   }
   log.scrollTop=anchor?log.scrollTop+anchor.getBoundingClientRect().top-log.getBoundingClientRect().top-position.messageOffset:position.chatTop;
  }
- window.scrollTo({top:position.top,behavior:'instant'});
+ if(current())window.scrollTo({top:position.top,behavior:'instant'});
+}
+let wiredScrollFrame=null;
+function queueWiredScrollSnapshot(){
+ if(wiredScrollFrame!==null||wiredRestoringRoute||wiredBackBusy||!wiredLastRoute)return;
+ const route=wiredLastRoute;
+ wiredScrollFrame=requestAnimationFrame(()=>{wiredScrollFrame=null;if(wiredLastRoute===route)rememberWiredScroll();});
 }
 window.addEventListener('scroll',event=>{
- if(event.target===document||event.target===$('chatLog'))rememberWiredScroll();
+ if(event.target===document||event.target===$('chatLog'))queueWiredScrollSnapshot();
 },{capture:true,passive:true});
 document.addEventListener('click',rememberWiredScroll,true);
 function updateWiredBackButton(){
