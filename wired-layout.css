@@ -1028,6 +1028,23 @@ body #view .chat-window[data-watch-chat-view] .chat-log {flex:1 1 auto;min-heigh
 :root body #view #wiredWatchParty[data-options-collapsed] .watch-party-header {gap:5px!important;padding-block:4px!important;}
 /* A hidden voice dialog slot remains mounted; folding options does not stop a call. */
 
+/* Connection recovery stays accessible without unfolding playback settings. */
+#wiredWatchParty [data-watch-recovery][hidden],#wiredWatchParty [data-watch-reconnect][hidden] {display:none!important;}
+#wiredWatchParty [data-watch-recovery]:not([hidden]) {
+ display:flex;align-items:center;justify-content:space-between;gap:6px;
+ padding:5px 7px;margin:3px 0;border:1px solid currentColor;border-radius:5px;
+ font-size:12px;line-height:1.3;
+}
+#wiredWatchParty [data-watch-recovery-label] {flex:1;min-width:0;overflow-wrap:anywhere;}
+#wiredWatchParty [data-watch-reconnect] {flex:none;min-height:36px;margin:0;padding:4px 8px!important;font-size:12px;}
+body > #wiredWatchParty[data-watch-mini] [data-watch-panel] > [data-watch-recovery]:not([hidden]) {
+ display:flex!important;position:relative;z-index:16;background:var(--wired-surface,#090909);
+}
+body > #wiredWatchParty[data-watch-mini]:has([data-watch-recovery]:not([hidden])) .wired-watch-mini-hit {display:none!important;}
+:root body #view #wiredWatchParty[data-watch-active][data-options-collapsed]:has([data-watch-recovery]:not([hidden])) [data-watch-browser-fallback]:not([hidden]) {display:flex!important;}
+:root body #view #wiredWatchParty[data-watch-active][data-options-collapsed]:has([data-watch-browser-fallback]:not([hidden])) [data-watch-browser-setup] {display:block!important;}
+:root body #view #wiredWatchParty[data-watch-active][data-options-collapsed]:has([data-watch-browser-fallback]:not([hidden])) [data-watch-browser-setup] > :not([data-watch-browser-fallback]) {display:none!important;}
+
 /* Persistent in-app mini-player. The original player stays connected and mounted. */
 #wiredWatchParty:not([data-watch-mini]) > :is(.wired-watch-mini-header,.wired-watch-mini-hit) {display:none!important;}
 body > #wiredWatchParty[data-watch-mini] {
@@ -1049,7 +1066,7 @@ body > #wiredWatchParty[data-watch-mini] .wired-watch-mini-header button:first-c
 body > #wiredWatchParty[data-watch-mini] .wired-watch-mini-header button:nth-child(2) {flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;}
 body > #wiredWatchParty[data-watch-mini] .wired-watch-mini-header button:last-child {font-size:20px;}
 body > #wiredWatchParty[data-watch-mini] > :not(.wired-watch-mini-header,.wired-watch-mini-hit,[data-watch-panel]),
-body > #wiredWatchParty[data-watch-mini] [data-watch-panel] > :not([data-watch-youtube],[data-watch-hyperbeam]),
+body > #wiredWatchParty[data-watch-mini] [data-watch-panel] > :not([data-watch-youtube],[data-watch-hyperbeam],[data-watch-recovery]),
 body > #wiredWatchParty[data-watch-mini="youtube"] [data-watch-hyperbeam],
 body > #wiredWatchParty[data-watch-mini="hyperbeam"] [data-watch-youtube],
 body > #wiredWatchParty[data-watch-mini] [data-watch-youtube] > :not([data-watch-player-shell]),
