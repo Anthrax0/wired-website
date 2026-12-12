@@ -24,7 +24,7 @@
   <link rel="icon" type="image/svg+xml" sizes="any" href="assets/wired-anarchy-icon.svg?v=2">
   <link rel="apple-touch-icon" href="assets/wired-anarchy-icon.svg?v=2">
   <link rel="stylesheet" href="styles.css?v=staff-emblem-anarchy-2">
-  <link rel="stylesheet" href="wired-layout.css?v=watch-gestures-1">
+  <link rel="stylesheet" href="wired-layout.css?v=watch-keyboard-fix-2">
   <link rel="stylesheet" id="wiredSocialTheme" href="wired-social.css?v=livewire-staff-1">
   <link rel="stylesheet" id="wiredNeonTheme" href="wired-neon.css?v=1" media="not all">
   <style>
@@ -526,7 +526,7 @@
         script.src = sources[index];
         script.onload = function () {
           const app = document.createElement("script");
-          app.src = "app.js?v=watch-gestures-1";
+          app.src = "app.js?v=watch-keyboard-fix-2";
           app.onerror = function () {
             document.getElementById("view").innerHTML =
               '<div class="card"><h2>WIRED could not start</h2><p>The app script did not load. Please reload the page.</p><button class="primary" onclick="location.reload()">Reload WIRED</button></div>';
