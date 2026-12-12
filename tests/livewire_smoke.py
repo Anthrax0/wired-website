@@ -21,6 +21,7 @@ server = ThreadingHTTPServer(("127.0.0.1", 0), Handler)
 Thread(target=server.serve_forever, daemon=True).start()
 url = f"http://127.0.0.1:{server.server_port}/livewire-smoke"
 assets = {"assets/wired-livewire-w.webp": (1336,1162), "assets/wired-livewire-wordmark.webp": (1200,696), "assets/profile/wired-staff-livewire/frame.webp": (1024,1024), "assets/profile/wired-staff-livewire/banner.webp": (1500,500), "assets/profile/wired-staff-livewire/nameplate.webp": (900,300), "assets/profile/wired-staff-livewire/background.webp": (1024,1536), "assets/profile/wired-staff-livewire/chat-bubble.webp": (900,420)}
+assets["assets/profile/fluffy-dog/frame.webp"] = (512, 512)
 Path("test-results").mkdir(exist_ok=True)
 with sync_playwright() as p:
     for engine, viewport in [(p.chromium, {"width":1280,"height":800}), (p.webkit, {"width":390,"height":844})]:
@@ -191,6 +192,12 @@ with sync_playwright() as p:
         assert "url(" not in page.locator(".amino-community-card:not([style])").evaluate(
             "(el) => getComputedStyle(el).backgroundImage"
         )
+        # A failed cover must leave the community's own icon underneath it.
+        page.locator("#view").evaluate("""el => el.insertAdjacentHTML('beforeend', '<article id="broken-community-cover" class="amino-community-card" style="--community-cover:url(/missing-community-cover.jpg)"><div class="amino-community-icon"><img src="/assets/wired-livewire-w.webp"></div></article>')""")
+        fallback_card = page.locator("#broken-community-cover")
+        expect(fallback_card).to_have_attribute("style", __import__("re").compile("--lw-card-icon-fallback"))
+        fallback_layers = fallback_card.evaluate("(el) => getComputedStyle(el).backgroundImage")
+        assert "missing-community-cover.jpg" in fallback_layers and "wired-livewire-w.webp" in fallback_layers, fallback_layers
         page.locator(".amino-community-card, .wired-community-tile").evaluate_all("(cards) => cards.forEach(card => card.remove())")
         # Each section has its own hardware artwork, confined to chrome.
         motifs = [page.locator(selector).evaluate("(el)=>getComputedStyle(el).backgroundImage") for selector in [".inbox-heading", ".yokai-sanctuary-choice", ".wired-shop-category", ".manager-heading"]]
@@ -256,6 +263,16 @@ with sync_playwright() as p:
             actual = page.evaluate("""async path => { const img=new Image(); img.src='/'+path; await img.decode(); return [img.naturalWidth,img.naturalHeight]; }""",path)
             assert tuple(actual) == dims, (path,actual,dims)
         page.wait_for_selector(".profile-portrait[data-wired-frame-fit]", state="attached")
+        page.locator("#view").evaluate("""el => el.insertAdjacentHTML('beforeend',
+          '<div class="profile-person" id="fluffy-frame-test"><span class="profile-portrait"><span class="profile-portrait-photo">W</span></span></div>')""")
+        fluffy = page.locator("#fluffy-frame-test .profile-portrait")
+        portrait_size = "(el) => [el.offsetWidth, el.offsetHeight]"
+        before = fluffy.evaluate(portrait_size)
+        fluffy.evaluate("el => el.classList.add('fluffy-dog-frame')")
+        expect(fluffy).to_have_attribute("data-wired-frame-fit", "")
+        assert fluffy.evaluate(portrait_size) == before
+        assert "fluffy-dog/frame.webp" in fluffy.evaluate("el => getComputedStyle(el, '::after').backgroundImage")
+        page.locator("#fluffy-frame-test").evaluate("el => el.remove()")
         assert page.locator(".wired-staff-livewire-chat-text p").evaluate("(el)=>getComputedStyle(el).color") == "rgb(255, 255, 255)"
         page.locator("#accountSettingsPanel [data-wired-appearance]").click()
         dlg = page.locator("#wiredAppearanceDialog")
@@ -470,6 +487,16 @@ with sync_playwright() as p:
         for plain,fitted in result:
             assert plain == fitted, (plain,fitted)
             assert plain[0] == plain[1] and abs(plain[4] / plain[5] - 3) < .02, plain
+        # The points ledger must not inherit Anarchy colors.
+        page.locator("html").evaluate("el => {el.dataset.wiredTheme = 'livewire';el.dataset.lwEdge = 'industrial';}")
+        page.locator("body").evaluate("""el => el.insertAdjacentHTML('beforeend', '<div class="wired-points-overlay"><section class="wired-points-dialog"><div class="wired-points-dialog-head"><span class="pet-kicker">THE LEDGER OF FORTUNES</span><h2>Points History</h2><button data-close-points>Close</button></div><div id="wiredPointsHistoryBody"><div class="wired-points-totals"><div><strong class="points-earned">+100</strong></div><div><strong class="points-spent">−50</strong></div></div><h3>Transaction History</h3><div class="wired-points-transactions"><article class="wired-points-transaction"><div><strong>Adopted Yanari</strong><small>Today</small></div><b class="points-spent">−50</b></article></div></div></section></div>')""")
+        ledger = page.locator(".wired-points-dialog")
+        expect(ledger).to_be_visible()
+        expect(ledger.locator(".points-earned")).to_have_css("color", "rgb(224, 229, 236)")
+        expect(ledger.locator(".points-spent").first).to_have_css("color", "rgb(255, 89, 101)")
+        assert "data:image/svg+xml" in ledger.evaluate("el => getComputedStyle(el).borderImageSource")
+        assert "gradient" in ledger.locator(".wired-points-transaction").evaluate("el => getComputedStyle(el).backgroundImage")
+        page.locator(".wired-points-overlay").evaluate("el => el.remove()")
         assert not errors, errors
         browser.close()
         print(f"{engine.name} appearance smoke test passed")
