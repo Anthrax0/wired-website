@@ -8508,14 +8508,16 @@ function render(){
   const unreadToggle='<label class="inbox-unread-toggle" style="display:inline-flex;align-items:center;gap:6px"><input type="checkbox" id="inboxUnreadOnly" '+(unreadOnly?'checked':'')+'> Unread only</label>';
   const rooms=selection?'<button type="button" class="ghost small" id="openInboxCommunityRooms">Browse community rooms</button>':
    !unreadOnly&&mode!=='communities'?'<details class="inbox-room-directory"><summary>Browse public rooms</summary>'+memberChatRoomDirectoryMarkup(null)+'</details>':'';
-  const list=globalChatListMarkup(mode+(unreadOnly?'-unread':''),threads,'<div class="empty">'+(unreadOnly?'No unread conversations here.':'No conversations here yet.')+'</div>',chatCards);
+  const filtersActive=unreadOnly||typeFilter!=='all';
+  const clearFilters='<button type="button" class="ghost small" id="clearInboxFilters" style="min-height:44px" '+(filtersActive?'':'disabled')+'>Clear Filters</button>';
+  const list=globalChatListMarkup(mode+(unreadOnly?'-unread':''),threads,'<div class="empty">'+(unreadOnly?'No unread conversations here.':filtersActive?'No conversations match your filters.':'No conversations here yet.')+'</div>',chatCards);
   const inbox='<section class="global-chat-section wired-inbox" '+(unreadOnly?'data-unread-inbox-list="'+mode+'" data-unread-inbox-ids="'+escapeHTML(unreadIds)+'"':'')+'>'+
    inboxScopeMarkup(mode,selection)+'<div class="inbox-main"><div class="inbox-heading"><h2>'+escapeHTML(selection?.name||
     ({global:'Global chats',communities:'Community chats'}[mode]||'Chats'))+'</h2>'+
    '<details class="inbox-compose"><summary>＋ <span>New chat</span></summary><div class="inbox-row-actions">'+
    '<button type="button" class="ghost" data-global-chat-section="direct">Direct chat</button>'+
    '<button type="button" class="ghost" data-global-chat-section="groups">Group chat</button></div></details></div>'+
-   globalChatSearchMarkup(requests+list,quickFilters+'<div class="inbox-secondary">'+unreadToggle+rooms+'</div>')+
+   globalChatSearchMarkup(requests+list,quickFilters+'<div class="inbox-secondary">'+unreadToggle+rooms+clearFilters+'</div>')+
    '</div></section>';
   v.innerHTML=state.user?(composing?(mode==='direct'?direct:groups):inbox):'<div class="section-head"><h2>Chats</h2></div><div class="empty">Log in to use WIRED messages.</div>';
   if(!composing&&state.user){
@@ -8544,6 +8546,18 @@ function render(){
     rail.querySelector('[aria-pressed="true"]')?.focus({preventScroll:true});
    }));
   }
+  $('clearInboxFilters')?.addEventListener('click',()=>{
+   const userId=state.user?.id;
+   if(!userId)return;
+   inboxTypeFallback={userId,type:'all'};
+   unreadOnlyInboxFallback=null;
+   try{
+    sessionStorage.setItem('wired:inboxType:'+userId,'all');
+    sessionStorage.setItem('wired:unreadInbox:'+userId,'0');
+   }catch{}
+   redrawInboxPreservingSearch();
+   v.querySelector('[data-inbox-type="all"]')?.focus({preventScroll:true});
+  });
   $('inboxUnreadOnly')?.addEventListener('change',event=>{
    const userId=state.user?.id;
    if(!userId)return;
