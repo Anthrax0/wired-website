@@ -14076,13 +14076,22 @@ function mountWiredWatchParty(){
  const theaterEscape=event=>{if(event.key==='Escape'&&panel.hasAttribute('data-theater'))setTheater(false);};
  document.addEventListener('keydown',theaterEscape);
  const optionsButton=q('options');
- optionsButton.onclick=()=>{
-  const collapsed=panel.toggleAttribute('data-options-collapsed');
+ let autoFoldedOptions=false;
+ function setOptionsCollapsed(collapsed,focus=false){
+  panel.toggleAttribute('data-options-collapsed',collapsed);
   optionsButton.setAttribute('aria-expanded',String(!collapsed));
   optionsButton.textContent=collapsed?'Show options ▾':'Hide options ▴';
   if(collapsed)panel.querySelectorAll('[data-watch-panel] details[open]').forEach(detail=>{detail.open=false;});
-  optionsButton.focus({preventScroll:true});
- };
+  if(focus)optionsButton.focus({preventScroll:true});
+ }
+ function autoFoldWatchOptions(){
+  if(autoFoldedOptions||q('panel').hidden||!valid())return;
+  autoFoldedOptions=true;
+  setOptionsCollapsed(true);
+ }
+ optionsButton.onclick=()=>setOptionsCollapsed(!panel.hasAttribute('data-options-collapsed'),true);
+ panel.addEventListener('wired-watch-stream-playing',()=>{if(!q('hyperbeam').hidden)autoFoldWatchOptions();});
+ panel.addEventListener('wired-watch-stream-recovery',()=>{if(!q('hyperbeam').hidden)setOptionsCollapsed(false);});
  const valid=()=>panel.isConnected&&state.activeThread===thread&&state.user?.id===user;
  const restoreKey=`wired:watch-party:${user}:${thread}`;
  const layoutKey=`wired:watch-party-layout:${user}:${thread}`;
@@ -14361,6 +14370,8 @@ function mountWiredWatchParty(){
   q('timeline').hidden=true;
  }
  function stop(){
+  autoFoldedOptions=false;
+  setOptionsCollapsed(false);
   resetFeedback();closeBrowser();
   close();
   clearInterval(interval);
@@ -14697,7 +14708,7 @@ function mountWiredWatchParty(){
      if(!valid()||!ready||token!==generation)return;
      if(event.data===0)void advance();
      if(event.data===1){
-      if(row?.playing&&player.getVideoData?.()?.video_id===row.video_id)playedItem=loadedItem;
+      if(row?.playing&&player.getVideoData?.()?.video_id===row.video_id){playedItem=loadedItem;autoFoldWatchOptions();}
       q('resume').hidden=true;
       if(!row?.playing)player.pauseVideo();
      }
@@ -14707,7 +14718,7 @@ function mountWiredWatchParty(){
      if(valid()&&token===generation&&row?.playing)q('resume').hidden=false;
     },
     onError:()=>{
-     if(valid()&&token===generation)status('Video unavailable for embedded playback. Choose another video or skip it.');
+     if(valid()&&token===generation){setOptionsCollapsed(false);status('Video unavailable for embedded playback. Choose another video or skip it.');}
     }
    }});
   }catch(error){if(token===generation)close();throw error;}
@@ -15129,6 +15140,7 @@ function mountWiredHyperbeam(q,thread,valid){
    if(sharing){
     renderRoles(room);
     status.textContent='Browser shared. Chat members can now join.';
+    if(streaming&&!setupPrivate)panel.dispatchEvent(new Event('wired-watch-stream-playing'));
     return true;
    }
    if(member){
@@ -15187,9 +15199,9 @@ function mountWiredHyperbeam(q,thread,valid){
        applyWiredHyperbeamAudio(surface);
        setVolume(movieVolume);
        needsReconnect=connectionState==='failed';
-       if(connectionState==='playing'){fallback.hidden=true;status.textContent=setupPrivate?'Private setup. Finish signing in and close any account or payment screens before sharing.':'Shared browser connected.';}
+       if(connectionState==='playing'){fallback.hidden=true;status.textContent=setupPrivate?'Private setup. Finish signing in and close any account or payment screens before sharing.':'Shared browser connected.';if(!setupPrivate)panel.dispatchEvent(new Event('wired-watch-stream-playing'));}
        if(connectionState==='reconnecting')status.textContent='Reconnecting the in-chat player…';
-       if(connectionState==='failed'){fallback.hidden=false;status.textContent='Connection lost. Retry the in-chat player or open the same browser in a new tab.';}
+       if(connectionState==='failed'){fallback.hidden=false;status.textContent='Connection lost. Retry the in-chat player or open the same browser in a new tab.';panel.dispatchEvent(new Event('wired-watch-stream-recovery'));}
       }
      });
     }catch{
