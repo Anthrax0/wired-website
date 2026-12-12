@@ -16775,13 +16775,19 @@ function updateChatKeyboard(){
  const keyboardOpen=watchTyping||(keyboardVisible&&width<=600);
  const log=$('chatLog');
  const nearBottom=log&&log.scrollHeight-log.scrollTop-log.clientHeight<80;
- const oldTop=log?.scrollTop,wasOpen=chat.classList.contains('chat-keyboard-open');
+ const oldTop=log?.scrollTop,wasOpen=chat.classList.contains('chat-keyboard-open'),wasWatchTyping=chat.classList.contains('chat-watch-typing');
  if(keyboardOpen){
   chat.style.setProperty('--chat-viewport-top',(viewport?.offsetTop||0)+'px');
   chat.style.setProperty('--chat-viewport-height',Math.floor(height)+'px');
  }
  chat.classList.toggle('chat-keyboard-open',keyboardOpen);
  chat.classList.toggle('chat-watch-typing',watchTyping);
+ if(watchTyping!==wasWatchTyping){
+  requestAnimationFrame(()=>{
+   if(!chat.isConnected||chat.classList.contains('chat-watch-typing')!==watchTyping)return;
+   chat.scrollTop=watchTyping?chat.scrollHeight:0;
+  });
+ }
  if(log&&keyboardOpen!==wasOpen){
   log.scrollTop=nearBottom?log.scrollHeight:oldTop;
   requestAnimationFrame(()=>{if(log.isConnected&&chat.classList.contains('chat-keyboard-open')===keyboardOpen)log.scrollTop=nearBottom?log.scrollHeight:oldTop;});
