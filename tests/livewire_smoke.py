@@ -485,6 +485,24 @@ with sync_playwright() as p:
             assert bounds and frame and bounds["x"] >= frame["x"] - 1 and bounds["x"] + bounds["width"] <= frame["x"] + frame["width"] + 1, (theme, bounds, frame)
             assert bounds["height"] >= 44 and long_item.evaluate("el => el.scrollWidth <= el.clientWidth + 1"), theme
             drawer.evaluate("el => {el.querySelector('#long-drawer-test').remove();el.close()}")
+            # Ordinary form controls share touch geometry, retain native semantics.
+            page.locator("#view").evaluate("""el => el.insertAdjacentHTML('beforeend',
+              '<form id="shared-field-test"><label class="field">VeryLongCommunityNameWithoutSpaces<input type="text" placeholder="Enter name"></label><label class="field">Privacy<select><option>Public</option><option>Private</option></select></label><label class="field">Description<textarea></textarea></label><label class="field">Unavailable<input type="text" disabled></label><label class="field">Preference<input type="checkbox"></label></form>')""")
+            form = page.locator("#shared-field-test")
+            for width in (320, 390, 1280):
+                page.set_viewport_size({"width": width, "height": 844})
+                for field in form.locator("input[type=text],select,textarea").all():
+                    box = field.bounding_box()
+                    assert box and box["height"] >= 44 and box["x"] >= 0 and box["x"] + box["width"] <= width + 1, (theme, width, box)
+                    if width <= 390:
+                        assert field.evaluate("el => parseFloat(getComputedStyle(el).fontSize)") >= 16, (theme, width)
+                expect(form.locator("input:disabled")).to_be_disabled()
+                expect(form.locator("input[type=checkbox]")).not_to_be_checked()
+            form.locator("input[type=text]").first.fill("WIRED")
+            expect(form.locator("input[type=text]").first).to_have_value("WIRED")
+            form.locator("select").select_option(label="Private")
+            expect(form.locator("select")).to_have_value("Private")
+            form.evaluate("el => el.remove()")
         page.set_viewport_size(viewport)
         # The layered welcome is real text and a real button, with independent art.
         page.locator("#app").evaluate("""el => el.insertAdjacentHTML('afterbegin', '<section class="hero"><div class="eyebrow">Your People</div><h1>Get <span>Connected.</span></h1><p>Find your people.</p><button id="homeExploreCommunities">Explore communities</button></section>')""")
