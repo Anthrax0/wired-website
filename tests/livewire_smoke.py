@@ -245,10 +245,26 @@ with sync_playwright() as p:
         for preference, animation in [("no-preference", "lw-signal"), ("reduce", "none")]:
             page.emulate_media(reduced_motion=preference)
             for indicator in (tab, active_link, community_tab):
-                page.wait_for_function(
-                    "([el, animation]) => getComputedStyle(el, '::after').animationName === animation",
-                    arg=[indicator.element_handle(), animation],
-                )
+                # Force layout after changing reduced-motion emulation and
+                # retain diagnostics if the actual pseudo-element does not animate.
+                try:
+                    page.wait_for_function(
+                        """([el, animation]) => {
+                            el.getBoundingClientRect();
+                            return getComputedStyle(el, '::after').animationName === animation;
+                        }""",
+                        arg=[indicator.element_handle(), animation],
+                        timeout=5000,
+                    )
+                except Exception as exc:
+                    state = indicator.evaluate("""el => {
+                        const s = getComputedStyle(el, '::after');
+                        return {element: el.outerHTML, animation: s.animationName,
+                            display: s.display, content: s.content,
+                            reduced: matchMedia('(prefers-reduced-motion: reduce)').matches,
+                            effects: document.documentElement.dataset.lwEffects};
+                    }""")
+                    raise AssertionError((engine.name, preference, animation, state)) from exc
                 if animation == "lw-signal":
                     display, content, height, left, right, bottom = indicator.evaluate("""(el) => {
                         const style = getComputedStyle(el, '::after');
