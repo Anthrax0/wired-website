@@ -503,6 +503,19 @@ with sync_playwright() as p:
             form.locator("select").select_option(label="Private")
             expect(form.locator("select")).to_have_value("Private")
             form.evaluate("el => el.remove()")
+            page.locator("#view").evaluate("""el => el.insertAdjacentHTML('beforeend',
+              '<section id="shared-heading-test" class="section-head"><h2>ExtremelyLongSectionNameWithoutSpaces</h2><button class="ghost">ShowAllCommunityMembers</button></section>')""")
+            row = page.locator("#shared-heading-test")
+            for width in (320, 390, 1280):
+                page.set_viewport_size({"width": width, "height": 844})
+                frame = row.bounding_box()
+                assert frame
+                for child in row.locator("h2,button").all():
+                    box = child.bounding_box()
+                    assert box and box["x"] >= frame["x"] - 1 and box["x"] + box["width"] <= frame["x"] + frame["width"] + 1, (theme, width, frame, box)
+                assert row.locator("button").bounding_box()["height"] >= 44
+                assert row.evaluate("el => el.scrollWidth <= el.clientWidth + 1"), (theme, width)
+            row.evaluate("el => el.remove()")
         page.set_viewport_size(viewport)
         # The layered welcome is real text and a real button, with independent art.
         page.locator("#app").evaluate("""el => el.insertAdjacentHTML('afterbegin', '<section class="hero"><div class="eyebrow">Your People</div><h1>Get <span>Connected.</span></h1><p>Find your people.</p><button id="homeExploreCommunities">Explore communities</button></section>')""")
