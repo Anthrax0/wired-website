@@ -245,7 +245,10 @@ with sync_playwright() as p:
         for preference, animation in [("no-preference", "lw-signal"), ("reduce", "none")]:
             page.emulate_media(reduced_motion=preference)
             for indicator in (tab, active_link, community_tab):
-                assert indicator.evaluate("(el) => getComputedStyle(el, '::after').animationName") == animation
+                page.wait_for_function(
+                    "([el, animation]) => getComputedStyle(el, '::after').animationName === animation",
+                    arg=[indicator.element_handle(), animation],
+                )
                 if animation == "lw-signal":
                     display, content, height, left, right, bottom = indicator.evaluate("""(el) => {
                         const style = getComputedStyle(el, '::after');
@@ -276,7 +279,28 @@ with sync_playwright() as p:
         assert page.locator(".wired-staff-livewire-chat-text p").evaluate("(el)=>getComputedStyle(el).color") == "rgb(255, 255, 255)"
         page.locator("#accountSettingsPanel [data-wired-appearance]").click()
         dlg = page.locator("#wiredAppearanceDialog")
-        assert dlg.locator("select").count() == 18
+        assert dlg.locator("select").count() == 21
+        materials = dlg.locator(".lw-group").filter(has_text="Materials & lighting")
+        materials.locator("summary").click()
+        expect(dlg.locator("select[name=border]")).to_be_hidden()
+        materials.locator("summary").click()
+        dlg.locator("select[name=border]").select_option("electric")
+        expect(page.locator("html")).to_have_attribute("data-lw-border", "electric")
+        dlg.locator("select[name=contrast]").select_option("high")
+        expect(page.locator("html")).to_have_attribute("data-lw-contrast", "high")
+        dlg.locator("select[name=heading]").select_option("plain")
+        expect(page.locator("html")).to_have_attribute("data-lw-heading", "plain")
+        dlg.locator("select[name=effects]").select_option("flow")
+        track = dlg.locator(".lw-current-track")
+        expect(track).to_be_hidden()
+        page.emulate_media(reduced_motion="no-preference")
+        expect(track).to_be_visible()
+        expect(track.locator("rect")).to_have_css("animation-name", "lw-current-flow")
+        page.emulate_media(reduced_motion="reduce")
+        dlg.locator("select[name=border]").select_option("steel")
+        dlg.locator("select[name=contrast]").select_option("standard")
+        dlg.locator("select[name=heading]").select_option("metal")
+        dlg.locator("select[name=effects]").select_option("static")
         page.locator("#view").evaluate("""el => el.insertAdjacentHTML('beforeend',
           '<div id="precision-controls-test"><button class="primary">Continue</button><button class="primary danger">Delete</button></div>')""")
         test_controls = page.locator("#precision-controls-test")
@@ -364,7 +388,7 @@ with sync_playwright() as p:
         expect(dlg.locator("select:visible")).to_have_count(1)
         expect(dlg.locator("[data-lw-reset]")).to_be_hidden()
         dlg.locator("select[name=theme]").select_option("livewire")
-        expect(dlg.locator("select:visible")).to_have_count(18)
+        expect(dlg.locator("select:visible")).to_have_count(21)
         expect(dlg.locator("select[name=community]")).to_be_visible()
         dlg.locator("[data-lw-reset]").click()
         dlg.locator("button[type=submit]").click()
@@ -396,7 +420,7 @@ with sync_playwright() as p:
         expect(page.locator("#wiredSocialTheme")).to_have_attribute("media", "all")
         expect(dlg.locator("select:visible")).to_have_count(1)
         dlg.locator("select[name=theme]").select_option("livewire")
-        expect(dlg.locator("select:visible")).to_have_count(18)
+        expect(dlg.locator("select:visible")).to_have_count(21)
         expect(dlg.locator("select[name=community]")).to_be_visible()
         expect(dlg.locator("select[name=chat]")).to_have_value("tinted")
         dlg.locator("[data-lw-cancel]").click()
