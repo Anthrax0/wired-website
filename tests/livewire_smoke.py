@@ -435,6 +435,18 @@ with sync_playwright() as p:
           return [first,second];
         }""")
         assert result == [["global:a"], ["community:b"]], result
+        # Community navigation keeps primary social tabs first and respects disabled modules.
+        source = (ROOT / "app.js").read_text(encoding="utf-8")
+        start = source.index("function communityNavigationTabs(")
+        end = source.index("\nfunction pinnedCommunityAnnouncements", start)
+        result = page.evaluate("""() => {
+          const COMMUNITY_SECTIONS={featured:['Featured'],latest:['Latest'],wiki:['Wiki'],activities:['Polls & Quizzes'],events:['Events'],gallery:['Shared Folder']};
+          const communityModules=c=>c.modules;
+          """ + source[start:end] + """
+          return [communityNavigationTabs({modules:['wiki','latest','members']}),communityNavigationTabs({modules:[]})];
+        }""")
+        assert [key for key,label in result[0]] == ["overview","chats","profile","wiki","latest","gallery"], result
+        assert [key for key,label in result[1]] == ["overview","chats","profile","gallery"], result
         assert not errors, errors
         browser.close()
         print(f"{engine.name} appearance smoke test passed")
