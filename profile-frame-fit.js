@@ -6,7 +6,7 @@
   "use strict";
   const N = 256, cache = new Map(), pending = new WeakMap();
   const quantile = (a, q) => a.slice().sort((x,y)=>x-y)[Math.floor((a.length-1)*q)];
-  function measure(pixels) {
+  function measure(pixels, separateAxes=false) {
     const alpha = (x,y) => pixels[(Math.round(y)*N+Math.round(x))*4+3];
     function rays(cx,cy) {
       const hits = [];
@@ -45,6 +45,21 @@
     if(fitted.length<80)return null;
     const rs=fitted.map(h=>h.r), radius=quantile(rs,.9);
     if(radius<N*.23||radius>N*.49||quantile(rs,.15)<radius*.55)return null;
+    // For irregular oval rails, calibrate against the same fixed circular
+    // portrait on both axes. Ignore inward leaves and fruit by sampling
+    // the upper radial quantile near each axis, not the outside silhouette.
+    if(separateAxes) {
+      const horizontal=fitted.filter(h=>Math.abs(h.dx)>=.87).map(h=>h.r);
+      const vertical=fitted.filter(h=>Math.abs(h.dy)>=.87).map(h=>h.r);
+      if(horizontal.length>=12 && vertical.length>=12) {
+        const rx=quantile(horizontal,.9), ry=quantile(vertical,.9);
+        if(rx>N*.23 && rx<N*.49 && ry>N*.23 && ry<N*.49) {
+          const width=N/(2*rx*1.025)*100;
+          const height=N/(2*ry*1.025)*100;
+          return {size:width,width,height,left:50-cx/N*width,top:50-cy/N*height};
+        }
+      }
+    }
     // Photo extends about 2% beneath the artwork, preventing a seam.
     const size=N/(2*radius*1.02)*100;
     return {size,left:50-cx/N*size,top:50-cy/N*size};
@@ -59,17 +74,8 @@
           canvas.width=canvas.height=N;
           const ctx=canvas.getContext("2d",{willReadFrequently:true});
           ctx.drawImage(img,0,0,N,N);
-          const result=measure(ctx.getImageData(0,0,N,N).data);
-          // Watermelon's vine rail is narrower than the alpha-aperture
-          // estimator suggests at its exposed upper arcs. Add a small
-          // centered overlap, preserving the common avatar dimensions.
-          if(result && /\/assets\/profile\/watermelon\/frame\.webp$/.test(new URL(url).pathname)) {
-            const scale=1.06;
-            result.size*=scale;
-            result.left=50+(result.left-50)*scale;
-            result.top=50+(result.top-50)*scale;
-          }
-          resolve(result);
+          const watermelon=/\/assets\/profile\/watermelon\/frame\.webp$/.test(new URL(url).pathname);
+          resolve(measure(ctx.getImageData(0,0,N,N).data,watermelon));
         }catch(e){resolve(null);}
       };
       img.onerror=()=>resolve(null);
@@ -89,6 +95,7 @@
     if(!key)return;
     fit(key).then(result=>{
       if(!result||!portrait.isConnected||pending.get(portrait)!==key)return;
+      for(const name of ["width","height"])portrait.style.removeProperty("--wired-fit-"+name);
       for(const [name,value] of Object.entries(result))
         portrait.style.setProperty("--wired-fit-"+name,value.toFixed(3)+"%");
       portrait.setAttribute("data-wired-frame-fit","");
