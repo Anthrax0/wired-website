@@ -700,7 +700,7 @@ const notificationSelections=new WeakMap();
 // Only select loaded, visible and eligible rows; never select pending requests
 // or silently include the other mobile notification tab.
 function notificationShownSelectableKeys(host,selectable){
- return [...host.querySelectorAll(".notification-open[data-notification-key]")].filter(button=>selectable.has(button.dataset.notificationKey)&&button.getClientRects().length>0).map(button=>button.dataset.notificationKey);
+ return [...host.querySelectorAll(".notification-open[data-notification-key]")].filter(button=>selectable.has(button.dataset.notificationKey)&&!button.closest("[hidden]")&&button.getClientRects().length>0&&getComputedStyle(button).visibility==="visible").map(button=>button.dataset.notificationKey);
 }
 
 function renderNotifications(communityId=null,host=$("view")){
