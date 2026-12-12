@@ -1844,6 +1844,7 @@ function bindBondedChallenge(root,member,companion){
 
 async function refreshBondedChallenges(viewer){
  const buttons=[...document.querySelectorAll('[data-bonded-challenge-owner]')];
+ const lookups=new Map();
  await Promise.all(buttons.map(async button=>{
   const owner=button.dataset.bondedChallengeOwner;
   if(accountPresenceStatuses.get(owner)!==true){
@@ -1851,12 +1852,13 @@ async function refreshBondedChallenges(viewer){
    return;
   }
   try{
-   const {data,error}=await sb.rpc('available_duel_pets',{p_target:owner});
+   if(!lookups.has(owner))lookups.set(owner,Promise.resolve().then(()=>sb.rpc('available_duel_pets',{p_target:owner})));
+   const {data,error}=await lookups.get(owner);
    if(!button.isConnected||state.user?.id!==viewer)return;
    button.disabled=!!error||accountPresenceStatuses.get(owner)!==true||
     Object.hasOwn(button.dataset,'openingChallenge')||
     !(Array.isArray(data)&&data.some(pet=>String(pet.id)===button.dataset.bondedChallengePet));
-  }catch{if(button.isConnected)button.disabled=true;}
+  }catch{if(button.isConnected&&state.user?.id===viewer)button.disabled=true;}
  }));
 }
 
@@ -2566,7 +2568,9 @@ async function refreshAccountPresence(){
    }
   }
   paintAccountPresence();
-  await Promise.all([refreshProfileStaffEmblems(batches,viewer),refreshBondedChallenges(viewer)]);
+  const emblemIds=[...new Set(Array.from(document.querySelectorAll('[data-wired-profile-staff-emblem]'),badge=>badge.dataset.wiredProfileStaffEmblem).filter(Boolean))];
+ const emblemBatches=[];for(let i=0;i<emblemIds.length;i+=100)emblemBatches.push(emblemIds.slice(i,i+100));
+ await Promise.all([refreshProfileStaffEmblems(emblemBatches,viewer),refreshBondedChallenges(viewer)]);
  }finally{
   accountPresenceRequest=null;
  }
@@ -6121,7 +6125,7 @@ function bindYokaiCareSkills(section, pet) {
 }
 
 setInterval(()=>{
- if(state.page!=="pets")return;
+ if(document.hidden||state.page!=="pets")return;
  updateYokaiCareButtons();
  updateYokaiExpeditionCountdown();
  document.querySelectorAll('[data-yokai-care-skills] [data-care-skill]').forEach(button=>{
@@ -7338,6 +7342,7 @@ function bindYokaiDuelArena(host) {
 
 let yokaiDuelLastPoll = 0;
 setInterval(() => {
+  if(document.hidden)return;
   const host = document.querySelector('[data-duel-arena]');
   if (host) updateYokaiDuelCountdowns(host);
   if (Date.now() - yokaiDuelLastPoll < (host ? 1500 : 15000)) return;
@@ -9748,7 +9753,7 @@ async function openCommunity(id,section='latest',{restoreThreadId}={}){
   state.communityFeedLoading=false;
   if(!state.activeThread)renderCommunity();
   if(!restoreThreadId&&state.activeCommunityRole&&state.communityTab==='chats'&&!wiredBackBusy&&!wiredRestoringRoute){
-   await Promise.all([loadThreads(),refreshCommunityChatUnread()]);
+   await loadThreads(); // loadThreads already refreshes community unread counts.
    if(isCurrent()&&isCommunitySection(id,'chats'))renderCommunityChatList(id);
   }
   if(!state.activeCommunityRole&&!state.canFeatureCommunityPosts)return;
@@ -17005,6 +17010,7 @@ function chatSlowModeMessageSent(thread){
 }
 
 window.setInterval(()=>{
+ if(document.hidden)return;
  const status=activeChatSlowMode(state.activeThread);
  if(status)paintChatSlowMode(status);
 },1000);
