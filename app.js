@@ -13942,7 +13942,7 @@ function mountWiredWatchParty(){
   if(menu&&!menu.querySelector('[data-watch-open]')){
    const b=document.createElement('button');b.type='button';b.className='ghost small';b.dataset.watchOpen='';b.textContent='Return to active Watch Party';b.onclick=()=>void existing.resume();menu.insertBefore(b,menu.querySelector('#leaveChatBtn'));
   }
-  $('chatLog')?.addEventListener('click',event=>{if(event.target.closest('[data-wired-join-watch]'))toast('Close your current mini-player before joining another Watch Party.');});
+  $('chatLog')?.addEventListener('click',event=>{if(wiredWatchMini===existing&&event.target.closest('[data-wired-join-watch]'))toast('Close your current mini-player before joining another Watch Party.');});
   return;
  }
  if(document.getElementById('wiredWatchParty'))return;
@@ -14251,6 +14251,7 @@ function mountWiredWatchParty(){
   }catch{}
  }
  function setWatchPartyOpen(open){
+  if(mini){if(!open)endMini();return;}
   panel.removeAttribute('data-watch-entry-open');
   q('entry').hidden=true;
   q('entry-back').hidden=true;
@@ -14535,6 +14536,7 @@ function mountWiredWatchParty(){
  document.addEventListener('wired-stop-live-media',logoutWatch);
  const observer=new MutationObserver(()=>{
   if(valid())return;
+  if(mini){endMini(false);return;}
   disposeWatch();
  });
  function disposeWatch(){
