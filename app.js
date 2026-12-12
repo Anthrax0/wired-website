@@ -697,6 +697,11 @@ async function openNotifications(){
 }
 let mobileNotificationSection="global";
 const notificationSelections=new WeakMap();
+// Only select loaded, visible and eligible rows; never select pending requests
+// or silently include the other mobile notification tab.
+function notificationShownSelectableKeys(host,selectable){
+ return [...host.querySelectorAll(".notification-open[data-notification-key]")].filter(button=>selectable.has(button.dataset.notificationKey)&&!button.closest("[hidden]")&&button.getClientRects().length>0&&getComputedStyle(button).visibility==="visible").map(button=>button.dataset.notificationKey);
+}
 
 function renderNotifications(communityId=null,host=$("view")){
  const v=host,pages=notificationPages?.userId===state.user?.id?notificationPages:null;
@@ -720,7 +725,7 @@ function renderNotifications(communityId=null,host=$("view")){
  };
  const heading='<div class="section-head"><h2>'+(communityId?'Community Notifications':'Notifications')+'</h2>'+(communityId?markReadButton('local',local):'')+'</div>'+
   '<div class="wired-notification-selection" data-notification-selection>'+
-  (selection?'<button type="button" class="ghost" data-notification-select>Cancel</button><button type="button" class="danger" data-notification-delete disabled>Delete Selected</button>':
+  (selection?'<button type="button" class="ghost" data-notification-select>Cancel</button><button type="button" class="ghost" data-notification-select-shown>Select All Shown</button><button type="button" class="danger" data-notification-delete disabled>Delete Selected</button><p class="hint" data-notification-selected-count role="status" style="flex-basis:100%;margin:0"></p>':
    '<button type="button" class="ghost" data-notification-select '+(selectable.size?'':'disabled')+'>Select</button>')+'</div>';
  const renderList=(items,empty)=>'<div class="notification-list">'+(items.length?items.map(n=>{
   const who=escapeHTML(n.actor?.username||"WIRED member"),isComment=n.notification_type==="profile_comment";
@@ -742,15 +747,18 @@ function renderNotifications(communityId=null,host=$("view")){
   }).join('');
  };
  const isCommunityNotification=n=>Boolean(n.isCommunity||n.community_id);
+ const globalRows=rows.filter(n=>!isCommunityNotification(n)),communityRows=rows.filter(isCommunityNotification);
+ const scopeLabel=(label,items)=>label+(items.length?' ('+items.length+')':'');
  v.innerHTML=heading+(communityId ? renderGroupedList(rows,'No unread notifications in this community.')+olderButton('local',local) :
-  '<div class="wired-notification-switch" role="group" aria-label="Notification categories"><button type="button" class="ghost" data-notification-section="global" aria-pressed="'+(mobileNotificationSection==="global")+'">Global</button><button type="button" class="ghost" data-notification-section="community" aria-pressed="'+(mobileNotificationSection==="community")+'">Community</button></div><div class="notification-columns" data-mobile-notification-section="'+mobileNotificationSection+'"><section aria-labelledby="global-notifications-heading"><div class="section-head"><h3 id="global-notifications-heading">Global Notifications</h3>'+markReadButton('global',pages?.global)+'</div>'+
-  renderGroupedList(rows.filter(n=>!isCommunityNotification(n)),'No unread global notifications.')+olderButton('global',pages?.global)+'</section>'+
+  '<div class="wired-notification-switch" role="group" aria-label="Notification categories"><button type="button" class="ghost" data-notification-section="global" aria-pressed="'+(mobileNotificationSection==="global")+'">'+scopeLabel('Global',globalRows)+'</button><button type="button" class="ghost" data-notification-section="community" aria-pressed="'+(mobileNotificationSection==="community")+'">'+scopeLabel('Community',communityRows)+'</button></div><div class="notification-columns" data-mobile-notification-section="'+mobileNotificationSection+'"><section aria-labelledby="global-notifications-heading"><div class="section-head"><h3 id="global-notifications-heading">Global Notifications</h3>'+markReadButton('global',pages?.global)+'</div>'+
+  renderGroupedList(globalRows,'No unread global notifications.')+olderButton('global',pages?.global)+'</section>'+
   '<section aria-labelledby="community-notifications-heading"><div class="section-head"><h3 id="community-notifications-heading">Community Notifications</h3>'+markReadButton('community',pages?.community)+'</div>'+
-  renderGroupedList(rows.filter(isCommunityNotification),'No unread community notifications.')+olderButton('community',pages?.community)+'</section></div>');
+  renderGroupedList(communityRows,'No unread community notifications.')+olderButton('community',pages?.community)+'</section></div>');
  v.querySelectorAll("[data-notification-section]").forEach(button=>button.addEventListener("click",()=>{
   mobileNotificationSection=button.dataset.notificationSection;
   v.querySelector(".notification-columns").dataset.mobileNotificationSection=mobileNotificationSection;
   v.querySelectorAll("[data-notification-section]").forEach(option=>option.setAttribute("aria-pressed",String(option===button)));
+  updateSelection();
  }));
  v.querySelectorAll("[data-mark-notifications-read]").forEach(button=>button.addEventListener("click",()=>
   markNotificationsRead(button,button.dataset.markNotificationsRead,communityId,host)
@@ -759,13 +767,32 @@ function renderNotifications(communityId=null,host=$("view")){
  const rowsByKey=new Map(rows.map(row=>[notificationRowKey(row),row]));
  const selectButton=v.querySelector("[data-notification-select]");
  const deleteButton=v.querySelector("[data-notification-delete]");
+ const selectShownButton=v.querySelector("[data-notification-select-shown]");
+ const selectedCount=v.querySelector("[data-notification-selected-count]");
  function updateSelection(){
   if(!selection)return;
   const count=selection.keys.size;
+  const shown=notificationShownSelectableKeys(v,selectable);
+  const shownSelected=shown.filter(key=>selection.keys.has(key)).length;
   selectButton.disabled=selection.busy;
   deleteButton.disabled=!count||selection.busy;
   deleteButton.textContent=selection.busy?"Deleting…":count?"Delete Selected ("+count+")":"Delete Selected";
+  selectShownButton.disabled=selection.busy||!shown.length;
+  selectShownButton.textContent=shown.length&&shownSelected===shown.length?"Deselect All Shown":"Select All Shown";
+  selectedCount.textContent=count+" selected"+(count>shownSelected?" · "+(count-shownSelected)+" in another view":"")+". Pending requests cannot be selected.";
  }
+ if(selectShownButton)selectShownButton.onclick=()=>{
+  if(selection.busy)return;
+  const shown=notificationShownSelectableKeys(v,selectable);
+  const deselect=shown.every(key=>selection.keys.has(key));
+  for(const key of shown){if(deselect)selection.keys.delete(key);else selection.keys.add(key);}
+  for(const button of v.querySelectorAll(".notification-open[data-notification-key]")){
+   const marker=button.querySelector(".wired-notification-check");if(!marker)continue;
+   const checked=selection.keys.has(button.dataset.notificationKey);
+   marker.textContent=checked?"☑":"☐";button.setAttribute("aria-pressed",String(checked));
+  }
+  updateSelection();
+ };
  selectButton.onclick=()=>{
   if(selection)notificationSelections.delete(host);
   else notificationSelections.set(host,{userId:state.user?.id,communityId,keys:new Set(),busy:false});
@@ -9121,20 +9148,20 @@ document.addEventListener('click',async event=>{
  }catch(error){toast(errorText(error));}
 });
 function communitySidebarMarkup(community){
- const manager=['owner','mod'].includes(state.activeCommunityRole);
  const sectionButton=key=>'<button type="button" data-community-destination="'+key+'" '+
-  (state.communityTab===key&&!state.managerOpen?'aria-current="page"':'')+'>'+COMMUNITY_SECTIONS[key][0]+
+  (state.communityTab===key&&!state.managerOpen?'aria-current="page"':'')+'>'+(key==='overview'?'Home':key==='profile'?'My Profile':key==='compose'?'New Post':COMMUNITY_SECTIONS[key][0])+
   (key==='notifications'?'<span class="notification-count" data-community-unread hidden></span>':'')+'</button>';
- const group=(label,keys)=>wiredDrawerGroup('community',label,label,keys.map(sectionButton).join(''),label==='Feeds');
+ const group=(key,label,keys,extra='',open=false)=>wiredDrawerGroup('community',key,label,keys.map(sectionButton).join('')+extra,open);
  const modules=communityModules(community);
  return '<div class="community-side-identity">'+(community.icon_url?
   '<img src="'+escapeHTML(community.icon_url)+'" alt="">':'<span aria-hidden="true">W</span>')+
   '<strong>'+escapeHTML(community.name||'Community')+'</strong></div>'+
   '<nav class="community-side-links" aria-label="Community menu">'+
   (state.activeCommunityRole?
-   group('Feeds',['overview',...modules.filter(key=>['featured','latest','wiki','activities'].includes(key)),'compose','saved'])+
-   group('Community',['chats','gallery',...modules.filter(key=>['events','members','online','guidelines'].includes(key))])+
-   group('Your account',['profile','notifications','settings'])+'<div class="community-side-group"><button type="button" data-my-submitted-reports>My Reports</button></div>'+
+   group('Community','Social',['overview','chats',...modules.filter(key=>['members','online','events'].includes(key))],'',true)+
+   group('Feeds','Posts &amp; Media',[...modules.filter(key=>['featured','latest','wiki','activities'].includes(key)),'compose','saved','gallery'])+
+   group('Your account','Your Account',['profile','notifications','settings'])+
+   group('support','Support',modules.filter(key=>key==='guidelines'),'<button type="button" data-my-submitted-reports>My Reports</button>')+
    wiredDrawerGroup('community','manager','Community Manager',communityManagerLinks(community),false):
    '<div class="community-side-group"><button type="button" data-community-destination="discover">Browse communities</button></div>')+'</nav>';
 }
@@ -10763,9 +10790,9 @@ function communityActivityMarkup(){
 function communityNavigationTabs(community){
  const modules=communityModules(community);
  return [
-  ['overview','Home'],
+  ['overview','Home'],['chats','Chats'],['profile','My Profile'],
   ...modules.filter(key=>['featured','latest','wiki','activities','events'].includes(key)).map(key=>[key,COMMUNITY_SECTIONS[key][0]]),
-  ['chats','Chats'],['gallery','Photos']
+  ['gallery',COMMUNITY_SECTIONS.gallery[0]]
  ];
 }
 

@@ -417,6 +417,36 @@ with sync_playwright() as p:
           return [all,equipped,unequipped,empty,search,browse];
         }""")
         assert all(result), result
+        # Bulk notification selection excludes hidden mobile scope and pending requests.
+        source = (ROOT / "app.js").read_text(encoding="utf-8")
+        start = source.index("function notificationShownSelectableKeys(")
+        end = source.index("\nfunction renderNotifications(", start)
+        result = page.evaluate("""() => {
+          """ + source[start:end] + """
+          const host=document.createElement('div');
+          host.innerHTML='<button class="notification-open" data-notification-key="global:a">Global</button><button class="notification-open" data-notification-key="global:pending">Pending</button><section hidden><button class="notification-open" data-notification-key="community:b">Community</button></section>';
+          document.body.append(host);
+          const eligible=new Map([['global:a',{}],['community:b',{}]]);
+          const first=notificationShownSelectableKeys(host,eligible);
+          host.querySelector('section').hidden=false;
+          host.querySelector('[data-notification-key="global:a"]').hidden=true;
+          const second=notificationShownSelectableKeys(host,eligible);
+          host.remove();
+          return [first,second];
+        }""")
+        assert result == [["global:a"], ["community:b"]], result
+        # Community navigation keeps primary social tabs first and respects disabled modules.
+        source = (ROOT / "app.js").read_text(encoding="utf-8")
+        start = source.index("function communityNavigationTabs(")
+        end = source.index("\nfunction pinnedCommunityAnnouncements", start)
+        result = page.evaluate("""() => {
+          const COMMUNITY_SECTIONS={featured:['Featured'],latest:['Latest'],wiki:['Wiki'],activities:['Polls & Quizzes'],events:['Events'],gallery:['Shared Folder']};
+          const communityModules=c=>c.modules;
+          """ + source[start:end] + """
+          return [communityNavigationTabs({modules:['wiki','latest','members']}),communityNavigationTabs({modules:[]})];
+        }""")
+        assert [key for key,label in result[0]] == ["overview","chats","profile","wiki","latest","gallery"], result
+        assert [key for key,label in result[1]] == ["overview","chats","profile","gallery"], result
         assert not errors, errors
         browser.close()
         print(f"{engine.name} appearance smoke test passed")
