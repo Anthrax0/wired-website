@@ -13932,8 +13932,8 @@ function mountWiredWatchParty(){
   <button type="button" class="primary" aria-pressed="true" data-watch-source-youtube>YouTube</button>
   <button type="button" class="ghost" aria-pressed="false" data-watch-source-hyperbeam>Hyperbeam</button>
   </div>
-  <button type="button" class="ghost small" data-watch-sheet-shortcut="queue" hidden aria-label="Up Next queue" title="Up Next">≡</button>
-  <button type="button" class="ghost small" data-watch-sheet-shortcut="search" hidden aria-label="Find video" title="Find video">⌕</button>
+  <button type="button" class="ghost small" data-watch-sheet-shortcut="queue" hidden aria-label="Up Next queue" title="Up Next"><svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M3 6h12M3 12h12M3 18h8"/><path d="m17 14 4 3-4 3z"/></svg></button>
+  <button type="button" class="ghost small" data-watch-sheet-shortcut="search" hidden aria-label="Find video" title="Find video"><svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m16 16 5 5"/></svg></button>
   <button type="button" class="ghost small" data-watch-options aria-expanded="true" aria-label="Watch Party options">Hide options ▴</button>
   <button type="button" class="ghost small" data-watch-chat-view aria-pressed="false">Chat view</button>
   <button type="button" class="ghost small" data-watch-theater aria-pressed="false">Full screen</button>
@@ -14090,7 +14090,7 @@ function mountWiredWatchParty(){
  }
  function closeWatchSheet(){
   restoreSheetItems();
-  if(sheet.open)sheet.close();
+  if(sheet.open)try{sheet.close();}catch{sheet.removeAttribute('open');}
   if(panel.hasAttribute('data-options-collapsed'))optionsButton.setAttribute('aria-expanded','false');
  }
  function paintWatchSheet(section){
@@ -14114,9 +14114,10 @@ function mountWiredWatchParty(){
    if(youtube){take(q('roles'));take(q('manage'));take(q('share'));take(q('link'));}
    else {take(q('browser-view'));take(q('browser-preview-editor'));}
   }else{
-   take(q('extra-audio'));take(q('feedback'));take(q('report'));
+   take(q('extra-audio'));take(q('feedback'));take(q('report'));take(q('sources'));
    if(youtube){take(q('join'));if(!q('controls').hidden){take(q('seek').closest('.watch-party-seek'));take(q('restart-track'));take(q('shuffle-next'));take(q('end'));}}
    else {take(q('browser-pip'));take(q('browser-zoom').closest('details'));take(q('browser-preview-editor'));take(q('browser-setup'));}
+   const expand=document.createElement('button');expand.type='button';expand.className='ghost small';expand.textContent='Show all controls';expand.onclick=()=>setOptionsCollapsed(false);sheetContent.append(expand);
   }
   if(!sheetItems.some(({node})=>!node.hidden)){const note=document.createElement('p');note.className='meta';note.textContent='No options available in this section right now.';sheetContent.append(note);}
  }
