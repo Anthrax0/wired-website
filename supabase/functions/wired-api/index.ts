@@ -499,8 +499,31 @@ Deno.serve(async(req:Request)=>{
   if(req.method==='POST'&&path==='/reports'){const {error}=await sb.from('reports').insert({reporter_id:uid,target_type:b.targetType,target_id:String(b.targetId||''),reason:String(b.reason||'')});if(error)throw error;return out({ok:true},201);}
   if(req.method==='POST'&&p[0]==='reports'&&p[2]==='resolve'){const {data:r,error:re}=await sb.from('reports').select('target_type,target_id').eq('id',p[1]).single();if(re)throw re;if(b.removePost&&r.target_type==='post'){const {error}=await sb.from('posts').update({removed:true}).eq('id',r.target_id);if(error)throw error;}const {error}=await sb.from('reports').update({status:String(b.status||'actioned')}).eq('id',p[1]);if(error)throw error;return out({ok:true});}
   if(req.method==='GET'&&path==='/threads'){const {data:m,error:me}=await sb.from('thread_members').select('thread_id').eq('user_id',uid).is('hidden_at',null);if(me)throw me;const ids=(m||[]).map((x:any)=>x.thread_id);if(!ids.length)return items([]);const {data:ts,error}=await sb.from('threads').select('*').in('id',ids).order('created_at',{ascending:false});if(error)throw error;const result=[];for(const t of ts||[]){let title=t.kind==='community'?'Community chat':'Direct message';if(t.kind==='community'&&t.community_id){const {data:c}=await sb.from('communities').select('name').eq('id',t.community_id).maybeSingle();if(t.public_chat_name||c?.name)title=t.public_chat_name||c.name;}else{const {data:ms}=await sb.from('thread_members').select('user_id').eq('thread_id',t.id).neq('user_id',uid);const ids=(ms||[]).map((x:any)=>x.user_id);if(ids.length){const {data:prs}=await sb.from('profiles').select('username').in('id',ids);const names=(prs||[]).map((x:any)=>x.username).filter(Boolean);if(t.kind==='group')title=names.length?names.join(', '):'Group chat';else if(names[0])title=names[0];}}const {data:last}=await sb.from('messages').select('body').eq('thread_id',t.id).order('id',{ascending:false}).limit(1).maybeSingle();result.push({...t,title,last_body:last?.body||null});}return items(result);}
-  if(req.method==='POST'&&path==='/threads/group'){const names=Array.isArray(b.usernames)?[...new Set(b.usernames.map((x:any)=>String(x).trim().toLowerCase()).filter(Boolean))]:[];if(names.length<2)return err('Add at least two usernames for a group chat.');if(names.length>998)return err('A group chat can have at most 999 occupants, including you.');const {data:profiles,error:pe}=await sb.from('profiles').select('id,username');if(pe)throw pe;const matched=names.map((name:string)=>(profiles||[]).find((pr:any)=>String(pr.username||'').toLowerCase()===name));if(matched.some((x:any)=>!x))return err('One or more WIRED usernames could not be found.');const ids=[...new Set(matched.map((x:any)=>x.id))];if(ids.includes(uid))return err('You cannot add yourself by username.');if(ids.length<2)return err('Group chats need at least two other people.');if(!admin)return err('Chat service unavailable.',500);
-for(const id of ids){const {data:f,error:fe}=await admin.from('profile_follows').select('follower_id').eq('follower_id',id).eq('following_id',uid).maybeSingle();if(fe)throw fe;if(!f)return err('Only your global followers can be invited.',403);const {data:blocked,error:be}=await admin.from('blocks').select('blocker_id').or('and(blocker_id.eq.'+uid+',blocked_id.eq.'+id+'),and(blocker_id.eq.'+id+',blocked_id.eq.'+uid+')').limit(1);if(be)throw be;if(blocked?.length)return err('A selected member cannot be invited.',403);}
+  if(req.method==='POST'&&path==='/threads/group'){
+if(!admin)return err('Chat service unavailable.',500);
+let ids:string[]=[];
+if(Array.isArray(b.user_ids)){
+ ids=[...new Set<string>(b.user_ids.map((x:any)=>String(x)))];
+ if(ids.some(id=>!/^([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})$/i.test(id)))return err('Choose valid members.');
+ if(ids.length<2||ids.length>998)return err('Choose between 2 and 998 other members.');
+ const found=new Set<string>();
+ for(let i=0;i<ids.length;i+=100){const {data,error}=await sb.from('profiles').select('id').in('id',ids.slice(i,i+100));if(error)throw error;for(const row of data||[])found.add(row.id);}
+ if(ids.some(id=>!found.has(id)))return err('One or more selected members are unavailable.');
+}else{
+ const names=Array.isArray(b.usernames)?[...new Set<string>(b.usernames.map((x:any)=>String(x).trim().toLowerCase()).filter(Boolean))]:[];
+ if(names.length<2||names.length>998)return err('Choose between 2 and 998 other members.');
+ const {data:profiles,error:pe}=await sb.from('profiles').select('id,username');if(pe)throw pe;
+ const matched=names.map(name=>(profiles||[]).find((pr:any)=>String(pr.username||'').toLowerCase()===name));if(matched.some(x=>!x))return err('One or more WIRED usernames could not be found.');
+ ids=[...new Set<string>(matched.map((x:any)=>x.id))];
+}
+if(ids.includes(uid)||ids.length<2)return err('Group chats need at least two other people.');
+// The existing database notification trigger also enforces inbound preferences, blocks and rate limits.
+for(const id of ids){
+ const {data:blocked,error:be}=await admin.from('blocks').select('blocker_id').or('and(blocker_id.eq.'+uid+',blocked_id.eq.'+id+'),and(blocker_id.eq.'+id+',blocked_id.eq.'+uid+')').limit(1);if(be)throw be;if(blocked?.length)return err('A selected member cannot be invited.',403);
+ const {data:setting,error:se}=await admin.from('inbound_chat_settings').select('permission').eq('user_id',id).is('community_id',null).maybeSingle();if(se)throw se;
+ if(setting?.permission==='disabled')return err('A selected member is not accepting chat requests.',403);
+ if(setting?.permission==='following'){const {data:f,error:fe}=await admin.from('profile_follows').select('follower_id').eq('follower_id',id).eq('following_id',uid).maybeSingle();if(fe)throw fe;if(!f)return err('A selected member only accepts requests from members they follow.',403);}
+}
 const {data:t,error:te}=await admin.from('threads').insert({kind:'group',community_id:null,created_by:uid}).select('id').single();if(te)throw te;try{const {error:me}=await admin.from('thread_members').insert({thread_id:t.id,user_id:uid,added_by:uid});if(me)throw me;const {error:ne}=await admin.from('global_notifications').insert(ids.map(id=>({recipient_id:id,actor_id:uid,thread_id:t.id,notification_type:'global_chat_request',request_status:'pending'})));if(ne)throw ne;}catch(e){await admin.from('threads').delete().eq('id',t.id);throw e;}return out({id:t.id,requests_sent:ids.length},201);}
   if(req.method==='POST' && path==='/threads/dm'){
    if(!admin)return err('Chat service unavailable.',500);
