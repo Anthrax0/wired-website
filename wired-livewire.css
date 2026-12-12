@@ -1,3 +1,46 @@
+/* Livewire points ledger — no inherited Anarchy brown, beige or pastel colors. */
+@layer wired-livewire-points {
+ :root[data-wired-theme="livewire"] body .wired-points-dialog {
+  background:var(--lw-metal-surface,#181a1e)!important;color:var(--lw-ink,#f2f3f5)!important;
+  border:var(--lw-plain-frame,var(--lw-frame-width,1px)) solid #737c87!important;
+  border-radius:var(--lw-radius,7px)!important;box-shadow:0 16px 45px #000b!important;
+  box-sizing:border-box;
+ }
+ :root[data-wired-theme="livewire"]:is([data-lw-edge="industrial"],[data-lw-edge="cables"]) body .wired-points-dialog {
+  border:var(--lw-industrial-width) solid #545c66!important;
+  border-image:var(--lw-industrial-rim) var(--lw-cable-slice,20) / 1 var(--lw-cable-repeat,stretch)!important;
+  border-radius:var(--lw-cable-radius,2px)!important;
+ }
+ :root[data-wired-theme="livewire"] body :is(.wired-points-dialog-head h2,#wiredPointsHistoryBody h3,.wired-points-current,.wired-points-current strong,.wired-points-totals span,.wired-points-transaction>div>strong) {
+  color:var(--lw-ink,#f2f3f5)!important;background:none!important;text-shadow:none!important;
+  -webkit-text-fill-color:currentColor!important;
+ }
+ :root[data-wired-theme="livewire"] body .wired-points-dialog-head .pet-kicker {
+  color:var(--lw-accent,#ff525c)!important;letter-spacing:.1em!important;text-shadow:none!important;
+ }
+ :root[data-wired-theme="livewire"] body :is(.wired-points-totals>div,.wired-points-transaction) {
+  background:linear-gradient(145deg,#282b30,#15171b 72%)!important;
+  color:var(--lw-ink,#f2f3f5)!important;border:var(--lw-plain-frame,var(--lw-frame-width,1px)) solid #59616b!important;
+  border-radius:var(--lw-radius,7px)!important;box-shadow:inset 0 1px #ffffff12!important;min-width:0;
+ }
+ :root[data-wired-theme="livewire"] body .wired-points-transaction small {color:var(--lw-muted,#bfc4cc)!important}
+ :root[data-wired-theme="livewire"] body :is(.wired-points-totals,.wired-points-transactions) .points-earned {
+  color:#e0e5ec!important;-webkit-text-fill-color:currentColor!important;font-variant-numeric:tabular-nums;
+ }
+ :root[data-wired-theme="livewire"] body :is(.wired-points-totals,.wired-points-transactions) .points-spent {
+  color:#ff5965!important;-webkit-text-fill-color:currentColor!important;font-variant-numeric:tabular-nums;
+ }
+ :root[data-wired-theme="livewire"] body .wired-points-dialog [data-close-points] {
+  background:linear-gradient(145deg,#30343b,#17191d)!important;color:#e8ebef!important;
+  border:1px solid #77808a!important;border-radius:var(--lw-radius,7px)!important;
+  box-shadow:inset 0 1px #ffffff18!important;min-width:44px;min-height:44px;
+ }
+ :root[data-wired-theme="livewire"] body .wired-points-dialog [data-close-points]:focus-visible {outline:2px solid var(--lw-accent)!important}
+ @media(max-width:480px) {
+  :root[data-wired-theme="livewire"] body .wired-points-totals {gap:8px}
+  :root[data-wired-theme="livewire"] body .wired-points-totals>div {padding:12px 8px;overflow-wrap:anywhere}
+ }
+}
 /* Standard Livewire dialogs: silver headings, charcoal panels and red destructive actions. */
 @layer wired-livewire-dialog-polish {
  :root[data-wired-theme="livewire"] body .wired-dialog-overlay > .wired-dialog:not(:has(.profile-unified-card,.profile-custom-card,.store-preview-profile,.equipped-profile-theme)){
@@ -784,11 +827,11 @@
  :root[data-wired-theme="livewire"] body #view :is(.amino-community-card,.wired-community-tile) {
   border:1px solid #626770!important;border-image:none!important;border-radius:var(--lw-radius)!important;box-shadow:var(--lw-panel-shadow)!important;
  }
- :root[data-wired-theme="livewire"] body #view .amino-community-card[style*="--community-cover:"] {
-  background:linear-gradient(180deg,#10121628,#101216aa 36%,#101216f5 76%),var(--community-cover) center / cover no-repeat,#101216!important;
+ :root[data-wired-theme="livewire"] body #view .amino-community-card:is([style*="--community-cover:"],[style*="--lw-card-icon-fallback:"]) {
+  background:linear-gradient(180deg,#10121628,#101216aa 36%,#101216f5 76%),var(--community-cover,none) center / cover no-repeat,var(--lw-card-icon-fallback,none) center / cover no-repeat,#101216!important;
  }
- :root[data-wired-theme="livewire"] body #view .wired-community-tile[style*="--tile-image:"] {
-  background:var(--tile-image) center / cover no-repeat,#101216!important;
+ :root[data-wired-theme="livewire"] body #view .wired-community-tile:is([style*="--tile-image:"],[style*="--lw-card-icon-fallback:"]) {
+  background:var(--tile-image,none) center / cover no-repeat,var(--lw-card-icon-fallback,none) center / cover no-repeat,#101216!important;
  }
  :root[data-wired-theme="livewire"] body #view :is(.amino-card-content,.wired-tile-bottom) :is(h3,p) {color:#f2f3f5!important;text-shadow:0 1px 3px #000!important;-webkit-text-fill-color:currentColor!important}
  :root[data-wired-theme="livewire"] body #view :is(.amino-enter,.amino-join,.wired-tile-enter) {
