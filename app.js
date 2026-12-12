@@ -3838,7 +3838,7 @@ function communityMatchesSearch(community,query){
  return !term||[community.name,community.description,community.category].some(value=>String(value||'').toLowerCase().includes(term));
 }
 const wiredSearchCategories=[
- ['all','All'],['communities','Communities'],['people','Members'],['chats','Chats'],['posts','Posts & Wikis'],['events','Events']
+ ['all','All'],['communities','Communities'],['people','Members'],['chats','Chats'],['messages','Messages'],['posts','Posts & Wikis'],['events','Events']
 ];
 async function searchHomeChats(term,scope,userId){
  if(inboxThreadsUserId!==userId)return [];
@@ -3872,7 +3872,8 @@ async function searchHomeChats(term,scope,userId){
 
 function openWiredHomeSearch(){
  const userId=state.user?.id;
- if(!userId)return;
+ if(!userId||document.querySelector('dialog[open]'))return;
+ const origin={page:state.page,community:state.activeCommunity?.id,thread:state.activeThread};
  const dialog=openProfileReportDialog('Search WIRED',
   '<label class="field">Search <input type="search" maxlength="120" placeholder="Name, title, or keywords" data-wired-search-input></label>'+
   '<div class="wired-home-search-filters" role="group" aria-label="Search categories">'+wiredSearchCategories.map(([key,label])=>
@@ -3880,15 +3881,43 @@ function openWiredHomeSearch(){
   '</div><div data-wired-search-results aria-live="polite"></div>');
  const input=dialog.querySelector('[data-wired-search-input]');
  const host=dialog.querySelector('[data-wired-search-results]');
- const active=()=>dialog.open&&state.page==='home'&&state.user?.id===userId;
- let scope='all',generation=0,timer,results=[],threadRefresh;
+ const active=()=>dialog.open&&state.user?.id===userId&&state.page===origin.page&&state.activeCommunity?.id===origin.community&&state.activeThread===origin.thread;
+ let scope='all',generation=0,timer,results=[],threadRefresh,messageMore=false,messageBefore=null,opening=false;
+ const messageTerm=()=>input.value.trim();
+ async function searchMessages(term,before){
+  const {data,error}=await sb.rpc('wired_search_my_messages',{p_keyword:term,p_before:before});
+  if(error)throw error;
+  return data||[];
+ }
+ function drawMessages(status=''){
+  host.innerHTML=results.map((row,index)=>'<article class="wired-home-result"><button type="button" class="ghost wired-home-result-link" data-wired-search-result="'+index+'"><span class="wired-home-result-copy"><strong>'+escapeHTML(row.thread_title||'Conversation')+'</strong><small>'+escapeHTML([row.username,new Date(row.created_at).toLocaleString()].join(' · '))+'</small><small style="white-space:pre-wrap;overflow-wrap:anywhere">'+escapeHTML(row.preview||'')+'</small></span></button></article>').join('')+
+   (messageMore?'<button type="button" class="ghost" data-wired-message-more>Load More Messages</button>':'')+
+   (status?'<p class="hint">'+escapeHTML(status)+'</p>':results.length?'':'<p class="hint">No matching messages.</p>');
+ }
+ async function loadMessagePage(append,request){
+  const current=()=>active()&&generation===request&&scope==='messages';
+  if(!current())return;
+  const keyword=messageTerm();
+  if(keyword.length<2||keyword.length>100){host.textContent='Enter 2–100 characters to search messages.';return;}
+  const more=host.querySelector('[data-wired-message-more]');if(more)more.disabled=true;
+  try{
+   const data=await searchMessages(keyword,append?messageBefore:null);
+   if(!current())return;
+   const rows=data.slice(0,25).map(row=>({...row,category:'messages',keyword}));
+   results=append?[...results,...rows]:rows;
+   messageBefore=rows.at(-1)?.id??messageBefore;
+   messageMore=data.length>25;
+   drawMessages();
+  }catch(error){if(current()){drawMessages('Message search couldn’t load.');if(!append)host.insertAdjacentHTML('beforeend','<button type="button" class="ghost" data-wired-search-retry>Retry</button>');}}
+ }
  function search(){
   const request=++generation,term=input.value.trim().toLowerCase(),category=scope;
   const current=()=>active()&&generation===request;
   clearTimeout(timer);
-  results=[];
+  results=[];messageMore=false;messageBefore=null;
   host.textContent=term?'Searching…':'';
   if(!term)return;
+  if(category==='messages'){timer=setTimeout(()=>void loadMessagePage(false,request),250);return;}
   timer=setTimeout(async()=>{
    const lookup=async()=>{
     const {data,error}=await sb.rpc('wired_home_search',{p_term:term,p_scope:category});
@@ -3916,31 +3945,55 @@ function openWiredHomeSearch(){
      return '<article class="wired-home-result"><button type="button" class="ghost wired-home-result-link" data-wired-search-result="'+index+'">'+
       '<span class="wired-home-result-copy"><strong>'+escapeHTML(row.title)+'</strong>'+
       (subtitle?'<small>'+escapeHTML(subtitle)+'</small>':'')+'</span></button></article>';
-    }).join('')+'</section>';
+    }).join('')+(category==='all'&&rows.length>=8?'<button type="button" class="ghost small" data-wired-search-more-scope="'+key+'">More '+escapeHTML(label)+'</button>':'')+'</section>';
    }).join('')+(partial?'<p class="hint">Some results couldn’t load. <button type="button" class="ghost" data-wired-search-retry>Retry</button></p>':
     results.length?'':'<p class="hint">No matches found.</p>');
   },250);
  }
  input.addEventListener('input',search);
- dialog.querySelectorAll('[data-wired-search-scope]').forEach(button=>button.addEventListener('click',()=>{
-  scope=button.dataset.wiredSearchScope;
-  dialog.querySelectorAll('[data-wired-search-scope]').forEach(item=>item.setAttribute('aria-pressed',String(item===button)));
+ function setScope(key){
+  scope=key;
+  dialog.querySelectorAll('[data-wired-search-scope]').forEach(item=>item.setAttribute('aria-pressed',String(item.dataset.wiredSearchScope===key)));
   search();
- }));
+ }
+ dialog.querySelectorAll('[data-wired-search-scope]').forEach(button=>button.addEventListener('click',()=>setScope(button.dataset.wiredSearchScope)));
  dialog.addEventListener('close',()=>clearTimeout(timer));
  host.addEventListener('click',async event=>{
-  if(!active())return;
+  if(!active()||opening)return;
+  const moreMessages=event.target.closest('[data-wired-message-more]');
+  if(moreMessages){if(!moreMessages.disabled&&messageMore)void loadMessagePage(true,++generation);return;}
   if(event.target.closest('[data-wired-search-retry]')){threadRefresh=null;search();return;}
+  const more=event.target.closest('[data-wired-search-more-scope]');
+  if(more){setScope(more.dataset.wiredSearchMoreScope);return;}
   const button=event.target.closest('[data-wired-search-result]');
   const row=button&&results[Number(button.dataset.wiredSearchResult)];
   if(!row)return;
+  if(row.category==='messages'){
+   opening=true;const request=++generation;button.disabled=true;
+   const current=()=>active()&&generation===request;
+   try{
+    const verified=await searchMessages(row.keyword,(BigInt(String(row.id))+1n).toString());
+    if(!current())return;
+    if(!verified.some(item=>String(item.id)===String(row.id)&&String(item.thread_id)===String(row.thread_id)))throw new Error('This message is no longer available.');
+    await loadThreads({throwOnError:true});
+    if(!current())return;
+    if(inboxThreadsUserId!==userId||!state.threads.some(t=>String(t.id)===String(row.thread_id)))throw new Error('This conversation is no longer available.');
+    dialog.close();
+    nav('chats',{loadChatInbox:false,forceGlobal:true});
+    await openInboxThread(row.thread_id);
+    const log=$('chatLog');
+    if(state.user?.id===userId&&String(state.activeThread)===String(row.thread_id)&&log)await jumpToChatReply(log,String(row.id));
+   }catch(error){if(current())toast(errorText(error));else if(state.user?.id===userId&&!dialog.open)toast(errorText(error));}
+   finally{opening=false;if(button.isConnected)button.disabled=false;}
+   return;
+  }
   dialog.close();
   try{
    switch(row.category){
     case 'communities': await openCommunity(row.id,'overview'); break;
     case 'people': await openMemberProfile(row.id); break;
     case 'chats':
-     nav('chats',{loadChatInbox:false});
+     nav('chats',{loadChatInbox:false,forceGlobal:true});
      await openInboxThread(row.id);
      break;
     case 'posts':
@@ -17987,7 +18040,7 @@ function installWiredGlobalDrawer(){
   const administration=(state.user&&(wiredStaffAccess||state.communities.some(c=>c.owner_id===state.user.id||c.joined))?action('data-wired-community-manager','Community Manager','☷'):'')+(wiredMaintenance?.can_manage?action('data-wired-maintenance','Maintenance Mode','⚙'):'')+(wiredStaffAccess?action('data-rune-draft-review','Rune Draft Review','✧'):'');
   const account=state.user?action('data-wired-invites="received"','Staff Invitations','✉')+action('data-wired-invites="redeem"','Redeem Community Invite Code','+')+action('data-wired-my-discipline','My Disciplinary Records','▤'):''; 
   const points=state.user?action('data-wired-drawer-action="headerPoints"','Points History · '+Number(state.globalStoreBalance||0).toLocaleString()+' points','◈'):'';
-  drawer.innerHTML='<header class="wired-drawer-header"><button class="wired-global-menu-brand" type="button" data-wired-drawer-page="home" aria-label="WIRED — Global Home">WIRED</button><form method="dialog"><button class="ghost" aria-label="Close navigation">×</button></form></header><nav class="community-side-links wired-drawer-scroll" aria-label="Global navigation">'+wiredDrawerGroup('global','account','Account',account+points)+wiredDrawerGroup('global','navigation','Navigation',links.map(pageButton).join(''),true)+wiredDrawerGroup('global','feedback','Feedback &amp; Updates',feedback)+wiredDrawerGroup('global','moderation','Moderation',moderation)+wiredDrawerGroup('global','administration','Administration',administration)+'</nav>';
+  drawer.innerHTML='<header class="wired-drawer-header"><button class="wired-global-menu-brand" type="button" data-wired-drawer-page="home" aria-label="WIRED — Global Home">WIRED</button><form method="dialog"><button class="ghost" aria-label="Close navigation">×</button></form></header><nav class="community-side-links wired-drawer-scroll" aria-label="Global navigation">'+wiredDrawerGroup('global','account','Account',account+points)+wiredDrawerGroup('global','navigation','Navigation',(state.user?action('data-wired-universal-search','Search WIRED','⌕'):'')+links.map(pageButton).join(''),true)+wiredDrawerGroup('global','feedback','Feedback &amp; Updates',feedback)+wiredDrawerGroup('global','moderation','Moderation',moderation)+wiredDrawerGroup('global','administration','Administration',administration)+'</nav>';
   updateWiredChatBadges();drawer.showModal();button.setAttribute('aria-expanded','true');
  }
  button.addEventListener('click',open);
@@ -17995,6 +18048,7 @@ function installWiredGlobalDrawer(){
  drawer.addEventListener('click',event=>{
   const target=event.target.closest('[data-wired-drawer-page]');
   if(target){drawer.close();if(target.dataset.wiredDrawerPage==='home'){goGlobalHome();return;}nav(target.dataset.wiredDrawerPage);return;}
+  if(event.target.closest('[data-wired-universal-search]')){drawer.close();openWiredHomeSearch();return;}
   if(event.target.closest('[data-wired-community-manager]')){drawer.close();void openGlobalCommunityManager();return;}
    if(event.target.closest('[data-wired-maintenance]')){drawer.close();openWiredMaintenanceSettings();return;}
   if(event.target.closest('[data-wired-changelog]')){drawer.close();openWiredChangelog(button);return;}
