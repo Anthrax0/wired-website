@@ -48,8 +48,23 @@
     // Scale both axes identically: inward decorations are not an elliptical
     // aperture. Stretching a circular rail independently makes it visibly oval.
     // Photo extends about 2% beneath the artwork, preventing a seam.
-    const size=N/(2*radius*1.02)*100;
-    return {size,left:50-cx/N*size,top:50-cy/N*size};
+    // Find a uniform scale where the fixed photo perimeter is covered by
+    // opaque artwork. Check actual alpha on the entire circle, not just
+    // the first inner edge; ornaments can skew the aperture estimate.
+    let best=null;
+    for(let dy=-8;dy<=8;dy+=1)for(let dx=-8;dx<=8;dx+=1){
+      for(let rad=Math.max(N*.23,radius-12);rad<=Math.min(N*.49,radius+12);rad+=.5){
+        let covered=0;
+        for(let i=0;i<144;i++){
+          const a=i*Math.PI/72,x=cx+dx+rad*Math.cos(a),y=cy+dy+rad*Math.sin(a);
+          if(x>=1&&y>=1&&x<N-2&&y<N-2&&alpha(x,y)>=200)covered++;
+        }
+        const score=covered*100-Math.abs(rad-radius)-Math.hypot(dx,dy)*.3;
+        if(!best||score>best.score)best={score,covered,rad,x:cx+dx,y:cy+dy};
+      }
+    }
+    const size=N/(2*best.rad)*100;
+    return {size,left:50-best.x/N*size,top:50-best.y/N*size};
   }
   function fit(url) {
     if(!cache.has(url))cache.set(url,new Promise(resolve=>{
