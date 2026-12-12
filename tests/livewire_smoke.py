@@ -555,6 +555,37 @@ with sync_playwright() as p:
         for plain,fitted in result:
             assert plain == fitted, (plain,fitted)
             assert plain[0] == plain[1] and abs(plain[4] / plain[5] - 3) < .02, plain
+        # Test real portrait artwork, not just a manually set fit attribute.
+        # The edit page must use the same stable footprint as profile cards.
+        for theme in ("livewire", "anarchy", "neon"):
+            page.locator("#accountSettingsPanel [data-wired-appearance]").click()
+            dlg.locator("select[name=theme]").select_option(theme)
+            dlg.locator("button[type=submit]").click()
+            dlg.wait_for(state="detached")
+            page.locator("#view").evaluate("""el => el.insertAdjacentHTML('beforeend',
+              '<div id="real-profile-fit-test" style="max-width:100%"><section data-profile-page="profile-edit"><div class="profile-person"><span class="profile-portrait"><img class="profile-portrait-photo" src="/assets/wired-livewire-w.webp" alt="Profile photo"></span></div></section><section class="profile-unified-card"><div class="profile-person"><span class="profile-portrait"><img class="profile-portrait-photo" src="/assets/wired-livewire-w.webp" alt="Profile photo"></span></div></section><section class="community-local-profile-detail"><div class="profile-person"><span class="community-local-avatar-wrap"><span class="profile-portrait"><img class="profile-portrait-photo" src="/assets/wired-livewire-w.webp" alt="Profile photo"></span></span></div></section></div>')""")
+            fixture = page.locator("#real-profile-fit-test")
+            for width in (390, 1280):
+                page.set_viewport_size({"width": width, "height": 844})
+                for portrait in fixture.locator(".profile-portrait").all():
+                    portrait.evaluate("el => el.className='profile-portrait'")
+                    expect(portrait).not_to_have_attribute("data-wired-frame-fit", "")
+                    geometry = """el => {
+                        const photo=el.querySelector('.profile-portrait-photo'),p=el.getBoundingClientRect(),f=photo.getBoundingClientRect();
+                        const parent=el.closest('.profile-person').getBoundingClientRect();
+                        return [p.width,p.height,f.width,f.height,f.x-parent.x,f.y-parent.y];
+                    }"""
+                    baseline = portrait.evaluate(geometry)
+                    for frame in ("wired-staff-livewire", "fluffy-dog", "watermelon"):
+                        assert (ROOT / f"assets/profile/{frame}/frame.webp").is_file(), frame
+                        portrait.evaluate("(el, frame) => el.className='profile-portrait '+frame+'-frame'", frame)
+                        assert portrait.evaluate(geometry) == baseline, (theme, width, frame, baseline, portrait.evaluate(geometry))
+                        expect(portrait).to_have_attribute("data-wired-frame-fit", "")
+                        assert portrait.evaluate(geometry) == baseline, (theme, width, frame, baseline, portrait.evaluate(geometry))
+                        portrait.evaluate("el => el.className='profile-portrait'")
+                        expect(portrait).not_to_have_attribute("data-wired-frame-fit", "")
+            fixture.evaluate("el => el.remove()")
+        page.set_viewport_size(viewport)
         # The points ledger must not inherit Anarchy colors.
         page.locator("html").evaluate("el => {el.dataset.wiredTheme = 'livewire';el.dataset.lwEdge = 'industrial';}")
         page.locator("body").evaluate("""el => el.insertAdjacentHTML('beforeend', '<div class="wired-points-overlay"><section class="wired-points-dialog"><div class="wired-points-dialog-head"><span class="pet-kicker">THE LEDGER OF FORTUNES</span><h2>Points History</h2><button data-close-points>Close</button></div><div id="wiredPointsHistoryBody"><div class="wired-points-totals"><div><strong class="points-earned">+100</strong></div><div><strong class="points-spent">−50</strong></div></div><h3>Transaction History</h3><div class="wired-points-transactions"><article class="wired-points-transaction"><div><strong>Adopted Yanari</strong><small>Today</small></div><b class="points-spent">−50</b></article></div></div></section></div>')""")
