@@ -455,6 +455,18 @@ body :is(#view,dialog) :is(button,summary)[aria-pressed="true"]:not(:is(.equippe
 body :is(#view,dialog) :is(.danger,.destructive) {color:#ff9a9e!important;border-color:#d85b72!important;}
 body :is(#view,dialog) :is(.empty,.hint) {text-shadow:none;}
 body :is(#view,dialog) :is(.section-head,.manager-panel,.global-chat-hub-panel) {min-width:0;}
+/* Ordinary section title/action rows share wrapping geometry. Do not alter the
+   dedicated Home banner frames, profile artwork or compact media headers. */
+body #view :is(.section-head,.discovery-section-head,.manager-heading):not(:is(.profile-unified-card,.profile-custom-card,.community-local-profile,.community-local-profile-detail,.store-preview-profile,.equipped-profile-theme,.wired-aesthetic-art,[class*="-profile-background"],.chat-window,#wiredWatchParty) *) {
+ min-inline-size:0;max-inline-size:100%;flex-wrap:wrap;
+}
+body #view :is(.section-head,.discovery-section-head,.manager-heading):not(:is(.profile-unified-card,.profile-custom-card,.community-local-profile,.community-local-profile-detail,.store-preview-profile,.equipped-profile-theme,.wired-aesthetic-art,[class*="-profile-background"],.chat-window,#wiredWatchParty) *) > :is(h2,h3,span,p,div,button,a) {
+ min-inline-size:0;max-inline-size:100%;overflow-wrap:anywhere;
+}
+body #view :is(.section-head,.discovery-section-head,.manager-heading):not(:is(.profile-unified-card,.profile-custom-card,.community-local-profile,.community-local-profile-detail,.store-preview-profile,.equipped-profile-theme,.wired-aesthetic-art,[class*="-profile-background"],.chat-window,#wiredWatchParty) *) > :is(button,a.primary,a.ghost):not(.link) {
+ box-sizing:border-box;min-block-size:44px;white-space:normal;
+}
+
 body :is(#view,dialog) :is(.card,.manager-panel,.manager-tile):not([class*="theme"]):not(:is(.equipped-profile-theme,.store-preview-profile) *) {border-radius:5px;}
 body :is(button,summary):focus-visible {outline:2px solid var(--comic-paper);outline-offset:2px;}
 
