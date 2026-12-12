@@ -768,7 +768,7 @@ body #view .chat-window #wiredWatchParty[data-browser-compact] {
  height:clamp(90px,29vw,150px);
 }
 @media(max-width:600px) {
- body #view .chat-window.chat-keyboard-open:has(#wiredWatchParty[data-browser-compact]) {
+ body #view .chat-window.chat-keyboard-open:not(.chat-watch-typing):has(#wiredWatchParty[data-browser-compact]) {
   position:fixed;
   inset:var(--chat-viewport-top) 0 auto;
   z-index:100;
@@ -778,19 +778,19 @@ body #view .chat-window #wiredWatchParty[data-browser-compact] {
   margin:0;
   overflow:hidden;
  }
- body #view .chat-window.chat-keyboard-open:has(#wiredWatchParty[data-browser-compact]) .chat-log {
+ body #view .chat-window.chat-keyboard-open:not(.chat-watch-typing):has(#wiredWatchParty[data-browser-compact]) .chat-log {
   min-height:0;
   max-height:none;
   overscroll-behavior:contain;
  }
- body #view .chat-window.chat-keyboard-open:has(#wiredWatchParty[data-browser-compact])
+ body #view .chat-window.chat-keyboard-open:not(.chat-watch-typing):has(#wiredWatchParty[data-browser-compact])
  :is(.chat-window-header,#openChatMessageSearch,.chat-image-tools,.chat-voice-tools,.chat-invite-panel) {
   display:none;
  }
- body #view .chat-window.chat-keyboard-open:has(#wiredWatchParty[data-browser-compact]) .chat-composer {
+ body #view .chat-window.chat-keyboard-open:not(.chat-watch-typing):has(#wiredWatchParty[data-browser-compact]) .chat-composer {
   flex:none;
  }
- .chat-keyboard-open #wiredWatchParty[data-browser-compact] .wired-hyperbeam-surface {
+ .chat-keyboard-open:not(.chat-watch-typing) #wiredWatchParty[data-browser-compact] .wired-hyperbeam-surface {
   height:clamp(60px,calc(var(--chat-viewport-height) * .24),100px);
  }
 }
@@ -824,7 +824,7 @@ body #view [data-watch-browser-shell] [data-watch-browser-drag][hidden] {display
 body #view [data-watch-browser-shell][data-floating] .wired-hyperbeam-surface {
  height:clamp(80px,29vw,150px);
 }
-body #view .chat-keyboard-open [data-watch-browser-shell][data-floating] .wired-hyperbeam-surface {
+body #view .chat-keyboard-open:not(.chat-watch-typing) [data-watch-browser-shell][data-floating] .wired-hyperbeam-surface {
  height:clamp(60px,calc(var(--chat-viewport-height) * .24),100px);
 }
 @media (pointer:coarse) {
@@ -928,40 +928,62 @@ body #view .chat-window #wiredWatchParty :is([data-watch-start],[data-watch-brow
 body #view .chat-window[data-watch-chat-view] #wiredWatchParty {flex:none;}
 body #view .chat-window[data-watch-chat-view] .chat-log {flex:1 1 auto;min-height:0;overflow-y:auto;overscroll-behavior:contain;}
 @media(max-width:1049px) {
- body #view .chat-window[data-watch-chat-view] {max-height:78dvh;overflow:hidden;}
- body #view .chat-window[data-watch-chat-view] #wiredWatchParty {max-height:34dvh;overflow:auto;}
- .chat-window[data-watch-chat-view] #wiredWatchParty :is([data-watch-video] iframe,.wired-hyperbeam-surface) {
-  display:block;
-  width:100%;
-  height:clamp(78px,22vw,130px)!important;
-  min-height:0!important;
+ body #view .chat-window[data-watch-chat-view] {
+  height:78dvh;min-height:0;max-height:78dvh;overflow:hidden;
  }
- .chat-window[data-watch-chat-view] #wiredWatchParty:has([data-watch-video] iframe)
- :is([data-watch-youtube] > .watch-party-field,[data-watch-youtube] > .watch-party-actions,[data-watch-queue],[data-watch-controls],[data-watch-manage],[data-watch-roles]),
- .chat-window[data-watch-chat-view] #wiredWatchParty:has(.wired-hyperbeam-surface)
- :is([data-watch-browser-setup],[data-watch-browser-view],[data-watch-browser-size],[data-watch-browser-pip],.watch-party-display),
- .chat-window[data-watch-chat-view] #wiredWatchParty:has([data-watch-video] iframe,.wired-hyperbeam-surface) [data-watch-sources] {
-  display:none!important;
+ body #view .chat-window[data-watch-chat-view] .chat-log {
+  flex:1 1 0;min-height:0;max-height:none;margin:0;
+ }
+ body #view .chat-window[data-watch-chat-view] .chat-composer {flex:none;}
+ body #view .chat-window[data-watch-chat-view] #wiredWatchParty {
+  flex:none;min-height:0;max-height:42dvh;overflow:auto;padding:6px!important;margin-block:0;
+ }
+ .chat-window[data-watch-chat-view] #wiredWatchParty :is([data-watch-video] iframe,.wired-hyperbeam-surface) {
+  display:block;width:100%;height:clamp(78px,24dvh,175px)!important;min-height:0!important;
+ }
+ :root body #view .chat-window[data-watch-chat-view] #wiredWatchParty[data-options-collapsed] .watch-party-header {
+  margin:0 0 3px;padding:0 0 3px!important;justify-content:flex-start;gap:4px!important;
+ }
+ :root body #view .chat-window[data-watch-chat-view] #wiredWatchParty[data-options-collapsed] :is([data-watch-player-shell],[data-watch-controls],[data-watch-browser-toolbar]) {
+  margin:3px 0!important;gap:4px!important;
+ }
+ :root body #view .chat-window[data-watch-chat-view] #wiredWatchParty[data-options-collapsed] :is(.watch-party-header,[data-watch-controls],[data-watch-browser-toolbar],[data-watch-player-shell]) > button {
+  min-height:36px;padding:4px 8px!important;font-size:12px;
  }
 }
-@media(max-width:600px) {
- body #view .chat-window[data-watch-chat-view].chat-keyboard-open {
-  position:fixed;
-  inset:var(--chat-viewport-top) 0 auto;
-  z-index:100;
-  height:var(--chat-viewport-height);
-  min-height:0;
-  max-height:none;
-  max-width:none;
-  margin:0;
+@media(max-width:1049px) {
+ /* Keep the stream mounted; the keyboard only changes the presentation. */
+ :root body #view .chat-window.chat-keyboard-open:not(.chat-watch-typing):has(#wiredWatchParty[data-watch-active]:not([hidden],[data-theater],[data-watch-folded])) {
+  position:fixed;inset:var(--chat-viewport-top) 0 auto;z-index:100;
+  height:var(--chat-viewport-height);min-height:0;max-height:none;max-width:none;
+  margin:0;border-radius:0;overflow:hidden;box-sizing:border-box;
  }
- body #view .chat-window[data-watch-chat-view].chat-keyboard-open
- :is(.chat-window-header,#openChatMessageSearch,.chat-image-tools,.chat-voice-tools,.chat-invite-panel) {display:none;}
- body #view .chat-window[data-watch-chat-view].chat-keyboard-open .chat-composer {flex:none;}
- body #view .chat-window[data-watch-chat-view].chat-keyboard-open #wiredWatchParty {max-height:48%;}
- .chat-window[data-watch-chat-view].chat-keyboard-open #wiredWatchParty :is([data-watch-video] iframe,.wired-hyperbeam-surface) {
-  height:clamp(56px,calc(var(--chat-viewport-height) * .23),100px)!important;
+ :root body #view .chat-window.chat-keyboard-open:not(.chat-watch-typing):has(#wiredWatchParty[data-watch-active]:not([hidden],[data-theater],[data-watch-folded])) .chat-log {
+  flex:1 1 0;min-height:0;max-height:none;margin:0;padding:6px 10px;gap:7px;
+  overflow-y:auto;overscroll-behavior:contain;
  }
+ :root body #view .chat-window.chat-keyboard-open:not(.chat-watch-typing):has(#wiredWatchParty[data-watch-active]:not([hidden],[data-theater],[data-watch-folded])) :is(.chat-window-header,#openChatMessageSearch,.chat-image-tools,.chat-voice-tools,.chat-invite-panel) {
+  display:none!important;
+ }
+ :root body #view .chat-window.chat-keyboard-open:not(.chat-watch-typing):has(#wiredWatchParty[data-watch-active]:not([hidden],[data-theater],[data-watch-folded])) .chat-composer {
+  flex:none;padding:5px 8px;gap:6px;
+ }
+ :root body #view .chat-window.chat-keyboard-open:not(.chat-watch-typing):has(#wiredWatchParty[data-watch-active]:not([hidden],[data-theater],[data-watch-folded])) .chat-composer textarea {
+  font-size:16px;min-width:0;flex:1 1 auto;
+ }
+ :root body #view .chat-window.chat-keyboard-open:not(.chat-watch-typing) #wiredWatchParty[data-watch-active]:not([hidden],[data-theater],[data-watch-folded]) {
+  flex:none;min-height:0;max-height:28%;overflow:auto;padding:3px!important;margin:0;
+ }
+ :root body #view .chat-window.chat-keyboard-open:not(.chat-watch-typing) #wiredWatchParty[data-watch-active]:not([hidden],[data-theater],[data-watch-folded]) :is([data-watch-video] iframe,.wired-hyperbeam-surface) {
+  display:block;width:100%;height:clamp(36px,calc(var(--chat-viewport-height) * .21),90px)!important;min-height:0!important;
+ }
+ :root body #view .chat-window.chat-keyboard-open:not(.chat-watch-typing) #wiredWatchParty[data-watch-active]:not([hidden],[data-theater],[data-watch-folded]) :is(
+ .watch-party-header,[data-watch-extra-audio],[data-watch-feedback],[data-watch-browser-preview-editor],
+ [data-watch-browser-setup],[data-watch-browser-view],[data-watch-browser-toolbar],
+ [data-watch-youtube] > :not([data-watch-player-shell]),
+ [data-watch-player-shell] > :not([data-watch-video])
+ ) {display:none!important;}
+ :root body #view .chat-window.chat-keyboard-open:not(.chat-watch-typing) #wiredWatchParty[data-watch-active]:not([hidden],[data-theater],[data-watch-folded]) [data-watch-player-shell] {margin:0!important;}
 }
 @media(min-width:1050px) {
  body #view .chat-window[data-watch-chat-view]:not(:has([data-floating],.wired-watch-floating)) {
@@ -988,12 +1010,179 @@ body #view .chat-window[data-watch-chat-view] .chat-log {flex:1 1 auto;min-heigh
 /* Collapse controls in place so the active player stays mounted. */
 #wiredWatchParty .watch-party-header {flex-wrap:wrap;}
 #wiredWatchParty [data-watch-options] {white-space:nowrap;}
-#wiredWatchParty[data-options-collapsed] :is(
- [data-watch-sources], [data-watch-chat-view],
- [data-watch-browser-setup], [data-watch-browser-view],
- [data-watch-browser-shell]:not([data-floating]) > [data-watch-browser-toolbar],
- [data-watch-youtube] > :is([data-watch-status], [data-watch-roles], [data-watch-manage], .watch-party-field, .watch-party-actions, [data-watch-controls], [data-watch-queue])
-) {display:none!important;}
+/* Keep setup available until a player exists; never unmount the stream. */
+:root body #view #wiredWatchParty[data-options-collapsed] :is(
+ [data-watch-extra-audio],[data-watch-feedback],[data-watch-report],
+ [data-watch-browser-preview-editor],[data-watch-browser-view],
+ [data-watch-browser-toolbar] .watch-party-display,
+ [data-watch-youtube] > :is([data-watch-roles],[data-watch-manage],[data-watch-queue])
+):not([data-watch-sheet] *) {display:none!important;}
+:root body #view #wiredWatchParty[data-options-collapsed]:has([data-watch-hyperbeam]:not([hidden]) [data-watch-browser-shell]:not([hidden]) .wired-hyperbeam-surface) :is([data-watch-sources],[data-watch-browser-setup]):not([data-watch-sheet] *),
+:root body #view #wiredWatchParty[data-options-collapsed]:has([data-watch-youtube]:not([hidden]) [data-watch-video] iframe) :is([data-watch-sources],[data-watch-youtube] > [data-watch-status],[data-watch-youtube] > [data-watch-search-box],[data-watch-youtube] > .watch-party-field,[data-watch-youtube] > .watch-party-actions,[data-watch-youtube] > [data-watch-controls] > :not([data-watch-play],[data-watch-pause],[data-watch-skip])):not([data-watch-sheet] *) {
+ display:none!important;
+}
+:root body #view #wiredWatchParty[data-options-collapsed] [data-watch-browser-toolbar] {
+ gap:4px!important;margin:4px 0!important;
+}
+:root body #view #wiredWatchParty[data-options-collapsed] [data-watch-browser-toolbar] > [data-watch-browser-visibility]:not([hidden]) {display:none!important;}
+:root body #view #wiredWatchParty[data-options-collapsed] .watch-party-header {gap:5px!important;padding-block:4px!important;}
+/* A hidden voice dialog slot remains mounted; folding options does not stop a call. */
+
+/* A dedicated gesture handle avoids intercepting iframe/browser interactions. */
+:root body #view #wiredWatchParty [data-watch-gesture][hidden] {display:none!important;}
+:root body #view #wiredWatchParty [data-watch-gesture]:not([hidden]) {
+ display:flex;align-items:center;justify-content:center;gap:7px;width:100%;
+ min-height:32px;margin:0 0 4px;padding:4px 8px!important;
+ touch-action:none;user-select:none;-webkit-user-select:none;cursor:ns-resize;
+ font-size:11px;line-height:1.2;
+}
+#wiredWatchParty .watch-gesture-grip {display:inline-block;width:24px;height:4px;border-radius:8px;background:currentColor;opacity:.65;}
+:root body #view #wiredWatchParty[data-watch-toolbar-hidden] :is(.watch-party-header,[data-watch-controls],[data-watch-browser-toolbar],[data-watch-pop],[data-watch-timeline]) {display:none!important;}
+:root body #view #wiredWatchParty[data-watch-toolbar-hidden] [data-watch-resume]:not([hidden]) {display:block!important;}
+:root body #view .chat-window.chat-keyboard-open:not(.chat-watch-typing) #wiredWatchParty [data-watch-gesture] {display:none!important;}
+:root body #view #wiredWatchParty[data-watch-folded] [data-watch-gesture] {display:none!important;}
+@media(pointer:fine) {
+ :root body #view #wiredWatchParty [data-watch-gesture]:not([hidden]) {cursor:pointer;}
+}
+
+/* Connection recovery stays accessible without unfolding playback settings. */
+#wiredWatchParty [data-watch-recovery][hidden],#wiredWatchParty [data-watch-reconnect][hidden] {display:none!important;}
+#wiredWatchParty [data-watch-recovery]:not([hidden]) {
+ display:flex;align-items:center;justify-content:space-between;gap:6px;
+ padding:5px 7px;margin:3px 0;border:1px solid currentColor;border-radius:5px;
+ font-size:12px;line-height:1.3;
+}
+#wiredWatchParty [data-watch-recovery-label] {flex:1;min-width:0;overflow-wrap:anywhere;}
+#wiredWatchParty [data-watch-reconnect] {flex:none;min-height:36px;margin:0;padding:4px 8px!important;font-size:12px;}
+body > #wiredWatchParty[data-watch-mini] [data-watch-panel] > [data-watch-recovery]:not([hidden]) {
+ display:flex!important;position:relative;z-index:16;background:var(--wired-surface,#090909);
+}
+body > #wiredWatchParty[data-watch-mini]:has([data-watch-recovery]:not([hidden])) .wired-watch-mini-hit {display:none!important;}
+:root body #view #wiredWatchParty[data-watch-active][data-options-collapsed]:has([data-watch-recovery]:not([hidden])) [data-watch-browser-fallback]:not([hidden]) {display:flex!important;}
+:root body #view #wiredWatchParty[data-watch-active][data-options-collapsed]:has([data-watch-browser-fallback]:not([hidden])) [data-watch-browser-setup] {display:block!important;}
+:root body #view #wiredWatchParty[data-watch-active][data-options-collapsed]:has([data-watch-browser-fallback]:not([hidden])) [data-watch-browser-setup] > :not([data-watch-browser-fallback]) {display:none!important;}
+
+/* Persistent in-app mini-player. The original player stays connected and mounted. */
+#wiredWatchParty:not([data-watch-mini]) > :is(.wired-watch-mini-header,.wired-watch-mini-hit) {display:none!important;}
+body > #wiredWatchParty[data-watch-mini] {
+ position:fixed!important;inset:var(--watch-mini-y,auto) auto auto var(--watch-mini-x,auto)!important;
+ right:auto!important;bottom:auto!important;width:min(280px,calc(100vw - 16px))!important;
+ height:auto!important;max-height:none!important;min-height:0!important;margin:0!important;
+ padding:5px!important;box-sizing:border-box;overflow:hidden!important;
+ background:var(--wired-surface,#090909)!important;color:var(--comic-paper,#fff)!important;
+ border:1px solid var(--wired-divider,#777)!important;border-radius:10px!important;
+ box-shadow:0 5px 22px #0009!important;z-index:8900!important;
+}
+body > #wiredWatchParty[data-watch-mini] .wired-watch-mini-header {
+ display:flex;align-items:center;gap:4px;margin:0 0 4px;min-width:0;
+}
+body > #wiredWatchParty[data-watch-mini] .wired-watch-mini-header button {
+ min-height:34px;margin:0;padding:3px 7px;font-size:12px;color:inherit;white-space:nowrap;
+}
+body > #wiredWatchParty[data-watch-mini] .wired-watch-mini-header button:first-child {touch-action:none;cursor:grab;font-size:18px;}
+body > #wiredWatchParty[data-watch-mini] .wired-watch-mini-header button:nth-child(2) {flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;}
+body > #wiredWatchParty[data-watch-mini] .wired-watch-mini-header button:last-child {font-size:20px;}
+body > #wiredWatchParty[data-watch-mini] > :not(.wired-watch-mini-header,.wired-watch-mini-hit,[data-watch-panel]),
+body > #wiredWatchParty[data-watch-mini] [data-watch-panel] > :not([data-watch-youtube],[data-watch-hyperbeam],[data-watch-recovery]),
+body > #wiredWatchParty[data-watch-mini="youtube"] [data-watch-hyperbeam],
+body > #wiredWatchParty[data-watch-mini="hyperbeam"] [data-watch-youtube],
+body > #wiredWatchParty[data-watch-mini] [data-watch-youtube] > :not([data-watch-player-shell]),
+body > #wiredWatchParty[data-watch-mini] [data-watch-hyperbeam] > :not([data-watch-browser-shell]),
+body > #wiredWatchParty[data-watch-mini] [data-watch-player-shell] > :not([data-watch-video]),
+body > #wiredWatchParty[data-watch-mini] [data-watch-browser-shell] > :not([data-watch-browser-player]) {display:none!important;}
+body > #wiredWatchParty[data-watch-mini] :is([data-watch-player-shell],[data-watch-browser-shell],[data-watch-video],[data-watch-browser-player]) {
+ position:static!important;width:100%!important;height:auto!important;min-height:0!important;margin:0!important;padding:0!important;overflow:hidden!important;
+}
+body > #wiredWatchParty[data-watch-mini] :is([data-watch-video] iframe,.wired-hyperbeam-surface) {
+ display:block!important;width:100%!important;height:auto!important;aspect-ratio:16/9!important;min-height:0!important;max-height:none!important;background:#000;pointer-events:none!important;
+}
+body > #wiredWatchParty[data-watch-mini] .wired-watch-mini-hit {
+ display:block!important;position:absolute;inset:43px 5px 5px;width:auto;height:auto;margin:0;padding:0;
+ border:0!important;background:transparent!important;box-shadow:none!important;cursor:pointer;z-index:15;
+}
+@media(max-width:600px) {
+ body > #wiredWatchParty[data-watch-mini] {width:min(220px,calc(100vw - 16px))!important;}
+}
+@media(max-height:450px) {
+ body > #wiredWatchParty[data-watch-mini] {width:min(200px,calc(100vw - 16px))!important;}
+}
+
+/* Guided watch party launch; existing controls appear only after choosing a service. */
+:root body #view #wiredWatchParty [data-watch-entry][hidden],
+:root body #view #wiredWatchParty [data-watch-entry-back][hidden],
+:root body #view #wiredWatchParty [data-watch-entry] [hidden] {display:none!important;}
+:root body #view #wiredWatchParty[data-watch-entry-open] [data-watch-panel] > :not([data-watch-entry]) {display:none!important;}
+:root body #view #wiredWatchParty [data-watch-entry] {
+ display:grid;gap:10px;padding:6px;min-width:0;
+}
+#wiredWatchParty .watch-entry-heading {display:flex;align-items:center;justify-content:space-between;gap:8px;}
+#wiredWatchParty .watch-entry-heading h3 {margin:0;font-size:18px;}
+#wiredWatchParty [data-entry-hint] {margin:0;}
+#wiredWatchParty [data-entry-actions],#wiredWatchParty [data-entry-services] {display:grid;gap:8px;}
+#wiredWatchParty [data-entry-actions] {grid-template-columns:repeat(2,minmax(0,1fr));}
+:root body #view #wiredWatchParty [data-entry-mode],
+:root body #view #wiredWatchParty [data-entry-provider] {
+ min-height:48px;white-space:normal;padding:10px 12px!important;text-align:center;
+}
+:root body #view #wiredWatchParty [data-entry-provider] {display:flex;flex-direction:column;align-items:flex-start;justify-content:center;gap:3px;text-align:left;}
+#wiredWatchParty [data-entry-provider] small {font-size:12px;opacity:.8;}
+#wiredWatchParty [data-entry-back],#wiredWatchParty [data-watch-entry-back] {justify-self:start;margin-block:4px;}
+@media(max-width:400px) {
+ #wiredWatchParty [data-entry-actions] {grid-template-columns:1fr;}
+}
+
+/* Compact active-player shortcuts and a bottom sheet for the existing controls. */
+:root body #view #wiredWatchParty [data-watch-sheet-shortcut][hidden],
+:root body #view #wiredWatchParty [data-watch-sheet] [hidden] {display:none!important;}
+:root body #view #wiredWatchParty[data-watch-active][data-options-collapsed] .watch-party-header {justify-content:flex-start;gap:5px;}
+:root body #view #wiredWatchParty[data-watch-active][data-options-collapsed] :is([data-watch-options],[data-watch-sheet-shortcut],[data-watch-leave]) {
+ flex:none;min-width:36px;padding:4px 9px!important;font-size:20px;line-height:1;
+}
+:root body #view #wiredWatchParty[data-watch-active][data-options-collapsed] :is(
+ [data-watch-play],[data-watch-pause],[data-watch-skip],[data-watch-chat-view],[data-watch-theater],
+ [data-watch-pop],[data-watch-browser-size],[data-watch-browser-media-toggle]
+):not([data-watch-sheet] *) {font-size:0!important;min-width:36px;padding:4px 9px!important;}
+:root body #view #wiredWatchParty[data-watch-active][data-options-collapsed] :is(
+ [data-watch-play],[data-watch-pause],[data-watch-skip],[data-watch-chat-view],[data-watch-theater],
+ [data-watch-pop],[data-watch-browser-size],[data-watch-browser-media-toggle]
+):not([data-watch-sheet] *)::before {font-size:18px;line-height:1.15;}
+#wiredWatchParty[data-watch-active][data-options-collapsed] [data-watch-play]::before {content:"▶";}
+#wiredWatchParty[data-watch-active][data-options-collapsed] [data-watch-pause]::before {content:"Ⅱ";}
+#wiredWatchParty[data-watch-active][data-options-collapsed] [data-watch-skip]::before {content:"⏭";}
+#wiredWatchParty[data-watch-active][data-options-collapsed] [data-watch-chat-view]::before {content:"▤";}
+#wiredWatchParty[data-watch-active][data-options-collapsed] [data-watch-chat-view][aria-pressed="true"]::before {content:"▣";}
+#wiredWatchParty[data-watch-active][data-options-collapsed] [data-watch-theater]::before {content:"⛶";}
+#wiredWatchParty[data-watch-active][data-options-collapsed] [data-watch-theater][aria-pressed="true"]::before {content:"↙";}
+#wiredWatchParty[data-watch-active][data-options-collapsed] :is([data-watch-pop],[data-watch-browser-size])::before {content:"↗";}
+#wiredWatchParty[data-watch-active][data-options-collapsed] :is([data-watch-pop][aria-pressed="true"],[data-watch-browser-size][aria-expanded="false"])::before {content:"↙";}
+#wiredWatchParty[data-watch-active][data-options-collapsed] [data-watch-browser-media-toggle]::before {content:"▶Ⅱ";}
+:root body #view #wiredWatchParty[data-watch-active][data-options-collapsed][data-watch-playing] [data-watch-play],
+:root body #view #wiredWatchParty[data-watch-active][data-options-collapsed]:not([data-watch-playing]) [data-watch-pause] {display:none!important;}
+:root body #view #wiredWatchParty [data-watch-sheet]:not([open]) {display:none!important;}
+:root body #view #wiredWatchParty [data-watch-sheet][open] {
+ position:fixed!important;inset:auto 0 0!important;margin:0 auto!important;
+ width:min(100%,600px)!important;max-width:100%!important;max-height:75dvh!important;
+ overflow:auto!important;overscroll-behavior:contain;box-sizing:border-box;
+ background:var(--wired-surface,#101014)!important;color:inherit;
+ border:1px solid var(--wired-divider,#666)!important;border-radius:14px 14px 0 0!important;
+ padding:12px 14px calc(14px + env(safe-area-inset-bottom,0px))!important;
+ z-index:13000;box-shadow:0 -10px 30px #0006;
+}
+#wiredWatchParty [data-watch-sheet]::backdrop {background:#0004;}
+#wiredWatchParty .watch-sheet-heading {display:flex;align-items:center;justify-content:space-between;gap:8px;}
+#wiredWatchParty .watch-sheet-heading h3 {margin:0;font-size:16px;}
+#wiredWatchParty .watch-sheet-tabs {display:flex;gap:5px;flex-wrap:wrap;margin:10px 0;}
+#wiredWatchParty .watch-sheet-tabs button {flex:1 1 auto;font-size:13px;padding:6px 8px!important;}
+:root body #view #wiredWatchParty .watch-sheet-tabs button[aria-pressed="true"] {outline:2px solid currentColor;outline-offset:-2px;}
+#wiredWatchParty [data-sheet-content] {display:grid;gap:10px;min-width:0;}
+#wiredWatchParty [data-sheet-content] > :is(details,div,p) {margin:0;min-width:0;}
+#wiredWatchParty [data-watch-sheet] .watch-party-display-options {position:static;width:100%;max-width:none;}
+:root body #view #wiredWatchParty:has([data-watch-controls][hidden]) [data-watch-sheet] :is(.watch-party-seek,[data-watch-restart-track],[data-watch-shuffle-next],[data-watch-end]) {display:none!important;}
+@media(max-width:1049px) {
+ :root body #view .chat-window[data-watch-chat-view] #wiredWatchParty[data-options-collapsed] .watch-party-header {flex-wrap:wrap;}
+ :root body #view #wiredWatchParty [data-watch-sheet][open] {max-height:70dvh!important;}
+}
+
 
 /* Shared surfaces and section dividers across WIRED. */
 :root {
@@ -1656,3 +1845,57 @@ body :is(#wiredGlobalMenu,#communityMenu,#communitySidebar) .wired-drawer-items 
   min-height:44px; padding:6px 8px; font-weight:500; text-align:left;
 }
 body #wiredGlobalMenu .wired-drawer-icon {width:1.3em; flex:none; color:var(--drawer-accent); text-align:center;}
+
+
+/* Only while the real mobile keyboard is open: scroll the chat and video
+   above a fixed composer. Do not change the selected video size. */
+:root body:has(#view .chat-window.chat-watch-typing) :is(.topbar,#app>.tabs,#communityDock,#communitySectionTabs,#communityNavigation,#communityMenuButton) {
+ display:none!important;
+}
+:root body #view .chat-window.chat-watch-typing {
+ position:fixed!important;inset:var(--chat-viewport-top,0px) 0 auto!important;
+ width:100%!important;height:var(--chat-viewport-height,100dvh)!important;
+ min-height:0!important;max-height:none!important;max-width:none!important;
+ margin:0!important;padding:0 0 64px!important;box-sizing:border-box!important;
+ border-radius:0!important;overflow-y:auto!important;overflow-x:hidden!important;
+ display:flex!important;flex-direction:column!important;z-index:10000!important;
+ overscroll-behavior:contain;
+}
+:root body #view .chat-window.chat-watch-typing > :is(.chat-window-header,[data-live-chat-actions],[data-watch-viewer-count],.chat-attachments,#wiredAiReplyControls,.chat-room-info,.chat-invite-panel,.chat-image-tools,.chat-voice-tools) {
+ display:none!important;
+}
+:root body #view .chat-window.chat-watch-typing #wiredWatchParty:not([hidden],[data-watch-folded],[data-theater]) {
+ flex:0 0 auto!important;max-height:none!important;overflow:visible!important;
+}
+:root body #view .chat-window.chat-watch-typing .chat-log {
+ flex:1 0 auto!important;min-height:140px!important;max-height:none!important;
+ margin:0!important;overflow:visible!important;padding:6px 10px!important;
+}
+:root body #view .chat-window.chat-watch-typing #messageForm {
+ position:fixed!important;inset:calc(var(--chat-viewport-top,0px) + var(--chat-viewport-height,100dvh)) 0 auto!important;
+ transform:translateY(-100%)!important;flex:0 0 auto!important;
+ width:100%!important;min-height:52px!important;margin:0!important;
+ padding:5px 8px!important;box-sizing:border-box!important;
+ display:flex!important;align-items:center!important;gap:6px!important;z-index:10001!important;
+}
+:root body #view .chat-window.chat-watch-typing #messageBody {
+ flex:1 1 0!important;min-width:0!important;min-height:44px!important;
+ max-height:60px!important;font-size:16px!important;margin:0!important;
+}
+:root body #view .chat-window.chat-watch-typing #messageForm button[type="submit"] {
+ flex:0 0 auto!important;min-width:44px!important;min-height:44px!important;margin:0!important;
+}
+:root body #view .chat-window[data-watch-chat-view]:not(.chat-watch-typing) #wiredWatchParty [data-watch-chat-view] {
+ white-space:nowrap;
+}
+
+/* Native Picture in Picture is a primary player control, not an advanced setting. */
+:root body #view #wiredWatchParty [data-watch-browser-toolbar] > [data-watch-browser-pip]:not([hidden]) {
+ flex:0 0 auto;white-space:nowrap;min-height:36px;padding:4px 9px!important;font-size:12px!important;
+}
+
+/* Keep a clear, labeled size toggle rather than requiring a tap on the embedded video. */
+:root body #view #wiredWatchParty[data-watch-active][data-options-collapsed] [data-watch-chat-view] {
+ font-size:12px!important;white-space:nowrap;min-height:36px;padding:4px 8px!important;
+}
+:root body #view #wiredWatchParty[data-watch-active][data-options-collapsed] [data-watch-chat-view]::before {content:none!important;}

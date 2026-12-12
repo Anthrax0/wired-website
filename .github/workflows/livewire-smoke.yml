@@ -1,0 +1,38 @@
+name: Livewire browser smoke tests
+on:
+  pull_request:
+    paths:
+      - 'wired-livewire.css'
+      - 'wired-appearance.js'
+      - 'wired-social.css'
+      - 'app.js'
+      - 'assets/**'
+      - 'tests/livewire_smoke.py'
+      - '.github/workflows/livewire-smoke.yml'
+  workflow_dispatch:
+concurrency:
+  group: livewire-smoke-${{ github.ref }}
+  cancel-in-progress: true
+permissions:
+  contents: read
+jobs:
+  smoke:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: node --check app.js && node --check wired-appearance.js && node --check sw.js
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: pip install playwright==1.51.0
+      - run: python -m playwright install --with-deps chromium webkit
+      - run: python tests/livewire_smoke.py
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: livewire-smoke-screenshots
+          path: test-results/
+          if-no-files-found: ignore

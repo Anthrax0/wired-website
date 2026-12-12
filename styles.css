@@ -1578,7 +1578,9 @@ button.store-wallet-history:hover,button.store-wallet-history:focus-visible{bord
 .community-local-avatar-wrap .community-avatar-level-warden,
 .community-local-avatar-wrap .community-avatar-level-legend,
 .community-local-avatar-wrap .community-avatar-level-sovereign{width:25px;min-width:25px;height:27px}
-.community-local-avatar-wrap{margin-left:4px}
+/* Profile already displays its full level label below the username. */
+.community-local-avatar-wrap{margin-left:0}
+.community-local-profile-detail .community-local-avatar-wrap .community-avatar-level{display:none}
 
 .global-chat-hub{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px;margin:14px 0 22px}
 .global-chat-hub-panel{min-height:172px;padding:22px 18px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:9px;text-align:center;cursor:pointer;color:#f7f7f8;border:1px solid var(--neon-pink,#51f4ff);border-radius:17px;background:linear-gradient(145deg,#000000,#000000);box-shadow:inset 0 0 20px rgba(0,0,0,0.106),0 5px 18px #0005;transition:transform .15s,border-color .15s}
@@ -1942,11 +1944,12 @@ button.post-author:hover,button.post-author:focus-visible{color:var(--bright);te
   grid-template-columns: auto minmax(0, 1fr) minmax(0, 190px);
   align-items: start;
 }
-.profile-purchase-row > .store-purchase-icon { grid-area: 1 / 1 / 3 / 2; }
-.profile-purchase-row > div { grid-area: 1 / 2 / 3 / 3; }
-.profile-purchase-row > [data-store-equip] { grid-area: 1 / 3; align-self: end; }
-.profile-purchase-row > [data-store-recycle] { grid-area: 2 / 3; }
-.profile-purchase-row > :is([data-store-equip], [data-store-recycle]) {
+.profile-purchase-row > .store-purchase-icon { grid-area: 1 / 1 / 4 / 2; }
+.profile-purchase-row > div { grid-area: 1 / 2 / 4 / 3; }
+.profile-purchase-row > [data-store-cosmetic-preview] { grid-area: 1 / 3; }
+.profile-purchase-row > [data-store-equip] { grid-area: 2 / 3; }
+.profile-purchase-row > [data-store-recycle] { grid-area: 3 / 3; }
+.profile-purchase-row > :is([data-store-cosmetic-preview], [data-store-equip], [data-store-recycle]) {
   white-space: normal;
   overflow-wrap: anywhere;
   min-height: 44px;
@@ -1958,8 +1961,9 @@ button.post-author:hover,button.post-author:focus-visible{color:var(--bright);te
   }
   .profile-purchase-row > .store-purchase-icon { grid-area: 1 / 1; }
   .profile-purchase-row > div { grid-area: 1 / 2; }
-  .profile-purchase-row > [data-store-equip] { grid-area: 2 / 2; }
-  .profile-purchase-row > [data-store-recycle] { grid-area: 3 / 2; }
+  .profile-purchase-row > [data-store-cosmetic-preview] { grid-area: 2 / 2; }
+  .profile-purchase-row > [data-store-equip] { grid-area: 3 / 2; }
+  .profile-purchase-row > [data-store-recycle] { grid-area: 4 / 2; }
 }
 
 /* Yokai Pound and the Yokai Hollow shortcuts */
@@ -3255,10 +3259,38 @@ body .wired-member-quick-actions > button.small:enabled:hover{
   transform: translateX(-50%);
   z-index: 30;
   pointer-events: none;
-  background: url("assets/profile/wired-staff-emblem.svg") center / contain no-repeat;
+  background: url("assets/wired-staff-w.svg?v=1") center / contain no-repeat;
   filter: drop-shadow(0 0 1px #000) drop-shadow(0 1px 2px #000) drop-shadow(0 2px 4px rgba(0,0,0,.9));
 }
 .profile-portrait > .wired-profile-staff-emblem[hidden] { display: none !important; }
 
 /* Approved Kappa GIFs already animate; avoid double motion. */
 .yokai-motion .yokai-portrait-image[src*="/kappa-stage-"]{animation:none!important;}
+
+
+/* Shared profile geometry: all profile themes use the same aperture and banner
+   slot, including unloaded frames, plain portraits, and profile previews.
+   Cosmetic artwork changes the overlay only, never the portrait footprint. */
+:root body :is(#view,dialog) :is(.profile-unified-card,.profile-custom-card,.community-local-profile-detail) .profile-portrait {
+  --portrait-size:clamp(88px,24vw,96px);
+  box-sizing:border-box;
+  width:var(--portrait-size)!important;height:var(--portrait-size)!important;
+  min-width:var(--portrait-size);min-height:var(--portrait-size);
+  aspect-ratio:1;flex:none;
+  margin:32px!important;margin-block-end:34px!important;
+}
+:root body :is(#view,dialog) :is(.profile-unified-card,.profile-custom-card,.community-local-profile-detail) .profile-portrait > .profile-portrait-photo {
+  box-sizing:border-box;width:100%!important;height:100%!important;
+  aspect-ratio:1;border-radius:50%;object-fit:cover;object-position:center;
+}
+:root body :is(#view,dialog) :is(.profile-unified-card,.profile-custom-card,.community-local-profile-detail) > .profile-cover {
+  box-sizing:border-box;width:100%!important;max-width:100%!important;
+  aspect-ratio:3/1;height:auto!important;min-height:0!important;max-height:none!important;
+  margin:0!important;overflow:hidden;position:relative;
+}
+:root body :is(#view,dialog) :is(.profile-unified-card,.profile-custom-card,.community-local-profile-detail) > .profile-cover > img {
+  position:absolute;inset:0;display:block;width:100%;height:100%;object-fit:cover;
+}
+:root body :is(#view,dialog) :is(.profile-unified-card,.profile-custom-card,.community-local-profile-detail) > .wired-standard-cosmetic-banner > img {
+  object-fit:contain!important;
+}
