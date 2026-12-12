@@ -43,28 +43,39 @@
     if(alpha(cx,cy)>48)return null;
     const fitted=rays(cx,cy);
     if(fitted.length<80)return null;
-    const rs=fitted.map(h=>h.r), radius=quantile(rs,.9);
-    if(radius<N*.23||radius>N*.49||quantile(rs,.15)<radius*.55)return null;
-    // Scale both axes identically: inward decorations are not an elliptical
-    // aperture. Stretching a circular rail independently makes it visibly oval.
-    // Photo extends about 2% beneath the artwork, preventing a seam.
-    // Find a uniform scale where the fixed photo perimeter is covered by
-    // opaque artwork. Check actual alpha on the entire circle, not just
-    // the first inner edge; ornaments can skew the aperture estimate.
-    let best=null;
-    for(let dy=-8;dy<=8;dy+=1)for(let dx=-8;dx<=8;dx+=1){
-      for(let rad=Math.max(N*.23,radius-12);rad<=Math.min(N*.49,radius+12);rad+=.5){
-        let covered=0;
-        for(let i=0;i<144;i++){
-          const a=i*Math.PI/72,x=cx+dx+rad*Math.cos(a),y=cy+dy+rad*Math.sin(a);
-          if(x>=1&&y>=1&&x<N-2&&y<N-2&&alpha(x,y)>=200)covered++;
-        }
-        const score=covered*100-Math.abs(rad-radius)-Math.hypot(dx,dy)*.3;
-        if(!best||score>best.score)best={score,covered,rad,x:cx+dx,y:cy+dy};
+    // Normalize the actual artwork to a mathematical annulus, not an oval.
+    // Every angle has the same inner and outer radius. The source artwork
+    // supplies the texture; its original irregular outline does not.
+    const edges=new Map(fitted.map(h=>[h.i,h.r]));
+    const canvas=document.createElement("canvas");
+    canvas.width=canvas.height=N;
+    const ctx=canvas.getContext("2d"), out=ctx.createImageData(N,N);
+    const center=(N-1)/2, inner=N*.36, outer=N*.46;
+    for(let y=0;y<N;y++)for(let x=0;x<N;x++){
+      const dx=x-center,dy=y-center,r=Math.hypot(dx,dy);
+      if(r<inner-1||r>outer+1)continue;
+      const a=Math.atan2(dy,dx), idx=((a*48/Math.PI)%96+96)%96;
+      const i=Math.round(idx)%96, edge=edges.get(i)??quantile(fitted.map(h=>h.r),.5);
+      const ux=Math.cos(a),uy=Math.sin(a);
+      let last=edge;
+      for(let k=edge;k<N*.72;k++){
+        const sx=cx+ux*k,sy=cy+uy*k;
+        if(sx<1||sy<1||sx>=N-2||sy>=N-2)break;
+        if(alpha(sx,sy)>128)last=k;
       }
+      const t=Math.max(0,Math.min(1,(r-inner)/(outer-inner)));
+      let sr=edge+(last-edge)*t;
+      let sx=Math.round(cx+ux*sr),sy=Math.round(cy+uy*sr);
+      if(alpha(sx,sy)<128){
+        for(let k=edge;k<=last;k++){const xx=Math.round(cx+ux*k),yy=Math.round(cy+uy*k);if(alpha(xx,yy)>=128){sx=xx;sy=yy;break;}}
+      }
+      const src=(sy*N+sx)*4,dst=(y*N+x)*4;
+      out.data[dst]=pixels[src];out.data[dst+1]=pixels[src+1];out.data[dst+2]=pixels[src+2];
+      out.data[dst+3]=Math.round(255*Math.max(0,Math.min(1,r-inner+0.5,outer-r+0.5)));
     }
-    const size=N/(2*best.rad)*100;
-    return {size,left:50-best.x/N*size,top:50-best.y/N*size};
+    ctx.putImageData(out,0,0);
+    const size=N/(2*(inner+2))*100;
+    return {size,left:(100-size)/2,top:(100-size)/2,art:canvas.toDataURL("image/png")};
   }
   function fit(url) {
     if(!cache.has(url))cache.set(url,new Promise(resolve=>{
@@ -97,8 +108,9 @@
     fit(key).then(result=>{
       if(!result||!portrait.isConnected||pending.get(portrait)!==key)return;
       for(const name of ["width","height"])portrait.style.removeProperty("--wired-fit-"+name);
-      for(const [name,value] of Object.entries(result))
-        portrait.style.setProperty("--wired-fit-"+name,value.toFixed(3)+"%");
+      for(const name of ["size","left","top"])
+        portrait.style.setProperty("--wired-fit-"+name,result[name].toFixed(3)+"%");
+      portrait.style.setProperty("--wired-fit-art",`url("${result.art}")`);
       portrait.setAttribute("data-wired-frame-fit","");
     });
   }
