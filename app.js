@@ -18336,14 +18336,16 @@ function wiredConnectMedia(call,uid,dialog,status,buttons,end){
  const controls=document.createElement('div');controls.style.cssText='display:flex;gap:8px;flex-wrap:wrap';panel.append(controls);
  function button(label,fn){const b=document.createElement('button');b.type='button';b.className='ghost small';b.textContent=label;b.onclick=fn;controls.append(b);return b;}
  function alive(){return !stopped&&dialog.open&&state.user?.id===uid;}
- function stop(){if(stopped)return;stopped=true;clearInterval(timer);clearTimeout(deadline);clearTimeout(recoveryTimer);window.removeEventListener('online',recoverOnline);pc?.close();stream?.getTracks().forEach(t=>t.stop());remote.srcObject=null;local.srcObject=null;controls.replaceChildren();}
+ function stop(){if(stopped)return;stopped=true;clearInterval(timer);clearTimeout(deadline);clearTimeout(recoveryTimer);window.removeEventListener('online',recoverOnline);window.removeEventListener('offline',recoverOffline);document.removeEventListener('visibilitychange',recoverOnline);pc?.close();stream?.getTracks().forEach(t=>t.stop());remote.srcObject=null;local.srcObject=null;controls.replaceChildren();}
  function fail(e){if(!alive())return;status.textContent=String(e?.message||e);stop();}
  async function send(kind,payload){if(!alive())return;const {error}=await sb.from('wired_call_signals').insert({call_id:call.id,sender_id:uid,kind,payload});if(error)throw error;}
  function scheduleRecovery(delay=2500){
   if(!alive()||!pc||recoveryTimer!==null)return;
+  if(!navigator.onLine){recoverOffline();return;}
   recoveryTimer=setTimeout(async()=>{
    recoveryTimer=null;
    if(!alive()||!pc||pc.connectionState==='connected')return;
+   if(!navigator.onLine){recoverOffline();return;}
    if(call.caller_id!==uid){
     status.textContent='Reconnecting — waiting for the caller…';
     deadline??=setTimeout(()=>{if(alive()&&pc?.connectionState!=='connected')fail(Error('Unable to reconnect. End the call and call again.'));},45000);
@@ -18361,17 +18363,19 @@ function wiredConnectMedia(call,uid,dialog,status,buttons,end){
     if(!alive())return;
     await pc.setLocalDescription(offer);
     await send('offer',pc.localDescription.toJSON());
-   }catch(error){if(alive())status.textContent='Reconnection interrupted. Waiting for the network…';}
+   }catch(error){if(alive()){status.textContent='Reconnection interrupted. Waiting for the network…';if(pc.signalingState==='have-local-offer')try{await pc.setLocalDescription({type:'rollback'});}catch{}}}
    finally{restarting=false;}
+   if(!navigator.onLine){recoverOffline();return;}
    if(alive()&&pc?.connectionState!=='connected'){
     clearTimeout(deadline);
     deadline=setTimeout(()=>{deadline=null;if(alive()&&pc?.connectionState!=='connected')scheduleRecovery(0);},20000);
    }
   },delay);
  }
- function recoverOnline(){if(alive()&&pc&&pc.connectionState!=='connected'){void poll();scheduleRecovery(0);}}
- window.addEventListener('online',recoverOnline);
- async function poll(){if(!alive()){stop();return;}if(polling)return;polling=true;try{
+ function recoverOffline(){if(!alive()||!pc)return;clearTimeout(deadline);deadline=null;clearTimeout(recoveryTimer);recoveryTimer=null;status.textContent='Offline — waiting for internet…';}
+ function recoverOnline(){if(!alive()||!pc||document.hidden||!navigator.onLine)return;void poll();if(pc.connectionState!=='connected')scheduleRecovery(0);else status.textContent='Connected';}
+ window.addEventListener('online',recoverOnline);window.addEventListener('offline',recoverOffline);document.addEventListener('visibilitychange',recoverOnline);
+ async function poll(){if(!alive()){stop();return;}if(!navigator.onLine){recoverOffline();return;}if(polling)return;polling=true;try{
  const {data,error}=await sb.from('wired_call_signals').select('id,kind,payload').eq('call_id',call.id).neq('sender_id',uid).gt('id',cursor).order('id').limit(100);
  if(error)throw error;
  signalErrors=0;
@@ -18632,9 +18636,11 @@ function openWiredGroupMedia(threadId,{watchSlot=null}={}){
  }
  function schedulePeerRecovery(peer,delay=2500){
   if(!alive()||peers.get(peer.id)!==peer||peer.retryTimer!==null||!peer.offers)return;
+  if(!navigator.onLine){status.textContent='Offline — waiting for internet…';return;}
   peer.retryTimer=setTimeout(async()=>{
    peer.retryTimer=null;
    if(!alive()||peers.get(peer.id)!==peer||peerConnected(peer))return;
+   if(!navigator.onLine){status.textContent='Offline — waiting for internet…';return;}
    if(peer.retries>=3){status.textContent='A peer connection failed. Try reconnecting voice.';return;}
    if(peer.restarting){schedulePeerRecovery(peer,4000);return;}
    if(peer.pc.signalingState!=='stable'){try{if(peer.pc.signalingState==='have-local-offer')await peer.pc.setLocalDescription({type:'rollback'});}catch{}if(peer.pc.signalingState!=='stable'){peer.retries++;schedulePeerRecovery(peer,8000);return;}}
@@ -18645,10 +18651,11 @@ function openWiredGroupMedia(threadId,{watchSlot=null}={}){
   },delay);
  }
  let lastRecovery=-Infinity;
- function recoverRoom(){if(!alive()||!session||document.hidden||!navigator.onLine)return;const now=performance.now();if(now-lastRecovery<4000)return;lastRecovery=now;void poll();for(const peer of peers.values())if(!peerConnected(peer)){peer.retries=0;clearTimeout(peer.retryTimer);peer.retryTimer=null;schedulePeerRecovery(peer,0);}}
+ function recoverRoom(){if(!alive()||!session||document.hidden||!navigator.onLine)return;const now=performance.now();if(now-lastRecovery<4000)return;lastRecovery=now;roomFailures=0;void poll();for(const peer of peers.values())if(!peerConnected(peer)){peer.retries=0;clearTimeout(peer.retryTimer);peer.retryTimer=null;schedulePeerRecovery(peer,0);}}
  window.addEventListener('online',recoverRoom);document.addEventListener('visibilitychange',recoverRoom);
  async function poll(){
   if(!alive()){cleanup();return;}
+  if(!navigator.onLine){status.textContent='Offline — waiting for internet…';return;}
   if(polling)return;
   polling=true;
   try{
@@ -18693,6 +18700,7 @@ function openWiredGroupMedia(threadId,{watchSlot=null}={}){
   }catch(error){
    if(!alive())return;
    if(error?.code==='42501'||error?.status===401||error?.status===403){dialog.close();cleanup();return;}
+   if(!navigator.onLine){status.textContent='Offline — waiting for internet…';return;}
    if(++roomFailures>=6){toast('Live room connection lost. Please rejoin.');dialog.close();cleanup();return;}
    status.textContent='Room connection interrupted — retrying…';
   }finally{polling=false;}
