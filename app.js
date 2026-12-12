@@ -13959,6 +13959,20 @@ function wiredChatMediaMenu(){
  details.addEventListener('focusout',e=>{if(e.relatedTarget&&!details.contains(e.relatedTarget))details.open=false;});
  return menu;
 }
+function mountWiredLiveActivityRow(row,kind){
+ let host=document.getElementById('wiredLiveActivityBar');
+ if(!host){
+  host=document.createElement('aside');host.id='wiredLiveActivityBar';
+  host.setAttribute('aria-label','Live activity');
+  host.style.cssText='position:fixed;inset-inline:8px;bottom:calc(76px + env(safe-area-inset-bottom,0px));z-index:10000;display:flex;flex-direction:column;gap:6px;max-width:520px;margin-inline:auto;pointer-events:none';
+  document.body.append(host);
+  if(typeof ResizeObserver==='function')new ResizeObserver(()=>document.dispatchEvent(new Event('wired-live-activity-layout'))).observe(host);
+ }
+ row.dataset.wiredLiveActivity=kind;
+ row.style.cssText='display:none;align-items:center;gap:6px;padding:5px 8px;background:#121417;color:#f4f5f7;border:1px solid var(--lw-accent,var(--neon-pink,#ff36b5));border-radius:var(--lw-radius,12px);box-shadow:0 4px 18px #0009;pointer-events:auto;min-width:0';
+ for(const button of row.querySelectorAll('button')){button.style.minHeight='44px';button.style.maxWidth='100%';}
+ host.append(row);
+}
 let wiredWatchReturn=null;
 let wiredWatchDocked=null,wiredWatchMini=null;
 const wiredWatchProtectedViews=new WeakSet();
@@ -13989,9 +14003,9 @@ function showWiredWatchReturn(user,thread,route,source,title){
  const bar=document.createElement('section');
  bar.setAttribute('aria-label','Return to watch party');
  bar.style.cssText='position:fixed;inset-inline:8px;top:calc(68px + env(safe-area-inset-top,0px));z-index:9000;display:flex;align-items:center;gap:8px;padding:6px 10px;background:#090909;color:#fff;border:1px solid #22d3ee;border-radius:12px;box-shadow:0 4px 18px #000b;max-width:520px;margin-inline:auto';
- const resume=document.createElement('button');resume.type='button';resume.className='ghost small';resume.style.cssText='flex:1;min-width:0;text-align:left;overflow-wrap:anywhere;color:#22d3ee';resume.textContent='▶ Resume watch party · '+title;
+ const resume=document.createElement('button');resume.type='button';resume.className='ghost small';resume.style.cssText='flex:1;min-width:0;text-align:left;overflow-wrap:anywhere;color:#22d3ee';resume.textContent='Resume Watch Party · '+title;
  const dismiss=document.createElement('button');dismiss.type='button';dismiss.className='ghost small';dismiss.textContent='×';dismiss.setAttribute('aria-label','Dismiss watch party shortcut');
- bar.append(resume,dismiss);document.body.append(bar);
+ bar.append(resume,dismiss);mountWiredLiveActivityRow(bar,'watch-return');bar.style.display='flex';resume.style.color='inherit';
  const key='wired:watch-party:'+user+':'+thread;
  dismiss.onclick=()=>{try{sessionStorage.removeItem(key);}catch{}clearWiredWatchReturn();};
  const entry={bar,user,thread,timer:null};
@@ -14703,6 +14717,7 @@ function mountWiredWatchParty(){
   window.visualViewport?.removeEventListener('resize',placeMini);
   window.visualViewport?.removeEventListener('scroll',placeMini);
   window.removeEventListener('resize',placeMini);
+  document.removeEventListener('wired-live-activity-layout',placeMini);
  }
  observer.observe(document.getElementById('view'),{childList:true,subtree:true});
  const action=fn=>async(...args)=>{try{await fn(...args);}catch(error){if(valid()){const message=errorText(error);if(!q('hyperbeam').hidden)q('browser-status').textContent=message;else status(message);}}};
@@ -15270,7 +15285,9 @@ function mountWiredWatchParty(){
   if(!mini)return;
   const v=window.visualViewport,rect=panel.getBoundingClientRect(),left=v?.offsetLeft||0,top=v?.offsetTop||0,w=v?.width||innerWidth,h=v?.height||innerHeight;
   const x=Math.max(left+8,Math.min(miniPosition?.x??left+w-rect.width-12,left+w-rect.width-8));
-  const y=Math.max(top+8,Math.min(miniPosition?.y??top+h-rect.height-82,top+h-rect.height-8));
+  const activity=document.getElementById('wiredLiveActivityBar')?.getBoundingClientRect();
+  const safeBottom=activity?.height>0&&activity.top>top+rect.height+16?Math.min(top+h-82,activity.top-8):top+h-82;
+  const y=Math.max(top+8,Math.min(miniPosition?.y??safeBottom-rect.height,top+h-rect.height-8));
   panel.style.setProperty('--watch-mini-x',x+'px');panel.style.setProperty('--watch-mini-y',y+'px');
  }
  async function resumeMini(){
@@ -15334,6 +15351,7 @@ function mountWiredWatchParty(){
  window.visualViewport?.addEventListener('resize',placeMini);
  window.visualViewport?.addEventListener('scroll',placeMini);
  window.addEventListener('resize',placeMini);
+ document.addEventListener('wired-live-activity-layout',placeMini);
  wiredWatchDocked={panel,minimize:minimizeWatch};
  void restoreWatchParty();
 }
@@ -18282,7 +18300,7 @@ function showWiredCallDialog(call,uid){
  }
  expand.onclick=restore;mute.onclick=()=>{media?.toggleMic();paintBar();};hangup.onclick=()=>void transition('ended');
  sb.from('profiles').select('username,avatar_url,equipped_frame_item_id').eq('id',peer).maybeSingle().then(({data})=>{if(!d.isConnected)return;memberName=data?.username||memberName;d.querySelector('[data-call-name]').textContent=memberName;avatar.innerHTML=profilePortraitMarkup(data?.avatar_url,data?.equipped_frame_item_id,'',peer);paintBar();}).catch(()=>{});
- document.body.append(bar);
+ mountWiredLiveActivityRow(bar,'direct-call');
  function startMedia(){
   if(media)return;stopWiredRingtone();media=wiredConnectMedia(call,uid,d,status,buttons,()=>void transition('ended'));
   const minimizeButton=document.createElement('button');minimizeButton.type='button';minimizeButton.className='ghost';minimizeButton.textContent='Minimize';minimizeButton.onclick=minimize;buttons.prepend(minimizeButton);
@@ -18494,7 +18512,7 @@ function openWiredGroupMedia(threadId,{watchSlot=null}={}){
  }
  expand.onclick=restore;mute.onclick=()=>{micControl?.click();paintBar();};leave.onclick=()=>{dialog.close();cleanup();};
  dialog.addEventListener('wired-expand-room',restore);
- if(!watchSlot)document.body.append(bar);
+ if(!watchSlot)mountWiredLiveActivityRow(bar,'group-room');
  function tileFor(id,name,userId){
   if(tiles.has(id))return tiles.get(id);
   const tile=document.createElement('section');tile.style.cssText='min-width:0;padding:8px;border:1px solid #333;border-radius:10px;background:#111;text-align:center';
