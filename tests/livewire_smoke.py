@@ -245,7 +245,10 @@ with sync_playwright() as p:
         for preference, animation in [("no-preference", "lw-signal"), ("reduce", "none")]:
             page.emulate_media(reduced_motion=preference)
             for indicator in (tab, active_link, community_tab):
-                assert indicator.evaluate("(el) => getComputedStyle(el, '::after').animationName") == animation
+                page.wait_for_function(
+                    "([el, animation]) => getComputedStyle(el, '::after').animationName === animation",
+                    arg=[indicator.element_handle(), animation],
+                )
                 if animation == "lw-signal":
                     display, content, height, left, right, bottom = indicator.evaluate("""(el) => {
                         const style = getComputedStyle(el, '::after');
