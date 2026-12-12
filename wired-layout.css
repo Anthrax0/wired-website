@@ -1028,6 +1028,23 @@ body #view .chat-window[data-watch-chat-view] .chat-log {flex:1 1 auto;min-heigh
 :root body #view #wiredWatchParty[data-options-collapsed] .watch-party-header {gap:5px!important;padding-block:4px!important;}
 /* A hidden voice dialog slot remains mounted; folding options does not stop a call. */
 
+/* A dedicated gesture handle avoids intercepting iframe/browser interactions. */
+:root body #view #wiredWatchParty [data-watch-gesture][hidden] {display:none!important;}
+:root body #view #wiredWatchParty [data-watch-gesture]:not([hidden]) {
+ display:flex;align-items:center;justify-content:center;gap:7px;width:100%;
+ min-height:32px;margin:0 0 4px;padding:4px 8px!important;
+ touch-action:none;user-select:none;-webkit-user-select:none;cursor:ns-resize;
+ font-size:11px;line-height:1.2;
+}
+#wiredWatchParty .watch-gesture-grip {display:inline-block;width:24px;height:4px;border-radius:8px;background:currentColor;opacity:.65;}
+:root body #view #wiredWatchParty[data-watch-toolbar-hidden] :is(.watch-party-header,[data-watch-controls],[data-watch-browser-toolbar],[data-watch-pop],[data-watch-timeline]) {display:none!important;}
+:root body #view #wiredWatchParty[data-watch-toolbar-hidden] [data-watch-resume]:not([hidden]) {display:block!important;}
+:root body #view .chat-window.chat-keyboard-open #wiredWatchParty [data-watch-gesture] {display:none!important;}
+:root body #view #wiredWatchParty[data-watch-folded] [data-watch-gesture] {display:none!important;}
+@media(pointer:fine) {
+ :root body #view #wiredWatchParty [data-watch-gesture]:not([hidden]) {cursor:pointer;}
+}
+
 /* Connection recovery stays accessible without unfolding playback settings. */
 #wiredWatchParty [data-watch-recovery][hidden],#wiredWatchParty [data-watch-reconnect][hidden] {display:none!important;}
 #wiredWatchParty [data-watch-recovery]:not([hidden]) {
