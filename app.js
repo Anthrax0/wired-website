@@ -7400,9 +7400,8 @@ function bindYokaiDuelArena(host) {
 
 let yokaiDuelLastPoll = 0;
 setInterval(() => {
-  if(document.hidden)return;
   const host = document.querySelector('[data-duel-arena]');
-  if (host) updateYokaiDuelCountdowns(host);
+  if (host && !document.hidden) updateYokaiDuelCountdowns(host);
   if (Date.now() - yokaiDuelLastPoll < (host ? 1500 : 15000)) return;
   yokaiDuelLastPoll = Date.now();
   void refreshYokaiDuels();
