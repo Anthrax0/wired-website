@@ -13843,7 +13843,22 @@ function openWiredSharedMedia(){
  const filters=dialog.querySelector('[data-media-filters]'),results=dialog.querySelector('[data-media-results]'),status=dialog.querySelector('[role="status"]'),more=dialog.querySelector('[data-media-more]');
  let type='photos',before=null,sequence=0,urls=new Set(),observer=null;
  const current=()=>dialog.open&&log.isConnected&&state.activeThread===threadId&&state.user?.id===userId;
- const clear=()=>{observer?.disconnect();observer=null;for(const url of urls)URL.revokeObjectURL(url);urls.clear();results.replaceChildren();};
+ const mediaQueue=new Set();let mediaDownloads=0,mediaEpoch=0;
+ function drainMedia(){
+  while(current()&&mediaDownloads<3&&mediaQueue.size){
+   const node=mediaQueue.values().next().value;mediaQueue.delete(node);
+   if(!node.isConnected||!results.contains(node))continue;
+   const epoch=mediaEpoch,path=node.dataset.mediaPath;mediaDownloads++;
+   void (async()=>{try{
+    const {data,error}=await sb.storage.from(CHAT_IMAGE_BUCKET).download(path);
+    if(error||!data||!current()||epoch!==mediaEpoch||!node.isConnected||!results.contains(node))return;
+    const blob=URL.createObjectURL(data);urls.add(blob);
+    node.addEventListener('error',()=>{URL.revokeObjectURL(blob);urls.delete(blob);node.hidden=true;if(node.nextElementSibling)node.nextElementSibling.hidden=false;},{once:true});
+    node.src=blob;node.hidden=false;if(node.nextElementSibling)node.nextElementSibling.hidden=true;
+   }catch{}finally{mediaDownloads--;drainMedia();}})();
+  }
+ }
+ const clear=()=>{mediaEpoch++;mediaQueue.clear();observer?.disconnect();observer=null;for(const url of urls)URL.revokeObjectURL(url);urls.clear();results.replaceChildren();};
  const linkText=body=>String(body||'').match(/https?:\/\/[^\s<>"']+/i)?.[0]||'';
  const categories=[['photos','Photos / GIFs'],['voice','Voice'],['videos','Videos'],['links','Links']];
  for(const [key,label] of categories){
@@ -13875,11 +13890,11 @@ function openWiredSharedMedia(){
     button.onclick=()=>{if(current()){dialog.close();void jumpToChatReply(log,String(row.id));}};
     results.append(button);
     if(category==='photos'){
-     const img=document.createElement('img');img.alt='Shared image';img.style.cssText='width:100%;height:100px;object-fit:contain;background:#000';img.hidden=true;
+     const img=document.createElement('img');img.alt='Shared image';img.decoding='async';img.style.cssText='width:100%;height:100px;object-fit:contain;background:#000';img.hidden=true;
      preview.before(img);
      if(!observer&&typeof IntersectionObserver!=='undefined')observer=new IntersectionObserver(entries=>{
-      for(const entry of entries){if(!entry.isIntersecting)continue;const node=entry.target;observer.unobserve(node);const path=node.dataset.mediaPath;
-       void (async()=>{try{const {data,error}=await sb.storage.from(CHAT_IMAGE_BUCKET).download(path);if(error||!current()||!node.isConnected)return;const blob=URL.createObjectURL(data);urls.add(blob);node.src=blob;node.hidden=false;node.nextElementSibling.hidden=true;}catch{}})();
+      for(const entry of entries){if(!entry.isIntersecting)continue;const node=entry.target;observer?.unobserve(node);if(!current()||!results.contains(node))continue;mediaQueue.add(node);
+       drainMedia();
       }
      },{root:results});
      img.dataset.mediaPath=row.image_path;
@@ -16092,11 +16107,12 @@ function renderThreadMessages(mode){
  const images=new Map(Array.from(log.querySelectorAll('[data-chat-image]'),node=>[node.dataset.chatImage,node]));
  const youtubePlayers=new Map(Array.from(log.querySelectorAll('[data-wired-youtube] iframe'),frame=>[frame.closest('[data-chat-message-id]').dataset.chatMessageId,frame]));
  const revealedSpoilers=new Set(Array.from(log.querySelectorAll('[data-watch-chat-spoiler][open]'),node=>node.closest('[data-chat-message-id]')?.dataset.chatMessageId));
+ const messagesById=new Map(state.messages.map(message=>[String(message.id),message]));
  log.innerHTML=state.messages.map(message=>{
   const own=messageIsMine(message);
   const canReact=reactionsEnabled&&!message.unsent_at;
   const actions=!message.unsent_at?' tabindex="0" aria-haspopup="dialog" aria-label="Hold or press Enter for message actions." data-message-actions="'+escapeHTML(message.id)+'"':'';
-  const original=message.reply_to_id?(state.messages.find(item=>String(item.id)===String(message.reply_to_id))||message.reply):null;
+  const original=message.reply_to_id?(messagesById.get(String(message.reply_to_id))||message.reply):null;
   const quote=message.reply_to_id&&!message.unsent_at?
    '<button type="button" class="ghost small" data-jump-chat-reply="'+escapeHTML(message.reply_to_id)+'">'+escapeHTML(chatReplyLabel(original))+'</button>':'';
   const authorId=message.author_id||message.user_id||message.sender_id;
