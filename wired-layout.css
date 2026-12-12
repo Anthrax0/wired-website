@@ -1024,7 +1024,7 @@ body #view .chat-window[data-watch-chat-view] .chat-log {flex:1 1 auto;min-heigh
 :root body #view #wiredWatchParty[data-options-collapsed] [data-watch-browser-toolbar] {
  gap:4px!important;margin:4px 0!important;
 }
-:root body #view #wiredWatchParty[data-options-collapsed] [data-watch-browser-toolbar] > :is([data-watch-browser-visibility],[data-watch-browser-pip]):not([hidden]) {display:none!important;}
+:root body #view #wiredWatchParty[data-options-collapsed] [data-watch-browser-toolbar] > [data-watch-browser-visibility]:not([hidden]) {display:none!important;}
 :root body #view #wiredWatchParty[data-options-collapsed] .watch-party-header {gap:5px!important;padding-block:4px!important;}
 /* A hidden voice dialog slot remains mounted; folding options does not stop a call. */
 
@@ -1902,4 +1902,9 @@ body #wiredGlobalMenu .wired-drawer-icon {width:1.3em; flex:none; color:var(--dr
 :root body #view .chat-window.chat-watch-typing #wiredWatchParty:not([data-watch-folded],[data-theater]) :is([data-watch-video] iframe,.wired-hyperbeam-surface) {
  height:clamp(30px,calc(var(--chat-viewport-height) * .20),90px)!important;
  min-height:0!important;max-height:none!important;width:100%!important;
+}
+
+/* Native Picture in Picture is a primary player control, not an advanced setting. */
+:root body #view #wiredWatchParty [data-watch-browser-toolbar] > [data-watch-browser-pip]:not([hidden]) {
+ flex:0 0 auto;white-space:nowrap;min-height:36px;padding:4px 9px!important;font-size:12px!important;
 }
