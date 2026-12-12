@@ -13863,34 +13863,43 @@ function wiredChatMediaMenu(){
  const actions=document.querySelector('.chat-window-actions');if(!actions)return null;
  let menu=actions.querySelector('[data-wired-media-menu]');if(menu)return menu;
  const details=document.createElement('details');details.style.cssText='position:relative;flex:none;margin-left:auto';
- const summary=document.createElement('summary');summary.textContent='⋯';summary.setAttribute('aria-label','Chat options');summary.title='Chat options';summary.style.cssText='list-style:none;cursor:pointer;color:var(--neon-pink,#ff36b5);font-size:26px;line-height:1;padding:10px;min-width:44px;min-height:44px;text-align:center;box-sizing:border-box';
+ const summary=document.createElement('summary');summary.textContent='⋯';summary.setAttribute('aria-label','Chat Options');summary.title='Chat Options';summary.style.cssText='list-style:none;cursor:pointer;color:var(--neon-pink,#ff36b5);font-size:26px;line-height:1;padding:10px;min-width:44px;min-height:44px;text-align:center;box-sizing:border-box';
  menu=document.createElement('div');menu.dataset.wiredMediaMenu='';menu.style.cssText='position:absolute;right:0;top:100%;z-index:100;display:flex;flex-direction:column;gap:4px;width:min(240px,75vw);max-height:min(55dvh,380px);overflow-y:auto;overscroll-behavior:contain;padding:8px;background:#111;border:1px solid var(--neon-pink,#ff36b5);border-radius:12px;box-shadow:0 6px 20px #0008';
- const sectionLabel=(label,order)=>{const node=document.createElement('span');node.textContent=label;node.style.cssText='font-size:11px;font-weight:700;color:#aaa;padding:8px 6px 2px;order:'+order;menu.append(node);return node;};
- sectionLabel('Conversation',0);const mediaLabel=sectionLabel('Calls & watch party',20);mediaLabel.hidden=true;
- const roomLabel=sectionLabel('Room & moderation',40);roomLabel.hidden=true;
- sectionLabel('Leave conversation',90);
+ menu.setAttribute('aria-label','Chat Options');
+ const sectionLabel=(label,order)=>{const node=document.createElement('span');node.textContent=label;node.className='wired-chat-menu-heading';node.style.order=String(order);menu.append(node);return node;};
+ const conversationLabel=sectionLabel('Conversation',0);
+ const mediaLabel=sectionLabel('Calls & Watch Party',20);
+ const settingsLabel=sectionLabel('Chat Settings',40);
+ const roomLabel=sectionLabel('Room & Moderation',60);
+ const leaveLabel=sectionLabel('Leave Conversation',90);
  const organize=()=>{
   if(!menu.isConnected)return;
-  let media=false,roomActions=false;
+  const visible=new Set();
   for(const button of menu.querySelectorAll(':scope > button')){
-   const label=button.textContent.trim();let order=10;
-   if(button.id==='leaveChatBtn'){order=99;button.style.color='#ff7979';}
-   else if(button.matches('[data-watch-open],[data-group-media]')||/^(☎|▣)/.test(label)){order=30;media=true;}
-   else if(/room|guidelines/i.test(label)&&!button.id){order=50;roomActions=true;}
-   button.style.order=String(order);button.style.textAlign='left';button.style.minHeight='40px';button.style.whiteSpace='normal';
+   const label=button.textContent.trim();let order=15,group=conversationLabel;
+   if(button.id==='leaveChatBtn'){order=99;group=leaveLabel;button.classList.add('wired-chat-menu-danger');}
+   else if(button.id==='inviteFollowersBtn'){order=10;}
+   else if(button.id==='openChatMessageSearch'){order=11;}
+   else if(button.dataset.chatMenuAction==='shared-media'){order=12;}
+   else if(button.matches('[data-watch-open]')){order=21;group=mediaLabel;}
+   else if(button.matches('[data-group-media]')||/^(☎|▣)/.test(label)){order=label.startsWith('▣')?23:22;group=mediaLabel;}
+   else if(button.matches('[data-thread-mute]')||button.dataset.chatMenuAction==='display'){order=button.hasAttribute('data-thread-mute')?42:41;group=settingsLabel;}
+   else if(/room|guidelines/i.test(label)){order=/^flag/i.test(label)?69:/information/i.test(label)?61:/appearance/i.test(label)?63:62;group=roomLabel;}
+   if(!button.hidden)visible.add(group);
+   button.style.order=String(order);button.style.textAlign='left';button.style.minHeight='44px';button.style.whiteSpace='normal';
   }
-  mediaLabel.hidden=!media;roomLabel.hidden=!roomActions;
+  for(const label of [conversationLabel,mediaLabel,settingsLabel,roomLabel,leaveLabel])label.hidden=!visible.has(label);
  };
  const menuObserver=new MutationObserver(organize);menuObserver.observe(menu,{childList:true});
  details.append(summary,menu);actions.append(details);
  for(const id of ['openChatMessageSearch','inviteFollowersBtn','leaveChatBtn']){const button=$(id);if(button)menu.append(button);}
- const gallery=document.createElement('button');gallery.type='button';gallery.className='ghost small';gallery.textContent='Shared media';gallery.onclick=openWiredSharedMedia;menu.append(gallery);
- const display=document.createElement('button');display.type='button';display.className='ghost small';display.textContent='Chat display';display.onclick=openWiredChatDisplaySettings;menu.append(display);
+ const gallery=document.createElement('button');gallery.type='button';gallery.className='ghost small';gallery.textContent='Shared Media';gallery.dataset.chatMenuAction='shared-media';gallery.onclick=openWiredSharedMedia;menu.append(gallery);
+ const display=document.createElement('button');display.type='button';display.className='ghost small';display.textContent='Chat Display';display.dataset.chatMenuAction='display';display.onclick=openWiredChatDisplaySettings;menu.append(display);
  mountThreadMuteButton(menu);
  const room=state.threads.find(t=>t.id===state.activeThread);
  if(room&&['group','community'].includes(room.kind)){
-  const roomInfo=document.createElement('button');roomInfo.type='button';roomInfo.className='ghost small';roomInfo.textContent='Room information';roomInfo.onclick=()=>toggleWiredRoomInfo(true);menu.append(roomInfo);
-  const flag=document.createElement('button');flag.type='button';flag.className='ghost small';flag.textContent='Flag chat room';flag.onclick=()=>openExtendedFlag('chat_room',room.id,'chat room');menu.append(flag);
+  const roomInfo=document.createElement('button');roomInfo.type='button';roomInfo.className='ghost small';roomInfo.textContent='Room Information';roomInfo.onclick=()=>toggleWiredRoomInfo(true);menu.append(roomInfo);
+  const flag=document.createElement('button');flag.type='button';flag.className='ghost small';flag.textContent='Flag Chat Room';flag.onclick=()=>openExtendedFlag('chat_room',room.id,'chat room');menu.append(flag);
  }
  actions.style.cssText='flex:0 0 auto;min-width:0;overflow:visible;margin-left:auto';
  const header=actions.closest('.chat-window-header'),title=header?.querySelector('.chat-window-title');
@@ -13899,6 +13908,15 @@ function wiredChatMediaMenu(){
  summary.style.display='block';summary.style.whiteSpace='nowrap';
 
  organize();
+ const closeOutside=event=>{if(!details.isConnected||!details.contains(event.target)){details.open=false;document.removeEventListener('pointerdown',closeOutside,true);}};
+ details.addEventListener('toggle',()=>{
+  if(details.open&&details.isConnected){
+   menu.scrollTop=0;
+   const viewport=window.visualViewport,available=(viewport?viewport.offsetTop+viewport.height:window.innerHeight)-summary.getBoundingClientRect().bottom-16;
+   menu.style.maxHeight=Math.max(100,Math.min(420,available))+'px';
+   document.addEventListener('pointerdown',closeOutside,true);
+  }else document.removeEventListener('pointerdown',closeOutside,true);
+ });
  menu.addEventListener('click',e=>{if(e.target.closest('button'))details.open=false;});
  details.addEventListener('keydown',e=>{if(e.key==='Escape'){details.open=false;summary.focus();}});
  details.addEventListener('focusout',e=>{if(e.relatedTarget&&!details.contains(e.relatedTarget))details.open=false;});
@@ -16978,7 +16996,7 @@ async function mountMemberRoomManagement(windowElement,thread){
  paint();
  const menu=wiredChatMediaMenu();
  if(!menu)return;
- const manage=document.createElement('button');manage.type='button';manage.className='ghost small';manage.textContent='Room hosts & guidelines';menu.append(manage);
+ const manage=document.createElement('button');manage.type='button';manage.className='ghost small';manage.textContent='Room Hosts & Guidelines';menu.append(manage);
  manage.onclick=async()=>{
   if(!current())return;
   manage.disabled=true;
@@ -17057,7 +17075,7 @@ async function mountChatRoomAppearance(windowElement,thread){
   menu.append(button);
   if(thread.room_name){
    const manage=document.createElement('button');
-   manage.type='button';manage.className='ghost small';manage.textContent='Manage chat room';
+   manage.type='button';manage.className='ghost small';manage.textContent='Manage Chat Room';
    manage.onclick=()=>openMemberChatRoomListing(thread,current);
    menu.append(manage);
   }
@@ -17257,7 +17275,7 @@ function mountChatComposerShortcuts(view){
  const sendObserver=new MutationObserver(()=>{resizeInput();});sendObserver.observe(send,{attributes:true,attributeFilter:['disabled']});
  resizeInput();paint();
 }
-function renderThread(){updateCommunitySidebar();const v=$("view");const thread=state.threads.find(t=>t.id===state.activeThread);v.innerHTML=`<section class="chat-window${thread?.community_id?" community-chat-window":""}"><header class="chat-window-header"><button type="button" class="chat-back" id="backChats" aria-label="Back to messages">‹</button><div class="chat-window-title">${directChatIdentity(thread)||`<button type="button" id="wiredChatRoomTitle" aria-expanded="false" aria-controls="wiredChatRoomInfo" style="display:flex;align-items:center;gap:8px;min-width:0;background:transparent;border:0;padding:0;color:inherit;text-align:left;font:inherit;cursor:pointer"><span class="chat-window-avatar">W</span><span style="min-width:0"><strong style="display:block;overflow-wrap:anywhere">${escapeHTML(thread?.room_name||thread?.public_chat_name||thread?.title||"Conversation")}</strong><small style="color:#aaa">${thread?.kind==='community'?'Public chat':thread?.kind==='group'?'Group chat':'Conversation'} · Room info ›</small></span></button>`}</div>${thread?.direct_archived?'':`<div class="chat-window-actions"><button type="button" class="chat-invite-button" id="inviteFollowersBtn">Invite Members</button><button type="button" class="ghost small" id="leaveChatBtn">Leave chat</button></div>`}</header>${thread&&['community','group'].includes(thread.kind)?'<details class="chat-room-info" id="wiredChatRoomInfo" hidden><summary>Room information</summary><img class="wired-chat-room-cover" data-room-cover alt="Chat room cover" hidden><p class="wired-chat-room-description" data-room-description hidden></p><p class="hint" data-room-info-empty>No room description or cover has been set.</p></details>':''}<section class="chat-invite-panel" id="inviteFollowersPanel" hidden></section>${thread?.direct_archived?'<p class="hint">Archived conversation · Read-only</p>':'<button type="button" class="chat-invite-button" id="invitePeerBtn" hidden>Invite to chat</button>'}<button type="button" class="ghost small" id="openChatMessageSearch">Search messages</button>${thread&&!thread.direct_archived&&(thread.id==='ea97b71a-f726-422d-8503-33dff77bfe41'||(isGlobalThread(thread)&&thread.directPeer?.is_test_bot))?
+function renderThread(){updateCommunitySidebar();const v=$("view");const thread=state.threads.find(t=>t.id===state.activeThread);v.innerHTML=`<section class="chat-window${thread?.community_id?" community-chat-window":""}"><header class="chat-window-header"><button type="button" class="chat-back" id="backChats" aria-label="Back to messages">‹</button><div class="chat-window-title">${directChatIdentity(thread)||`<button type="button" id="wiredChatRoomTitle" aria-expanded="false" aria-controls="wiredChatRoomInfo" style="display:flex;align-items:center;gap:8px;min-width:0;background:transparent;border:0;padding:0;color:inherit;text-align:left;font:inherit;cursor:pointer"><span class="chat-window-avatar">W</span><span style="min-width:0"><strong style="display:block;overflow-wrap:anywhere">${escapeHTML(thread?.room_name||thread?.public_chat_name||thread?.title||"Conversation")}</strong><small style="color:#aaa">${thread?.kind==='community'?'Public chat':thread?.kind==='group'?'Group chat':'Conversation'} · Room info ›</small></span></button>`}</div>${thread?.direct_archived?'':`<div class="chat-window-actions"><button type="button" class="chat-invite-button" id="inviteFollowersBtn">Invite Members</button><button type="button" class="ghost small" id="leaveChatBtn">Leave Chat</button></div>`}</header>${thread&&['community','group'].includes(thread.kind)?'<details class="chat-room-info" id="wiredChatRoomInfo" hidden><summary>Room information</summary><img class="wired-chat-room-cover" data-room-cover alt="Chat room cover" hidden><p class="wired-chat-room-description" data-room-description hidden></p><p class="hint" data-room-info-empty>No room description or cover has been set.</p></details>':''}<section class="chat-invite-panel" id="inviteFollowersPanel" hidden></section>${thread?.direct_archived?'<p class="hint">Archived conversation · Read-only</p>':'<button type="button" class="chat-invite-button" id="invitePeerBtn" hidden>Invite to chat</button>'}<button type="button" class="ghost small" id="openChatMessageSearch">Search Messages</button>${thread&&!thread.direct_archived&&(thread.id==='ea97b71a-f726-422d-8503-33dff77bfe41'||(isGlobalThread(thread)&&thread.directPeer?.is_test_bot))?
  '<details class="hint" open id="wiredAiReplyControls"><summary>AI chat replies'+(thread.community_id?' · enabled by default':' · optional')+'</summary><p>'+(thread.community_id?'This public bot room uses OpenAI to respond to new messages by default. Up to 24 recent eligible text messages may be processed. Disable AI replies at any time to exclude your messages.':'Enable AI replies to let the labeled bot respond to future messages. OpenAI receives up to six recent opted-in text messages. Disable at any time.')+'</p><div class="card-actions"><button type="button" class="primary small" data-ai-consent="on">'+(thread.community_id?'Re-enable AI replies':'Enable AI replies')+'</button><button type="button" class="ghost small" data-ai-consent="off">Disable AI replies</button></div><p role="status" data-ai-consent-status></p></details>':''}<p id="wiredChatConnection" class="hint" role="status" hidden style="flex:none;padding:5px 12px;margin:0"></p><div class="chat-log" id="chatLog" tabindex="-1" aria-label="Chat messages"></div><div style="position:relative;flex:none;height:0;z-index:2"><button type="button" id="wiredJumpLatest" class="ghost small" hidden style="position:absolute;bottom:8px;right:12px;border:1px solid var(--neon-pink,#ff36b5);border-radius:999px;background:#111;color:#fff;min-height:40px;box-shadow:0 2px 10px #0009">↓ Jump to latest</button></div><p id="chatSlowMode" class="hint" hidden></p>${thread&&isGlobalThread(thread)&&!thread.direct_archived&&thread.directPeer?.is_test_bot?'<div id="wiredBotTyping" hidden role="status" style="color:var(--neon-pink,#ff36b5);padding:4px 12px;font-size:12px"><span aria-hidden="true" class="wired-typing-dots">● ● ●</span> <span data-typing-name></span></div>':''}${thread?.direct_archived?'':`<form id="messageForm" class="chat-composer"><textarea id="messageBody" required maxlength="4000" rows="1" placeholder="Write a message…" aria-label="Write a message"></textarea><button class="primary" type="submit" aria-label="Send message">Send</button></form><details class="chat-attachments"><summary>＋ <span>Attachments</span></summary>${chatStickerPickerMarkup()}<div class="chat-image-tools" id="chatImageTools">
  <button type="button" class="ghost small" data-pick-chat-image>Photo / GIF</button>
  <input type="file" accept="image/jpeg,image/png,image/webp,image/gif" hidden>
@@ -18158,7 +18176,7 @@ function mountWiredCallButtons(thread){
  const actions=wiredChatMediaMenu();if(!actions)return;
  const callButtons=new Map();
  for(const mode of ['voice','video']){
- const b=document.createElement('button');b.type='button';b.className='ghost small';b.textContent=mode==='voice'?'☎ Voice call':'▣ Video call';callButtons.set(mode,b);
+ const b=document.createElement('button');b.type='button';b.className='ghost small';b.textContent=mode==='voice'?'☎ Voice Call':'▣ Video Call';callButtons.set(mode,b);
  b.onclick=async()=>{if(wiredCallStarting||wiredCallDialog?.open||document.querySelector('dialog[data-group-media-room][open]')){toast('You already have an active call or live room.');return;}wiredCallStarting=true;b.disabled=true;try{
  const uid=state.user?.id;if(!uid||state.activeThread!==thread.id)return;
  const {data,error}=await sb.from('wired_live_calls').insert({thread_id:thread.id,caller_id:uid,callee_id:thread.directPeer.id,mode}).select().single();
@@ -18370,7 +18388,7 @@ function mountWiredGroupMediaButton(thread){
  button.type='button';
  button.className='ghost small';
  button.dataset.groupMedia='';
- button.textContent='Group voice & live';
+ button.textContent='Group Voice & Live';
  button.onclick=()=>openWiredGroupMedia(thread.id);
  menu.prepend(button);
 }
