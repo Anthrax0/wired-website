@@ -21,15 +21,24 @@ def convert(path):
     xx = np.rint(c+np.cos(angles[:,None])*radii).astype(int)
     yy = np.rint(c+np.sin(angles[:,None])*radii).astype(int)
     hits = src[yy,xx,3]>128
-    if not hits.any(axis=1).all():
-        raise ValueError("open or off-center ring")
+    valid = hits.any(axis=1)
+    if valid.sum()<720: raise ValueError("insufficient ring artwork")
+    # Borrow the closest valid angular texture for missing segments.
+    good=np.flatnonzero(valid)
+    nearest=good[np.argmin(np.minimum(abs(np.arange(1440)[:,None]-good),1440-abs(np.arange(1440)[:,None]-good)),axis=1)]
+    hits=hits[nearest]
+    xx=xx[nearest]; yy=yy[nearest]
     first = hits.argmax(axis=1)+1
     last = len(radii)-hits[:,::-1].argmax(axis=1)
     idx = np.rint(angle*1440/(2*np.pi)).astype(int)%1440
     t = np.clip((radius-INNER)/(OUTER-INNER),0,1)
-    rr = first[idx]+t*(last[idx]-first[idx])
-    sx = np.clip(np.rint(c+rr*np.cos(angle)).astype(int),0,N-1)
-    sy = np.clip(np.rint(c+rr*np.sin(angle)).astype(int),0,N-1)
+    # Sample only opaque source pixels, preserving texture rather than gaps.
+    lookup=np.empty((1440,97),dtype=int)
+    for i in range(1440):
+        opaque=np.flatnonzero(hits[i])
+        lookup[i]=opaque[np.rint(np.linspace(0,len(opaque)-1,97)).astype(int)]
+    rr=lookup[idx,np.rint(t*96).astype(int)]
+    sx=xx[idx,rr]; sy=yy[idx,rr]
     out = src[sy,sx].copy()
     mask = np.clip(np.minimum(radius-INNER+.5,OUTER-radius+.5),0,1)
     out[:,:,3] = np.rint(mask*255).astype(np.uint8)
