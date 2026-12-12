@@ -7957,9 +7957,10 @@ async function loadChatFolders(){
   ]);
   if(chatFolderLoading!==request||state.user?.id!==userId)return;
   if(folders.error||assignments.error)throw folders.error||assignments.error;
-  if(chatFolders.userId!==userId)chatFolderSelection='';
+  if(chatFolders.userId!==userId){chatFolderSelection='';try{chatFolderSelection=sessionStorage.getItem('wired:inboxFolder:'+userId)||'';}catch{}}
   chatFolders={userId,folders:folders.data,assignments:new Map(assignments.data.map(row=>[row.thread_id,row.folder_id]))};
   if(!chatFolders.folders.some(folder=>folder.id===chatFolderSelection))chatFolderSelection='';
+  try{sessionStorage.setItem('wired:inboxFolder:'+userId,chatFolderSelection);}catch{}
   if(state.page==='chats'&&!state.activeThread)render();
  }catch(error){
   if(state.user?.id===userId)toast(errorText(error));
@@ -7999,6 +8000,14 @@ async function assignChatFolder(control){
   if(state.user?.id===userId)await loadChatFolders();
  }catch(error){control.value=previous||'';toast(errorText(error));}
  finally{control.disabled=false;}
+}
+function resetWiredInboxFilters(){
+ const userId=state.user?.id;if(!userId)return;
+ chatFolderSelection='';unreadOnlyInboxFallback=null;inboxTypeFallback={userId,type:'all'};
+ try{sessionStorage.removeItem('wired:inboxFolder:'+userId);sessionStorage.removeItem('wired:unreadInbox:'+userId);sessionStorage.removeItem('wired:inboxType:'+userId);sessionStorage.removeItem('wired:inboxSearch:'+userId);}catch{}
+ const input=$('view')?.querySelector('[data-global-chat-search]');if(input)input.value='';
+ redrawInboxPreservingSearch();
+ $('view')?.querySelector('[data-global-chat-search]')?.focus({preventScroll:true});
 }
 function unreadOnlyInbox(){
  try{return Boolean(state.user?.id&&sessionStorage.getItem('wired:unreadInbox:'+state.user.id)==='1');}
@@ -8454,19 +8463,22 @@ function render(){
   const unreadIds=unreadOnly?threads.map(thread=>thread.id).sort().join(','):'';
   const requests='<button type="button" class="ghost inbox-requests-button" id="openInboxRequests"><span>Chat requests</span>'+
    (requestCount?'<span class="inbox-unread">'+(requestCount>99?'99+':requestCount)+'</span>':'')+'<span aria-hidden="true">›</span></button>';
-  const quickFilters='<nav aria-label="Conversation type" style="display:flex;gap:6px;overflow-x:auto;padding:4px 0;scrollbar-width:thin">'+[['all','All'],['direct','Direct'],['group','Groups'],['public','Public'],['pinned','Pinned']].map(([id,label])=>'<button type="button" class="'+(typeFilter===id?'primary':'ghost')+' small" style="white-space:nowrap;flex:none;min-height:36px;border-radius:999px" data-inbox-type="'+id+'" aria-pressed="'+(typeFilter===id)+'">'+label+'</button>').join('')+'</nav>';
+  const quickFilters='<nav aria-label="Conversation type" style="display:flex;gap:6px;overflow-x:auto;padding:4px 0;scrollbar-width:thin">'+[['all','All'],['direct','Direct'],['group','Groups'],['public','Public'],['pinned','Pinned']].map(([id,label])=>'<button type="button" class="'+(typeFilter===id?'primary':'ghost')+' small" style="white-space:nowrap;flex:none;min-height:44px;border-radius:999px" data-inbox-type="'+id+'" aria-pressed="'+(typeFilter===id)+'">'+label+'</button>').join('')+'</nav>';
   const unreadToggle='<label class="inbox-unread-toggle" style="display:inline-flex;align-items:center;gap:6px"><input type="checkbox" id="inboxUnreadOnly" '+(unreadOnly?'checked':'')+'> Unread only</label>';
-  const tools=mode==='communities'?'':'<details class="inbox-tools" '+(selected?'open':'')+'><summary>Folders'+(selected?' •':'')+'</summary>'+folderControls+'</details>';
+  const activeFolder=mode!=='communities'?chatFolders.folders.find(folder=>folder.id===selected):null;
+  const filtersActive=unreadOnly||typeFilter!=='all'||!!activeFolder;
+  const clearFilters='<button type="button" class="ghost small" id="clearInboxFilters" style="min-height:44px">Clear Filters</button>';
+  const tools=mode==='communities'?'':'<details class="inbox-tools" '+(activeFolder?'open':'')+'><summary>Folders'+(activeFolder?' · '+escapeHTML(activeFolder.name):'')+'</summary>'+folderControls+'</details>';
   const rooms=selection?'<button type="button" class="ghost small" id="openInboxCommunityRooms">Browse community rooms</button>':
    !unreadOnly&&mode!=='communities'?'<details class="inbox-room-directory"><summary>Browse public rooms</summary>'+memberChatRoomDirectoryMarkup(null)+'</details>':'';
-  const list=globalChatListMarkup(mode+(unreadOnly?'-unread':''),threads,'<div class="empty">'+(unreadOnly?'No unread conversations here.':'No conversations here yet.')+'</div>',chatCards);
+  const list=globalChatListMarkup(mode+(unreadOnly?'-unread':''),threads,'<div class="empty">'+(filtersActive?'No conversations match your filters.':'No conversations here yet.')+'</div>',chatCards);
   const inbox='<section class="global-chat-section wired-inbox" '+(unreadOnly?'data-unread-inbox-list="'+mode+'" data-unread-inbox-ids="'+escapeHTML(unreadIds)+'"':'')+'>'+
    inboxScopeMarkup(mode,selection)+'<div class="inbox-main"><div class="inbox-heading"><h2>'+escapeHTML(selection?.name||
     ({global:'Global chats',communities:'Community chats'}[mode]||'Chats'))+'</h2>'+
    '<details class="inbox-compose"><summary>＋ <span>New chat</span></summary><div class="inbox-row-actions">'+
    '<button type="button" class="ghost" data-global-chat-section="direct">Direct chat</button>'+
    '<button type="button" class="ghost" data-global-chat-section="groups">Group chat</button></div></details></div>'+
-   globalChatSearchMarkup(requests+list,quickFilters+'<div class="inbox-secondary">'+unreadToggle+tools+rooms+'</div>')+
+   globalChatSearchMarkup(requests+list,quickFilters+'<div class="inbox-secondary">'+unreadToggle+tools+rooms+clearFilters+'</div>')+
    '</div></section>';
   v.innerHTML=state.user?(composing?(mode==='direct'?direct:groups):inbox):'<div class="section-head"><h2>Chats</h2></div><div class="empty">Log in to use WIRED messages.</div>';
   if(!composing&&state.user){
@@ -8505,7 +8517,8 @@ function render(){
    const toggle=$('inboxUnreadOnly');
    if(toggle)toggle.focus({preventScroll:true});
   });
-  $('chatFolderFilter')?.addEventListener('change',event=>{chatFolderSelection=event.currentTarget.value;redrawInboxPreservingSearch();$('chatFolderFilter')?.focus({preventScroll:true});});
+  $('clearInboxFilters')?.addEventListener('click',resetWiredInboxFilters);
+  $('chatFolderFilter')?.addEventListener('change',event=>{chatFolderSelection=event.currentTarget.value;try{sessionStorage.setItem('wired:inboxFolder:'+state.user.id,chatFolderSelection);}catch{}redrawInboxPreservingSearch();$('chatFolderFilter')?.focus({preventScroll:true});});
   $('retryChatFolders')?.addEventListener('click',()=>void loadChatFolders());
   v.querySelectorAll('[data-manage-chat-folder]').forEach(button=>button.addEventListener('click',()=>void manageChatFolder(button.dataset.manageChatFolder)));
   if(state.user&&!composing&&mode!=='communities'&&!folderReady&&!chatFolderLoading)void loadChatFolders();
