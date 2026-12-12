@@ -6,7 +6,7 @@
   "use strict";
   const N = 256, cache = new Map(), pending = new WeakMap();
   const quantile = (a, q) => a.slice().sort((x,y)=>x-y)[Math.floor((a.length-1)*q)];
-  function measure(pixels, separateAxes=false) {
+  function measure(pixels) {
     const alpha = (x,y) => pixels[(Math.round(y)*N+Math.round(x))*4+3];
     function rays(cx,cy) {
       const hits = [];
@@ -45,24 +45,26 @@
     if(fitted.length<80)return null;
     const rs=fitted.map(h=>h.r), radius=quantile(rs,.9);
     if(radius<N*.23||radius>N*.49||quantile(rs,.15)<radius*.55)return null;
-    // For irregular oval rails, calibrate against the same fixed circular
-    // portrait on both axes. Ignore inward leaves and fruit by sampling
-    // the upper radial quantile near each axis, not the outside silhouette.
-    if(separateAxes) {
-      const horizontal=fitted.filter(h=>Math.abs(h.dx)>=.87).map(h=>h.r);
-      const vertical=fitted.filter(h=>Math.abs(h.dy)>=.87).map(h=>h.r);
-      if(horizontal.length>=12 && vertical.length>=12) {
-        const rx=quantile(horizontal,.9), ry=quantile(vertical,.9);
-        if(rx>N*.23 && rx<N*.49 && ry>N*.23 && ry<N*.49) {
-          const width=N/(2*rx*1.025)*100;
-          const height=N/(2*ry*1.025)*100;
-          return {size:width,width,height,left:50-cx/N*width,top:50-cy/N*height};
+    // Scale both axes identically: inward decorations are not an elliptical
+    // aperture. Stretching a circular rail independently makes it visibly oval.
+    // Photo extends about 2% beneath the artwork, preventing a seam.
+    // Find a uniform scale where the fixed photo perimeter is covered by
+    // opaque artwork. Check actual alpha on the entire circle, not just
+    // the first inner edge; ornaments can skew the aperture estimate.
+    let best=null;
+    for(let dy=-8;dy<=8;dy+=1)for(let dx=-8;dx<=8;dx+=1){
+      for(let rad=Math.max(N*.23,radius-12);rad<=Math.min(N*.49,radius+12);rad+=.5){
+        let covered=0;
+        for(let i=0;i<144;i++){
+          const a=i*Math.PI/72,x=cx+dx+rad*Math.cos(a),y=cy+dy+rad*Math.sin(a);
+          if(x>=1&&y>=1&&x<N-2&&y<N-2&&alpha(x,y)>=200)covered++;
         }
+        const score=covered*100-Math.abs(rad-radius)-Math.hypot(dx,dy)*.3;
+        if(!best||score>best.score)best={score,covered,rad,x:cx+dx,y:cy+dy};
       }
     }
-    // Photo extends about 2% beneath the artwork, preventing a seam.
-    const size=N/(2*radius*1.02)*100;
-    return {size,left:50-cx/N*size,top:50-cy/N*size};
+    const size=N/(2*best.rad)*100;
+    return {size,left:50-best.x/N*size,top:50-best.y/N*size};
   }
   function fit(url) {
     if(!cache.has(url))cache.set(url,new Promise(resolve=>{
@@ -74,8 +76,7 @@
           canvas.width=canvas.height=N;
           const ctx=canvas.getContext("2d",{willReadFrequently:true});
           ctx.drawImage(img,0,0,N,N);
-          const watermelon=/\/assets\/profile\/watermelon\/frame\.webp$/.test(new URL(url).pathname);
-          resolve(measure(ctx.getImageData(0,0,N,N).data,watermelon));
+          resolve(measure(ctx.getImageData(0,0,N,N).data));
         }catch(e){resolve(null);}
       };
       img.onerror=()=>resolve(null);
