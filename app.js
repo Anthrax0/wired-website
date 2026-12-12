@@ -450,14 +450,36 @@ function notificationPageQuery(userId, source, scope, communityId, cursor){
  if(cursor)query=query.or("created_at.lt."+cursor.created_at+",and(created_at.eq."+cursor.created_at+",id.lt."+cursor.id+")");
  return query.order("created_at",{ascending:false}).order("id",{ascending:false}).limit(notificationPageSize+1);
 }
+const notificationImportantTypes=['community_moderation','community_broadcast','report_resolved','global_yokai_adoption','event_reminder','event_rescheduled','event_cancelled','wiki_approved','wiki_declined'];
+function notificationGroup(row){
+ if(row.request_status==='pending'||(row.notification_type==='global_duel'&&row.details==='Duel invitation'))return 'requests';
+ if(notificationImportantTypes.includes(row.notification_type))return 'important';
+ if(['global_chat_message','global_chat_leave','community_chat','community_reply','community_mention'].includes(row.notification_type))return 'chat';
+ return 'activity';
+}
+async function fetchPriorityNotifications(userId,source,scope,communityId){
+ const {table,columns}=notificationSources[source];
+ let query=sb.from(table).select(columns).eq('recipient_id',userId);
+ const types=notificationImportantTypes.join(',');
+ if(source==='global')query=query.or('request_status.eq.pending,and(read_at.is.null,notification_type.in.('+types+')),and(read_at.is.null,notification_type.eq.global_duel,details.eq.Duel invitation)');
+ else query=query.is('read_at',null).in('notification_type',notificationImportantTypes);
+ query=filterNotificationScope(query,source,scope,communityId);
+ const {data,error}=await query.order('created_at',{ascending:false}).order('id',{ascending:false}).limit(notificationPageSize);
+ if(error)throw error;
+ return data||[];
+}
 async function fetchNotificationPage(userId, scope, communityId, cursors={}){
  const sources=scope==="global"?["global"]:["global","community"];
  const pages=await Promise.all(sources.map(async source=>{
   if(cursors[source]===null)return {source,rows:[],next:null};
-  const {data,error}=await notificationPageQuery(userId,source,scope,communityId,cursors[source]);
+  const [{data,error},priority]=await Promise.all([
+   notificationPageQuery(userId,source,scope,communityId,cursors[source]),
+   cursors[source]===undefined?fetchPriorityNotifications(userId,source,scope,communityId).catch(error=>{console.warn('Priority notifications unavailable',error);return [];}):Promise.resolve([])
+  ]);
   if(error)throw error;
-  const rows=(data||[]).slice(0,notificationPageSize);
-  return {source,rows,next:data?.length>notificationPageSize?rows.at(-1):null};
+  const regular=(data||[]).slice(0,notificationPageSize);
+  const rows=[...new Map([...regular,...priority].map(row=>[row.id,row])).values()].sort((a,b)=>new Date(b.created_at)-new Date(a.created_at));
+  return {source,rows,next:data?.length>notificationPageSize?regular.at(-1):null};
  }));
  const rows=pages.flatMap(({source,rows})=>source==="community"?rows.map(row=>({...row,isCommunity:true})):rows);
  return {rows,cursors:Object.fromEntries(pages.map(({source,next})=>[source,next]))};
@@ -681,7 +703,7 @@ function renderNotifications(communityId=null,host=$("view")){
  const local=pages?.communityId===communityId?pages?.local:null;
  const items=communityId?(local?.rows||[]):[...(pages?.global.rows||[]),...(pages?.community.rows||[])];
  const rows=items.filter(n=>!n.read_at||n.request_status==="pending").sort((a,b)=>new Date(b.created_at)-new Date(a.created_at));
- const olderButton=(scope,page)=>page&&Object.values(page.cursors).some(Boolean)?'<button type="button" class="ghost" data-older-notifications="'+scope+'">Load older notifications</button>':'';
+ const olderButton=(scope,page)=>page&&Object.values(page.cursors).some(Boolean)?'<button type="button" class="ghost" data-older-notifications="'+scope+'">Load Older Notifications</button>':'';
  let selection=notificationSelections.get(host);
  if(selection?.userId!==state.user?.id||selection?.communityId!==communityId||
     !host.querySelector("[data-notification-selection]")){
@@ -694,11 +716,11 @@ function renderNotifications(communityId=null,host=$("view")){
   const hasUnread=page?.rows.some(row=>!row.read_at)||Object.values(page?.cursors||{}).some(Boolean);
   const busy=pendingNotificationReads.has(notificationReadKey(state.user?.id,scope,communityId));
   const label=scope==='global'?'Mark all global notifications as read':scope==='community'?'Mark all community notifications as read':'Mark all notifications in this community as read';
-  return '<button type="button" class="ghost" data-mark-notifications-read="'+scope+'" aria-label="'+label+'"'+(!selection&&hasUnread&&!busy?'':' disabled')+'>'+(busy?'Marking as read…':'Mark all as read')+'</button>';
+  return '<button type="button" class="ghost" data-mark-notifications-read="'+scope+'" aria-label="'+label+'"'+(!selection&&hasUnread&&!busy?'':' disabled')+'>'+(busy?'Marking as read…':'Mark All as Read')+'</button>';
  };
- const heading='<div class="section-head"><h2>'+(communityId?'Community notifications':'Notifications')+'</h2>'+(communityId?markReadButton('local',local):'')+'</div>'+
+ const heading='<div class="section-head"><h2>'+(communityId?'Community Notifications':'Notifications')+'</h2>'+(communityId?markReadButton('local',local):'')+'</div>'+
   '<div class="wired-notification-selection" data-notification-selection>'+
-  (selection?'<button type="button" class="ghost" data-notification-select>Cancel</button><button type="button" class="danger" data-notification-delete disabled>Delete selected</button>':
+  (selection?'<button type="button" class="ghost" data-notification-select>Cancel</button><button type="button" class="danger" data-notification-delete disabled>Delete Selected</button>':
    '<button type="button" class="ghost" data-notification-select '+(selectable.size?'':'disabled')+'>Select</button>')+'</div>';
  const renderList=(items,empty)=>'<div class="notification-list">'+(items.length?items.map(n=>{
   const who=escapeHTML(n.actor?.username||"WIRED member"),isComment=n.notification_type==="profile_comment";
@@ -710,12 +732,21 @@ function renderNotifications(communityId=null,host=$("view")){
   const detail=n.community_id?'<span class="notification-excerpt notification-community"><span class="notification-community-icon" aria-hidden="true">'+communityIcon+'</span><span>'+escapeHTML(n.communityName)+(n.details?' · '+escapeHTML(n.details):'')+'</span></span>':isComment&&n.comment?.body?'<span class="notification-excerpt">'+escapeHTML(n.comment.body)+'</span>':'';
   return '<div class="notification-item '+(n.read_at?'':'unread')+'"><button type="button" class="notification-open" data-notification-key="'+escapeHTML(notificationRowKey(n))+'" data-notification-id="'+escapeHTML(n.id)+'" data-notification-actor="'+escapeHTML(n.actor_id)+'" data-notification-type="'+escapeHTML(n.notification_type)+'" data-notification-comment="'+escapeHTML(n.profile_comment_id||'')+'" data-notification-community="'+escapeHTML(n.community_id||'')+'"><span class="notification-avatar wired-presence-avatar">'+(n.actor?.avatar_url?'<img loading="lazy" decoding="async" src="'+escapeHTML(n.actor.avatar_url)+'" alt="">':'W')+accountPresenceMarkup(n.actor_id)+'</span><span class="notification-copy">'+(isReportResolved?'<strong>Your report has been reviewed and resolved.</strong>':isAdoption?'<strong>'+escapeHTML(n.details||'Yokai adoption completed.')+'</strong>':isDuel?duelSummary:'<strong>'+who+'</strong> '+(isLeave?'has left the chat':isCommunity?({'community_chat':'sent a community chat message in ','community_reply':'replied to you in ','community_mention':'mentioned you in ','community_relationship':'sent a relationship update from ','community_moderation':'sent a moderation notice from ','event_created':'posted a new event in ','event_reminder':'has an upcoming event in ','wiki_approved':'approved your wiki in ','wiki_declined':'declined your wiki submission in ','event_rescheduled':'rescheduled an event in ','event_cancelled':'cancelled an event in ','community_broadcast':'broadcast an announcement in ','community_post':'posted in '}[n.notification_type]||'updated ')+escapeHTML(n.communityName):isChat?(n.community_id?'invited you to a chat in '+escapeHTML(n.communityName):'invited you to a global chat'):n.notification_type==="global_chat_message"?'sent you a global chat message':isComment?'commented on your profile':isFollow?'started following you':'sent you a notification'))+detail+'<time>'+escapeHTML(new Date(n.created_at).toLocaleString())+'</time></span><span class="notification-kind">'+(isReportResolved?'REPORT UPDATE':isAdoption?'YOKAI ADOPTION':isLeave?'CHAT DEPARTURE':isCommunity?({'community_chat':'CHAT','community_reply':'REPLY','community_mention':'MENTION','community_relationship':'RELATIONSHIP','community_moderation':'MODERATION','event_created':'NEW EVENT','event_reminder':'EVENT REMINDER','wiki_approved':'WIKI APPROVED','wiki_declined':'WIKI DECLINED','event_rescheduled':'EVENT RESCHEDULED','event_cancelled':'EVENT CANCELLED','community_broadcast':'ANNOUNCEMENT','community_post':'COMMUNITY'}[n.notification_type]||'COMMUNITY'):isChat?'CHAT REQUEST':n.notification_type==="global_chat_message"?'CHAT MESSAGE':isComment?'COMMENT':isDuel?'DUEL':isFollow?'FOLLOW':'UPDATE')+'</span>'+(n.read_at?'':'<i class="notification-unread-dot"></i>')+'</button>'+(isChat&&n.request_status==='pending'?'<div class="chat-request-actions"><button type="button" class="primary" data-chat-request="'+escapeHTML(n.id)+'" data-thread="'+escapeHTML(n.thread_id)+'" data-status="accepted">Accept</button><button type="button" class="ghost" data-chat-request="'+escapeHTML(n.id)+'" data-thread="'+escapeHTML(n.thread_id)+'" data-status="declined">Decline</button></div>':isChat?'<span class="chat-request-status">'+escapeHTML(n.request_status||'closed')+'</span>':'')+'</div>';
  }).join(''):'<div class="empty">'+empty+'</div>')+'</div>';
+ const renderGroupedList=(rows,empty)=>{
+  if(!rows.length)return renderList([],empty);
+  const groups=[['requests','Requests'],['important','Important Updates'],['chat','Chat Activity'],['activity','Other Activity']];
+  return groups.map(([id,label])=>{
+   const group=rows.filter(row=>notificationGroup(row)===id);
+   if(!group.length)return '';
+   return '<section class="wired-notification-group" data-notification-group="'+id+'"><div class="wired-notification-group-heading"><h4>'+label+'</h4><span aria-label="'+group.length+' loaded notifications">'+group.length+'</span></div>'+renderList(group,'')+'</section>';
+  }).join('');
+ };
  const isCommunityNotification=n=>Boolean(n.isCommunity||n.community_id);
- v.innerHTML=heading+(communityId ? renderList(rows,'No unread notifications in this community.')+olderButton('local',local) :
+ v.innerHTML=heading+(communityId ? renderGroupedList(rows,'No unread notifications in this community.')+olderButton('local',local) :
   '<div class="wired-notification-switch" role="group" aria-label="Notification categories"><button type="button" class="ghost" data-notification-section="global" aria-pressed="'+(mobileNotificationSection==="global")+'">Global</button><button type="button" class="ghost" data-notification-section="community" aria-pressed="'+(mobileNotificationSection==="community")+'">Community</button></div><div class="notification-columns" data-mobile-notification-section="'+mobileNotificationSection+'"><section aria-labelledby="global-notifications-heading"><div class="section-head"><h3 id="global-notifications-heading">Global Notifications</h3>'+markReadButton('global',pages?.global)+'</div>'+
-  renderList(rows.filter(n=>!isCommunityNotification(n)),'No unread global notifications.')+olderButton('global',pages?.global)+'</section>'+
+  renderGroupedList(rows.filter(n=>!isCommunityNotification(n)),'No unread global notifications.')+olderButton('global',pages?.global)+'</section>'+
   '<section aria-labelledby="community-notifications-heading"><div class="section-head"><h3 id="community-notifications-heading">Community Notifications</h3>'+markReadButton('community',pages?.community)+'</div>'+
-  renderList(rows.filter(isCommunityNotification),'No unread community notifications.')+olderButton('community',pages?.community)+'</section></div>');
+  renderGroupedList(rows.filter(isCommunityNotification),'No unread community notifications.')+olderButton('community',pages?.community)+'</section></div>');
  v.querySelectorAll("[data-notification-section]").forEach(button=>button.addEventListener("click",()=>{
   mobileNotificationSection=button.dataset.notificationSection;
   v.querySelector(".notification-columns").dataset.mobileNotificationSection=mobileNotificationSection;
@@ -733,7 +764,7 @@ function renderNotifications(communityId=null,host=$("view")){
   const count=selection.keys.size;
   selectButton.disabled=selection.busy;
   deleteButton.disabled=!count||selection.busy;
-  deleteButton.textContent=selection.busy?"Deleting…":count?"Delete selected ("+count+")":"Delete selected";
+  deleteButton.textContent=selection.busy?"Deleting…":count?"Delete Selected ("+count+")":"Delete Selected";
  }
  selectButton.onclick=()=>{
   if(selection)notificationSelections.delete(host);
