@@ -22,11 +22,12 @@ for i,p in enumerate(paths):
     valid=hit.any(axis=1)
     radii=r[hit.argmax(axis=1)][valid]
     if len(radii)<180: print('Review alignment:',p)
-    radius=max(1,float(np.median(radii)) if len(radii) else min(w,h)*.35)
+    radius=max(1,float(np.quantile(radii,.90)) if len(radii) else min(w,h)*.35)
     scale=65/radius
     # Uniform scale only: no clipping, no masks on the frame.
     art=im.resize((round(w*scale),round(h*scale)),Image.Resampling.LANCZOS)
-    side=max(220,art.width+8,art.height+8)
+    side=320
+    if max(art.size)>side-8: raise ValueError('Preview canvas too small: '+str(p))
     tile=Image.new('RGBA',(side,side),'#252525')
     c=side//2
     draw=ImageDraw.Draw(tile)
@@ -36,7 +37,7 @@ for i,p in enumerate(paths):
     tile.alpha_composite(art,((side-art.width)//2,(side-art.height)//2))
     name=p.parent.name
     tile.save(out/(name+'.png'))
-    tile.thumbnail((235,220))
+    tile=tile.resize((220,220),Image.Resampling.LANCZOS)
     x0=(i%4)*250;y0=(i//4)*250
     sheet.paste(tile.convert('RGB'),(x0+(250-tile.width)//2,y0))
     d.text((x0+8,y0+225),name,fill='white')
