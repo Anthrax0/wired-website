@@ -460,6 +460,28 @@
       margin-inline:auto 0!important;
     }
   </style>
+<style>
+/* Compact message actions: long press, keyboard or a single header menu.
+   Keep actual reactions visible and do not change the selected cosmetic art. */
+:root body #view #chatLog .message-bubble > .meta > button.wired-compact-message-menu {
+ display:inline-flex!important;vertical-align:middle;align-items:center;justify-content:center;
+ min-width:36px!important;min-height:28px!important;padding:0 5px!important;margin-inline-start:4px;
+ background:transparent!important;background-image:none!important;color:inherit!important;
+ border:0!important;border-image:none!important;box-shadow:none!important;border-radius:4px!important;
+ font:700 20px/1 system-ui,sans-serif!important;cursor:pointer;
+}
+:root body #view #chatLog .message-bubble > .meta > button.wired-compact-message-menu:focus-visible {
+ outline:2px solid currentColor!important;outline-offset:2px;
+}
+:root body #view #chatLog .message-bubble > .wired-compact-reactions:empty {display:none!important;}
+:root body #view #chatLog .message-bubble > .wired-compact-reactions:not(:empty) {
+ display:flex;flex-wrap:wrap;gap:4px;margin-top:4px;
+}
+:root body #view #chatLog .message-bubble.message-own > .wired-compact-reactions {justify-content:flex-end;}
+:root body #view #chatLog .message-bubble > .wired-compact-reactions > button[data-message-reaction] {
+ min-height:28px!important;padding:3px 7px!important;font-size:12px!important;
+}
+</style>
 </head>
 <body>
   <header class="topbar">
@@ -547,7 +569,7 @@
         script.src = sources[index];
         script.onload = function () {
           const app = document.createElement("script");
-          app.src = "app.js?v=invite-show-all-1";
+          app.src = "app.js?v=compact-message-actions-1";
           app.onerror = function () {
             document.getElementById("view").innerHTML =
               '<div class="card"><h2>WIRED could not start</h2><p>The app script did not load. Please reload the page.</p><button class="primary" onclick="location.reload()">Reload WIRED</button></div>';

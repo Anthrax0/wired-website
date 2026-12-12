@@ -16048,11 +16048,9 @@ function renderThreadMessages(mode){
   const authorName=escapeHTML(message.display_name||message.username||'Member');
   const author=authorId?'<button type="button" class="chat-message-author" data-chat-profile="'+escapeHTML(authorId)+'">'+authorName+'</button>':authorName;
   const divider=log.dataset.wiredNewMessage===String(message.id)?'<div data-wired-new-divider role="separator" aria-label="New messages" style="flex:none;align-self:stretch;text-align:center;border-block-start:1px solid var(--neon-pink,#ff36b5);color:var(--neon-pink,#ff36b5);padding:6px;font-size:12px;font-weight:700">New messages</div>':'';
-  return divider+'<article class="message-bubble'+(own?' message-own':'')+'" data-chat-message-id="'+escapeHTML(message.id)+'" '+(actions||' tabindex="-1"')+'><div class="meta">'+compactMemberAvatarMarkup(message.avatar_url,authorId,message.username)+author+aiBotBadge(message)+' · '+escapeHTML(new Date(message.created_at).toLocaleString())+'</div>'+quote+
+  return divider+'<article class="message-bubble'+(own?' message-own':'')+'" data-chat-message-id="'+escapeHTML(message.id)+'" '+(actions||' tabindex="-1"')+'><div class="meta">'+compactMemberAvatarMarkup(message.avatar_url,authorId,message.username)+author+aiBotBadge(message)+' · '+escapeHTML(new Date(message.created_at).toLocaleString())+(!message.unsent_at?'<button type="button" class="wired-compact-message-menu" data-open-message-options aria-haspopup="dialog" aria-label="Message Actions" title="Message Actions">⋯</button>':'')+'</div>'+quote+
    (message.unsent_at?'<p class="hint message-unsent">Message unsent</p>' :message.image_path?'<div class="chat-image" data-chat-image="'+escapeHTML(message.id)+'"><button type="button" class="ghost small">Load '+(message.body==='Custom sticker'?'sticker':chatImageLabel(message.image_path))+'</button></div>':message.voice_path?'<button type="button" class="ghost small" data-play-voice="'+escapeHTML(message.id)+'">▶ Play voice clip</button>':chatStickerMarkup(message))+
-   (!message.unsent_at?'<button type="button" class="ghost small" data-open-chat-reply>Reply</button> ':'')+
-   (!message.unsent_at?'<button type="button" class="ghost small" data-open-message-options aria-haspopup="dialog" aria-label="Message options">⋯</button> ':'')+
-   (canReact?'<button type="button" class="ghost small" data-open-message-reactions>React</button> <span data-message-reaction-counts="'+escapeHTML(message.id)+'">'+reactionCountMarkup(message.id)+'</span>':'')+'</article>';
+   (canReact?'<span class="wired-compact-reactions" data-message-reaction-counts="'+escapeHTML(message.id)+'">'+reactionCountMarkup(message.id)+'</span>':'')+'</article>';
  }).join('')||'<div class="empty chat-empty">No messages yet. Say hello to start the conversation.</div>';
  for(const [id,audio] of playing){
   const button=log.querySelector('[data-play-voice="'+CSS.escape(id)+'"]');
@@ -16294,7 +16292,7 @@ function openMessageActions(bubble){
  dialog.id='messageActions';
  dialog.className='wired-message-actions';
  dialog.setAttribute('aria-labelledby','messageActionsTitle');
- dialog.innerHTML='<h2 id="messageActionsTitle">Message actions</h2><p class="wired-message-action-preview">'+escapeHTML(chatReplyLabel(message))+'</p><form method="dialog">'+
+ dialog.innerHTML='<h2 id="messageActionsTitle">Message Actions</h2><p class="wired-message-action-preview">'+escapeHTML(chatReplyLabel(message))+'</p><form method="dialog">'+
   (canReact?'<div class="wired-quick-reactions" role="group" aria-label="Quick reactions">'+Object.entries(MESSAGE_REACTIONS).map(([reaction,emoji])=>
    '<button type="submit" class="ghost" value="react:'+reaction+'" aria-label="'+reaction+'" title="'+reaction+'" aria-pressed="'+selected.has(reaction)+'">'+emoji+'</button>').join('')+'</div>':'')+
   '<div class="wired-message-action-list">'+
