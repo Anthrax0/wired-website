@@ -14083,6 +14083,7 @@ function mountWiredWatchParty(){
  `;
  const viewers=document.createElement('div');
  viewers.className='meta';
+ viewers.setAttribute('data-watch-viewer-count','');
  viewers.hidden=true;
  viewers.setAttribute('role','status');
  viewers.style.cssText='padding:4px 12px;text-align:end';
@@ -16757,21 +16758,26 @@ function updateChatRejoinButton(){
 function updateChatKeyboard(){
  const viewport=window.visualViewport;
  const chat=$('view')?.querySelector('.chat-window');
- if(!viewport||!chat)return;
- const watchTyping=!!chat.querySelector('#wiredWatchParty[data-watch-active]:not([hidden],[data-theater],[data-watch-folded])');
- const keyboardOpen=document.activeElement===$('messageBody')&&(viewport.width<=600||(watchTyping&&viewport.width<=1049&&matchMedia('(pointer:coarse)').matches))&&
-  window.innerHeight-viewport.height>100&&Math.abs(viewport.scale-1)<0.05;
+ if(!chat)return;
+ const width=viewport?.width||window.innerWidth,height=viewport?.height||window.innerHeight;
+ const focused=document.activeElement===$('messageBody');
+ const watchPanel=chat.querySelector('#wiredWatchParty:not([hidden]) [data-watch-panel]:not([hidden])');
+ // iOS sometimes resizes both innerHeight and visualViewport, so comparing
+ // them alone misses a visible keyboard. Focus is sufficient for mobile Watch Party.
+ const watchTyping=focused&&!!watchPanel&&width<=1049&&(matchMedia('(pointer:coarse)').matches||width<=600);
+ const keyboardOpen=watchTyping||(focused&&width<=600&&!!viewport&&window.innerHeight-height>100&&Math.abs(viewport.scale-1)<0.05);
  const log=$('chatLog');
  const nearBottom=log&&log.scrollHeight-log.scrollTop-log.clientHeight<80;
- const oldTop=log?.scrollTop;
+ const oldTop=log?.scrollTop,wasOpen=chat.classList.contains('chat-keyboard-open');
  if(keyboardOpen){
-  chat.style.setProperty('--chat-viewport-top',viewport.offsetTop+'px');
-  chat.style.setProperty('--chat-viewport-height',viewport.height+'px');
+  chat.style.setProperty('--chat-viewport-top',(viewport?.offsetTop||0)+'px');
+  chat.style.setProperty('--chat-viewport-height',Math.floor(height)+'px');
  }
- const wasOpen=chat.classList.contains('chat-keyboard-open');
  chat.classList.toggle('chat-keyboard-open',keyboardOpen);
+ chat.classList.toggle('chat-watch-typing',watchTyping);
  if(log&&keyboardOpen!==wasOpen){
   log.scrollTop=nearBottom?log.scrollHeight:oldTop;
+  requestAnimationFrame(()=>{if(log.isConnected&&chat.classList.contains('chat-keyboard-open')===keyboardOpen)log.scrollTop=nearBottom?log.scrollHeight:oldTop;});
  }
 }
 window.visualViewport?.addEventListener('resize',updateChatKeyboard);
