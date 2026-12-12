@@ -14087,7 +14087,12 @@ function mountWiredWatchParty(){
  function autoFoldWatchOptions(){
   if(autoFoldedOptions||q('panel').hidden||!valid())return;
   autoFoldedOptions=true;
+  panel.setAttribute('data-watch-active','');
   setOptionsCollapsed(true);
+  if(!layoutPreference&&matchMedia('(max-width:1049px) and (pointer:coarse)').matches&&!panel.hasAttribute('data-theater')&&!floatingMode){
+   chatView=true;
+   applyChatView();
+  }
  }
  optionsButton.onclick=()=>setOptionsCollapsed(!panel.hasAttribute('data-options-collapsed'),true);
  panel.addEventListener('wired-watch-stream-playing',()=>{if(!q('hyperbeam').hidden)autoFoldWatchOptions();});
@@ -14096,7 +14101,7 @@ function mountWiredWatchParty(){
  const restoreKey=`wired:watch-party:${user}:${thread}`;
  const layoutKey=`wired:watch-party-layout:${user}:${thread}`;
  const chat=panel.closest('.chat-window'),layoutButton=q('chat-view');
- let chatView=false,floatingMode='';
+ let chatView=false,floatingMode='',layoutPreference=null;
  const foldButton=q('fold');
  function setFolded(folded){
   if(folded&&(!floatingMode||q('panel').hidden))return;
@@ -14114,7 +14119,7 @@ function mountWiredWatchParty(){
  }
  foldButton.onclick=()=>setFolded(!panel.hasAttribute('data-watch-folded'));
  panel.addEventListener('wired-watch-floating-change',syncFloatingMode);
- try{chatView=localStorage.getItem(layoutKey)==='chat';}catch{}
+ try{layoutPreference=localStorage.getItem(layoutKey);chatView=layoutPreference==='chat';}catch{}
  function applyChatView(){
   chat.toggleAttribute('data-watch-chat-view',chatView&&!q('panel').hidden&&!panel.hasAttribute('data-watch-folded')&&!panel.hasAttribute('data-theater'));
   layoutButton.setAttribute('aria-pressed',String(chatView));
@@ -14124,7 +14129,8 @@ function mountWiredWatchParty(){
  layoutButton.onclick=()=>{
   chatView=!chatView;
   if(chatView){setPop(false);browser.dock();}
-  try{localStorage.setItem(layoutKey,chatView?'chat':'expanded');}catch{}
+  layoutPreference=chatView?'chat':'expanded';
+  try{localStorage.setItem(layoutKey,layoutPreference);}catch{}
   applyChatView();
  };
  function rememberWatchParty(){
@@ -14371,7 +14377,10 @@ function mountWiredWatchParty(){
  }
  function stop(){
   autoFoldedOptions=false;
+  panel.removeAttribute('data-watch-active');
+  if(!layoutPreference)chatView=false;
   setOptionsCollapsed(false);
+  applyChatView();
   resetFeedback();closeBrowser();
   close();
   clearInterval(interval);
@@ -16378,7 +16387,8 @@ function updateChatKeyboard(){
  const viewport=window.visualViewport;
  const chat=$('view')?.querySelector('.chat-window');
  if(!viewport||!chat)return;
- const keyboardOpen=document.activeElement===$('messageBody')&&viewport.width<=600&&
+ const watchTyping=!!chat.querySelector('#wiredWatchParty[data-watch-active]:not([hidden],[data-theater],[data-watch-folded])');
+ const keyboardOpen=document.activeElement===$('messageBody')&&(viewport.width<=600||(watchTyping&&viewport.width<=1049&&matchMedia('(pointer:coarse)').matches))&&
   window.innerHeight-viewport.height>100&&Math.abs(viewport.scale-1)<0.05;
  const log=$('chatLog');
  const nearBottom=log&&log.scrollHeight-log.scrollTop-log.clientHeight<80;
