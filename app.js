@@ -13926,6 +13926,20 @@ function mountWiredWatchParty(){
  panel.innerHTML=`
   <button type="button" class="ghost small" data-watch-open>Watch Party</button>
   <div data-watch-panel hidden>
+  <section data-watch-entry hidden aria-labelledby="wiredWatchEntryTitle">
+   <div class="watch-entry-heading"><h3 id="wiredWatchEntryTitle">Watch together</h3><button type="button" class="ghost small" data-entry-close aria-label="Close Watch Party">×</button></div>
+   <p class="meta" data-entry-hint>Start watching or join friends in this chat.</p>
+   <div data-entry-actions>
+    <button type="button" class="primary" data-entry-mode="join">Join a party</button>
+    <button type="button" class="ghost" data-entry-mode="start">Start a party</button>
+   </div>
+   <div data-entry-services hidden>
+    <button type="button" class="ghost small" data-entry-back>‹ Back</button>
+    <button type="button" data-entry-provider="youtube"><strong>YouTube</strong><small>Videos and music</small></button>
+    <button type="button" data-entry-provider="hyperbeam"><strong>Shared browser</strong><small>Streaming services and websites</small></button>
+   </div>
+  </section>
+  <button type="button" class="ghost small" data-watch-entry-back hidden>‹ Party options</button>
   <button type="button" class="ghost small" data-watch-fold hidden aria-expanded="true">Hide Watch Party ▴</button>
   <div class="watch-party-header">
   <div data-watch-sources role="group" aria-label="Watch Party source">
@@ -14150,6 +14164,7 @@ function mountWiredWatchParty(){
   if(autoFoldedOptions||q('panel').hidden||!valid())return;
   autoFoldedOptions=true;
   panel.setAttribute('data-watch-active','');
+  q('entry-back').hidden=true;
   setOptionsCollapsed(true);
   if(!layoutPreference&&matchMedia('(max-width:1049px) and (pointer:coarse)').matches&&!panel.hasAttribute('data-theater')&&!floatingMode){
    chatView=true;
@@ -14183,7 +14198,7 @@ function mountWiredWatchParty(){
  panel.addEventListener('wired-watch-floating-change',syncFloatingMode);
  try{layoutPreference=localStorage.getItem(layoutKey);chatView=layoutPreference==='chat';}catch{}
  function applyChatView(){
-  chat.toggleAttribute('data-watch-chat-view',chatView&&!q('panel').hidden&&!panel.hasAttribute('data-watch-folded')&&!panel.hasAttribute('data-theater'));
+  chat.toggleAttribute('data-watch-chat-view',chatView&&!q('panel').hidden&&!panel.hasAttribute('data-watch-entry-open')&&!panel.hasAttribute('data-watch-folded')&&!panel.hasAttribute('data-theater'));
   layoutButton.setAttribute('aria-pressed',String(chatView));
   layoutButton.textContent=chatView?'Expand video':'Chat view';
   updateChatKeyboard();
@@ -14197,13 +14212,16 @@ function mountWiredWatchParty(){
  };
  function rememberWatchParty(){
   try{
-   if(q('panel').hidden)sessionStorage.removeItem(restoreKey);
+   if(q('panel').hidden||panel.hasAttribute('data-watch-entry-open'))sessionStorage.removeItem(restoreKey);
    else if(!q('youtube').hidden)sessionStorage.setItem(restoreKey,'youtube');
    else if(browser.hasRoom()&&!browser.isPrivate())sessionStorage.setItem(restoreKey,'hyperbeam');
    else sessionStorage.removeItem(restoreKey);
   }catch{}
  }
  function setWatchPartyOpen(open){
+  panel.removeAttribute('data-watch-entry-open');
+  q('entry').hidden=true;
+  q('entry-back').hidden=true;
   q('panel').hidden=!open;
   if(mediaMenu)panel.hidden=!open;
   if(!open){setFolded(false);setTheater(false);q('voice-slot').querySelector('dialog[open]')?.close();stop();}
@@ -14866,9 +14884,59 @@ function mountWiredWatchParty(){
  });
  q('source-hyperbeam').onclick=action(()=>selectSource('hyperbeam'));
  q('source-youtube').onclick=action(()=>selectSource('youtube'));
+ const entry=q('entry'),entryActions=entry.querySelector('[data-entry-actions]'),entryServices=entry.querySelector('[data-entry-services]'),entryHint=entry.querySelector('[data-entry-hint]');
+ let entryMode='join',entryBusy=false;
+ function setEntryStep(mode=null){
+  if(mode)entryMode=mode;
+  entryActions.hidden=!!mode;entryServices.hidden=!mode;
+  entryHint.textContent=!mode?'Start watching or join friends in this chat.':mode==='join'?'Choose the type of party your friends are watching.':'Choose what you want to watch.';
+ }
+ function showPartyEntry(){
+  panel.setAttribute('data-watch-entry-open','');entry.hidden=false;q('entry-back').hidden=true;
+  setEntryStep();applyChatView();rememberWatchParty();
+ }
+ function finishPartyEntry(){
+  panel.removeAttribute('data-watch-entry-open');entry.hidden=true;
+  q('entry-back').hidden=false;applyChatView();rememberWatchParty();
+ }
+ entry.querySelector('[data-entry-close]').onclick=()=>setWatchPartyOpen(false);
+ entry.querySelector('[data-entry-back]').onclick=()=>setEntryStep();
+ for(const button of entry.querySelectorAll('[data-entry-mode]'))button.onclick=()=>setEntryStep(button.dataset.entryMode);
+ for(const button of entry.querySelectorAll('[data-entry-provider]'))button.onclick=action(async()=>{
+  if(entryBusy||!valid())return;
+  entryBusy=true;
+  try{
+   const provider=button.dataset.entryProvider,mode=entryMode;
+   finishPartyEntry();
+   if(provider==='youtube'){
+    await (selectSource('youtube')||startYouTubePolling()||refresh());
+    if(!youtubeVisible())return;
+    if(row?.video_id){
+     status('There is already a YouTube party in this chat. Join to watch together.');
+     if(mode==='join')await join();
+     else q('join').focus({preventScroll:true});
+    }else if(mode==='join'){
+     status('No YouTube party is playing. Start one by finding a video or pasting a link.');
+     q('search-box').open=true;
+    }else{
+     q('search-box').open=true;
+     status('Find a video or paste a YouTube link to start.');
+    }
+   }else{
+    selectSource('hyperbeam');
+    if(mode==='join')await browser.connect('join');
+    else q('browser-status').textContent='Choose a service, open your private browser, and share when your video is ready.';
+   }
+  }finally{entryBusy=false;}
+ });
+ q('entry-back').onclick=()=>{
+  if(panel.hasAttribute('data-watch-active')||browser.hasRoom()||joined)return;
+  stop();showPartyEntry();
+ };
  q('open').onclick=action(()=>{
-  setWatchPartyOpen(q('panel').hidden);
-  if(!q('panel').hidden)return startYouTubePolling();
+  const opening=q('panel').hidden;
+  setWatchPartyOpen(opening);
+  if(opening)showPartyEntry();
  });
  async function submit(operation){
   const id=wiredYouTubeId(q('url').value);
@@ -15101,6 +15169,7 @@ function mountWiredHyperbeam(q,thread,valid){
   roles.replaceChildren();
   members.replaceChildren();
   setupPrivate=room?.setup_private===true;
+  if(room)q('entry-back').hidden=true;
   canControlMovie=!!room&&(room.can_manage===true||(room.members||[]).some(m=>m.id===state.user?.id&&['host','cohost'].includes(m.role)));
   mediaToggle.hidden=!canControlMovie;
   const editor=q('browser-preview-editor');editor.hidden=!canControlMovie||setupPrivate||!!state.threads.find(t=>t.id===thread)?.community_id;
