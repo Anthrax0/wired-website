@@ -252,8 +252,6 @@
     .inbox-unread-toggle { display:inline-flex; min-height:44px; align-items:center; gap:6px; cursor:pointer; }
     .inbox-filters button { min-height:44px; }
     .inbox-filters [aria-pressed="true"] { border-color:var(--bright,var(--neon-pink,#51f4ff)); }
-    .inbox-folders { margin:0 0 12px; }
-    .inbox-folders summary { cursor:pointer; }
     .global-chat-section :is([data-global-chat-list],[data-global-chat-search-results]>.grid) { display:block; }
     .inbox-conversation { display:grid; grid-template-columns:minmax(0,1fr) auto; align-items:center; gap:8px; border-bottom:1px solid var(--wired-divider,var(--neon-pink,#51f4ff)); padding:4px 0; }
     .inbox-conversation .inbox-conversation-open { display:flex; align-items:center; gap:10px; min-width:0; min-height:52px; text-align:left; }
@@ -279,7 +277,6 @@
     .inbox-chat-options summary::-webkit-details-marker { display:none; }
     .inbox-row-actions { display:grid; gap:4px; }
     .inbox-row-actions button { min-height:44px; }
-    .inbox-folder { grid-column:1/-1; max-width:13rem; }
     .wired-inbox { display:grid; grid-template-columns:clamp(56px, 16vw, 108px) minmax(0,1fr); gap:clamp(8px, 2vw, 24px); align-items:start; }
     .wired-inbox .inbox-main { min-width:0; }
     .wired-inbox .inbox-heading { display:flex; align-items:center; justify-content:space-between; gap:8px; margin-bottom:12px; }
@@ -293,7 +290,7 @@
     .inbox-scope-badge { position:absolute; right:0; top:0; font-size:.68rem; line-height:1; padding:3px 5px; }
     .wired-inbox .inbox-compose,.wired-inbox .inbox-chat-options { position:relative; }
     .wired-inbox :is(.inbox-compose,.inbox-chat-options) .inbox-row-actions { position:absolute; z-index:4; inset-inline-end:0; top:100%; min-width:max-content; padding:8px; border:1px solid var(--neon-pink,#51f4ff); border-radius:8px; background:#000000; }
-    .wired-inbox :is(.inbox-compose,.inbox-tools,.inbox-room-directory) summary { cursor:pointer; padding:10px 4px; }
+    .wired-inbox :is(.inbox-compose,.inbox-room-directory) summary { cursor:pointer; padding:10px 4px; }
     .wired-inbox .inbox-compose summary { font-weight:700; color:#f4d99b; white-space:nowrap; }
     .wired-inbox .inbox-secondary { display:flex; gap:6px 16px; flex-wrap:wrap; align-items:start; }
     body #view .wired-inbox .inbox-requests-button { display:flex; width:100%; min-height:44px; align-items:center; gap:9px; text-align:left; }
@@ -303,7 +300,6 @@
     body #view .wired-inbox .inbox-conversation-open:is(:hover,:focus-visible) { border-color:var(--neon-pink,#51f4ff); background:#000000; }
     .wired-inbox .inbox-chat-options { min-width:32px; }
     .wired-inbox .inbox-chat-options summary { min-width:36px; }
-    .wired-inbox .inbox-folder { margin:0 0 4px 4px; }
     .inbox-request-item { display:grid; gap:3px; margin-bottom:10px; padding:8px 0; border-bottom:1px solid var(--wired-divider,var(--neon-pink,#51f4ff)); }
   </style>
   <style>
@@ -600,7 +596,7 @@
         script.src = sources[index];
         script.onload = function () {
           const app = document.createElement("script");
-          app.src = "app.js?v=organized-notifications-1";
+          app.src = "app.js?v=remove-chat-folders-1";
           app.onerror = function () {
             document.getElementById("view").innerHTML =
               '<div class="card"><h2>WIRED could not start</h2><p>The app script did not load. Please reload the page.</p><button class="primary" onclick="location.reload()">Reload WIRED</button></div>';
