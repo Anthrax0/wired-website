@@ -21,6 +21,7 @@ server = ThreadingHTTPServer(("127.0.0.1", 0), Handler)
 Thread(target=server.serve_forever, daemon=True).start()
 url = f"http://127.0.0.1:{server.server_port}/livewire-smoke"
 assets = {"assets/wired-livewire-w.webp": (1336,1162), "assets/wired-livewire-wordmark.webp": (1200,696), "assets/profile/wired-staff-livewire/frame.webp": (1024,1024), "assets/profile/wired-staff-livewire/banner.webp": (1500,500), "assets/profile/wired-staff-livewire/nameplate.webp": (900,300), "assets/profile/wired-staff-livewire/background.webp": (1024,1536), "assets/profile/wired-staff-livewire/chat-bubble.webp": (900,420)}
+assets["assets/profile/fluffy-dog/frame.webp"] = (512, 512)
 Path("test-results").mkdir(exist_ok=True)
 with sync_playwright() as p:
     for engine, viewport in [(p.chromium, {"width":1280,"height":800}), (p.webkit, {"width":390,"height":844})]:
@@ -262,6 +263,16 @@ with sync_playwright() as p:
             actual = page.evaluate("""async path => { const img=new Image(); img.src='/'+path; await img.decode(); return [img.naturalWidth,img.naturalHeight]; }""",path)
             assert tuple(actual) == dims, (path,actual,dims)
         page.wait_for_selector(".profile-portrait[data-wired-frame-fit]", state="attached")
+        page.locator("#view").evaluate("""el => el.insertAdjacentHTML('beforeend',
+          '<div class="profile-person" id="fluffy-frame-test"><span class="profile-portrait"><span class="profile-portrait-photo">W</span></span></div>')""")
+        fluffy = page.locator("#fluffy-frame-test .profile-portrait")
+        portrait_size = "(el) => [el.offsetWidth, el.offsetHeight]"
+        before = fluffy.evaluate(portrait_size)
+        fluffy.evaluate("el => el.classList.add('fluffy-dog-frame')")
+        expect(fluffy).to_have_attribute("data-wired-frame-fit", "")
+        assert fluffy.evaluate(portrait_size) == before
+        assert "fluffy-dog/frame.webp" in fluffy.evaluate("el => getComputedStyle(el, '::after').backgroundImage")
+        page.locator("#fluffy-frame-test").evaluate("el => el.remove()")
         assert page.locator(".wired-staff-livewire-chat-text p").evaluate("(el)=>getComputedStyle(el).color") == "rgb(255, 255, 255)"
         page.locator("#accountSettingsPanel [data-wired-appearance]").click()
         dlg = page.locator("#wiredAppearanceDialog")
