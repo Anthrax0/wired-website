@@ -516,6 +516,19 @@ with sync_playwright() as p:
                 assert row.locator("button").bounding_box()["height"] >= 44
                 assert row.evaluate("el => el.scrollWidth <= el.clientWidth + 1"), (theme, width)
             row.evaluate("el => el.remove()")
+            page.locator("#view").evaluate("""el => el.insertAdjacentHTML('beforeend',
+              '<section class="wired-profile-page" data-profile-page="profile-menu" id="compact-profile-menu-test"><div class="section-head wired-profile-heading"><button class="ghost">Back</button><h2>Profile Menu</h2></div><div id="profilePageBody" class="card wired-profile-rows"><section class="wired-profile-rows"><h3>Account</h3><button class="wired-profile-row"><span><strong>Account Settings</strong></span><span class="wired-profile-chevron">›</span></button><button class="wired-profile-row"><span><strong>ExtremelyLongAccountPreferenceNameWithoutSpaces</strong></span><span class="wired-profile-chevron">›</span></button></section></div></section>')""")
+            menu = page.locator("#compact-profile-menu-test")
+            for width in (320, 390, 1280):
+                page.set_viewport_size({"width": width, "height": 844})
+                item = menu.locator(".wired-profile-row").first
+                assert item.bounding_box()["height"] >= 44, (theme, width)
+                if width <= 390:
+                    assert item.bounding_box()["height"] <= 56, (theme, width)
+                for button in menu.locator(".wired-profile-row").all():
+                    assert button.evaluate("el => el.scrollWidth <= el.clientWidth + 1"), (theme, width)
+                assert menu.evaluate("el => el.scrollWidth <= el.clientWidth + 1"), (theme, width)
+            menu.evaluate("el => el.remove()")
         page.set_viewport_size(viewport)
         # The layered welcome is real text and a real button, with independent art.
         page.locator("#app").evaluate("""el => el.insertAdjacentHTML('afterbegin', '<section class="hero"><div class="eyebrow">Your People</div><h1>Get <span>Connected.</span></h1><p>Find your people.</p><button id="homeExploreCommunities">Explore communities</button></section>')""")
