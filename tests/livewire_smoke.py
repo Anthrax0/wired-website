@@ -665,6 +665,12 @@ with sync_playwright() as p:
                         assert portrait.evaluate(geometry) == baseline, (theme, width, frame, baseline, portrait.evaluate(geometry))
                         expect(portrait).to_have_attribute("data-wired-frame-fit", "", timeout=5000)
                         assert frame in portrait.evaluate("el => getComputedStyle(el).getPropertyValue('--frame-art')"), (theme, width, frame)
+                        overlay = portrait.evaluate("""el => {
+                            const s=getComputedStyle(el,'::after'), photo=el.querySelector('.profile-portrait-photo').getBoundingClientRect();
+                            return {width:parseFloat(s.width),height:parseFloat(s.height),photoWidth:photo.width,photoHeight:photo.height};
+                        }""")
+                        assert abs(overlay["width"]-overlay["height"]) < .5, (theme, width, frame, overlay)
+                        assert abs(overlay["photoWidth"]-overlay["photoHeight"]) < .5, (theme, width, frame, overlay)
                         assert portrait.evaluate(geometry) == baseline, (theme, width, frame, baseline, portrait.evaluate(geometry))
                         portrait.evaluate("el => el.className='profile-portrait'")
                         expect(portrait).not_to_have_attribute("data-wired-frame-fit", "")
