@@ -6165,7 +6165,8 @@ async function renderYokaiPound(panel) {
   }
   async function manageTransaction(action, id, price, listingOptions) {
     if (busy || !panel.isConnected || state.user?.id !== owner) return;
-    if (action === 'settle' && !window.confirm('Accept the highest adoption offer of ' + points(price) + ' and send this companion to their new home?')) return;
+    if (action === 'settle' && !await wiredDialog('Accept the highest adoption offer of ' + points(price) + ' and send this companion to their new home?',{heading:'Accept Adoption Offer',acceptLabel:'Accept Offer'})) return;
+    if (busy || !panel.isConnected || state.user?.id !== owner) return;
     busy = true;
     status.textContent = 'Updating Yokai Pound…';
     try {
@@ -6319,7 +6320,7 @@ async function renderYokaiAdoptionExchanges(panel) {
     syncRequestedRarity();
   }
 
-  panel.addEventListener('submit',event => {
+  panel.addEventListener('submit',async event => {
     const form = event.target;
     if (!form.matches('[data-list-exchange], [data-accept-exchange]')) return;
     event.preventDefault();
@@ -6332,8 +6333,9 @@ async function renderYokaiAdoptionExchanges(panel) {
       return;
     }
     const pet = (state.userPets || []).find(pet => String(pet.id) === values.get('offered-pet'));
-    if (!pet || !window.confirm('Exchange ' + (yokaiCompanionName(pet.nickname,pet.pet_species?.name) || 'your companion') +
-      ' for ' + form.dataset.companionName + '? Both companions will move to their new homes immediately.')) return;
+    if (!pet || !await wiredDialog('Exchange ' + (yokaiCompanionName(pet.nickname,pet.pet_species?.name) || 'your companion') +
+      ' for ' + form.dataset.companionName + '? Both companions will move to their new homes immediately.',{heading:'Confirm Adoption Exchange',acceptLabel:'Exchange Companions'})) return;
+    if (busy || !panel.isConnected || !form.isConnected || state.user?.id !== member) return;
     void manage('accept_yokai_adoption_exchange',{p_listing:form.dataset.acceptExchange,p_pet:pet.id},'Companions exchanged.',true);
   });
   panel.addEventListener('click',event => {
@@ -7278,7 +7280,7 @@ function bindYokaiDuelArena(host) {
     const card = form.closest('[data-duel-id]');
     if (card) void submit(card, 'accept', {p_pet:data.get('pet')});
   });
-  host.addEventListener('click', event => {
+  host.addEventListener('click', async event => {
     const button = event.target.closest('button');
     if (button?.hasAttribute('data-resume-bot-duel')) {
       const id = button.form.dataset.activeBotDuel;
@@ -7293,7 +7295,11 @@ function bindYokaiDuelArena(host) {
     } else if (button.hasAttribute('data-spectator-consent')) {
       void submit(card,'spectator-consent',{p_allowed:button.dataset.spectatorConsent==='true'});
     } else if (button.hasAttribute('data-duel-leave')) {
-      if (card.dataset.status !== 'active' || window.confirm('Forfeit this duel?')) void submit(card, 'leave');
+      const duelId=card.dataset.duelId, member=state.user?.id, wasActive=card.dataset.status==='active';
+      if (wasActive && !await wiredDialog('Forfeit this duel?',{heading:'Forfeit Duel',acceptLabel:'Forfeit'})) return;
+      if(!host.isConnected||state.user?.id!==member)return;
+      const fresh=[...host.querySelectorAll('[data-duel-id]')].find(node=>node.dataset.duelId===duelId);
+      if(fresh&&(!wasActive||fresh.dataset.status==='active'))void submit(fresh,'leave');
     }
   });
   void refreshYokaiDuels();

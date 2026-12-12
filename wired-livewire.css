@@ -1,3 +1,17 @@
+/* Standard Livewire dialogs: silver headings, charcoal panels and red destructive actions. */
+@layer wired-livewire-dialog-polish {
+ :root[data-wired-theme="livewire"] body .wired-dialog-overlay > .wired-dialog:not(:has(.profile-unified-card,.profile-custom-card,.store-preview-profile,.equipped-profile-theme)){
+  background:linear-gradient(145deg,#282b30,#17191c)!important;color:#f2f3f5!important;border:1px solid #777c85!important;border-image:none!important;border-radius:var(--lw-radius,6px)!important;box-shadow:0 14px 44px #0009!important;
+ }
+ :root[data-wired-theme="livewire"] body .wired-dialog-overlay > .wired-dialog:not(:has(.profile-unified-card,.profile-custom-card,.store-preview-profile,.equipped-profile-theme)) > h2,
+ :root[data-wired-theme="livewire"] body :is(dialog.wired-profile-report-dialog,dialog.wired-message-actions,#wiredChatDisplaySettings,#wiredSharedMedia) > h2 {
+  color:#f2f3f5!important;background:none!important;border:0!important;border-bottom:1px solid #62666e!important;box-shadow:none!important;padding:0 0 10px!important;text-shadow:none!important;-webkit-text-fill-color:currentColor!important;font:800 clamp(17px,4.5vw,22px)/1.3 system-ui,sans-serif!important;
+ }
+ :root[data-wired-theme="livewire"] body .wired-dialog-overlay > .wired-dialog > p {color:#e1e4e9!important;}
+ :root[data-wired-theme="livewire"] body .wired-dialog-overlay .wired-dialog-actions > button {background:#292c32!important;color:#f4f5f7!important;border:1px solid #737780!important;border-image:none!important;border-radius:var(--lw-radius,4px)!important;box-shadow:none!important;}
+ :root[data-wired-theme="livewire"] body .wired-dialog-overlay .wired-dialog-actions > .wired-dialog-accept {border-color:var(--lw-accent,#ff525c)!important;}
+ :root[data-wired-theme="livewire"] body .wired-dialog-overlay .wired-dialog-actions > .wired-dialog-danger {background:#9b202c!important;color:#fff!important;border-color:#ff737d!important;}
+}
 /* Livewire notification surfaces: eliminate inherited Anarchy earth tones.
    Preserve the chosen frame artwork and the swipe-to-delete action. */
 @layer wired-livewire-notifications {
