@@ -1845,3 +1845,61 @@ body :is(#wiredGlobalMenu,#communityMenu,#communitySidebar) .wired-drawer-items 
   min-height:44px; padding:6px 8px; font-weight:500; text-align:left;
 }
 body #wiredGlobalMenu .wired-drawer-icon {width:1.3em; flex:none; color:var(--drawer-accent); text-align:center;}
+
+
+/* Mobile Watch Party typing: reclaim the visible viewport, not the layout viewport.
+   Navigation restores automatically when the message field loses focus. */
+:root body:has(#view .chat-window.chat-watch-typing) :is(.topbar,#app>.tabs,#communityDock,#communitySectionTabs,#communityNavigation,#communityMenuButton) {
+ display:none!important;
+ visibility:hidden!important;
+ pointer-events:none!important;
+}
+:root body #view .chat-window.chat-watch-typing {
+ position:fixed!important;
+ inset:var(--chat-viewport-top,0px) 0 auto!important;
+ width:100%!important;height:var(--chat-viewport-height,100dvh)!important;
+ max-height:var(--chat-viewport-height,100dvh)!important;
+ min-height:0!important;max-width:none!important;margin:0!important;
+ padding:0!important;box-sizing:border-box!important;
+ border-radius:0!important;overflow:hidden!important;
+ display:flex!important;flex-direction:column!important;z-index:10000!important;
+}
+:root body #view .chat-window.chat-watch-typing > :is(.chat-window-header,[data-live-chat-actions],[data-watch-viewer-count],.chat-attachments,#wiredAiReplyControls,.chat-room-info,.chat-invite-panel,.chat-image-tools,.chat-voice-tools) {
+ display:none!important;
+}
+:root body #view .chat-window.chat-watch-typing .chat-log {
+ flex:1 1 0!important;min-height:0!important;max-height:none!important;
+ margin:0!important;overflow-y:auto!important;overscroll-behavior:contain;
+ padding:6px 10px!important;
+}
+:root body #view .chat-window.chat-watch-typing #messageForm {
+ position:relative!important;inset:auto!important;flex:0 0 auto!important;
+ width:100%!important;min-height:52px!important;margin:0!important;
+ padding:5px 8px!important;box-sizing:border-box!important;
+ display:flex!important;align-items:center!important;gap:6px!important;z-index:3!important;
+}
+:root body #view .chat-window.chat-watch-typing #messageBody {
+ flex:1 1 0!important;min-width:0!important;min-height:44px!important;
+ max-height:min(90px,25dvh)!important;font-size:16px!important;margin:0!important;
+}
+:root body #view .chat-window.chat-watch-typing #messageForm button[type="submit"] {
+ flex:0 0 auto!important;min-width:44px!important;min-height:44px!important;margin:0!important;
+}
+:root body #view .chat-window.chat-watch-typing #wiredWatchParty:not([hidden],[data-watch-folded],[data-theater]) {
+ flex:0 0 auto!important;min-height:0!important;max-height:26%!important;
+ padding:2px!important;margin:0!important;overflow:hidden!important;
+}
+:root body #view .chat-window.chat-watch-typing #wiredWatchParty:not([data-watch-folded],[data-theater]) :is(
+ .watch-party-header,[data-watch-gesture],[data-watch-entry],[data-watch-entry-back],
+ [data-watch-extra-audio],[data-watch-feedback],[data-watch-browser-preview-editor],
+ [data-watch-browser-setup],[data-watch-browser-view],[data-watch-browser-toolbar],
+ [data-watch-youtube] > :not([data-watch-player-shell]),
+ [data-watch-player-shell] > :not([data-watch-video])
+) {display:none!important;}
+:root body #view .chat-window.chat-watch-typing #wiredWatchParty:not([data-watch-folded],[data-theater]) :is([data-watch-player-shell],[data-watch-browser-shell],[data-watch-video],[data-watch-browser-player]) {
+ margin:0!important;padding:0!important;min-height:0!important;
+}
+:root body #view .chat-window.chat-watch-typing #wiredWatchParty:not([data-watch-folded],[data-theater]) :is([data-watch-video] iframe,.wired-hyperbeam-surface) {
+ height:clamp(30px,calc(var(--chat-viewport-height) * .20),90px)!important;
+ min-height:0!important;max-height:none!important;width:100%!important;
+}
