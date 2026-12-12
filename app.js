@@ -9427,7 +9427,7 @@ function renderCommunityChatList(communityId){
   '<button type="button" class="ghost" data-chat-tab="mine" aria-controls="communityMyChats">My Chats</button>'+
   '<button type="button" class="ghost" data-chat-tab="rooms" aria-controls="communityPublicRooms">Public Rooms</button></div>'+
   '<section id="communityMyChats"><div class="community-chat-list-tools">'+
-  '<button type="button" class="ghost small" id="communityChatMembers">Find a member</button></div>'+
+  '<button type="button" class="ghost small" id="communityChatMembers">Find a member</button><button type="button" class="primary small" id="communityNewDirectChat">New direct chat</button></div><div id="communityInvitePicker" class="card" hidden></div>'+
   globalChatSearchMarkup(threads.length?'<div class="community-chat-rows">'+renderCards(threads)+'</div>':'<p class="hint">No community conversations yet.</p>')+'</section>'+
   '<section id="communityPublicRooms">'+
   chatRow('id="openPublicCommunityChat"',publicThread?.public_chat_name||'Public chat',publicThread?.public_chat_description||'Join the community conversation',publicUnread)+
@@ -9447,6 +9447,7 @@ function renderCommunityChatList(communityId){
  selectTab(communityChatTab?.communityId===communityId&&communityChatTab.userId===state.user?.id?
   communityChatTab.tab:threads.length?'mine':'rooms');
  host.querySelector('#communityChatMembers').addEventListener('click',()=>openCommunitySection('members'));
+ host.querySelector('#communityNewDirectChat').onclick=()=>openCommunityInvitePicker(communityId);
  const publicRow=host.querySelector('#openPublicCommunityChat');
  if(publicThread)publicRow.dataset.liveThread=publicThread.id;
  publicRow.addEventListener('click',()=>openCommunityChat(communityId));
@@ -13327,6 +13328,13 @@ function mountInviteDirectory({host,list,search,path,community=false,render,bind
 }
 function inviteMemberIdentity(m){return '<span class="wired-presence-avatar" style="width:40px;height:40px;flex-shrink:0;border-radius:50%;overflow:hidden;display:grid;place-items:center;background:#000">'+(m.avatar_url?'<img loading="lazy" decoding="async" style="width:100%;height:100%;object-fit:cover" src="'+escapeHTML(m.avatar_url)+'" alt="">':'W')+accountPresenceMarkup(m.id)+'</span><strong style="flex:1;overflow-wrap:anywhere">'+escapeHTML(m.username)+'</strong>';}
 function inviteCheckboxRow(m,selected,sent){return '<label style="display:flex;align-items:center;gap:12px;padding:10px 4px;border-bottom:1px solid #333">'+inviteMemberIdentity(m)+(sent?.has(m.id)?'Invited':'<input type="checkbox" style="width:20px;height:20px" data-invite-choice="'+escapeHTML(m.id)+'" '+(selected.has(m.id)?'checked':'')+'>')+'</label>';}
+function openCommunityInvitePicker(communityId){
+ const host=$("communityInvitePicker");if(!host||state.activeCommunity?.id!==communityId)return;if(!host.hidden){host.hidden=true;return;}host.hidden=false;
+ host.innerHTML='<div class="chat-invite-heading"><strong>Invite community members</strong><button type="button" class="ghost small" data-close-community-invites>Close</button></div>'+inviteSourceMarkup()+'<input type="search" aria-label="Search community invitees" placeholder="Search your followers" data-community-invite-search><div data-community-invite-results style="max-height:320px;overflow:auto" aria-live="polite"></div>';
+ const list=host.querySelector("[data-community-invite-results]"),search=host.querySelector("[data-community-invite-search]"),sent=new Set();
+ host.querySelector("[data-close-community-invites]").onclick=()=>host.hidden=true;
+ mountInviteDirectory({host,list,search,community:true,path:"/chat-invite-members?community="+encodeURIComponent(communityId),render:m=>'<div style="display:flex;align-items:center;gap:10px;padding:10px 4px;border-bottom:1px solid #333">'+inviteMemberIdentity(m)+'<button type="button" class="primary small" data-dm-invite="'+escapeHTML(m.id)+'" '+(sent.has(m.id)?'disabled':'')+'>'+(sent.has(m.id)?'Invited':'Invite to chat')+'</button></div>',bind:(members,draw)=>{list.querySelectorAll("[data-dm-invite]").forEach(btn=>btn.onclick=async()=>{btn.disabled=true;try{const result=await api("/threads/dm","POST",{user_id:btn.dataset.dmInvite,community_id:communityId});if(state.activeCommunity?.id!==communityId||!host.isConnected)return;if(result.id){await loadThreads();await openThread(result.id);return;}sent.add(btn.dataset.dmInvite);draw();toast(result.pending?"Chat request already pending.":"Community chat request sent.");}catch(e){btn.disabled=false;toast(errorText(e));}});}});
+}
 function initDirectMemberPicker(){
  const list=$("dmMemberChoices"),search=$("dmMemberSearch");if(!list||!search||!state.user)return;const host=list.closest(".form-card"),sent=new Set();
  mountInviteDirectory({host,list,search,path:"/chat-invite-members",render:m=>'<div style="display:flex;align-items:center;gap:10px;padding:10px 4px;border-bottom:1px solid #333">'+inviteMemberIdentity(m)+'<button type="button" class="primary small" data-dm-invite="'+escapeHTML(m.id)+'" '+(sent.has(m.id)?'disabled':'')+'>'+(sent.has(m.id)?'Invited':'Invite to chat')+'</button></div>',bind:(members,draw)=>{list.querySelectorAll("[data-dm-invite]").forEach(btn=>btn.onclick=async()=>{btn.disabled=true;try{const d=await api("/threads/dm","POST",{user_id:btn.dataset.dmInvite});if(d.id){state.deletedThreadIds?.delete(String(d.id));await loadThreads();await openThread(d.id);return;}sent.add(btn.dataset.dmInvite);draw();toast(d.pending?"Chat request already pending.":"Chat request sent.");}catch(e){btn.disabled=false;toast(errorText(e));}});}});
