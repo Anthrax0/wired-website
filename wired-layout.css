@@ -505,6 +505,28 @@ body .wired-dialog-cancel {background:var(--comic-panel);color:var(--text);borde
 body .wired-dialog-danger {background:#54182a!important;color:#ffe2ea!important;border-color:#e07789!important;}
 body .toast {background:var(--comic-panel)!important;color:var(--comic-paper);border:2px solid var(--comic-line);border-radius:4px;box-shadow:var(--comic-gutter)!important;max-width:calc(100vw - 28px);overflow-wrap:anywhere;}
 
+/* Shared confirmation geometry, independent of theme paint. Keep specialty
+   media, profile previews and native dialog controls on their own layouts. */
+body .wired-dialog-overlay {
+ padding-top:max(clamp(10px,4vw,22px),env(safe-area-inset-top,0px));
+ padding-bottom:max(clamp(10px,4vw,22px),env(safe-area-inset-bottom,0px));
+ padding-left:max(clamp(10px,4vw,22px),env(safe-area-inset-left,0px));
+ padding-right:max(clamp(10px,4vw,22px),env(safe-area-inset-right,0px));
+}
+body .wired-dialog-overlay > .wired-dialog:not(:has(.profile-unified-card,.profile-custom-card,.community-local-profile-detail,.store-preview-profile,.equipped-profile-theme,[class*="-profile-background"])) {
+ min-width:0;
+ max-height:min(85dvh,calc(100dvh - max(clamp(10px,4vw,22px),env(safe-area-inset-top,0px)) - max(clamp(10px,4vw,22px),env(safe-area-inset-bottom,0px))));
+}
+body .wired-dialog-overlay > .wired-dialog:not(:has(.profile-unified-card,.profile-custom-card,.community-local-profile-detail,.store-preview-profile,.equipped-profile-theme,[class*="-profile-background"])) > :is(h2,p) {
+ max-inline-size:100%;overflow-wrap:anywhere;
+}
+body .wired-dialog-overlay > .wired-dialog > .wired-dialog-actions {
+ flex-wrap:wrap;min-inline-size:0;
+}
+body .wired-dialog-overlay > .wired-dialog > .wired-dialog-actions > button {
+ box-sizing:border-box;min-block-size:44px;min-inline-size:0;max-inline-size:100%;
+ flex:1 1 8rem;white-space:normal;overflow-wrap:anywhere;
+}
 /* Profile chrome: retain equipped themes, frames, nameplates and companion art. */
 body :is(.profile-unified-card,.profile-custom-card,.profile-summary-card,.global-member-profile,.community-local-profile-detail):not(.equipped-profile-theme):not([class*="-theme"]) {
  border-color:var(--comic-line);border-radius:5px;box-shadow:var(--comic-gutter);
