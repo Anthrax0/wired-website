@@ -3289,7 +3289,7 @@ body .profile-portrait.fluffy-dog-frame {
 :root body .profile-portrait[data-wired-frame-fit]::after {
  inset:auto!important;left:var(--wired-fit-left)!important;top:var(--wired-fit-top)!important;
  width:var(--wired-fit-size)!important;height:var(--wired-fit-size)!important;
- aspect-ratio:1;transform:none!important;background-image:var(--wired-fit-art,var(--frame-art))!important;background-size:contain!important;pointer-events:none;
+ aspect-ratio:1;transform:none!important;background-size:contain!important;pointer-events:none;
 }
 /* Shared profile geometry: all profile themes use the same aperture and banner
    slot, including unloaded frames, plain portraits, and profile previews.
