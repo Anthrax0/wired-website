@@ -1028,6 +1028,30 @@ body #view .chat-window[data-watch-chat-view] .chat-log {flex:1 1 auto;min-heigh
 :root body #view #wiredWatchParty[data-options-collapsed] .watch-party-header {gap:5px!important;padding-block:4px!important;}
 /* A hidden voice dialog slot remains mounted; folding options does not stop a call. */
 
+/* Guided watch party launch; existing controls appear only after choosing a service. */
+:root body #view #wiredWatchParty [data-watch-entry][hidden],
+:root body #view #wiredWatchParty [data-watch-entry-back][hidden],
+:root body #view #wiredWatchParty [data-watch-entry] [hidden] {display:none!important;}
+:root body #view #wiredWatchParty[data-watch-entry-open] [data-watch-panel] > :not([data-watch-entry]) {display:none!important;}
+:root body #view #wiredWatchParty [data-watch-entry] {
+ display:grid;gap:10px;padding:6px;min-width:0;
+}
+#wiredWatchParty .watch-entry-heading {display:flex;align-items:center;justify-content:space-between;gap:8px;}
+#wiredWatchParty .watch-entry-heading h3 {margin:0;font-size:18px;}
+#wiredWatchParty [data-entry-hint] {margin:0;}
+#wiredWatchParty [data-entry-actions],#wiredWatchParty [data-entry-services] {display:grid;gap:8px;}
+#wiredWatchParty [data-entry-actions] {grid-template-columns:repeat(2,minmax(0,1fr));}
+:root body #view #wiredWatchParty [data-entry-mode],
+:root body #view #wiredWatchParty [data-entry-provider] {
+ min-height:48px;white-space:normal;padding:10px 12px!important;text-align:center;
+}
+:root body #view #wiredWatchParty [data-entry-provider] {display:flex;flex-direction:column;align-items:flex-start;justify-content:center;gap:3px;text-align:left;}
+#wiredWatchParty [data-entry-provider] small {font-size:12px;opacity:.8;}
+#wiredWatchParty [data-entry-back],#wiredWatchParty [data-watch-entry-back] {justify-self:start;margin-block:4px;}
+@media(max-width:400px) {
+ #wiredWatchParty [data-entry-actions] {grid-template-columns:1fr;}
+}
+
 /* Compact active-player shortcuts and a bottom sheet for the existing controls. */
 :root body #view #wiredWatchParty [data-watch-sheet-shortcut][hidden],
 :root body #view #wiredWatchParty [data-watch-sheet] [hidden] {display:none!important;}
