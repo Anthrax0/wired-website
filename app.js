@@ -70,21 +70,22 @@ async function loadCommunityMemberLevels(communityId){
  }catch(error){console.warn('Community levels unavailable',error);}
 }
 // Accessible WIRED-themed replacement for native browser confirmation and input popups.
+let wiredDialogSequence=0;
 function wiredDialog(message,{input=false,defaultValue='',danger=true,multiline=false,maxLength=4000,heading='',acceptLabel=''}={}){
  return new Promise(resolve=>{
   const overlay=document.createElement('div');overlay.className='wired-dialog-overlay';
-  const dialog=document.createElement('section');dialog.className='wired-dialog';dialog.setAttribute('role','dialog');dialog.setAttribute('aria-modal','true');dialog.setAttribute('aria-labelledby','wiredDialogTitle');
-  const title=document.createElement('h2');title.id='wiredDialogTitle';title.textContent=heading||(input?(multiline?message:'WIRED · Member Management'):danger?'Confirm Action':'WIRED');
+  const dialog=document.createElement('section');dialog.className='wired-dialog';dialog.setAttribute('role','dialog');dialog.setAttribute('aria-modal','true');dialog.setAttribute('aria-labelledby','wiredDialogTitle-'+(++wiredDialogSequence));
+  const title=document.createElement('h2');title.id=dialog.getAttribute('aria-labelledby');title.textContent=heading||(input?(multiline?message:'WIRED · Member Management'):danger?'Confirm Action':'WIRED');
   const body=document.createElement('p');body.textContent=message;body.hidden=multiline;
   const actions=document.createElement('div');actions.className='wired-dialog-actions';
   const cancel=document.createElement('button');cancel.type='button';cancel.className='wired-dialog-cancel';cancel.textContent='Cancel';
   const accept=document.createElement('button');accept.type='button';accept.className=danger?'wired-dialog-danger':'wired-dialog-accept';accept.textContent=acceptLabel||(input?(multiline?'Save':'Submit'):/recycl/i.test(message)?'Recycle':/release/i.test(message)?'Release':'Confirm');
   dialog.append(title,body);
-  let field=null;if(input){field=document.createElement(multiline?'textarea':'input');if(multiline){field.rows=5;field.maxLength=maxLength;field.style.width='100%';}field.className='wired-dialog-input';field.value=defaultValue;field.setAttribute('aria-label',message);dialog.append(field);}
+  let field=null;if(input){field=document.createElement(multiline?'textarea':'input');field.maxLength=maxLength;if(multiline){field.rows=5;field.style.width='100%';}field.className='wired-dialog-input';field.value=defaultValue;field.setAttribute('aria-label',message);dialog.append(field);}
   actions.append(cancel,accept);dialog.append(actions);overlay.append(dialog);document.body.append(overlay);
   const previous=document.activeElement;
   const close=value=>{document.removeEventListener('keydown',keyHandler,true);overlay.remove();previous?.focus?.();resolve(value);};
-  const keyHandler=e=>{if(e.key==='Escape'){e.preventDefault();close(input?null:false);}else if(e.key==='Tab'){const focusables=[cancel,...(field?[field]:[]),accept];const index=focusables.indexOf(document.activeElement);if(e.shiftKey&&index===0){e.preventDefault();accept.focus();}else if(!e.shiftKey&&index===focusables.length-1){e.preventDefault();cancel.focus();}}else if(e.key==='Enter'&&input&&!multiline){e.preventDefault();close(field.value);}};
+  const keyHandler=e=>{if(e.key==='Escape'){e.preventDefault();close(input?null:false);}else if(e.key==='Tab'){const focusables=[...(field?[field]:[]),cancel,accept];const index=focusables.indexOf(document.activeElement);if(e.shiftKey&&index<=0){e.preventDefault();focusables.at(-1).focus();}else if(!e.shiftKey&&(index<0||index===focusables.length-1)){e.preventDefault();focusables[0].focus();}}else if(e.key==='Enter'&&input&&!multiline){e.preventDefault();close(field.value);}};
   document.addEventListener('keydown',keyHandler,true);
   cancel.addEventListener('click',()=>close(input?null:false));accept.addEventListener('click',()=>close(input?field.value:true));
   overlay.addEventListener('click',e=>{if(e.target===overlay)close(input?null:false);});
@@ -1998,8 +1999,9 @@ function bindProfileActions(root, member, community = null, moderate = null, man
 function openProfileReportDialog(title, content) {
  const dialog = document.createElement('dialog');
  dialog.className = 'card wired-profile-report-dialog';
- dialog.setAttribute('aria-labelledby', 'wiredProfileReportTitle');
- dialog.innerHTML = `<h2 id="wiredProfileReportTitle">${escapeHTML(title)}</h2>${content}
+ const titleId='wiredProfileReportTitle-'+(++wiredDialogSequence);
+ dialog.setAttribute('aria-labelledby', titleId);
+ dialog.innerHTML = `<h2 id="${titleId}">${escapeHTML(title)}</h2>${content}
    <button class="ghost" type="button" data-profile-report-close>Close</button>`;
  dialog.querySelector('[data-profile-report-close]').onclick = () => dialog.close();
  dialog.addEventListener('close', () => {
@@ -12617,12 +12619,12 @@ async function openProfileAesthetic(cid=null){
   });
   const itemActions=()=>'<div class="wired-aesthetic-item-actions" style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:4px;margin-top:5px"><button type="button" class="ghost small" data-aesthetic-item-preview style="min-height:44px;padding:4px 2px;font-size:.75rem;color:#89e3ff;border-color:#00bfff">Preview</button><button type="button" class="primary small" data-aesthetic-item-equip style="min-height:44px;padding:4px 2px;font-size:.75rem">Equip</button></div>';
   const dialog=openProfileReportDialog('Customize Profile',`<p class="hint">Only this ${cid?'community':'global'} profile will change.</p><form class="wired-aesthetic-form">
-   <div class="wired-aesthetic-tabs" role="group" aria-label="Customization source"><button type="button" data-aesthetic-tab="cosmetics" aria-pressed="true">My cosmetics</button><button type="button" data-aesthetic-tab="uploads" aria-pressed="false">My uploads</button></div>
+   <div class="wired-aesthetic-tabs" role="group" aria-label="Customization source"><button type="button" data-aesthetic-tab="cosmetics" aria-pressed="true">My Cosmetics</button><button type="button" data-aesthetic-tab="uploads" aria-pressed="false">My Uploads</button></div>
    <div data-aesthetic-pane="cosmetics"><div class="wired-aesthetic-slots" role="group" aria-label="Cosmetic type">${slotNames.map((slot,index)=>`<button type="button" data-aesthetic-slot="${slot}" aria-pressed="${index===0}">${slots[slot]}</button>`).join('')}</div>
    ${slotNames.map((slot,index)=>slot==='theme'?`<section data-aesthetic-category="theme"><h3>Theme Sets</h3><p class="hint">Preview a set on your profile or equip all five matching pieces immediately. You can also select pieces and use Save Aesthetic.</p><select name="theme" hidden aria-label="Legacy theme"><option value="">None</option>${slotPurchases(slot).map(p=>`<option value="${escapeHTML(p.id)}" ${isEquipped(slot,p)?'selected':''}>${escapeHTML(p.global_store_items.name)}</option>`).join('')}</select><div class="wired-aesthetic-grid">${ownedSets.map(set=>`<div class="wired-aesthetic-item" style="min-width:0;display:flex;flex-direction:column"><button style="flex:1;width:100%" type="button" class="wired-aesthetic-tile" data-aesthetic-set="${escapeHTML(set.family)}"><span class="wired-aesthetic-art">${storeItemArt({theme_set:true,pieces:Object.values(set.pieces).map(p=>p.global_store_items)})}</span><strong>${escapeHTML(set.name)}</strong><small data-aesthetic-set-state></small></button>${itemActions()}</div>`).join('')}</div>${ownedSets.length?'':'<p class="hint">No complete Theme Sets owned yet. Collect all five matching cosmetics or purchase a Theme Set in the WIRED Store.</p>'}</section>`:`<section data-aesthetic-category="${slot}" ${index?'hidden':''}><h3>${slots[slot]}</h3><select name="${slot}" hidden aria-label="${slots[slot]}"><option value="">None</option>${slotPurchases(slot).map(p=>`<option value="${escapeHTML(p.id)}" ${isEquipped(slot,p)?'selected':''}>${escapeHTML(p.global_store_items.name)}</option>`).join('')}</select><div class="wired-aesthetic-grid">
    <button type="button" class="wired-aesthetic-tile" data-aesthetic-choice="" data-choice-slot="${slot}"><span class="wired-aesthetic-art wired-aesthetic-none" aria-hidden="true">⊘</span><strong>None</strong><small data-aesthetic-choice-state></small></button>
    ${slotPurchases(slot).map(p=>`<div class="wired-aesthetic-item" style="min-width:0;display:flex;flex-direction:column"><button style="flex:1;width:100%" type="button" class="wired-aesthetic-tile" data-aesthetic-choice="${escapeHTML(p.id)}" data-choice-slot="${slot}"><span class="wired-aesthetic-art">${storeItemArt(p.global_store_items)}</span><strong>${escapeHTML(p.global_store_items.name)}</strong><small data-aesthetic-choice-state></small></button>${itemActions()}</div>`).join('')}</div>${slotPurchases(slot).length?'':'<p class="hint">No owned aesthetics in this category yet. Browse the WIRED Store to find more.</p>'}</section>`).join('')}</div>
-   <div data-aesthetic-pane="uploads" hidden><p class="hint">Choose your own artwork. Uploads save separately when you press their Save button. Equipped cosmetics take precedence for banners and backgrounds.</p><section class="wired-aesthetic-upload-section"><h3>Profile Image</h3><div class="profile-aesthetic-upload" data-aesthetic-upload="avatar"></div></section><section class="wired-aesthetic-upload-section"><h3>Profile banner</h3><div class="profile-aesthetic-upload" data-aesthetic-upload="banner"></div></section><section class="wired-aesthetic-upload-section"><h3>Profile background</h3><div class="profile-aesthetic-upload" data-aesthetic-upload="background"></div></section></div>
+   <div data-aesthetic-pane="uploads" hidden><p class="hint">Choose your own artwork. Uploads save separately when you press their Save button. Equipped cosmetics take precedence for banners and backgrounds.</p><details class="wired-aesthetic-upload-section" open><summary>Profile Image</summary><div class="profile-aesthetic-upload" data-aesthetic-upload="avatar"></div></details><details class="wired-aesthetic-upload-section"><summary>Profile Banner</summary><div class="profile-aesthetic-upload" data-aesthetic-upload="banner"></div></details><details class="wired-aesthetic-upload-section"><summary>Profile Background</summary><div class="profile-aesthetic-upload" data-aesthetic-upload="background"></div></details></div>
    <div class="wired-aesthetic-actions"><button type="button" class="ghost" data-aesthetic-preview>Preview on Profile</button><button type="submit" class="primary">Save Aesthetic</button></div><p role="status" aria-live="polite"></p></form>`);
   dialog.dataset.profileAesthetic='';
   dialog.style.width='min(100%, 720px)';
@@ -12647,6 +12649,8 @@ async function openProfileAesthetic(cid=null){
   form.querySelectorAll('[data-aesthetic-tab]').forEach(button=>button.onclick=()=>{
    for(const tab of form.querySelectorAll('[data-aesthetic-tab]'))tab.setAttribute('aria-pressed',String(tab===button));
    for(const pane of form.querySelectorAll('[data-aesthetic-pane]'))pane.hidden=pane.dataset.aestheticPane!==button.dataset.aestheticTab;
+   // Uploads save individually; the cosmetic save button belongs to cosmetics.
+   form.querySelector('.wired-aesthetic-actions [type="submit"]').hidden=button.dataset.aestheticTab==='uploads';
   });
   form.querySelectorAll('[data-aesthetic-slot]').forEach(button=>button.onclick=()=>{
    for(const tab of form.querySelectorAll('[data-aesthetic-slot]'))tab.setAttribute('aria-pressed',String(tab===button));
