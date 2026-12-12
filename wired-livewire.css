@@ -840,6 +840,20 @@
     animation:lw-signal 2.8s ease-in-out infinite!important;
   }
  }
+ /* Explicitly cancel the generated animation when the OS motion preference
+    changes, including navigation in a WebKit top-layer dialog. */
+ @media (prefers-reduced-motion:reduce) {
+  :root[data-wired-theme="livewire"] body
+   :is(#app>.tabs .tab.active,#communitySectionTabs button[aria-current="page"],#communityDock button[aria-current="page"],#wiredGlobalMenu .wired-drawer-items button[aria-current="page"]) {
+    --lw-active-nav-shadow:initial;
+   }
+  :root[data-wired-theme="livewire"][data-lw-effects="subtle"] body
+   :is(#app>.tabs .tab.active,#communitySectionTabs button[aria-current="page"],#communityDock button[aria-current="page"],#wiredGlobalMenu .wired-drawer-items button[aria-current="page"])::after {
+    animation:none!important;
+    content:none!important;
+    display:none!important;
+   }
+ }
 }
 
 /* Livewire control panels — preserve drawer layout, permissions and native focus. */
