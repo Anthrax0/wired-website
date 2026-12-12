@@ -447,6 +447,31 @@ with sync_playwright() as p:
         dlg.locator("[data-lw-cancel]").click()
         dlg.wait_for(state="detached")
         expect(page.locator("html")).to_have_attribute("data-wired-theme", "neon")
+        # Shared confirmation geometry on each actual appearance selection.
+        for theme in ("livewire", "anarchy", "neon"):
+            page.locator("#accountSettingsPanel [data-wired-appearance]").click()
+            dlg.locator("select[name=theme]").select_option(theme)
+            dlg.locator("button[type=submit]").click()
+            dlg.wait_for(state="detached")
+            expect(page.locator("html")).to_have_attribute("data-wired-theme", theme)
+            page.locator("body").evaluate("""el => el.insertAdjacentHTML('beforeend',
+              '<div id="shared-dialog-test" class="wired-dialog-overlay"><section class="wired-dialog" role="dialog"><h2>ConfirmVeryLongCommunityNameWithoutSpaces</h2><p>MemberWithAnExtremelyLongDisplayNameWithoutSpaces</p><div class="wired-dialog-actions"><button class="wired-dialog-cancel">Cancel</button><button class="wired-dialog-danger">RemoveFromThisCommunity</button></div></section></div>')""")
+            popup = page.locator("#shared-dialog-test .wired-dialog")
+            for width in (320, 390, 1280):
+                page.set_viewport_size({"width": width, "height": 844})
+                expect(popup).to_be_visible()
+                box = popup.bounding_box()
+                assert box and box["x"] >= 0 and box["x"] + box["width"] <= width + 1, (theme, width, box)
+                assert box["y"] >= 0 and box["y"] + box["height"] <= 845, (theme, width, box)
+                assert popup.evaluate("el => el.scrollWidth <= el.clientWidth + 1"), (theme, width)
+                for action in popup.locator(".wired-dialog-actions button").all():
+                    assert action.bounding_box()["height"] >= 44, (theme, width)
+                    assert action.evaluate("el => el.scrollWidth <= el.clientWidth + 1"), (theme, width)
+                cancel = popup.locator(".wired-dialog-cancel")
+                danger = popup.locator(".wired-dialog-danger")
+                assert cancel.evaluate("el => getComputedStyle(el).borderColor") != danger.evaluate("el => getComputedStyle(el).borderColor"), theme
+            page.locator("#shared-dialog-test").evaluate("el => el.remove()")
+        page.set_viewport_size(viewport)
         # The layered welcome is real text and a real button, with independent art.
         page.locator("#app").evaluate("""el => el.insertAdjacentHTML('afterbegin', '<section class="hero"><div class="eyebrow">Your People</div><h1>Get <span>Connected.</span></h1><p>Find your people.</p><button id="homeExploreCommunities">Explore communities</button></section>')""")
         page.locator("html").evaluate("el => {el.dataset.wiredTheme = 'livewire';el.dataset.lwEffects = 'static';}")
