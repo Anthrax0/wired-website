@@ -3872,7 +3872,8 @@ async function searchHomeChats(term,scope,userId){
 
 function openWiredHomeSearch(){
  const userId=state.user?.id;
- if(!userId)return;
+ if(!userId||document.querySelector('dialog[open]'))return;
+ const origin={page:state.page,community:state.activeCommunity?.id,thread:state.activeThread};
  const dialog=openProfileReportDialog('Search WIRED',
   '<label class="field">Search <input type="search" maxlength="120" placeholder="Name, title, or keywords" data-wired-search-input></label>'+
   '<div class="wired-home-search-filters" role="group" aria-label="Search categories">'+wiredSearchCategories.map(([key,label])=>
@@ -3880,7 +3881,7 @@ function openWiredHomeSearch(){
   '</div><div data-wired-search-results aria-live="polite"></div>');
  const input=dialog.querySelector('[data-wired-search-input]');
  const host=dialog.querySelector('[data-wired-search-results]');
- const active=()=>dialog.open&&state.page==='home'&&state.user?.id===userId;
+ const active=()=>dialog.open&&state.user?.id===userId&&state.page===origin.page&&state.activeCommunity?.id===origin.community&&state.activeThread===origin.thread;
  let scope='all',generation=0,timer,results=[],threadRefresh;
  function search(){
   const request=++generation,term=input.value.trim().toLowerCase(),category=scope;
@@ -3916,21 +3917,24 @@ function openWiredHomeSearch(){
      return '<article class="wired-home-result"><button type="button" class="ghost wired-home-result-link" data-wired-search-result="'+index+'">'+
       '<span class="wired-home-result-copy"><strong>'+escapeHTML(row.title)+'</strong>'+
       (subtitle?'<small>'+escapeHTML(subtitle)+'</small>':'')+'</span></button></article>';
-    }).join('')+'</section>';
+    }).join('')+(category==='all'&&rows.length>=8?'<button type="button" class="ghost small" data-wired-search-more-scope="'+key+'">More '+escapeHTML(label)+'</button>':'')+'</section>';
    }).join('')+(partial?'<p class="hint">Some results couldn’t load. <button type="button" class="ghost" data-wired-search-retry>Retry</button></p>':
     results.length?'':'<p class="hint">No matches found.</p>');
   },250);
  }
  input.addEventListener('input',search);
- dialog.querySelectorAll('[data-wired-search-scope]').forEach(button=>button.addEventListener('click',()=>{
-  scope=button.dataset.wiredSearchScope;
-  dialog.querySelectorAll('[data-wired-search-scope]').forEach(item=>item.setAttribute('aria-pressed',String(item===button)));
+ function setScope(key){
+  scope=key;
+  dialog.querySelectorAll('[data-wired-search-scope]').forEach(item=>item.setAttribute('aria-pressed',String(item.dataset.wiredSearchScope===key)));
   search();
- }));
+ }
+ dialog.querySelectorAll('[data-wired-search-scope]').forEach(button=>button.addEventListener('click',()=>setScope(button.dataset.wiredSearchScope)));
  dialog.addEventListener('close',()=>clearTimeout(timer));
  host.addEventListener('click',async event=>{
   if(!active())return;
   if(event.target.closest('[data-wired-search-retry]')){threadRefresh=null;search();return;}
+  const more=event.target.closest('[data-wired-search-more-scope]');
+  if(more){setScope(more.dataset.wiredSearchMoreScope);return;}
   const button=event.target.closest('[data-wired-search-result]');
   const row=button&&results[Number(button.dataset.wiredSearchResult)];
   if(!row)return;
@@ -3940,7 +3944,7 @@ function openWiredHomeSearch(){
     case 'communities': await openCommunity(row.id,'overview'); break;
     case 'people': await openMemberProfile(row.id); break;
     case 'chats':
-     nav('chats',{loadChatInbox:false});
+     nav('chats',{loadChatInbox:false,forceGlobal:true});
      await openInboxThread(row.id);
      break;
     case 'posts':
@@ -17987,7 +17991,7 @@ function installWiredGlobalDrawer(){
   const administration=(state.user&&(wiredStaffAccess||state.communities.some(c=>c.owner_id===state.user.id||c.joined))?action('data-wired-community-manager','Community Manager','☷'):'')+(wiredMaintenance?.can_manage?action('data-wired-maintenance','Maintenance Mode','⚙'):'')+(wiredStaffAccess?action('data-rune-draft-review','Rune Draft Review','✧'):'');
   const account=state.user?action('data-wired-invites="received"','Staff Invitations','✉')+action('data-wired-invites="redeem"','Redeem Community Invite Code','+')+action('data-wired-my-discipline','My Disciplinary Records','▤'):''; 
   const points=state.user?action('data-wired-drawer-action="headerPoints"','Points History · '+Number(state.globalStoreBalance||0).toLocaleString()+' points','◈'):'';
-  drawer.innerHTML='<header class="wired-drawer-header"><button class="wired-global-menu-brand" type="button" data-wired-drawer-page="home" aria-label="WIRED — Global Home">WIRED</button><form method="dialog"><button class="ghost" aria-label="Close navigation">×</button></form></header><nav class="community-side-links wired-drawer-scroll" aria-label="Global navigation">'+wiredDrawerGroup('global','account','Account',account+points)+wiredDrawerGroup('global','navigation','Navigation',links.map(pageButton).join(''),true)+wiredDrawerGroup('global','feedback','Feedback &amp; Updates',feedback)+wiredDrawerGroup('global','moderation','Moderation',moderation)+wiredDrawerGroup('global','administration','Administration',administration)+'</nav>';
+  drawer.innerHTML='<header class="wired-drawer-header"><button class="wired-global-menu-brand" type="button" data-wired-drawer-page="home" aria-label="WIRED — Global Home">WIRED</button><form method="dialog"><button class="ghost" aria-label="Close navigation">×</button></form></header><nav class="community-side-links wired-drawer-scroll" aria-label="Global navigation">'+wiredDrawerGroup('global','account','Account',account+points)+wiredDrawerGroup('global','navigation','Navigation',(state.user?action('data-wired-universal-search','Search WIRED','⌕'):'')+links.map(pageButton).join(''),true)+wiredDrawerGroup('global','feedback','Feedback &amp; Updates',feedback)+wiredDrawerGroup('global','moderation','Moderation',moderation)+wiredDrawerGroup('global','administration','Administration',administration)+'</nav>';
   updateWiredChatBadges();drawer.showModal();button.setAttribute('aria-expanded','true');
  }
  button.addEventListener('click',open);
@@ -17995,6 +17999,7 @@ function installWiredGlobalDrawer(){
  drawer.addEventListener('click',event=>{
   const target=event.target.closest('[data-wired-drawer-page]');
   if(target){drawer.close();if(target.dataset.wiredDrawerPage==='home'){goGlobalHome();return;}nav(target.dataset.wiredDrawerPage);return;}
+  if(event.target.closest('[data-wired-universal-search]')){drawer.close();openWiredHomeSearch();return;}
   if(event.target.closest('[data-wired-community-manager]')){drawer.close();void openGlobalCommunityManager();return;}
    if(event.target.closest('[data-wired-maintenance]')){drawer.close();openWiredMaintenanceSettings();return;}
   if(event.target.closest('[data-wired-changelog]')){drawer.close();openWiredChangelog(button);return;}
