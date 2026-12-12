@@ -13970,6 +13970,7 @@ function mountWiredWatchParty(){
     <button type="button" data-entry-provider="hyperbeam"><strong>Shared browser</strong><small>Streaming services and websites</small></button>
    </div>
   </section>
+  <div data-watch-recovery hidden role="group" aria-label="Playback connection"><span data-watch-recovery-label role="status" aria-live="polite"></span><button type="button" class="ghost small" data-watch-reconnect>Reconnect</button></div>
   <button type="button" class="ghost small" data-watch-entry-back hidden>‹ Party options</button>
   <button type="button" class="ghost small" data-watch-fold hidden aria-expanded="true">Hide Watch Party ▴</button>
   <div class="watch-party-header">
@@ -14207,6 +14208,11 @@ function mountWiredWatchParty(){
  panel.addEventListener('wired-watch-stream-recovery',()=>{if(!q('hyperbeam').hidden)setOptionsCollapsed(false);});
  let mini=false,disposed=false;
  const valid=()=>!disposed&&panel.isConnected&&(mini||state.activeThread===thread)&&state.user?.id===user;
+ function setWatchRecovery(message='',manual=false){
+  q('recovery').hidden=!message;q('recovery-label').textContent=message;q('reconnect').hidden=!manual;q('reconnect').disabled=false;
+  if(mini)requestAnimationFrame(placeMini);
+ }
+ panel.addEventListener('wired-watch-connection',event=>{if(!q('hyperbeam').hidden&&valid())setWatchRecovery(event.detail.message,event.detail.manual);});
  const restoreKey=`wired:watch-party:${user}:${thread}`;
  const layoutKey=`wired:watch-party-layout:${user}:${thread}`;
  let chat=panel.closest('.chat-window');const layoutButton=q('chat-view');
@@ -14491,6 +14497,7 @@ function mountWiredWatchParty(){
  function stop(){
   closeWatchSheet();
   autoFoldedOptions=false;
+  setWatchRecovery();
   panel.removeAttribute('data-watch-active');
   if(!layoutPreference)chatView=false;
   setOptionsCollapsed(false);
@@ -14561,6 +14568,7 @@ function mountWiredWatchParty(){
   document.removeEventListener('visibilitychange',refreshViewerCount);
   document.removeEventListener('visibilitychange',recoverWatchPlayback);
   window.removeEventListener('online',recoverWatchPlayback);
+  window.removeEventListener('offline',watchOffline);
   clearInterval(activityTimer);clearInterval(feedbackTimer);resetFeedback();
   q('voice-slot').querySelector('dialog[open]')?.close();
   stop();
@@ -14859,22 +14867,49 @@ function mountWiredWatchParty(){
    }});
   }catch(error){if(token===generation)close();throw error;}
  }
- let snapshotFailures=0;
- const poll=async()=>{
-  if(!youtubeVisible())return;
-  if(!navigator.onLine){recoveryPending=true;status('Offline — waiting to reconnect…');return;}
-  try{await refresh();snapshotFailures=0;}
-  catch{if(youtubeVisible()){recoveryPending=true;snapshotFailures++;if(snapshotFailures>=2)status('Connection interrupted — reconnecting…');}}
+ let snapshotFailures=0,nextSnapshotRetry=0,polling=false;
+ const poll=async(force=false)=>{
+  if(!youtubeVisible()||panel.hasAttribute('data-watch-entry-open')||polling)return;
+  if(!navigator.onLine){recoveryPending=true;setWatchRecovery('Offline · waiting for internet');return;}
+  if(!force&&Date.now()<nextSnapshotRetry)return;
+  polling=true;
+  try{
+   await refresh();
+   if(!youtubeVisible())return;
+   snapshotFailures=0;nextSnapshotRetry=0;setWatchRecovery();
+  }catch{
+   if(youtubeVisible()){
+    recoveryPending=true;snapshotFailures++;
+    nextSnapshotRetry=Date.now()+Math.min(15000,1000*2**Math.min(snapshotFailures,4));
+    setWatchRecovery(snapshotFailures>=3?'Connection interrupted.':'Reconnecting…',snapshotFailures>=3);
+   }
+  }finally{polling=false;}
  };
- function recoverWatchPlayback(){
-  if(!valid()||q('panel').hidden||document.visibilityState!=='visible')return;
-  if(youtubeVisible()){recoveryPending=true;void poll();}
-  else browser.recover();
+ function watchOffline(){
+  if(!valid()||q('panel').hidden||panel.hasAttribute('data-watch-entry-open'))return;
+  if(youtubeVisible())recoveryPending=true;
+  else if(!browser.hasRoom())return;
+  setWatchRecovery('Offline · waiting for internet');
  }
+ function recoverWatchPlayback(){
+  if(!valid()||q('panel').hidden||panel.hasAttribute('data-watch-entry-open')||document.visibilityState!=='visible')return;
+  if(!navigator.onLine){watchOffline();return;}
+  if(youtubeVisible()){recoveryPending=true;void poll(true);}
+  else browser.recover(true);
+ }
+ q('reconnect').onclick=async()=>{
+  if(!valid()||q('panel').hidden)return;
+  if(!navigator.onLine){watchOffline();return;}
+  setWatchRecovery('Reconnecting…');
+  if(youtubeVisible()){recoveryPending=true;await poll(true);}
+  else browser.recover(true);
+ };
  document.addEventListener('visibilitychange',recoverWatchPlayback);
  window.addEventListener('online',recoverWatchPlayback);
+ window.addEventListener('offline',watchOffline);
  function startYouTubePolling(){
   if(!youtubeVisible()||interval!==null)return;
+  snapshotFailures=0;nextSnapshotRetry=0;
   interval=setInterval(poll,2000);
   return refresh();
  }
@@ -15281,6 +15316,18 @@ function mountWiredHyperbeam(q,thread,valid){
  },{capture:true,passive:false});
  for(const type of ['touchend','touchcancel'])player.addEventListener(type,()=>{pinch=null;},{capture:true});
  let request=null,expiry=null,expiresAt=0,currentUrl=null,client=null,needsReconnect=false,sessionId=null,streaming=false,setupPrivate=false,movieVolume=1;
+ let reconnectTimer=null,reconnectAttempts=0,reconnectBusy=false,reconnectEpoch=0;
+ const connectionNotice=(message='',manual=false)=>panel.dispatchEvent(new CustomEvent('wired-watch-connection',{detail:{message,manual}}));
+ function cancelReconnect(){clearTimeout(reconnectTimer);reconnectTimer=null;reconnectAttempts=0;reconnectBusy=false;reconnectEpoch++;}
+ function scheduleReconnect(){
+  if(!valid()||details.hidden||q('panel').hidden||Date.now()>=expiresAt)return;
+  if(!navigator.onLine){connectionNotice('Offline · waiting for internet');return;}
+  if(reconnectAttempts>=3){connectionNotice('Connection interrupted.',true);return;}
+  connectionNotice('Reconnecting…');
+  if(reconnectTimer!==null||reconnectBusy)return;
+  const epoch=reconnectEpoch;
+  reconnectTimer=setTimeout(()=>{reconnectTimer=null;if(epoch===reconnectEpoch)void recover(false);},[1500,4000,9000][reconnectAttempts]);
+ }
  function setVolume(value){movieVolume=Math.min(1,Math.max(0,value));player.firstElementChild?.shadowRoot?.querySelectorAll('video,audio').forEach(media=>{try{media.volume=movieVolume;}catch{}});}
  const roles=q('browser-roles'),manage=q('browser-manage'),members=q('browser-members'),mediaToggle=q('browser-media-toggle');
  let canControlMovie=false;
@@ -15334,6 +15381,7 @@ function mountWiredHyperbeam(q,thread,valid){
  }
  function clearRoom(){
   clearTimeout(expiry);
+  cancelReconnect();connectionNotice();
   expiresAt=0;
   popout.removeAttribute('href');
   direct.removeAttribute('href');fallback.hidden=true;
@@ -15347,7 +15395,7 @@ function mountWiredHyperbeam(q,thread,valid){
   if(!valid()||Date.now()>=expiresAt)event.preventDefault();
  };
  direct.onclick=event=>{if(!valid()||Date.now()>=expiresAt||!direct.hasAttribute('href'))event.preventDefault();};
- retry.onclick=()=>{if(!valid()||request)return;if(client&&needsReconnect){try{Promise.resolve(client.reconnect()).catch(()=>{if(valid())void connect('join');});}catch{void connect('join');}}else void connect('join');};
+ retry.onclick=()=>{if(!valid()||request)return;if(Date.now()<expiresAt)void recover(true);else void connect('join');};
  windowButton.onclick=()=>{
   if(valid()&&Date.now()<expiresAt&&popout.href){
    window.open(popout.href,'_blank','popup,width=960,height=600,noopener,noreferrer');
@@ -15463,13 +15511,13 @@ function mountWiredHyperbeam(q,thread,valid){
        applyWiredHyperbeamAudio(surface);
        setVolume(movieVolume);
        needsReconnect=connectionState==='failed';
-       if(connectionState==='playing'){fallback.hidden=true;status.textContent=setupPrivate?'Private setup. Finish signing in and close any account or payment screens before sharing.':'Shared browser connected.';if(!setupPrivate)panel.dispatchEvent(new Event('wired-watch-stream-playing'));}
-       if(connectionState==='reconnecting')status.textContent='Reconnecting the in-chat player…';
-       if(connectionState==='failed'){fallback.hidden=false;status.textContent='Connection lost. Retry the in-chat player or open the same browser in a new tab.';panel.dispatchEvent(new Event('wired-watch-stream-recovery'));}
+       if(connectionState==='playing'){cancelReconnect();connectionNotice();fallback.hidden=true;status.textContent=setupPrivate?'Private setup. Finish signing in and close any account or payment screens before sharing.':'Shared browser connected.';if(!setupPrivate)panel.dispatchEvent(new Event('wired-watch-stream-playing'));}
+       if(connectionState==='reconnecting'){status.textContent='Reconnecting…';connectionNotice('Reconnecting…');}
+       if(connectionState==='failed'){fallback.hidden=false;status.textContent='Connection interrupted.';scheduleReconnect();}
       }
      });
     }catch{
-     if(current()&&isMounted()&&Date.now()<expiresAt){clearPlayer();view.hidden=false;fallback.hidden=false;status.textContent='The in-chat player could not connect. Retry or open the same browser in a new tab. Your room has not been closed.';}
+     if(current()&&isMounted()&&Date.now()<expiresAt){clearPlayer();needsReconnect=true;view.hidden=false;fallback.hidden=false;status.textContent='Connection interrupted.';scheduleReconnect();}
      return;
     }
     if(!current()||!isMounted()||Date.now()>=expiresAt){connection.destroy();return;}
@@ -15480,7 +15528,7 @@ function mountWiredHyperbeam(q,thread,valid){
     currentUrl=url.href;
     view.hidden=shell.hidden=false;
    }
-   status.textContent=setupPrivate?'Private setup. Finish signing in and close any account or payment screens before sharing.':'Tap Enable playback if the shared browser is paused.';
+   status.textContent=setupPrivate?'Private setup. Finish signing in and close any account or payment screens before sharing.':streaming?'Shared browser connected.':'Tap Enable playback if the shared browser is paused.';
    return true;
   }catch(error){
    if(current())feedback.textContent=pending.signal.aborted?'The shared browser took too long to respond. Try again.':error.message;
@@ -15548,7 +15596,7 @@ function mountWiredHyperbeam(q,thread,valid){
   if(surface!==player.firstElementChild)return;
   if(results.some(result=>result.status==='rejected')){
    status.textContent='Playback could not start. Retry the in-chat player or open the same browser in a new tab.';
-   clearPlayer();view.hidden=false;fallback.hidden=false;
+   clearPlayer();needsReconnect=true;view.hidden=false;fallback.hidden=false;scheduleReconnect();
   }else status.textContent='Shared browser connected.';
  };
  const previewEditor=q('browser-preview-editor'),previewForm=q('browser-title-form');
@@ -15623,11 +15671,28 @@ function mountWiredHyperbeam(q,thread,valid){
  };
  start.onclick=()=>connect(sessionId&&!setupPrivate?'switch':'start');
  join.onclick=()=>connect('join');
- function recover(){
-  if(!valid()||!client||!needsReconnect||request||Date.now()>=expiresAt)return;
-  status.textContent='Reconnecting the in-chat player…';
-  try{Promise.resolve(client.reconnect()).catch(()=>{if(valid()&&needsReconnect)status.textContent='Connection lost. Tap Enable playback to reconnect.';});}
-  catch{if(valid())status.textContent='Connection lost. Tap Enable playback to reconnect.';}
+ async function recover(manual=false){
+  if(!valid()||details.hidden||q('panel').hidden||Date.now()>=expiresAt)return;
+  if(!navigator.onLine){connectionNotice('Offline · waiting for internet');return;}
+  if(streaming&&!needsReconnect){connectionNotice();return;}
+  if(reconnectBusy)return;
+  if(manual){clearTimeout(reconnectTimer);reconnectTimer=null;reconnectAttempts=0;}
+  if(request){scheduleReconnect();return;}
+  if(reconnectAttempts>=3){connectionNotice('Connection interrupted.',true);return;}
+  reconnectAttempts++;reconnectBusy=true;
+  const epoch=reconnectEpoch;
+  connectionNotice('Reconnecting…');status.textContent='Reconnecting…';
+  try{
+   if(client){await Promise.resolve(client.reconnect());}
+   else if(!setupPrivate){await connect('join');}
+   else {connectionNotice('Private browser connection interrupted.',true);fallback.hidden=false;reconnectAttempts=3;return;}
+  }catch{needsReconnect=true;}
+  finally{
+   if(epoch===reconnectEpoch){
+    reconnectBusy=false;
+    if(valid()&&!streaming&&Date.now()<expiresAt)scheduleReconnect();
+   }
+  }
  }
  return {close,connect,recover,setVolume,dock:()=>setCompact(false),isPrivate:()=>setupPrivate,hasRoom:()=>Date.now()<expiresAt,
   sessionId:()=>sessionId,isStreaming:()=>streaming&&!!client&&Date.now()<expiresAt};
