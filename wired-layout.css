@@ -1862,9 +1862,19 @@ body :is(#wiredGlobalMenu,#communityMenu,#communitySidebar) .wired-drawer-group 
 .wired-drawer-group > summary::after {content:'›'; font-size:1.2em; transform:rotate(90deg);}
 .wired-drawer-group[open] > summary::after {transform:rotate(-90deg);}
 .wired-drawer-group > summary:focus-visible {outline:2px solid currentColor; outline-offset:-2px;}
-.wired-drawer-items {display:grid; gap:2px; padding:0 0 5px 7px;}
-body :is(#wiredGlobalMenu,#communityMenu,#communitySidebar) .wired-drawer-items button {
+.wired-drawer-items {display:grid; grid-template-columns:minmax(0,1fr); gap:2px; padding:0 0 5px 7px; min-inline-size:0;}
+body :is(#wiredGlobalMenu,#communityMenu,#communitySidebar,#communityDrawer) .wired-drawer-items button {
   min-height:44px; padding:6px 8px; font-weight:500; text-align:left;
+  box-sizing:border-box;min-inline-size:0;max-inline-size:100%;white-space:normal;overflow-wrap:anywhere;
+}
+body :is(#wiredGlobalMenu,#communityMenu,#communitySidebar,#communityDrawer) .wired-drawer-group > summary {
+  min-inline-size:0;max-inline-size:100%;white-space:normal;overflow-wrap:anywhere;
+}
+body :is(#wiredGlobalMenu,#communityMenu,#communitySidebar,#communityDrawer) .wired-drawer-group > summary::after {
+  flex:none;
+}
+body :is(#communityMenu,#communitySidebar,#communityDrawer) .community-side-links button:not(.wired-global-menu-brand) {
+  box-sizing:border-box;min-inline-size:0;max-inline-size:100%;min-block-size:44px;white-space:normal;overflow-wrap:anywhere;
 }
 body #wiredGlobalMenu .wired-drawer-icon {width:1.3em; flex:none; color:var(--drawer-accent); text-align:center;}
 
