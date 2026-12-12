@@ -1,3 +1,33 @@
+/* Livewire notification surfaces: eliminate inherited Anarchy earth tones.
+   Preserve the chosen frame artwork and the swipe-to-delete action. */
+@layer wired-livewire-notifications {
+ :root[data-wired-theme="livewire"] body #view .notification-item {
+  background:#181a1e!important;color:#f1f2f4!important;
+ }
+ :root[data-wired-theme="livewire"] body #view .notification-item .notification-open {
+  background:linear-gradient(145deg,#25282d,#16181b)!important;
+  color:#f1f2f4!important;border-color:transparent!important;
+ }
+ :root[data-wired-theme="livewire"] body #view .notification-item.unread .notification-open {
+  background:linear-gradient(145deg,#292c31,#1b1d21)!important;
+ }
+ :root[data-wired-theme="livewire"] body #view .notification-item .notification-copy,
+ :root[data-wired-theme="livewire"] body #view .notification-item .notification-copy strong,
+ :root[data-wired-theme="livewire"] body #view .notification-item .notification-kind {
+  color:#f1f2f4!important;
+ }
+ :root[data-wired-theme="livewire"] body #view .notification-item .notification-copy time {
+  color:#bfc3cc!important;
+ }
+ :root[data-wired-theme="livewire"] body #view .notification-item .notification-unread-dot {
+  background:var(--lw-accent,#ff525c)!important;
+  box-shadow:0 0 6px var(--lw-accent,#ff525c)!important;
+ }
+ :root[data-wired-theme="livewire"] body #view .notification-item .notification-open[aria-pressed="true"] {
+  box-shadow:inset 0 0 0 2px var(--lw-accent,#ff525c)!important;
+ }
+}
+
 /* Classic Home: match plain and clickable headings by their outer border box.
    Keep chosen frame art, trim thickness and 44px navigation targets intact. */
 @layer wired-livewire-classic-home-headings {
