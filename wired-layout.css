@@ -1028,6 +1028,51 @@ body #view .chat-window[data-watch-chat-view] .chat-log {flex:1 1 auto;min-heigh
 :root body #view #wiredWatchParty[data-options-collapsed] .watch-party-header {gap:5px!important;padding-block:4px!important;}
 /* A hidden voice dialog slot remains mounted; folding options does not stop a call. */
 
+/* Persistent in-app mini-player. The original player stays connected and mounted. */
+#wiredWatchParty:not([data-watch-mini]) > :is(.wired-watch-mini-header,.wired-watch-mini-hit) {display:none!important;}
+body > #wiredWatchParty[data-watch-mini] {
+ position:fixed!important;inset:var(--watch-mini-y,auto) auto auto var(--watch-mini-x,auto)!important;
+ right:auto!important;bottom:auto!important;width:min(280px,calc(100vw - 16px))!important;
+ height:auto!important;max-height:none!important;min-height:0!important;margin:0!important;
+ padding:5px!important;box-sizing:border-box;overflow:hidden!important;
+ background:var(--wired-surface,#090909)!important;color:var(--comic-paper,#fff)!important;
+ border:1px solid var(--wired-divider,#777)!important;border-radius:10px!important;
+ box-shadow:0 5px 22px #0009!important;z-index:8900!important;
+}
+body > #wiredWatchParty[data-watch-mini] .wired-watch-mini-header {
+ display:flex;align-items:center;gap:4px;margin:0 0 4px;min-width:0;
+}
+body > #wiredWatchParty[data-watch-mini] .wired-watch-mini-header button {
+ min-height:34px;margin:0;padding:3px 7px;font-size:12px;color:inherit;white-space:nowrap;
+}
+body > #wiredWatchParty[data-watch-mini] .wired-watch-mini-header button:first-child {touch-action:none;cursor:grab;font-size:18px;}
+body > #wiredWatchParty[data-watch-mini] .wired-watch-mini-header button:nth-child(2) {flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;}
+body > #wiredWatchParty[data-watch-mini] .wired-watch-mini-header button:last-child {font-size:20px;}
+body > #wiredWatchParty[data-watch-mini] > :not(.wired-watch-mini-header,.wired-watch-mini-hit,[data-watch-panel]),
+body > #wiredWatchParty[data-watch-mini] [data-watch-panel] > :not([data-watch-youtube],[data-watch-hyperbeam]),
+body > #wiredWatchParty[data-watch-mini="youtube"] [data-watch-hyperbeam],
+body > #wiredWatchParty[data-watch-mini="hyperbeam"] [data-watch-youtube],
+body > #wiredWatchParty[data-watch-mini] [data-watch-youtube] > :not([data-watch-player-shell]),
+body > #wiredWatchParty[data-watch-mini] [data-watch-hyperbeam] > :not([data-watch-browser-shell]),
+body > #wiredWatchParty[data-watch-mini] [data-watch-player-shell] > :not([data-watch-video]),
+body > #wiredWatchParty[data-watch-mini] [data-watch-browser-shell] > :not([data-watch-browser-player]) {display:none!important;}
+body > #wiredWatchParty[data-watch-mini] :is([data-watch-player-shell],[data-watch-browser-shell],[data-watch-video],[data-watch-browser-player]) {
+ position:static!important;width:100%!important;height:auto!important;min-height:0!important;margin:0!important;padding:0!important;overflow:hidden!important;
+}
+body > #wiredWatchParty[data-watch-mini] :is([data-watch-video] iframe,.wired-hyperbeam-surface) {
+ display:block!important;width:100%!important;height:auto!important;aspect-ratio:16/9!important;min-height:0!important;max-height:none!important;background:#000;pointer-events:none!important;
+}
+body > #wiredWatchParty[data-watch-mini] .wired-watch-mini-hit {
+ display:block!important;position:absolute;inset:43px 5px 5px;width:auto;height:auto;margin:0;padding:0;
+ border:0!important;background:transparent!important;box-shadow:none!important;cursor:pointer;z-index:15;
+}
+@media(max-width:600px) {
+ body > #wiredWatchParty[data-watch-mini] {width:min(220px,calc(100vw - 16px))!important;}
+}
+@media(max-height:450px) {
+ body > #wiredWatchParty[data-watch-mini] {width:min(200px,calc(100vw - 16px))!important;}
+}
+
 /* Guided watch party launch; existing controls appear only after choosing a service. */
 :root body #view #wiredWatchParty [data-watch-entry][hidden],
 :root body #view #wiredWatchParty [data-watch-entry-back][hidden],
