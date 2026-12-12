@@ -448,6 +448,18 @@
     :root body #view #wiredWatchParty button[data-watch-browser-share][data-stream-ready]:not([disabled]):hover {background:#166534!important;}
     :root body #view #wiredWatchParty button[data-watch-browser-share][data-stream-ready]:focus-visible {outline:2px solid #86efac!important;outline-offset:3px;}
   </style>
+  <style>
+    /* Compact cosmetic message bubbles: artwork follows the text, not the message header or actions. */
+    :root body #view .chat-window .chat-log .message-bubble > .profile-chat-text {
+      width:fit-content!important;
+      max-width:100%!important;
+      margin-inline:0 auto!important;
+      overflow-wrap:anywhere;
+    }
+    :root body #view .chat-window .chat-log .message-bubble.message-own > .profile-chat-text {
+      margin-inline:auto 0!important;
+    }
+  </style>
 </head>
 <body>
   <header class="topbar">
