@@ -1868,7 +1868,7 @@ body #wiredGlobalMenu .wired-drawer-icon {width:1.3em; flex:none; color:var(--dr
  flex:0 0 auto!important;max-height:none!important;overflow:visible!important;
 }
 :root body #view .chat-window.chat-watch-typing .chat-log {
- flex:1 0 140px!important;min-height:140px!important;max-height:none!important;
+ flex:1 0 auto!important;min-height:140px!important;max-height:none!important;
  margin:0!important;overflow:visible!important;padding:6px 10px!important;
 }
 :root body #view .chat-window.chat-watch-typing #messageForm {
@@ -1893,3 +1893,9 @@ body #wiredGlobalMenu .wired-drawer-icon {width:1.3em; flex:none; color:var(--dr
 :root body #view #wiredWatchParty [data-watch-browser-toolbar] > [data-watch-browser-pip]:not([hidden]) {
  flex:0 0 auto;white-space:nowrap;min-height:36px;padding:4px 9px!important;font-size:12px!important;
 }
+
+/* Keep a clear, labeled size toggle rather than requiring a tap on the embedded video. */
+:root body #view #wiredWatchParty[data-watch-active][data-options-collapsed] [data-watch-chat-view] {
+ font-size:12px!important;white-space:nowrap;min-height:36px;padding:4px 8px!important;
+}
+:root body #view #wiredWatchParty[data-watch-active][data-options-collapsed] [data-watch-chat-view]::before {content:none!important;}
