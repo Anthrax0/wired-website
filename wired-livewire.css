@@ -625,6 +625,20 @@
 /* Livewire small controls: keep native input semantics, dialog behavior,
    custom art, and destructive action distinctions intact. */
 @layer wired-livewire-controls {
+ /* Native settings controls: consistent touch targets and readable states.
+    Keep compact media controls and member artwork out of this rule. */
+ :root[data-wired-theme="livewire"] body :is(#view,dialog,.wired-dialog-overlay) .field select:not([multiple],[size]):not(:is(.equipped-profile-theme,.profile-unified-card,.profile-custom-card,.community-local-profile-detail,.store-preview-profile,.profile-chat-text,.wired-aesthetic-art,[class*="-profile-background"],[class*="-theme"],.chat-window,#wiredWatchParty,#wiredAppearanceDialog) *) {
+  box-sizing:border-box!important;min-block-size:44px!important;min-inline-size:0!important;max-inline-size:100%!important;font-size:max(1rem,var(--lw-font,1rem))!important;line-height:1.35!important;
+ }
+ :root[data-wired-theme="livewire"] body :is(#view,dialog,.wired-dialog-overlay) .field select:disabled:not(:is(.equipped-profile-theme,.profile-unified-card,.profile-custom-card,.community-local-profile-detail,.store-preview-profile,.profile-chat-text,.wired-aesthetic-art,[class*="-profile-background"],[class*="-theme"],.chat-window,#wiredWatchParty,#wiredAppearanceDialog) *) {
+  color:var(--lw-muted)!important;opacity:.75!important;cursor:not-allowed;
+ }
+ :root[data-wired-theme="livewire"] body label:is(.profile-audio-switch,.yokai-invite-switch):not(:is(.equipped-profile-theme,.store-preview-profile,.profile-chat-text,.wired-aesthetic-art,[class*="-profile-background"],[class*="-theme"]) *) {
+  min-block-size:44px!important;min-inline-size:0;max-inline-size:100%;overflow-wrap:anywhere;
+ }
+ :root[data-wired-theme="livewire"] body :is(.profile-audio-switch,.yokai-invite-switch) input:disabled+:is(.profile-audio-switch-track,.yokai-invite-track):not(:is(.equipped-profile-theme,.store-preview-profile,.profile-chat-text,.wired-aesthetic-art,[class*="-profile-background"],[class*="-theme"]) *) {
+  opacity:.55!important;cursor:not-allowed;
+ }
  :root[data-wired-theme="livewire"] body .toast {
   background:var(--lw-metal-surface)!important;color:var(--lw-ink)!important;border:1px solid #777c84!important;border-inline-start:4px solid var(--lw-accent)!important;border-image:none!important;border-radius:var(--lw-radius)!important;box-shadow:0 5px 20px #0009!important;text-shadow:none!important;overflow-wrap:anywhere;
  }
