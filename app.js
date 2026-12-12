@@ -14164,7 +14164,7 @@ function mountWiredWatchParty(){
   }else{
    take(q('extra-audio'));take(q('feedback'));take(q('report'));take(q('sources'));
    if(youtube){take(q('join'));if(!q('controls').hidden){take(q('seek').closest('.watch-party-seek'));take(q('restart-track'));take(q('shuffle-next'));take(q('end'));}}
-   else {take(q('browser-pip'));take(q('browser-zoom').closest('details'));take(q('browser-preview-editor'));take(q('browser-setup'));}
+   else {take(q('browser-zoom').closest('details'));take(q('browser-preview-editor'));take(q('browser-setup'));}
    const expand=document.createElement('button');expand.type='button';expand.className='ghost small';expand.textContent='Show all controls';expand.onclick=()=>setOptionsCollapsed(false);sheetContent.append(expand);
   }
   if(!sheetItems.some(({node})=>!node.hidden)){const note=document.createElement('p');note.className='meta';note.textContent='No options available in this section right now.';sheetContent.append(note);}
@@ -15455,6 +15455,8 @@ function mountWiredHyperbeam(q,thread,valid){
  };
  function clearPlayer(){
   panel.removeAttribute('data-watch-native-pip');
+  q('browser-pip').setAttribute('aria-pressed','false');
+  q('browser-pip').textContent='Picture in Picture';
   setCompact(false);
   shell.hidden=true;
   client?.destroy();
@@ -15599,6 +15601,8 @@ function mountWiredHyperbeam(q,thread,valid){
    if(!valid()||player.firstElementChild?.shadowRoot?.querySelector('video')!==video)return;
    const active=video.webkitPresentationMode==='picture-in-picture'||document.pictureInPictureElement===video;
    panel.toggleAttribute('data-watch-native-pip',!!active);
+   q('browser-pip').setAttribute('aria-pressed',String(!!active));
+   q('browser-pip').textContent=active?'Exit PiP':'Picture in Picture';
    panel.dispatchEvent(new Event('wired-watch-floating-change'));
   };
   for(const type of ['webkitpresentationmodechanged','enterpictureinpicture','leavepictureinpicture'])video.addEventListener(type,sync);
