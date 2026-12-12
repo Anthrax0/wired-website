@@ -447,6 +447,29 @@ with sync_playwright() as p:
         }""")
         assert [key for key,label in result[0]] == ["overview","chats","profile","wiki","latest","gallery"], result
         assert [key for key,label in result[1]] == ["overview","chats","profile","gallery"], result
+        # Shared profile geometry remains stable when a frame or banner is equipped.
+        result = page.evaluate("""() => {
+          const host=document.createElement('div');
+          host.style.width='300px';
+          host.innerHTML='<section class="profile-unified-card"><div class="profile-cover"><img src="/assets/wired-livewire-w.webp"></div><div class="profile-person"><span class="profile-portrait"><span class="profile-portrait-photo">W</span></span></div></section>';
+          document.querySelector('#view').append(host);
+          const portrait=host.querySelector('.profile-portrait'),banner=host.querySelector('.profile-cover');
+          const dimensions=()=>{const p=portrait.getBoundingClientRect(),b=banner.getBoundingClientRect(),s=getComputedStyle(portrait);return [p.width,p.height,s.marginTop,s.marginBottom,b.width,b.height];};
+          const samples=[];
+          for(const theme of ['livewire','anarchy','neon']){
+            document.documentElement.dataset.wiredTheme=theme;
+            portrait.className='profile-portrait';portrait.removeAttribute('data-wired-frame-fit');banner.className='profile-cover';
+            const plain=dimensions();
+            portrait.className='profile-portrait watermelon-frame';portrait.setAttribute('data-wired-frame-fit','');banner.className='profile-cover wired-standard-cosmetic-banner';
+            const fitted=dimensions();
+            samples.push([plain,fitted]);
+          }
+          host.remove();
+          return samples;
+        }""")
+        for plain,fitted in result:
+            assert plain == fitted, (plain,fitted)
+            assert plain[0] == plain[1] and abs(plain[4] / plain[5] - 3) < .02, plain
         assert not errors, errors
         browser.close()
         print(f"{engine.name} appearance smoke test passed")
