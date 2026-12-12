@@ -470,6 +470,26 @@ body #view :is(.section-head,.discovery-section-head,.manager-heading):not(:is(.
 body :is(#view,dialog) :is(.card,.manager-panel,.manager-tile):not([class*="theme"]):not(:is(.equipped-profile-theme,.store-preview-profile) *) {border-radius:5px;}
 body :is(button,summary):focus-visible {outline:2px solid var(--comic-paper);outline-offset:2px;}
 
+/* Compact account navigation on narrow screens; leave profile artwork and
+   touch targets unchanged. Long labels can wrap instead of clipping. */
+@media(max-width:600px) {
+ body #view .wired-profile-page[data-profile-page="profile-menu"] > .wired-profile-heading,
+ body #view .wired-profile-page[data-profile-page="profile-account"] > .wired-profile-heading {
+  margin-block:12px;gap:8px;
+ }
+ body #view .wired-profile-page[data-profile-page="profile-menu"] #profilePageBody > section.wired-profile-rows > h3 {
+  margin-block:12px 4px;padding-inline:12px;overflow-wrap:anywhere;
+ }
+ body #view .wired-profile-page[data-profile-page="profile-menu"] .wired-profile-row {
+  box-sizing:border-box;min-height:48px;padding:8px 12px;gap:8px;min-inline-size:0;
+ }
+ body #view .wired-profile-page[data-profile-page="profile-menu"] .wired-profile-row > span:first-child {
+  min-inline-size:0;overflow-wrap:anywhere;
+ }
+ body #view .wired-profile-page[data-profile-page="profile-menu"] .wired-profile-chevron {
+  flex:none;
+ }
+}
 /* Legacy component alignment, retaining community covers and battle effects. */
 body .wired-community-tabs {border-bottom:2px solid var(--comic-line);gap:4px;}
 body .wired-community-tabs button {min-height:44px;padding:10px 12px;color:var(--comic-paper);font-size:clamp(13px,3.8vw,18px);border:1px solid var(--comic-line);background:var(--comic-panel);text-shadow:none!important;}
