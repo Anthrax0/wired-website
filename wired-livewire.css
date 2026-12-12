@@ -11,6 +11,17 @@
  :root[data-wired-theme="livewire"] body .wired-dialog-overlay .wired-dialog-actions > button {background:#292c32!important;color:#f4f5f7!important;border:1px solid #737780!important;border-image:none!important;border-radius:var(--lw-radius,4px)!important;box-shadow:none!important;}
  :root[data-wired-theme="livewire"] body .wired-dialog-overlay .wired-dialog-actions > .wired-dialog-accept {border-color:var(--lw-accent,#ff525c)!important;}
  :root[data-wired-theme="livewire"] body .wired-dialog-overlay .wired-dialog-actions > .wired-dialog-danger {background:#9b202c!important;color:#fff!important;border-color:#ff737d!important;}
+ /* Shared text-action geometry: preserve existing colors, artwork and compact media controls. */
+ :root[data-wired-theme="livewire"] body .wired-dialog-overlay > .wired-dialog:not(:has(.profile-unified-card,.profile-custom-card,.store-preview-profile,.equipped-profile-theme)) > h2 {
+  min-inline-size:0;max-inline-size:100%;overflow-wrap:anywhere;
+ }
+ :root[data-wired-theme="livewire"] body .wired-dialog-overlay .wired-dialog-actions {
+  flex-wrap:wrap;min-inline-size:0;gap:var(--lw-space,12px);
+ }
+ :root[data-wired-theme="livewire"] body .wired-dialog-overlay .wired-dialog-actions > button,
+ :root[data-wired-theme="livewire"] body #view .form-card > :is(button.primary,button.ghost):not(.link):not(:is(.profile-unified-card,.profile-custom-card,.community-local-profile-detail,.store-preview-profile,.equipped-profile-theme,[class*="-profile-background"],.chat-window,#wiredWatchParty) *) {
+  box-sizing:border-box;min-block-size:44px!important;min-inline-size:0;max-inline-size:100%;white-space:normal;overflow-wrap:anywhere;
+ }
 }
 /* Livewire notification surfaces: eliminate inherited Anarchy earth tones.
    Preserve the chosen frame artwork and the swipe-to-delete action. */
