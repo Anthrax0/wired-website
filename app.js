@@ -70,15 +70,15 @@ async function loadCommunityMemberLevels(communityId){
  }catch(error){console.warn('Community levels unavailable',error);}
 }
 // Accessible WIRED-themed replacement for native browser confirmation and input popups.
-function wiredDialog(message,{input=false,defaultValue='',danger=true,multiline=false,maxLength=4000}={}){
+function wiredDialog(message,{input=false,defaultValue='',danger=true,multiline=false,maxLength=4000,heading='',acceptLabel=''}={}){
  return new Promise(resolve=>{
   const overlay=document.createElement('div');overlay.className='wired-dialog-overlay';
   const dialog=document.createElement('section');dialog.className='wired-dialog';dialog.setAttribute('role','dialog');dialog.setAttribute('aria-modal','true');dialog.setAttribute('aria-labelledby','wiredDialogTitle');
-  const title=document.createElement('h2');title.id='wiredDialogTitle';title.textContent=input?(multiline?message:'WIRED · Member Management'):danger?'Confirm Action':'WIRED';
+  const title=document.createElement('h2');title.id='wiredDialogTitle';title.textContent=heading||(input?(multiline?message:'WIRED · Member Management'):danger?'Confirm Action':'WIRED');
   const body=document.createElement('p');body.textContent=message;body.hidden=multiline;
   const actions=document.createElement('div');actions.className='wired-dialog-actions';
   const cancel=document.createElement('button');cancel.type='button';cancel.className='wired-dialog-cancel';cancel.textContent='Cancel';
-  const accept=document.createElement('button');accept.type='button';accept.className=danger?'wired-dialog-danger':'wired-dialog-accept';accept.textContent=input?(multiline?'Save':'Submit'):/recycl/i.test(message)?'Recycle':/release/i.test(message)?'Release':'Confirm';
+  const accept=document.createElement('button');accept.type='button';accept.className=danger?'wired-dialog-danger':'wired-dialog-accept';accept.textContent=acceptLabel||(input?(multiline?'Save':'Submit'):/recycl/i.test(message)?'Recycle':/release/i.test(message)?'Release':'Confirm');
   dialog.append(title,body);
   let field=null;if(input){field=document.createElement(multiline?'textarea':'input');if(multiline){field.rows=5;field.maxLength=maxLength;field.style.width='100%';}field.className='wired-dialog-input';field.value=defaultValue;field.setAttribute('aria-label',message);dialog.append(field);}
   actions.append(cancel,accept);dialog.append(actions);overlay.append(dialog);document.body.append(overlay);
@@ -10321,7 +10321,7 @@ async function openSharedWatchParty(){
    if(error)throw error;
    if(!current())return true;
    const available=Array.isArray(data)&&data.some(room=>room.thread_id===thread&&room.provider===provider);
-   if(available&&window.confirm('Join this public chat to watch together?')){
+   if(available&&await wiredDialog('Join this public chat to watch together?',{heading:'Join Watch Party',acceptLabel:'Join chat',danger:false})&&current()){ 
     const result=await sb.rpc('join_member_chat_room',{p_thread_id:thread});
     if(result.error)throw result.error;
     if(!current())return true;
@@ -14375,7 +14375,8 @@ function mountWiredWatchParty(){
    return;
   }
   const privateSetup=browser.isPrivate();
-  if(privateSetup&&!window.confirm('Share this browser with the chat? Make sure your video is on screen and any sign-in, account, or payment screens are closed. Once you share, chat members can see the browser.'))return;
+  if(privateSetup&&!await wiredDialog('Make sure your video is on screen and any sign-in, account, or payment screens are closed. Once you stream, chat members can see the browser.',{heading:'Stream to chat',acceptLabel:'Start streaming',danger:false}))return;
+  if(!valid()||shareBrowser.disabled||!browser.hasRoom()||browser.isPrivate()!==privateSetup)return;
   shareBrowser.disabled=true;
   try{
    if(privateSetup){
@@ -14702,7 +14703,7 @@ function mountWiredWatchParty(){
     const entry=document.createElement('p');
     entry.append(document.createTextNode(member.name+' '),
      button(cohost?'Remove co-host':'Make co-host',()=>command(cohost?'revoke':'appoint',{item:member.id})),
-     button('Transfer host',()=>{if(window.confirm('Transfer Watch Party hosting to '+member.name+'? Playback and the queue will continue.'))return command('transfer_host',{item:member.id});}));
+     button('Transfer host',async()=>{if(await wiredDialog('Transfer Watch Party hosting to '+member.name+'? Playback and the queue will continue.',{heading:'Transfer host',acceptLabel:'Transfer host'})&&valid()&&row?.host_id===user)return command('transfer_host',{item:member.id});}));
     q('members').append(entry);
    }
    if(!original&&operator&&row?.host_active===false)q('roles').append(button('Take over as host',()=>command('claim_host')));
@@ -15124,7 +15125,8 @@ function mountWiredWatchParty(){
      if(!valid()||!youtubeVisible()||busy)return;
      if(operation==='add'&&!row)return;
      if(operation!=='add'&&row&&!canControl())return;
-     if(operation==='replace'&&!window.confirm('Replace the current video for everyone?'))return;
+     if(operation==='replace'&&!await wiredDialog('Replace the current video for everyone?',{heading:'Replace video',acceptLabel:'Replace video'}))return;
+     if(!valid()||!youtubeVisible()||busy||(operation==='replace'&&(!row||!canControl())))return;
      try{if(await command(operation,{media:video.id,label:video.title},operation!=='add')){searchStatus.textContent=operation==='add'?'Added to Up Next.':'Video selected for the party.';if(operation==='start'&&row&&!row.playing&&canControl())await command('playback',{should_play:true,at_seconds:0});}}
      catch(e){if(valid())searchStatus.textContent=errorText(e);}
     }
@@ -17253,7 +17255,7 @@ function renderThread(){updateCommunitySidebar();const v=$("view");const thread=
  if(isWiredInboxRoute(wiredRouteHistory.at(-1))){void wiredGoBack();return;}
  if(state.page==='community')void openCommunitySection('chats');
  else nav("chats",{chatSection:state.globalChatSection});
-});v.querySelectorAll('[data-ai-consent]').forEach(btn=>btn.addEventListener('click',async()=>{const enable=btn.dataset.aiConsent==='on';const panel=btn.closest('#wiredAiReplyControls');const status=panel?.querySelector('[data-ai-consent-status]');if(await sendChatBody(enable?'/ai on':'/ai off',btn,()=>{if(status)status.textContent=enable?'AI replies enabled for your next messages.':'AI replies disabled for your messages.';})){if(enable)toast('AI replies enabled. Send a new message to chat.');else toast('AI replies disabled.');}}));$('openChatMessageSearch').onclick=openChatMessageSearch;updateChatRejoinButton();$("inviteFollowersBtn")?.addEventListener("click",toggleFollowerInvitePanel);$("leaveChatBtn")?.addEventListener("click",async()=>{const tid=state.activeThread,cid=thread?.community_id;if(!confirm("Leave this chat? You will no longer receive its messages."))return;const btn=$("leaveChatBtn");btn.disabled=true;try{await api("/threads/"+encodeURIComponent(tid)+"/leave","POST",{});state.activeThread=null;try{sessionStorage.removeItem("wired:lastThread");}catch(e){}await loadThreads();if(cid&&state.activeCommunity)openCommunitySection("chats");else nav("chats",{chatSection:thread?.kind==="group"?"groups":"direct"});toast("You left the chat.");}catch(e){toast(errorText(e));btn.disabled=false;}});if(!thread?.direct_archived){$("messageForm").addEventListener("submit",sendMessage);bindChatDraft($("messageBody"),state.user?.id,state.activeThread);bindChatStickerPicker($("messageForm"));attachMessageActions($('chatLog'));renderChatReplyTarget();attachVoiceRecorder($('chatVoiceTools'),$('chatLog'),state.activeThread);attachChatImages($('chatImageTools'),$('chatLog'),state.activeThread);mountChatComposerShortcuts(v);mountWiredMentionSuggestions(v,thread);mountWiredChatSendStatus($('messageForm'));}renderThreadMessages();mountWiredJumpLatest($('chatLog'));applyWiredChatDisplayPrefs();
+});v.querySelectorAll('[data-ai-consent]').forEach(btn=>btn.addEventListener('click',async()=>{const enable=btn.dataset.aiConsent==='on';const panel=btn.closest('#wiredAiReplyControls');const status=panel?.querySelector('[data-ai-consent-status]');if(await sendChatBody(enable?'/ai on':'/ai off',btn,()=>{if(status)status.textContent=enable?'AI replies enabled for your next messages.':'AI replies disabled for your messages.';})){if(enable)toast('AI replies enabled. Send a new message to chat.');else toast('AI replies disabled.');}}));$('openChatMessageSearch').onclick=openChatMessageSearch;updateChatRejoinButton();$("inviteFollowersBtn")?.addEventListener("click",toggleFollowerInvitePanel);$("leaveChatBtn")?.addEventListener("click",async()=>{const tid=state.activeThread,cid=thread?.community_id;if(!await wiredDialog("Leave this chat? You will no longer receive its messages.",{heading:"Leave chat",acceptLabel:"Leave chat"})||state.activeThread!==tid)return;const btn=$("leaveChatBtn");if(!btn||btn.disabled)return;btn.disabled=true;try{await api("/threads/"+encodeURIComponent(tid)+"/leave","POST",{});state.activeThread=null;try{sessionStorage.removeItem("wired:lastThread");}catch(e){}await loadThreads();if(cid&&state.activeCommunity)openCommunitySection("chats");else nav("chats",{chatSection:thread?.kind==="group"?"groups":"direct"});toast("You left the chat.");}catch(e){toast(errorText(e));btn.disabled=false;}});if(!thread?.direct_archived){$("messageForm").addEventListener("submit",sendMessage);bindChatDraft($("messageBody"),state.user?.id,state.activeThread);bindChatStickerPicker($("messageForm"));attachMessageActions($('chatLog'));renderChatReplyTarget();attachVoiceRecorder($('chatVoiceTools'),$('chatLog'),state.activeThread);attachChatImages($('chatImageTools'),$('chatLog'),state.activeThread);mountChatComposerShortcuts(v);mountWiredMentionSuggestions(v,thread);mountWiredChatSendStatus($('messageForm'));}renderThreadMessages();mountWiredJumpLatest($('chatLog'));applyWiredChatDisplayPrefs();
  const roomTitle=$('wiredChatRoomTitle'),roomInfo=$('wiredChatRoomInfo');
  if(roomTitle&&roomInfo){roomTitle.onclick=()=>toggleWiredRoomInfo();roomInfo.addEventListener('toggle',()=>roomTitle.setAttribute('aria-expanded',String(roomInfo.open)));}
  else if(roomTitle){roomTitle.removeAttribute('aria-controls');roomTitle.removeAttribute('aria-expanded');roomTitle.disabled=true;roomTitle.querySelector('small').textContent='Conversation';}
