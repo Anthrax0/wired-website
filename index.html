@@ -4,10 +4,10 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#000000">
-  <meta name="description" content="Wired. Get connected Find your members and communities.">
+  <meta name="description" content="WIRED. Get Connected. Find your people and communities.">
   <meta property="og:type" content="website">
   <meta property="og:site_name" content="WIRED">
-  <meta property="og:title" content="Wired. Get connected">
+  <meta property="og:title" content="WIRED. Get Connected.">
   <meta property="og:description" content="Discover communities and get connected.">
   <meta property="og:url" content="https://anthrax0.github.io/wired-website/">
   <meta property="og:image" content="https://anthrax0.github.io/wired-website/assets/wired-anarchy-icon.svg?v=2">
@@ -16,16 +16,17 @@
   <meta property="og:image:height" content="512">
   <meta property="og:image:alt" content="WIRED’s cyan, pink and green W logo">
   <meta name="twitter:card" content="summary">
-  <meta name="twitter:title" content="Wired. Get connected">
+  <meta name="twitter:title" content="WIRED. Get Connected.">
   <meta name="twitter:description" content="Discover communities and get connected.">
   <meta name="twitter:image" content="https://anthrax0.github.io/wired-website/assets/wired-anarchy-icon.svg?v=2">
-  <title>Wired. Get connected</title>
+  <title>WIRED. Get Connected.</title>
   <link rel="manifest" href="manifest.webmanifest?v=anarchy-2">
   <link rel="icon" type="image/svg+xml" sizes="any" href="assets/wired-anarchy-icon.svg?v=2">
   <link rel="apple-touch-icon" href="assets/wired-anarchy-icon.svg?v=2">
-  <link rel="stylesheet" href="styles.css?v=staff-emblem-anarchy-2">
-  <link rel="stylesheet" href="wired-layout.css?v=watch-fold-options-2">
-  <link rel="stylesheet" href="wired-social.css?v=livewire-staff-1">
+  <link rel="stylesheet" href="styles.css?v=shared-profile-geometry-1">
+  <link rel="stylesheet" href="wired-layout.css?v=watch-manual-size-1">
+  <link rel="stylesheet" id="wiredSocialTheme" href="wired-social.css?v=livewire-staff-1">
+  <link rel="stylesheet" id="wiredNeonTheme" href="wired-neon.css?v=1" media="not all">
   <style>
     /* All illustrated frames use the same circular portrait aperture.
        Fit the artwork's inner edge without changing the profile photo size. */
@@ -50,7 +51,14 @@
       pointer-events: none;
     }
   </style>
-  <script defer src="profile-frame-fit.js?v=1"></script>
+  <style>
+    /* Frame art adapts to the fixed portrait; never move or resize the photo. */
+    :root body .profile-portrait.watermelon-frame[data-wired-frame-fit]::after {
+      width: var(--wired-fit-width, var(--wired-fit-size)) !important;
+      height: var(--wired-fit-height, var(--wired-fit-size)) !important;
+    }
+  </style>
+  <script defer src="profile-frame-fit.js?v=watermelon-fit-3"></script>
   <style>
     .wired-presence-avatar {
       position: relative;
@@ -251,8 +259,6 @@
     .inbox-unread-toggle { display:inline-flex; min-height:44px; align-items:center; gap:6px; cursor:pointer; }
     .inbox-filters button { min-height:44px; }
     .inbox-filters [aria-pressed="true"] { border-color:var(--bright,var(--neon-pink,#51f4ff)); }
-    .inbox-folders { margin:0 0 12px; }
-    .inbox-folders summary { cursor:pointer; }
     .global-chat-section :is([data-global-chat-list],[data-global-chat-search-results]>.grid) { display:block; }
     .inbox-conversation { display:grid; grid-template-columns:minmax(0,1fr) auto; align-items:center; gap:8px; border-bottom:1px solid var(--wired-divider,var(--neon-pink,#51f4ff)); padding:4px 0; }
     .inbox-conversation .inbox-conversation-open { display:flex; align-items:center; gap:10px; min-width:0; min-height:52px; text-align:left; }
@@ -278,7 +284,6 @@
     .inbox-chat-options summary::-webkit-details-marker { display:none; }
     .inbox-row-actions { display:grid; gap:4px; }
     .inbox-row-actions button { min-height:44px; }
-    .inbox-folder { grid-column:1/-1; max-width:13rem; }
     .wired-inbox { display:grid; grid-template-columns:clamp(56px, 16vw, 108px) minmax(0,1fr); gap:clamp(8px, 2vw, 24px); align-items:start; }
     .wired-inbox .inbox-main { min-width:0; }
     .wired-inbox .inbox-heading { display:flex; align-items:center; justify-content:space-between; gap:8px; margin-bottom:12px; }
@@ -292,7 +297,7 @@
     .inbox-scope-badge { position:absolute; right:0; top:0; font-size:.68rem; line-height:1; padding:3px 5px; }
     .wired-inbox .inbox-compose,.wired-inbox .inbox-chat-options { position:relative; }
     .wired-inbox :is(.inbox-compose,.inbox-chat-options) .inbox-row-actions { position:absolute; z-index:4; inset-inline-end:0; top:100%; min-width:max-content; padding:8px; border:1px solid var(--neon-pink,#51f4ff); border-radius:8px; background:#000000; }
-    .wired-inbox :is(.inbox-compose,.inbox-tools,.inbox-room-directory) summary { cursor:pointer; padding:10px 4px; }
+    .wired-inbox :is(.inbox-compose,.inbox-room-directory) summary { cursor:pointer; padding:10px 4px; }
     .wired-inbox .inbox-compose summary { font-weight:700; color:#f4d99b; white-space:nowrap; }
     .wired-inbox .inbox-secondary { display:flex; gap:6px 16px; flex-wrap:wrap; align-items:start; }
     body #view .wired-inbox .inbox-requests-button { display:flex; width:100%; min-height:44px; align-items:center; gap:9px; text-align:left; }
@@ -302,7 +307,6 @@
     body #view .wired-inbox .inbox-conversation-open:is(:hover,:focus-visible) { border-color:var(--neon-pink,#51f4ff); background:#000000; }
     .wired-inbox .inbox-chat-options { min-width:32px; }
     .wired-inbox .inbox-chat-options summary { min-width:36px; }
-    .wired-inbox .inbox-folder { margin:0 0 4px 4px; }
     .inbox-request-item { display:grid; gap:3px; margin-bottom:10px; padding:8px 0; border-bottom:1px solid var(--wired-divider,var(--neon-pink,#51f4ff)); }
   </style>
   <style>
@@ -436,19 +440,93 @@
     #view button.wired-room-bar small { color:var(--section-neon,#51f4ff); overflow:hidden; display:-webkit-box; -webkit-line-clamp:1; -webkit-box-orient:vertical; }
     body #view #communityChatList button.wired-existing-room-bar { grid-template-columns:minmax(0,1fr) auto auto; background:#000000; color:#fff; }
   </style>
-  <link rel="stylesheet" href="wired-livewire.css?v=5">
-  <script src="wired-appearance.js?v=5"></script>
+  <link rel="stylesheet" href="wired-livewire.css?v=appearance-controls-current-1">
+  <script src="wired-appearance.js?v=appearance-controls-current-1"></script>
+  <style>
+    /* The private-to-live action is distinct from ordinary Watch Party controls. */
+    :root body #view #wiredWatchParty button[data-watch-browser-share][data-stream-ready]:not([disabled]) {
+      background:#15803d!important;color:#fff!important;border-color:#4ade80!important;
+      box-shadow:0 0 10px rgba(34,197,94,.28)!important;font-weight:700!important;
+    }
+    :root body #view #wiredWatchParty button[data-watch-browser-share][data-stream-ready]:not([disabled]):hover {background:#166534!important;}
+    :root body #view #wiredWatchParty button[data-watch-browser-share][data-stream-ready]:focus-visible {outline:2px solid #86efac!important;outline-offset:3px;}
+  </style>
+  <style>
+    /* Compact cosmetic message bubbles: artwork follows the text, not the message header or actions. */
+    :root body #view .chat-window .chat-log .message-bubble > .profile-chat-text {
+      width:fit-content!important;
+      max-width:100%!important;
+      margin-inline:0 auto!important;
+      overflow-wrap:anywhere;
+    }
+    :root body #view .chat-window .chat-log .message-bubble.message-own > .profile-chat-text {
+      margin-inline:auto 0!important;
+    }
+  </style>
+<style>
+/* Compact message actions: long press, keyboard or a single header menu.
+   Keep actual reactions visible and do not change the selected cosmetic art. */
+:root body #view #chatLog .message-bubble > .meta > button.wired-compact-message-menu {
+ display:inline-flex!important;vertical-align:middle;align-items:center;justify-content:center;
+ min-width:36px!important;min-height:28px!important;padding:0 5px!important;margin-inline-start:4px;
+ background:transparent!important;background-image:none!important;color:inherit!important;
+ border:0!important;border-image:none!important;box-shadow:none!important;border-radius:4px!important;
+ font:700 20px/1 system-ui,sans-serif!important;cursor:pointer;
+}
+:root body #view #chatLog .message-bubble > .meta > button.wired-compact-message-menu:focus-visible {
+ outline:2px solid currentColor!important;outline-offset:2px;
+}
+:root body #view #chatLog .message-bubble > .wired-compact-reactions:empty {display:none!important;}
+:root body #view #chatLog .message-bubble > .wired-compact-reactions:not(:empty) {
+ display:flex;flex-wrap:wrap;gap:4px;margin-top:4px;
+}
+:root body #view #chatLog .message-bubble.message-own > .wired-compact-reactions {justify-content:flex-end;}
+:root body #view #chatLog .message-bubble > .wired-compact-reactions > button[data-message-reaction] {
+ min-height:28px!important;padding:3px 7px!important;font-size:12px!important;
+}
+</style>
+<style>
+/* Chat menu groups keep common actions distinct from settings and moderation. */
+:root body #view .chat-window [data-wired-media-menu] {
+ width:min(280px,calc(100vw - 28px))!important;box-sizing:border-box;gap:2px!important;
+ padding:8px!important;overflow-x:hidden;overscroll-behavior:contain;
+}
+:root body #view .chat-window [data-wired-media-menu] .wired-chat-menu-heading {
+ display:block;font-size:11px;font-weight:750;letter-spacing:.025em;padding:10px 8px 4px;
+ border-top:1px solid #7775;color:var(--muted,#bfc0c7);
+}
+:root body #view .chat-window [data-wired-media-menu] .wired-chat-menu-heading[hidden]{display:none!important;}
+:root body #view .chat-window [data-wired-media-menu] > button {
+ flex:none!important;min-height:44px!important;padding:8px 10px!important;
+ border-radius:4px!important;box-shadow:none!important;
+}
+:root[data-wired-theme="livewire"] body #view .chat-window [data-wired-media-menu] {
+ background:linear-gradient(150deg,#25282c,#121316)!important;border:1px solid #777c84!important;border-radius:5px!important;
+}
+:root[data-wired-theme="livewire"] body #view .chat-window [data-wired-media-menu] .wired-chat-menu-heading {color:#c1c5cd!important;}
+:root body #view .chat-window [data-wired-media-menu] > button.wired-chat-menu-danger {color:#ff797f!important;border-color:#a13b42!important;}
+</style>
+<style>
+/* Notification group headings: keep the priority order readable without adding card clutter. */
+.wired-notification-group{margin:12px 0 18px;min-width:0;}
+.wired-notification-group-heading{display:flex;align-items:center;justify-content:space-between;gap:8px;margin:0 0 7px;padding:6px 2px;border-bottom:1px solid #7776;}
+.wired-notification-group-heading h4{margin:0;font:750 14px/1.35 system-ui,sans-serif;color:inherit;}
+.wired-notification-group-heading span{font:650 12px/1.3 system-ui,sans-serif;color:var(--muted,#bfc0c7);}
+:root[data-wired-theme="livewire"] body .wired-notification-group-heading{border-bottom-color:#545960;color:#e4e7ed;}
+:root[data-wired-theme="livewire"] body .wired-notification-group-heading h4{color:#e4e7ed!important;}
+:root[data-wired-theme="livewire"] body .wired-notification-group:is([data-notification-group="requests"],[data-notification-group="important"]) .wired-notification-group-heading{border-bottom-color:var(--lw-accent,#ff525c);}
+</style>
 </head>
 <body>
   <header class="topbar">
-    <a class="brand" href="#" aria-label="WIRED home"><img class="brand-icon" src="assets/wired-anarchy-w.svg?v=2" width="180" height="180" alt=""><span class="brand-lettering"><b><img class="brand-wordmark" src="assets/wired-anarchy-ired.svg?v=2" width="164" height="74" alt="IRED"></b><small>Get connected.</small></span></a>
+    <a class="brand" href="#" aria-label="WIRED home"><img class="brand-icon" src="assets/wired-anarchy-w.svg?v=2" width="180" height="180" alt=""><span class="brand-lettering"><b><img class="brand-wordmark" src="assets/wired-anarchy-ired.svg?v=2" width="164" height="74" alt="IRED"></b><small>Get Connected.</small></span></a>
     <div class="header-actions"><button class="ghost" id="installBtn" hidden>Install</button><div class="header-notification-stack"><button class="header-points" id="headerPoints" type="button" hidden title="View points history" aria-label="View points earned and spent">◉ 0 points</button><button class="ghost notifications-trigger" id="notificationsBtn" type="button" hidden aria-label="Global notifications"><span class="wired-notification-label">Notifications</span><span class="wired-notification-icon" aria-hidden="true">♢</span> <span class="notification-count" id="notificationCount" hidden>0</span></button></div><div class="header-account-stack"><button class="ghost" id="accountBtn">Log in</button></div></div>
   </header>
   <main id="app">
     <section class="hero">
       <div class="eyebrow">Your People. Your Interests. Your Communities.</div>
-      <h1>GET <span>WIRED.</span></h1>
-      <p>Discover communities, share what you love, and get connected.</p>
+      <h1>Get <span>Connected.</span></h1>
+      <p>Find your people. Make connections.</p>
       <button class="primary" type="button" id="homeExploreCommunities">Explore communities <span>→</span></button>
     </section>
     <nav class="tabs" aria-label="Main navigation">
@@ -471,7 +549,7 @@
           </div>
           <nav id="communitySectionTabs" aria-label="Community sections" hidden></nav>
         </header>
-        <section id="view" aria-live="polite"><div class="card" role="status"><p class="hint">Connecting to WIRED…</p><div aria-hidden="true" style="display:grid;gap:12px;opacity:.35"><div style="height:18px;width:55%;background:currentColor;border-radius:6px"></div><div style="height:12px;width:85%;background:currentColor;border-radius:6px"></div><div style="height:12px;width:70%;background:currentColor;border-radius:6px"></div></div></div></section>
+        <section id="view" aria-live="polite"><div class="card wired-boot-status" role="status"><p class="hint">Connecting to WIRED…</p><div class="wired-boot-skeleton" aria-hidden="true" style="display:grid;gap:12px;opacity:.35"><div style="height:18px;width:55%;background:currentColor;border-radius:6px"></div><div style="height:12px;width:85%;background:currentColor;border-radius:6px"></div><div style="height:12px;width:70%;background:currentColor;border-radius:6px"></div></div></div></section>
       </div>
     </div>
   </main>
@@ -504,7 +582,7 @@
     <p class="status" id="authStatus"></p>
   </dialog>
   <div class="toast" id="toast" role="status"></div>
-  <footer>WIRED is an adults only hangout. Be respectful. Get connected.</footer>
+  <footer>WIRED is an adults only hangout. Be respectful. Get Connected.</footer>
   <script>
     window.addEventListener("error", function (event) {
       const view = document.getElementById("view");
@@ -525,7 +603,7 @@
         script.src = sources[index];
         script.onload = function () {
           const app = document.createElement("script");
-          app.src = "app.js?v=livewire-staff-1";
+          app.src = "app.js?v=chat-media-send-1";
           app.onerror = function () {
             document.getElementById("view").innerHTML =
               '<div class="card"><h2>WIRED could not start</h2><p>The app script did not load. Please reload the page.</p><button class="primary" onclick="location.reload()">Reload WIRED</button></div>';

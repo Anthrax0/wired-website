@@ -1,0 +1,27 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1440 480" width="1440" height="480" preserveAspectRatio="xMidYMid slice">
+<defs>
+ <linearGradient id="base" x2="1" y2="1"><stop stop-color="#101115"/><stop offset=".55" stop-color="#24272c"/><stop offset="1" stop-color="#0b0c0e"/></linearGradient>
+ <linearGradient id="steel" x1="0" y1="0" x2=".6" y2="1"><stop stop-color="#202227"/><stop offset=".22" stop-color="#8b929b"/><stop offset=".38" stop-color="#c4c8cd"/><stop offset=".51" stop-color="#555a62"/><stop offset=".76" stop-color="#282b30"/><stop offset="1" stop-color="#111216"/></linearGradient>
+ <linearGradient id="red" x1="0" y1="0" x2=".6" y2="1"><stop stop-color="#22080b"/><stop offset=".25" stop-color="#941922"/><stop offset=".42" stop-color="#e65057"/><stop offset=".56" stop-color="#aa252d"/><stop offset="1" stop-color="#350a0d"/></linearGradient>
+ <pattern id="grain" width="4" height="4" patternUnits="userSpaceOnUse"><path d="M0 .5H4" stroke="#c2c5cb" opacity=".055"/></pattern>
+ <radialGradient id="ambient"><stop stop-color="#7f1018" stop-opacity=".3"/><stop offset="1" stop-color="#7f1018" stop-opacity="0"/></radialGradient>
+ <filter id="shadow" x="-.2" y="-.3" width="1.4" height="1.6"><feGaussianBlur stdDeviation="5"/></filter>
+ <path id="c1" d="M1490 26C1240 26 1250 200 1090 200S910 82 760 82"/>
+ <path id="c2" d="M1490 65C1270 65 1280 234 1090 234S900 116 740 116"/>
+ <path id="c3" d="M1490 112C1310 112 1300 268 1090 268S880 150 720 150"/>
+ <path id="c4" d="M1490 370C1320 370 1260 317 1100 317S930 411 750 411"/>
+ <path id="c5" d="M1490 410C1320 410 1250 353 1100 353S940 447 720 447"/>
+</defs>
+<path fill="url(#base)" d="M0 0H1440V480H0z"/><path fill="url(#grain)" d="M0 0H1440V480H0z"/>
+<ellipse cx="1160" cy="225" rx="460" ry="260" fill="url(#ambient)"/>
+<g fill="none" stroke-linecap="round" stroke-linejoin="round">
+ <g stroke="#000" stroke-width="29" opacity=".75" filter="url(#shadow)" transform="translate(0 6)"><use href="#c1"/><use href="#c2"/><use href="#c3"/><use href="#c4"/><use href="#c5"/></g>
+ <g stroke="#090a0c" stroke-width="24"><use href="#c1"/><use href="#c2"/><use href="#c3"/><use href="#c4"/><use href="#c5"/></g>
+ <g stroke="url(#steel)" stroke-width="19"><use href="#c1"/><use href="#c3"/><use href="#c4"/></g>
+ <g stroke="url(#red)" stroke-width="19"><use href="#c2"/><use href="#c5"/></g>
+ <g stroke="#f1f2f4" stroke-width="1.5" opacity=".22" transform="translate(0 -5)"><use href="#c1"/><use href="#c3"/><use href="#c4"/></g>
+ <g stroke="#ffd0d0" stroke-width="1.5" opacity=".35" transform="translate(0 -5)"><use href="#c2"/><use href="#c5"/></g>
+</g>
+<g fill="#181a1e" stroke="#81868e" stroke-width="1.2"><rect x="1322" y="29" width="22" height="90" rx="4" transform="rotate(32 1333 74)"/><rect x="1258" y="341" width="22" height="76" rx="4" transform="rotate(-61 1269 379)"/></g>
+<path d="M0 11H1440M0 469H1440" stroke="#777d86" stroke-opacity=".38" stroke-width="1"/>
+</svg>
