@@ -447,6 +447,89 @@ with sync_playwright() as p:
         dlg.locator("[data-lw-cancel]").click()
         dlg.wait_for(state="detached")
         expect(page.locator("html")).to_have_attribute("data-wired-theme", "neon")
+        # Shared confirmation geometry on each actual appearance selection.
+        for theme in ("livewire", "anarchy", "neon"):
+            page.locator("#accountSettingsPanel [data-wired-appearance]").click()
+            dlg.locator("select[name=theme]").select_option(theme)
+            dlg.locator("button[type=submit]").click()
+            dlg.wait_for(state="detached")
+            expect(page.locator("html")).to_have_attribute("data-wired-theme", theme)
+            page.locator("body").evaluate("""el => el.insertAdjacentHTML('beforeend',
+              '<div id="shared-dialog-test" class="wired-dialog-overlay"><section class="wired-dialog" role="dialog"><h2>ConfirmVeryLongCommunityNameWithoutSpaces</h2><p>MemberWithAnExtremelyLongDisplayNameWithoutSpaces</p><div class="wired-dialog-actions"><button class="wired-dialog-cancel">Cancel</button><button class="wired-dialog-danger">RemoveFromThisCommunity</button></div></section></div>')""")
+            popup = page.locator("#shared-dialog-test .wired-dialog")
+            for width in (320, 390, 1280):
+                page.set_viewport_size({"width": width, "height": 844})
+                expect(popup).to_be_visible()
+                box = popup.bounding_box()
+                assert box and box["x"] >= 0 and box["x"] + box["width"] <= width + 1, (theme, width, box)
+                assert box["y"] >= 0 and box["y"] + box["height"] <= 845, (theme, width, box)
+                assert popup.evaluate("el => el.scrollWidth <= el.clientWidth + 1"), (theme, width)
+                for action in popup.locator(".wired-dialog-actions button").all():
+                    assert action.bounding_box()["height"] >= 44, (theme, width)
+                    assert action.evaluate("el => el.scrollWidth <= el.clientWidth + 1"), (theme, width)
+                cancel = popup.locator(".wired-dialog-cancel")
+                danger = popup.locator(".wired-dialog-danger")
+                assert cancel.evaluate("el => getComputedStyle(el).borderColor") != danger.evaluate("el => getComputedStyle(el).borderColor"), theme
+            page.locator("#shared-dialog-test").evaluate("el => el.remove()")
+            # Exercise existing drawer geometry without changing real navigation.
+            page.set_viewport_size({"width": 320, "height": 844})
+            drawer = page.locator("#wiredGlobalMenu")
+            drawer.evaluate("""el => {
+              el.querySelector('.wired-drawer-group[open] .wired-drawer-items').insertAdjacentHTML('beforeend','<button id="long-drawer-test"><span class="wired-drawer-icon" aria-hidden="true">+</span>ExtraordinarilyLongNavigationLabelWithoutSpaces</button>');
+              el.showModal();
+            }""")
+            long_item = drawer.locator("#long-drawer-test")
+            expect(long_item).to_be_visible()
+            bounds = long_item.bounding_box()
+            frame = drawer.bounding_box()
+            assert bounds and frame and bounds["x"] >= frame["x"] - 1 and bounds["x"] + bounds["width"] <= frame["x"] + frame["width"] + 1, (theme, bounds, frame)
+            assert bounds["height"] >= 44 and long_item.evaluate("el => el.scrollWidth <= el.clientWidth + 1"), theme
+            drawer.evaluate("el => {el.querySelector('#long-drawer-test').remove();el.close()}")
+            # Ordinary form controls share touch geometry, retain native semantics.
+            page.locator("#view").evaluate("""el => el.insertAdjacentHTML('beforeend',
+              '<form id="shared-field-test"><label class="field">VeryLongCommunityNameWithoutSpaces<input type="text" placeholder="Enter name"></label><label class="field">Privacy<select><option>Public</option><option>Private</option></select></label><label class="field">Description<textarea></textarea></label><label class="field">Unavailable<input type="text" disabled></label><label class="field">Preference<input type="checkbox"></label></form>')""")
+            form = page.locator("#shared-field-test")
+            for width in (320, 390, 1280):
+                page.set_viewport_size({"width": width, "height": 844})
+                for field in form.locator("input[type=text],select,textarea").all():
+                    box = field.bounding_box()
+                    assert box and box["height"] >= 44 and box["x"] >= 0 and box["x"] + box["width"] <= width + 1, (theme, width, box)
+                    if width <= 390:
+                        assert field.evaluate("el => parseFloat(getComputedStyle(el).fontSize)") >= 16, (theme, width)
+                expect(form.locator("input:disabled")).to_be_disabled()
+                expect(form.locator("input[type=checkbox]")).not_to_be_checked()
+            form.locator("input[type=text]").first.fill("WIRED")
+            expect(form.locator("input[type=text]").first).to_have_value("WIRED")
+            form.locator("select").select_option(label="Private")
+            expect(form.locator("select")).to_have_value("Private")
+            form.evaluate("el => el.remove()")
+            page.locator("#view").evaluate("""el => el.insertAdjacentHTML('beforeend',
+              '<section id="shared-heading-test" class="section-head"><h2>ExtremelyLongSectionNameWithoutSpaces</h2><button class="ghost">ShowAllCommunityMembers</button></section>')""")
+            row = page.locator("#shared-heading-test")
+            for width in (320, 390, 1280):
+                page.set_viewport_size({"width": width, "height": 844})
+                frame = row.bounding_box()
+                assert frame
+                for child in row.locator("h2,button").all():
+                    box = child.bounding_box()
+                    assert box and box["x"] >= frame["x"] - 1 and box["x"] + box["width"] <= frame["x"] + frame["width"] + 1, (theme, width, frame, box)
+                assert row.locator("button").bounding_box()["height"] >= 44
+                assert row.evaluate("el => el.scrollWidth <= el.clientWidth + 1"), (theme, width)
+            row.evaluate("el => el.remove()")
+            page.locator("#view").evaluate("""el => el.insertAdjacentHTML('beforeend',
+              '<section class="wired-profile-page" data-profile-page="profile-menu" id="compact-profile-menu-test"><div class="section-head wired-profile-heading"><button class="ghost">Back</button><h2>Profile Menu</h2></div><div id="profilePageBody" class="card wired-profile-rows"><section class="wired-profile-rows"><h3>Account</h3><button class="wired-profile-row"><span><strong>Account Settings</strong></span><span class="wired-profile-chevron">›</span></button><button class="wired-profile-row"><span><strong>ExtremelyLongAccountPreferenceNameWithoutSpaces</strong></span><span class="wired-profile-chevron">›</span></button></section></div></section>')""")
+            menu = page.locator("#compact-profile-menu-test")
+            for width in (320, 390, 1280):
+                page.set_viewport_size({"width": width, "height": 844})
+                item = menu.locator(".wired-profile-row").first
+                assert item.bounding_box()["height"] >= 44, (theme, width)
+                if width <= 390:
+                    assert item.bounding_box()["height"] <= 56, (theme, width)
+                for button in menu.locator(".wired-profile-row").all():
+                    assert button.evaluate("el => el.scrollWidth <= el.clientWidth + 1"), (theme, width)
+                assert menu.evaluate("el => el.scrollWidth <= el.clientWidth + 1"), (theme, width)
+            menu.evaluate("el => el.remove()")
+        page.set_viewport_size(viewport)
         # The layered welcome is real text and a real button, with independent art.
         page.locator("#app").evaluate("""el => el.insertAdjacentHTML('afterbegin', '<section class="hero"><div class="eyebrow">Your People</div><h1>Get <span>Connected.</span></h1><p>Find your people.</p><button id="homeExploreCommunities">Explore communities</button></section>')""")
         page.locator("html").evaluate("el => {el.dataset.wiredTheme = 'livewire';el.dataset.lwEffects = 'static';}")

@@ -455,9 +455,41 @@ body :is(#view,dialog) :is(button,summary)[aria-pressed="true"]:not(:is(.equippe
 body :is(#view,dialog) :is(.danger,.destructive) {color:#ff9a9e!important;border-color:#d85b72!important;}
 body :is(#view,dialog) :is(.empty,.hint) {text-shadow:none;}
 body :is(#view,dialog) :is(.section-head,.manager-panel,.global-chat-hub-panel) {min-width:0;}
+/* Ordinary section title/action rows share wrapping geometry. Do not alter the
+   dedicated Home banner frames, profile artwork or compact media headers. */
+body #view :is(.section-head,.discovery-section-head,.manager-heading):not(:is(.profile-unified-card,.profile-custom-card,.community-local-profile,.community-local-profile-detail,.store-preview-profile,.equipped-profile-theme,.wired-aesthetic-art,[class*="-profile-background"],.chat-window,#wiredWatchParty) *) {
+ min-inline-size:0;max-inline-size:100%;flex-wrap:wrap;
+}
+body #view :is(.section-head,.discovery-section-head,.manager-heading):not(:is(.profile-unified-card,.profile-custom-card,.community-local-profile,.community-local-profile-detail,.store-preview-profile,.equipped-profile-theme,.wired-aesthetic-art,[class*="-profile-background"],.chat-window,#wiredWatchParty) *) > :is(h2,h3,span,p,div,button,a) {
+ min-inline-size:0;max-inline-size:100%;overflow-wrap:anywhere;
+}
+body #view :is(.section-head,.discovery-section-head,.manager-heading):not(:is(.profile-unified-card,.profile-custom-card,.community-local-profile,.community-local-profile-detail,.store-preview-profile,.equipped-profile-theme,.wired-aesthetic-art,[class*="-profile-background"],.chat-window,#wiredWatchParty) *) > :is(button,a.primary,a.ghost):not(.link) {
+ box-sizing:border-box;min-block-size:44px;white-space:normal;
+}
+
 body :is(#view,dialog) :is(.card,.manager-panel,.manager-tile):not([class*="theme"]):not(:is(.equipped-profile-theme,.store-preview-profile) *) {border-radius:5px;}
 body :is(button,summary):focus-visible {outline:2px solid var(--comic-paper);outline-offset:2px;}
 
+/* Compact account navigation on narrow screens; leave profile artwork and
+   touch targets unchanged. Long labels can wrap instead of clipping. */
+@media(max-width:600px) {
+ body #view .wired-profile-page[data-profile-page="profile-menu"] > .wired-profile-heading,
+ body #view .wired-profile-page[data-profile-page="profile-account"] > .wired-profile-heading {
+  margin-block:12px;gap:8px;
+ }
+ body #view .wired-profile-page[data-profile-page="profile-menu"] #profilePageBody > section.wired-profile-rows > h3 {
+  margin-block:12px 4px;padding-inline:12px;overflow-wrap:anywhere;
+ }
+ body #view .wired-profile-page[data-profile-page="profile-menu"] .wired-profile-row {
+  box-sizing:border-box;min-height:48px;padding:8px 12px;gap:8px;min-inline-size:0;
+ }
+ body #view .wired-profile-page[data-profile-page="profile-menu"] .wired-profile-row > span:first-child {
+  min-inline-size:0;overflow-wrap:anywhere;
+ }
+ body #view .wired-profile-page[data-profile-page="profile-menu"] .wired-profile-chevron {
+  flex:none;
+ }
+}
 /* Legacy component alignment, retaining community covers and battle effects. */
 body .wired-community-tabs {border-bottom:2px solid var(--comic-line);gap:4px;}
 body .wired-community-tabs button {min-height:44px;padding:10px 12px;color:var(--comic-paper);font-size:clamp(13px,3.8vw,18px);border:1px solid var(--comic-line);background:var(--comic-panel);text-shadow:none!important;}
@@ -504,6 +536,45 @@ body :is(.wired-dialog-accept,.relationship-end-dialog .primary,.yokai-acquisiti
 body .wired-dialog-cancel {background:var(--comic-panel);color:var(--text);border-color:var(--comic-line);}
 body .wired-dialog-danger {background:#54182a!important;color:#ffe2ea!important;border-color:#e07789!important;}
 body .toast {background:var(--comic-panel)!important;color:var(--comic-paper);border:2px solid var(--comic-line);border-radius:4px;box-shadow:var(--comic-gutter)!important;max-width:calc(100vw - 28px);overflow-wrap:anywhere;}
+
+/* Shared confirmation geometry, independent of theme paint. Keep specialty
+   media, profile previews and native dialog controls on their own layouts. */
+body .wired-dialog-overlay {
+ padding-top:max(clamp(10px,4vw,22px),env(safe-area-inset-top,0px));
+ padding-bottom:max(clamp(10px,4vw,22px),env(safe-area-inset-bottom,0px));
+ padding-left:max(clamp(10px,4vw,22px),env(safe-area-inset-left,0px));
+ padding-right:max(clamp(10px,4vw,22px),env(safe-area-inset-right,0px));
+}
+body .wired-dialog-overlay > .wired-dialog:not(:has(.profile-unified-card,.profile-custom-card,.community-local-profile-detail,.store-preview-profile,.equipped-profile-theme,[class*="-profile-background"])) {
+ min-width:0;
+ max-height:min(85dvh,calc(100dvh - max(clamp(10px,4vw,22px),env(safe-area-inset-top,0px)) - max(clamp(10px,4vw,22px),env(safe-area-inset-bottom,0px))));
+}
+body .wired-dialog-overlay > .wired-dialog:not(:has(.profile-unified-card,.profile-custom-card,.community-local-profile-detail,.store-preview-profile,.equipped-profile-theme,[class*="-profile-background"])) > :is(h2,p) {
+ max-inline-size:100%;overflow-wrap:anywhere;
+}
+body .wired-dialog-overlay > .wired-dialog > .wired-dialog-actions {
+ flex-wrap:wrap;min-inline-size:0;
+}
+body .wired-dialog-overlay > .wired-dialog > .wired-dialog-actions > button {
+ box-sizing:border-box;min-block-size:44px;min-inline-size:0;max-inline-size:100%;
+ flex:1 1 8rem;white-space:normal;overflow-wrap:anywhere;
+}
+/* Standard form geometry belongs to the shared layout, not theme paint.
+   Leave native switches, multi-selects, compact chat/media and cosmetics alone. */
+body :is(#view,dialog,.wired-dialog-overlay) .field:not(:is(.chat-window,#wiredWatchParty,#wiredAppearanceDialog,.profile-unified-card,.profile-custom-card,.community-local-profile-detail,.store-preview-profile,.equipped-profile-theme,.wired-aesthetic-art,[class*="-profile-background"]) *) {
+ min-inline-size:0;max-inline-size:100%;overflow-wrap:anywhere;
+}
+body :is(#view,dialog,.wired-dialog-overlay) .field > :is(input:not([type="checkbox"],[type="radio"],[type="range"],[type="color"],[type="file"],[type="hidden"],[type="button"],[type="submit"],[type="reset"],[type="image"]),select:not([multiple],[size]),textarea):not(:is(.chat-window,#wiredWatchParty,#wiredAppearanceDialog,.profile-unified-card,.profile-custom-card,.community-local-profile-detail,.store-preview-profile,.equipped-profile-theme,.wired-aesthetic-art,[class*="-profile-background"]) *) {
+ box-sizing:border-box;min-inline-size:0;max-inline-size:100%;min-block-size:44px;line-height:1.35;
+}
+body :is(#view,dialog,.wired-dialog-overlay) .field > :is(input,select,textarea):disabled:not([type="checkbox"],[type="radio"],[type="range"],[type="color"],[type="file"],[type="hidden"]):not(:is(.chat-window,#wiredWatchParty,#wiredAppearanceDialog,.profile-unified-card,.profile-custom-card,.community-local-profile-detail,.store-preview-profile,.equipped-profile-theme,.wired-aesthetic-art,[class*="-profile-background"]) *) {
+ cursor:not-allowed;
+}
+@media(max-width:600px) {
+ body :is(#view,dialog,.wired-dialog-overlay) .field > :is(input:not([type="checkbox"],[type="radio"],[type="range"],[type="color"],[type="file"],[type="hidden"],[type="button"],[type="submit"],[type="reset"],[type="image"]),select,textarea):not(:is(.chat-window,#wiredWatchParty,#wiredAppearanceDialog,.profile-unified-card,.profile-custom-card,.community-local-profile-detail,.store-preview-profile,.equipped-profile-theme,.wired-aesthetic-art,[class*="-profile-background"]) *) {
+  font-size:max(16px,1em);
+ }
+}
 
 /* Profile chrome: retain equipped themes, frames, nameplates and companion art. */
 body :is(.profile-unified-card,.profile-custom-card,.profile-summary-card,.global-member-profile,.community-local-profile-detail):not(.equipped-profile-theme):not([class*="-theme"]) {
@@ -1840,9 +1911,19 @@ body :is(#wiredGlobalMenu,#communityMenu,#communitySidebar) .wired-drawer-group 
 .wired-drawer-group > summary::after {content:'›'; font-size:1.2em; transform:rotate(90deg);}
 .wired-drawer-group[open] > summary::after {transform:rotate(-90deg);}
 .wired-drawer-group > summary:focus-visible {outline:2px solid currentColor; outline-offset:-2px;}
-.wired-drawer-items {display:grid; gap:2px; padding:0 0 5px 7px;}
-body :is(#wiredGlobalMenu,#communityMenu,#communitySidebar) .wired-drawer-items button {
+.wired-drawer-items {display:grid; grid-template-columns:minmax(0,1fr); gap:2px; padding:0 0 5px 7px; min-inline-size:0;}
+body :is(#wiredGlobalMenu,#communityMenu,#communitySidebar,#communityDrawer) .wired-drawer-items button {
   min-height:44px; padding:6px 8px; font-weight:500; text-align:left;
+  box-sizing:border-box;min-inline-size:0;max-inline-size:100%;white-space:normal;overflow-wrap:anywhere;
+}
+body :is(#wiredGlobalMenu,#communityMenu,#communitySidebar,#communityDrawer) .wired-drawer-group > summary {
+  min-inline-size:0;max-inline-size:100%;white-space:normal;overflow-wrap:anywhere;
+}
+body :is(#wiredGlobalMenu,#communityMenu,#communitySidebar,#communityDrawer) .wired-drawer-group > summary::after {
+  flex:none;
+}
+body :is(#communityMenu,#communitySidebar,#communityDrawer) .community-side-links button:not(.wired-global-menu-brand) {
+  box-sizing:border-box;min-inline-size:0;max-inline-size:100%;min-block-size:44px;white-space:normal;overflow-wrap:anywhere;
 }
 body #wiredGlobalMenu .wired-drawer-icon {width:1.3em; flex:none; color:var(--drawer-accent); text-align:center;}
 
