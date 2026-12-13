@@ -1,0 +1,14 @@
+/* Approved compact Glitched; other skins retain their existing styling. */
+:root body .profile-chat-text.glitched-chat-text[data-wired-glitched] {
+ position:relative;isolation:isolate;display:grid;align-items:center;justify-items:center;box-sizing:border-box;
+ width:fit-content!important;max-width:100%!important;min-width:min(100%,48px)!important;min-height:44px!important;height:auto!important;
+ padding:10px 12px 14px!important;margin-block:4px!important;border:0!important;border-image:none!important;
+ border-radius:0!important;background:transparent!important;box-shadow:none!important;color:#fff!important;text-shadow:none!important;
+ line-height:20px;overflow-wrap:anywhere;overflow:visible!important;
+}
+:root body .profile-chat-text.glitched-chat-text[data-wired-glitched] :is(p,[data-editable-body]) {
+ margin:0!important;min-width:0;max-width:100%;white-space:pre-wrap;overflow-wrap:anywhere;color:inherit!important;
+}
+:root body .profile-chat-text.glitched-chat-text[data-wired-glitched] > .wired-glitched-canvas {
+ position:absolute;left:0;top:0;z-index:-1;pointer-events:none;display:block;max-width:none!important;max-height:none!important;
+}
