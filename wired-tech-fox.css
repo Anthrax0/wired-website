@@ -1,0 +1,22 @@
+/* Owner-approved Tech Fox: match isolated preview geometry. */
+:root body .profile-chat-text.tech-fox-chat-text[data-wired-tech-fox] {
+ position:relative;isolation:isolate;display:grid;align-items:center;justify-items:center;box-sizing:border-box;
+ width:fit-content!important;min-width:min(100%,60px)!important;max-width:100%!important;min-height:48px!important;height:auto!important;
+ padding:16px 21px 10px 21px!important;line-height:20px;border:1px solid #536269!important;border-image:none!important;
+ border-radius:12px!important;background:#101619!important;background-image:none!important;box-shadow:none!important;
+ color:#fff!important;text-shadow:none!important;overflow-wrap:anywhere;white-space:pre-wrap;overflow:visible!important;
+}
+:root body .profile-chat-text.tech-fox-chat-text[data-wired-tech-fox] :is(p,[data-editable-body]) {
+ margin:0!important;min-width:0;max-width:100%;white-space:pre-wrap;overflow-wrap:anywhere;color:inherit!important;
+}
+:root body .profile-chat-text.tech-fox-chat-text[data-wired-tech-fox] > .wired-tech-fox-canvas {
+ position:absolute;inset:0;z-index:-1;pointer-events:none;display:block;max-width:none!important;max-height:none!important;
+}
+:root body .profile-chat-text.tech-fox-chat-text[data-wired-tech-fox-ready] {
+ background:transparent!important;border-color:transparent!important;
+}
+
+:root body .profile-chat-text.tech-fox-chat-text[data-wired-tech-fox] { margin-block-start:15px!important; }
+:root body .profile-chat-text.tech-fox-chat-text[data-wired-tech-fox] > .wired-tech-fox-emblem {
+ position:absolute;left:50%;top:-15px;transform:translateX(-50%);width:26px!important;height:27px!important;pointer-events:none;z-index:1;max-width:none!important;max-height:none!important;
+}
