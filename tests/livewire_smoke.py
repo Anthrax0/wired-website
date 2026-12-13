@@ -430,6 +430,25 @@ with sync_playwright() as p:
         expect(page.locator(".brand-icon")).to_have_attribute("src", "assets/wired-electric-w-pink.svg?v=1")
         expect(page.locator(".brand-wordmark")).to_have_attribute("src", "assets/wired-electric-ired.webp?v=electric-3")
         expect(page.locator(".wired-staff-livewire-chat-text p")).to_have_css("color", "rgb(255, 255, 255)")
+
+        # Every cosmetic uses a native, image-free shape that grows with text.
+        samples = page.evaluate("""() => {
+          const families=['wired-staff-livewire','wired-staff-anarchy','wired-staff','tech-fox','electric-aura','boneyard','black-serpent','watermelon','neon-splatter','crimson-bloom','neon-punk','red-tech','citrus','emo-kitty','glitched','thorn-garden'];
+          const host=document.createElement('div');host.style.width='180px';document.querySelector('#view').append(host);
+          const results=families.map(family=>{
+            const b=document.createElement('div');b.className='profile-chat-text '+family+'-chat-text';b.textContent='Hi';host.append(b);
+            const short=b.getBoundingClientRect().height,style=getComputedStyle(b);
+            const radius=style.borderRadius,fill=style.backgroundColor,border=style.borderImageSource,background=style.backgroundImage;
+            b.textContent='A much longer message that should wrap naturally without distorting anything. '.repeat(4);
+            const result={family,short,long:b.getBoundingClientRect().height,radius,fill,border,background,overflow:b.scrollWidth>b.clientWidth};
+            b.remove();return result;
+          });host.remove();return results;
+        }""")
+        assert len({x["radius"] for x in samples}) >= 8, samples
+        for sample in samples:
+            assert sample["border"] == sample["background"] == "none", sample
+            assert sample["long"] > sample["short"] and not sample["overflow"], sample
+
         dlg.locator("button[type=submit]").click()
         dlg.wait_for(state="detached")
         page.reload()
@@ -698,6 +717,41 @@ with sync_playwright() as p:
             assert selected.evaluate("el => getComputedStyle(el).borderColor") != other.evaluate("el => getComputedStyle(el).borderColor")
         fixture.evaluate("el => el.remove()")
         page.set_viewport_size(viewport)
+        # Exercise the actual app audio switch and media handlers in isolation.
+        source = (ROOT / "app.js").read_text(encoding="utf-8")
+        start = source.index("const appAudioMutedMedia=new WeakSet();")
+        end = source.index("\nfunction mountProfileMediaEditor(", start)
+        # Isolate from the signed-in app's own event handlers and preferences.
+        audio_page = browser.new_page()
+        audio_page.route("**/audio-regression-fixture", lambda route: route.fulfill(status=200, content_type="text/html", body="<!doctype html><body></body>"))
+        audio_page.goto(page.evaluate("location.origin") + "/audio-regression-fixture")
+        result = audio_page.evaluate("""async () => {
+          const state={user:{id:'audio-regression-fixture'}};
+          const wiredRingtoneContext=null;
+          """ + source[start:end] + """
+          const key='wired:app-audio:audio-regression-fixture';
+          localStorage.removeItem(key);
+          const audio=document.createElement('audio'), video=document.createElement('video');
+          video.muted=true;
+          const surface=document.createElement('div');surface.className='wired-hyperbeam-surface';
+          const root=surface.attachShadow({mode:'open'});
+          document.body.append(audio,video,surface);
+          mountWiredAppAudioSetting(document.body);
+          const toggle=document.querySelector('[data-app-audio-toggle]');
+          const label=document.querySelector('[data-app-audio-state]');
+          const initial=toggle.checked && label.textContent==='On' && !audio.muted;
+          toggle.click();
+          const off=!toggle.checked && label.textContent==='Off' && audio.muted && video.muted && localStorage.getItem(key)==='off';
+          const added=document.createElement('video');root.append(added);
+          await new Promise(resolve=>setTimeout(resolve,50));
+          const inserted=added.muted;
+          toggle.click();
+          const on=toggle.checked && label.textContent==='On' && !audio.muted && video.muted && !added.muted && localStorage.getItem(key)==='on';
+          localStorage.removeItem(key);
+          return [initial,off,inserted,on];
+        }""")
+        audio_page.close()
+        assert result == [True, True, True, True], result
         # The points ledger must not inherit Anarchy colors.
         page.locator("html").evaluate("el => {el.dataset.wiredTheme = 'livewire';el.dataset.lwEdge = 'industrial';}")
         page.locator("body").evaluate("""el => el.insertAdjacentHTML('beforeend', '<div class="wired-points-overlay"><section class="wired-points-dialog"><div class="wired-points-dialog-head"><span class="pet-kicker">THE LEDGER OF FORTUNES</span><h2>Points History</h2><button data-close-points>Close</button></div><div id="wiredPointsHistoryBody"><div class="wired-points-totals"><div><strong class="points-earned">+100</strong></div><div><strong class="points-spent">−50</strong></div></div><h3>Transaction History</h3><div class="wired-points-transactions"><article class="wired-points-transaction"><div><strong>Adopted Yanari</strong><small>Today</small></div><b class="points-spent">−50</b></article></div></div></section></div>')""")
