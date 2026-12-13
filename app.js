@@ -4656,6 +4656,8 @@ function storeCosmeticType(item){
 }
 function storeItemArt(item){
  if(item?.theme_set)return '<div class="wired-theme-set-art" aria-label="Five matching cosmetic previews">'+item.pieces.map((piece,i)=>'<div class="wired-theme-set-piece piece-'+i+'">'+storeItemArt(piece)+'</div>').join('')+'</div>';
+ const bubble=chatBubbleStyles.find(style=>style.sku===item?.sku);
+ if(bubble)return '<span class="wired-bubble-sample profile-chat-text '+bubble.family+'-chat-text">Hello!</span>';
  // Staff artwork is keyed by exact SKU, never by a shared family prefix.
  const staffMatch=/^wired-staff-(anarchy-|livewire-)?(profile-frame|nameplate|profile-banner|profile-background|chat-bubble)$/.exec(String(item?.sku||''));
  if(staffMatch){
@@ -4666,8 +4668,7 @@ function storeItemArt(item){
   if(slot==='nameplate')return '<span class="wired-nameplate-sample wired-nameplate-'+family+'"><img src="'+src+'" alt="" loading="lazy"><span>Username</span></span>';
   return '<img class="store-cosmetic-image'+(slot==='chat-bubble'?' store-cosmetic-bubble':'')+'" src="'+src+'" alt="" loading="lazy">';
  }
- const bubble=chatBubbleStyles.find(style=>style.sku===item?.sku);
- if(bubble)return '<img class="store-cosmetic-image store-cosmetic-bubble" src="assets/profile/'+bubble.family+'/'+(bubble.family==='wired-staff'?'chat-bubble-fit.svg':'chat-bubble.webp')+'" alt="" loading="lazy">';
+
  const type=storeCosmeticType(item);
  const illustratedNameplate=/^(thorn-garden|glitched|emo-kitty|citrus|red-tech|neon-punk|crimson-bloom|neon-splatter|watermelon|black-serpent|boneyard|electric-aura|tech-fox|wired-staff-livewire|wired-staff-anarchy|wired-staff)-nameplate$/.exec(type);
  if(illustratedNameplate){

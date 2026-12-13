@@ -430,6 +430,25 @@ with sync_playwright() as p:
         expect(page.locator(".brand-icon")).to_have_attribute("src", "assets/wired-electric-w-pink.svg?v=1")
         expect(page.locator(".brand-wordmark")).to_have_attribute("src", "assets/wired-electric-ired.webp?v=electric-3")
         expect(page.locator(".wired-staff-livewire-chat-text p")).to_have_css("color", "rgb(255, 255, 255)")
+
+        # Every cosmetic uses a native, image-free shape that grows with text.
+        samples = page.evaluate("""() => {
+          const families=['wired-staff-livewire','wired-staff-anarchy','wired-staff','tech-fox','electric-aura','boneyard','black-serpent','watermelon','neon-splatter','crimson-bloom','neon-punk','red-tech','citrus','emo-kitty','glitched','thorn-garden'];
+          const host=document.createElement('div');host.style.width='180px';document.querySelector('#view').append(host);
+          const results=families.map(family=>{
+            const b=document.createElement('div');b.className='profile-chat-text '+family+'-chat-text';b.textContent='Hi';host.append(b);
+            const short=b.getBoundingClientRect().height,style=getComputedStyle(b);
+            const radius=style.borderRadius,fill=style.backgroundColor,border=style.borderImageSource,background=style.backgroundImage;
+            b.textContent='A much longer message that should wrap naturally without distorting anything. '.repeat(4);
+            const result={family,short,long:b.getBoundingClientRect().height,radius,fill,border,background,overflow:b.scrollWidth>b.clientWidth};
+            b.remove();return result;
+          });host.remove();return results;
+        }""")
+        assert len({x["radius"] for x in samples}) >= 8, samples
+        for sample in samples:
+            assert sample["border"] == sample["background"] == "none", sample
+            assert sample["long"] > sample["short"] and not sample["overflow"], sample
+
         dlg.locator("button[type=submit]").click()
         dlg.wait_for(state="detached")
         page.reload()
