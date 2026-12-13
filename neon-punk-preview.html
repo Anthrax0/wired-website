@@ -2,49 +2,58 @@
 <html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <title>WIRED — Neon Punk isolated preview</title>
 <style>
-*{box-sizing:border-box}html{color-scheme:dark}body{background:#17151a;color:#eee;font:15px system-ui;margin:0;padding:18px}main{max-width:640px;margin:auto}h1{font-size:22px}small{color:#c2b9bd}section{border:1px solid #393139;padding:16px;border-radius:10px;margin:16px 0}label{display:block;margin:12px 0 6px}textarea{width:100%;font:inherit;min-height:80px;padding:10px;background:#29242b;color:white;border:1px solid #63535c;border-radius:8px}button{font:inherit;padding:8px;margin:4px 4px 4px 0;border:1px solid #63535c;border-radius:6px;background:#29242b;color:white}.lane{width:100%;margin:9px 0 18px}.bubble{position:relative;isolation:isolate;display:grid;align-items:center;justify-items:center;box-sizing:border-box;width:fit-content;min-width:52px;max-width:80%;min-height:46px;padding:9px 20px 14px 20px;line-height:20px;overflow-wrap:anywhere;white-space:pre-wrap;color:#ffffff;background:#10090e;border-radius:12px;border:1px solid #b32373}.bubble.ready{background:none;border-color:transparent}.bubble canvas{position:absolute;inset:0;pointer-events:none;z-index:-1}.bubble span{min-width:0;max-width:100%}input[type=range]{width:100%}
+*{box-sizing:border-box}html{color-scheme:dark}body{background:#17151a;color:#eee;font:15px system-ui;margin:0;padding:18px}main{max-width:640px;margin:auto}h1{font-size:22px}small{color:#c2b9bd}section{border:1px solid #393139;padding:16px;border-radius:10px;margin:16px 0}label{display:block;margin:12px 0 6px}textarea{width:100%;font:inherit;min-height:80px;padding:10px;background:#29242b;color:white;border:1px solid #63535c;border-radius:8px}button{font:inherit;padding:8px;margin:4px 4px 4px 0;border:1px solid #63535c;border-radius:6px;background:#29242b;color:white}.lane{width:100%;margin:9px 0 18px}.bubble{position:relative;isolation:isolate;display:grid;align-items:center;justify-items:center;box-sizing:border-box;width:fit-content;min-width:54px;max-width:80%;min-height:48px;padding:10px 15px 10px 15px;line-height:20px;overflow-wrap:anywhere;white-space:pre-wrap;color:#ffffff;background:#10090e;border-radius:12px;border:1px solid #b32373}.bubble.ready{background:none;border-color:transparent}.bubble canvas{position:absolute;inset:0;pointer-events:none;z-index:-1}.bubble span{min-width:0;max-width:100%}input[type=range]{width:100%}
 </style><main><h1>Neon Punk</h1><small>Original WIRED artwork • isolated nine-slice preview • not a live chat change</small><p><small id="status" role="status">Loading original artwork…</small></p>
 <section><small>Single character</small><div class="lane"><div class="bubble"><span>1</span></div></div><small>Short</small><div class="lane"><div class="bubble"><span>Hey!</span></div></div><small>Wide</small><div class="lane"><div class="bubble"><span>Are you coming tonight?</span></div></div><small>Long unbroken word</small><div class="lane"><div class="bubble"><span>abcdefghijklmnopqrstuvwxyzabcdefghijklmnopqrstuvwxyz</span></div></div><small>Multiline</small><div class="lane"><div class="bubble"><span>Just a heads up — I'll be a little late tonight. Can we still meet at the usual place?</span></div></div></section>
 <section><h2>Live test</h2><label for="msg">Type a message</label><textarea id="msg">1</textarea><div><button data-msg="1">Compact</button><button data-msg="Hey!">Short</button><button data-msg="Are you coming tonight?">Long</button><button data-msg="Just a heads up — I'll be a little late tonight. Can we still meet at the usual place?">Multiline</button></div><label for="width">Available chat width <output id="widthLabel">100%</output></label><input id="width" type="range" min="55" max="100" value="100"><div class="lane" id="liveLane"><div class="bubble"><span id="live">1</span></div></div></section></main>
 <script>
 "use strict";
 const source=new Image(), bubbles=[...document.querySelectorAll('.bubble')], status=document.querySelector('#status');
-const S=.075, C=22, T=20, B=21, W=56, H=46, Q=4;
+const C=23,T=20,B=21,W=60,H=48,Q=4;
 let master=null;
 function makeMaster(){
  const tile=document.createElement('canvas');tile.width=W*Q;tile.height=H*Q;
  const c=tile.getContext('2d');c.scale(Q,Q);
- // A continuous, slim leather rail. Build one master before making nine slices.
- // The fixed original hardware is clipped to its own silhouette, never the rail.
+ // One continuous leather strap with fine pink piping. All joins are
+ // made from the same master, not mismatched pieces of the wide original.
  function ring(inset){
-  const x=3+inset,y=5+inset,r=W-3-inset,b=H-7-inset,rad=Math.max(2,12-inset);
+  const x=5+inset,y=7+inset,r=W-5-inset,b=H-7-inset,rad=Math.max(2,12-inset);
   c.beginPath();c.moveTo(x+rad,y);c.lineTo(r-rad,y);c.quadraticCurveTo(r,y,r,y+rad);
   c.lineTo(r,b-rad);c.quadraticCurveTo(r,b,r-rad,b);c.lineTo(x+rad,b);
   c.quadraticCurveTo(x,b,x,b-rad);c.lineTo(x,y+rad);c.quadraticCurveTo(x,y,x+rad,y);c.closePath();
  }
- ring(0);c.fillStyle='#10090e';c.fill();
- for(const [i,color,lw] of [[0,'#64133d',5.2],[0,'#f1258c',3.8],[.7,'#1b1118',3.1],[1.8,'#f834a4',.9]]){
-  ring(i);c.strokeStyle=color;c.lineWidth=lw;c.stroke();
+ ring(0);c.fillStyle='#0c090d';c.fill();
+ c.strokeStyle='#42152d';c.lineWidth=7.2;c.stroke();
+ c.strokeStyle='#d52b79';c.lineWidth=6.0;c.stroke();
+ c.strokeStyle='#151116';c.lineWidth=4.8;c.stroke();
+ // Sample the original dark leather surface, without eyelets or graphics.
+ const leather=document.createElement('canvas');leather.width=16;leather.height=16;
+ const lc=leather.getContext('2d');lc.drawImage(source,330,57,10,16,0,0,16,16);
+ c.strokeStyle=c.createPattern(leather,'repeat');c.lineWidth=3.5;c.stroke();
+ ring(2.4);c.strokeStyle='#ed4b9c';c.lineWidth=.65;c.stroke();
+ // Isolate one COMPLETE original safety pin using a generous rotated
+ // capsule rather than an irregular polygon through its metal body.
+ const pin=document.createElement('canvas');pin.width=120;pin.height=100;
+ const pc=pin.getContext('2d');pc.drawImage(source,211,0,120,100,0,0,120,100);
+ const pixels=pc.getImageData(0,0,120,100),d=pixels.data;
+ const a=[23,17],b=[98,73],vx=b[0]-a[0],vy=b[1]-a[1],vv=vx*vx+vy*vy;
+ for(let y=0;y<100;y++)for(let x=0;x<120;x++){
+  const i=4*(y*120+x),t=Math.max(0,Math.min(1,((x-a[0])*vx+(y-a[1])*vy)/vv));
+  const dist=Math.hypot(x-a[0]-t*vx,y-a[1]-t*vy);
+  const hi=Math.max(d[i],d[i+1],d[i+2]),lo=Math.min(d[i],d[i+1],d[i+2]);
+  // Keep neutral metallic pixels and antialias only outside the complete pin.
+  const metal=Math.max(0,Math.min(1,(hi-37)/35))*Math.max(0,Math.min(1,(.43-(hi-lo)/Math.max(1,hi))/.2));
+  d[i+3]=Math.round(d[i+3]*metal*Math.max(0,Math.min(1,(22-dist)/3)));
  }
- // Draw selected intact source details once at uniform scale, anchored to corners.
- function decal(sx,sy,sw,sh,x,y,points){
-  c.save();c.translate(x,y);c.scale(S,S);c.beginPath();
-  points.forEach(([px,py],i)=>i?c.lineTo(px-sx,py-sy):c.moveTo(px-sx,py-sy));c.closePath();c.clip();
-  c.drawImage(source,sx,sy,sw,sh,0,0,sw,sh);c.restore();
+ pc.putImageData(pixels,0,0);
+ // Balanced original pins sit ON the leather, not in the message interior.
+ // All four copies exist in the compact master; none can appear on growth.
+ function place(x,y,mirror,flip){
+  c.save();c.translate(x,y);c.scale(mirror?-1:1,flip?-1:1);
+  c.drawImage(pin,-7,-5.8,14,11.6);c.restore();
  }
- // Left top original pin and pink burst.
- decal(79,48,111,71,1,5,[[79,76],[84,55],[105,48],[137,54],[170,76],[190,98],[183,115],[161,119],[117,100],[91,88]]);
- decal(131,5,98,86,12,1,[[131,39],[156,49],[150,17],[181,40],[199,5],[201,43],[229,28],[214,62],[228,91],[188,79],[166,91],[171,69]]);
- // Right top intact pin and hot-pink star, each confined to its corner.
- decal(866,8,111,82,W-19,1,[[866,68],[883,46],[929,13],[951,8],[971,18],[977,37],[967,53],[927,81],[902,90],[881,86]]);
- decal(943,33,135,116,W-11,5,[[943,89],[971,84],[960,55],[987,64],[1013,33],[1010,68],[1060,47],[1044,77],[1078,80],[1049,96],[1066,113],[1023,107],[1001,149],[992,116],[964,134],[973,109]]);
- // Left bottom original speech point and intact diagonal pin.
- decal(88,248,133,114,5,H-10,[[88,279],[134,263],[157,248],[221,248],[185,279],[104,362],[98,350],[114,300]]);
- decal(106,251,64,78,7,H-17,[[106,309],[113,287],[140,252],[155,251],[168,262],[170,276],[153,298],[129,329],[115,326]]);
- // Right bottom: both metal pins have their complete silhouettes. Neither
- // touches a stretch seam; no silver hardware is used to construct a rail.
- decal(775,245,103,76,W-21,H-14,[[775,266],[781,250],[798,245],[824,253],[862,277],[878,294],[874,310],[859,321],[842,316],[806,294],[786,280]]);
- decal(952,185,87,99,W-9,H-20,[[952,265],[958,248],[983,210],[1008,187],[1022,185],[1039,197],[1039,213],[1027,234],[997,270],[977,284],[960,281]]);
+ place(12,9,false,false);place(W-12,9,true,false);
+ place(12,H-9,false,true);place(W-12,H-9,true,true);
  return tile;
 }
 function paint(el){
@@ -70,6 +79,6 @@ bubbles.forEach(b=>resize.observe(b));
 const msg=document.querySelector('#msg');function update(){document.querySelector('#live').textContent=msg.value||' ';requestAnimationFrame(()=>paint(document.querySelector('#live').parentElement));}
 msg.addEventListener('input',update);document.querySelectorAll('[data-msg]').forEach(b=>b.onclick=()=>{msg.value=b.dataset.msg;update()});
 document.querySelector('#width').oninput=e=>{document.querySelector('#liveLane').style.width=e.target.value+'%';document.querySelector('#widthLabel').value=e.target.value+'%';};
-source.onload=()=>{if(source.naturalWidth!==1086||source.naturalHeight!==362){status.textContent='Original source dimensions differ; artwork not applied.';return;}bubbles.forEach(paint);status.textContent='Original artwork loaded (1086 × 362). Continuous nine-slice rail. Original hardware is confined to fixed corners at 7.5% scale.';};
+source.onload=()=>{if(source.naturalWidth!==1086||source.naturalHeight!==362){status.textContent='Original source dimensions differ; artwork not applied.';return;}bubbles.forEach(paint);status.textContent='Original artwork loaded (1086 × 362). Continuous textured leather rail with four balanced fixed-size original safety pins. No hardware in stretch seams.';};
 source.onerror=()=>{status.textContent='Original artwork could not be loaded; fallback only.';};source.src='assets/profile/neon-punk/chat-bubble.webp';
 </script></html>
