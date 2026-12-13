@@ -1,0 +1,16 @@
+/* Green Iguana animal bubble: content-sized message and independent art layer. */
+:root body .profile-chat-text.green-iguana-chat-text {
+ position:relative;isolation:isolate;display:grid;align-items:center;justify-items:center;box-sizing:border-box;
+ width:fit-content!important;min-width:min(100%,68px)!important;max-width:100%!important;min-height:48px!important;height:auto!important;
+ padding:13px 21px 17px 28px!important;line-height:18px;font-size:14px;border:0!important;border-image:none!important;
+ border-radius:16px!important;background:#b1cf67!important;background-image:none!important;box-shadow:none!important;
+ color:#203516!important;text-shadow:none!important;overflow-wrap:anywhere;white-space:pre-wrap;overflow:visible!important;
+}
+:root body .profile-chat-text.green-iguana-chat-text :is(p,[data-editable-body]) {
+ margin:0!important;min-width:0;max-width:100%;white-space:pre-wrap;overflow-wrap:anywhere;color:inherit!important;
+}
+:root body .profile-chat-text.green-iguana-chat-text > .wired-green-iguana-canvas {
+ position:absolute;inset:0;z-index:-1;pointer-events:none;display:block;width:100%!important;height:100%!important;max-width:none!important;max-height:none!important;
+}
+:root body .profile-chat-text.green-iguana-chat-text[data-wired-green-iguana-ready] {background:transparent!important}
+:root body .profile-chat-text.green-iguana-chat-text::before,:root body .profile-chat-text.green-iguana-chat-text::after {content:none!important}
