@@ -1,0 +1,52 @@
+<!doctype html>
+<html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>WIRED — Electric Aura isolated preview</title>
+<style>
+*{box-sizing:border-box}html{color-scheme:dark}body{background:#17151a;color:#eee;font:15px system-ui;margin:0;padding:18px}main{max-width:640px;margin:auto}h1{font-size:22px}small{color:#c2b9bd}section{border:1px solid #393139;padding:16px;border-radius:10px;margin:16px 0}label{display:block;margin:12px 0 6px}textarea{width:100%;font:inherit;min-height:80px;padding:10px;background:#29242b;color:white;border:1px solid #63535c;border-radius:8px}button{font:inherit;padding:8px;margin:4px 4px 4px 0;border:1px solid #63535c;border-radius:6px;background:#29242b;color:white}.lane{width:100%;margin:9px 0 18px}.bubble{position:relative;isolation:isolate;display:grid;align-items:center;justify-items:center;box-sizing:border-box;width:fit-content;min-width:60px;max-width:80%;min-height:46px;padding:11px 21px 12px 21px;line-height:20px;overflow-wrap:anywhere;white-space:pre-wrap;color:#ffffff;background:#110d48;border-radius:12px;border:1px solid #9449fc}.bubble.ready{background:none;border-color:transparent}.bubble canvas{position:absolute;inset:0;pointer-events:none;z-index:-1}.bubble span{min-width:0;max-width:100%}input[type=range]{width:100%}
+</style><main><h1>Electric Aura</h1><small>Original WIRED artwork • isolated nine-slice preview • not a live chat change</small><p><small id="status" role="status">Loading original artwork…</small></p>
+<section><small>Single character</small><div class="lane"><div class="bubble"><span>1</span></div></div><small>Short</small><div class="lane"><div class="bubble"><span>Hey!</span></div></div><small>Wide</small><div class="lane"><div class="bubble"><span>Are you coming tonight?</span></div></div><small>Long unbroken word</small><div class="lane"><div class="bubble"><span>abcdefghijklmnopqrstuvwxyzabcdefghijklmnopqrstuvwxyz</span></div></div><small>Multiline</small><div class="lane"><div class="bubble"><span>Just a heads up — I'll be a little late tonight. Can we still meet at the usual place?</span></div></div></section>
+<section><h2>Live test</h2><label for="msg">Type a message</label><textarea id="msg">1</textarea><div><button data-msg="1">Compact</button><button data-msg="Hey!">Short</button><button data-msg="Are you coming tonight?">Long</button><button data-msg="Just a heads up — I'll be a little late tonight. Can we still meet at the usual place?">Multiline</button></div><label for="width">Available chat width <output id="widthLabel">100%</output></label><input id="width" type="range" min="55" max="100" value="100"><div class="lane" id="liveLane"><div class="bubble"><span id="live">1</span></div></div></section></main>
+<script>
+"use strict";
+const source=new Image(), bubbles=[...document.querySelectorAll('.bubble')], status=document.querySelector('#status');
+const S=.085;
+function paint(el){
+ if(!source.complete||source.naturalWidth!==1086||source.naturalHeight!==362)return;
+ const w=el.clientWidth,h=el.clientHeight;
+ const dpr=Math.min(devicePixelRatio||1,3);
+ const q=n=>Math.round(n*S*dpr);
+ const L=q(230),R=q(230),T=q(130),B=q(114),W=Math.ceil(w*dpr),H=Math.ceil(h*dpr);
+ const r=W-R,b=H-B,mw=W-L-R,mh=H-T-B;
+ const starW=q(160),starH=q(88);
+ if(mw<starW||mh<starH)return;
+ let can=el.querySelector('canvas');if(!can){can=document.createElement('canvas');can.setAttribute('aria-hidden','true');el.prepend(can);}
+ can.width=W;can.height=H;can.style.width=w+'px';can.style.height=h+'px';
+ const ctx=can.getContext('2d');
+ const draw=(sx,sy,sw,sh,x,y,dw,dh)=>{if(dw>0&&dh>0)ctx.drawImage(source,sx,sy,sw,sh,x,y,dw,dh);};
+ // Nine independent regions: fixed corners, expandable clean rails and dark center.
+ draw(450,145,90,60,L,T,mw,mh);
+ draw(350,0,1,130,L,0,mw,T);
+ draw(350,248,1,114,L,b,mw,B);
+ draw(0,142,230,1,0,T,L,mh);
+ draw(856,142,230,1,r,T,R,mh);
+ draw(0,0,230,130,0,0,L,T);
+ draw(856,0,230,130,r,0,R,T);
+ draw(0,248,230,114,0,b,L,B);
+ draw(856,248,230,114,r,b,R,B);
+ // Four original starbursts are separate, fixed-size edge ornaments.
+ // The lower-left speech point remains part of its fixed corner.
+ const x=L+Math.floor((mw-starW)/2), y=T+Math.floor((mh-starH)/2);
+ ctx.clearRect(x,0,starW,T);draw(470,0,160,130,x,0,starW,T);
+ ctx.clearRect(x,b,starW,B);draw(478,248,160,114,x,b,starW,B);
+ ctx.clearRect(0,y,L,starH);draw(0,151,230,88,0,y,L,starH);
+ ctx.clearRect(r,y,R,starH);draw(856,151,230,88,r,y,R,starH);
+ el.classList.add('ready');
+}
+const resize=new ResizeObserver(entries=>entries.forEach(e=>paint(e.target)));
+bubbles.forEach(b=>resize.observe(b));
+const msg=document.querySelector('#msg');function update(){document.querySelector('#live').textContent=msg.value||' ';requestAnimationFrame(()=>paint(document.querySelector('#live').parentElement));}
+msg.addEventListener('input',update);document.querySelectorAll('[data-msg]').forEach(b=>b.onclick=()=>{msg.value=b.dataset.msg;update()});
+document.querySelector('#width').oninput=e=>{document.querySelector('#liveLane').style.width=e.target.value+'%';document.querySelector('#widthLabel').value=e.target.value+'%';};
+source.onload=()=>{if(source.naturalWidth!==1086||source.naturalHeight!==362){status.textContent='Original source dimensions differ; artwork not applied.';return;}bubbles.forEach(paint);status.textContent='Original artwork loaded (1086 × 362). Fixed corner scale: 8.5%. Four original starbursts and the speech point retain their sizes.';};
+source.onerror=()=>{status.textContent='Original artwork could not be loaded; fallback only.';};source.src='assets/profile/electric-aura/chat-bubble.webp';
+</script></html>
