@@ -184,9 +184,14 @@
  z-index:1;
 }
 :root body .profile-chat-text.original-citrus :is(p,[data-editable-body]) {text-align:start;}
+
+/* Boneyard original-art candidate: fixed skulls, parchment center, bone rails. */
+:root body .profile-chat-text.original-boneyard {position:relative;isolation:isolate;display:grid;align-items:center;justify-items:center;box-sizing:border-box;width:fit-content!important;min-width:min(100%,58px)!important;max-width:100%!important;min-height:46px!important;height:auto!important;padding:12px 16px 14px 27px!important;margin-block:4px!important;border:0!important;border-radius:0!important;box-shadow:none!important;background:#d7b681!important;color:#29190f!important;line-height:20px;overflow-wrap:anywhere;overflow:visible!important;}
+:root body .profile-chat-text.original-boneyard[data-original-status=ready] {background:transparent!important;}
+:root body .profile-chat-text.original-boneyard p {margin:0!important;min-width:0;max-width:100%;white-space:pre-wrap;overflow-wrap:anywhere;color:inherit!important;}
 </style><style>body{background:#151519;color:#eee;font:16px system-ui;margin:0;padding:16px}main{max-width:720px;margin:auto}section{margin:20px 0;border:1px solid #52525a;padding:10px;min-width:0}textarea{width:100%;box-sizing:border-box;font:inherit;padding:8px}h2{font-size:18px}output{display:block;white-space:pre-wrap}label{display:block;margin:10px 0}</style></head><body><main><h1>All WIRED bubble families</h1><p>Fixed artwork and expandable clean centers. Preview only: original images remain available, and Black Serpent remains disabled in the app.</p><label>Custom message<textarea id="sample">This is a longer message that wraps and grows with the available chat width.</textarea></label><div id="examples"></div><output id="results" aria-live="polite"></output></main><script>
 const examples=document.querySelector('#examples');
-for(const [title,cls] of [["Emo Kitty — profile-frame design (no tail)","original-emo-kitty"],["Glitched — compact original artwork","original-glitched"],["Citrus — restored orange peel and stem","original-citrus"],["Watermelon (circular)","watermelon-chat-text"],["Tech Fox","tech-fox-chat-text"],["Citrus","citrus-chat-text"],["Boneyard","boneyard-chat-text"],["Crimson Bloom","crimson-bloom-chat-text"],["Electric Aura","electric-aura-chat-text"],["Glitched","glitched-chat-text"],["Neon Punk","neon-punk-chat-text"],["Neon Splatter","neon-splatter-chat-text"],["Red Tech","red-tech-chat-text"],["Thorn Garden","thorn-garden-chat-text"],["Emo Kitty","emo-kitty-chat-text"],["WIRED Staff (original neon)","wired-staff-chat-text"],["WIRED Staff Anarchy","wired-staff-anarchy-chat-text"],["WIRED Staff Livewire","wired-staff-livewire-chat-text"],["Black Serpent (disabled; preview only)","black-serpent-chat-text"],["Pig prototype","wired-nine-slice pig-nine-slice"]]){
+for(const [title,cls] of [["Emo Kitty — profile-frame design (no tail)","original-emo-kitty"],["Glitched — compact original artwork","original-glitched"],["Citrus — restored orange peel and stem","original-citrus"],["Boneyard — original skulls and parchment","original-boneyard"],["Watermelon (circular)","watermelon-chat-text"],["Tech Fox","tech-fox-chat-text"],["Citrus","citrus-chat-text"],["Boneyard","boneyard-chat-text"],["Crimson Bloom","crimson-bloom-chat-text"],["Electric Aura","electric-aura-chat-text"],["Glitched","glitched-chat-text"],["Neon Punk","neon-punk-chat-text"],["Neon Splatter","neon-splatter-chat-text"],["Red Tech","red-tech-chat-text"],["Thorn Garden","thorn-garden-chat-text"],["Emo Kitty","emo-kitty-chat-text"],["WIRED Staff (original neon)","wired-staff-chat-text"],["WIRED Staff Anarchy","wired-staff-anarchy-chat-text"],["WIRED Staff Livewire","wired-staff-livewire-chat-text"],["Black Serpent (disabled; preview only)","black-serpent-chat-text"],["Pig prototype","wired-nine-slice pig-nine-slice"]]){
  const section=document.createElement('section');const heading=document.createElement('h2');heading.textContent=title;section.append(heading);
  for(const [kind,message] of [['one','I'],['short','Hey!'],['wide','This is a wide single-line message when space permits.'],['multiline','First line\nSecond line\nThird line'],['unbroken','W'.repeat(120)],['custom',document.querySelector('#sample').value]]){
   const bubble=document.createElement('div');bubble.className='profile-chat-text '+cls;bubble.dataset.kind=kind;const p=document.createElement('p');p.textContent=message;bubble.append(p);section.append(bubble);
@@ -195,7 +200,7 @@ for(const [title,cls] of [["Emo Kitty — profile-frame design (no tail)","origi
 function verify(){const errors=[];for(const section of examples.querySelectorAll('section')){
  const bubbles=[...section.querySelectorAll('.profile-chat-text')];const sizes=bubbles.map(b=>b.getBoundingClientRect());const [one,short,wide,multi]=sizes;
  if(!(one.width<=short.width && short.width<wide.width && multi.height>short.height))errors.push('Growth check: '+section.querySelector('h2').textContent);
- for(const b of bubbles){const cs=getComputedStyle(b);if(b.classList.contains('original-emo-kitty')||b.classList.contains('original-glitched')||b.classList.contains('original-citrus')){if(b.classList.contains('original-citrus')&&b.dataset.kind==='one'&&(b.offsetWidth>46||b.offsetHeight>46||Math.abs(b.offsetWidth-b.offsetHeight)>1))errors.push('Citrus compact circle');if(b.classList.contains('original-emo-kitty')&&b.dataset.kind==='one'&&(b.offsetWidth>48||b.offsetHeight>48))errors.push('Emo Kitty compact size');if(b.classList.contains('original-glitched')&&b.dataset.kind==='one'&&(b.offsetWidth>50||b.offsetHeight>46))errors.push('Glitched compact size');if(b.dataset.originalStatus&&b.dataset.originalStatus!=='ready')errors.push('Original asset: '+b.dataset.originalStatus);if(b.scrollWidth>b.clientWidth+1||b.getBoundingClientRect().right>section.getBoundingClientRect().right)errors.push('Original overflow: '+b.dataset.kind);continue;}const circle=b.classList.contains('watermelon-chat-text');const fox=b.classList.contains('tech-fox-chat-text');const pig=b.classList.contains('pig-nine-slice');const art=pig?cs:getComputedStyle(b,'::before'); const expected=circle?24:fox?16:18;if(art.borderImageSource==='none'||Math.abs(parseFloat(art.borderLeftWidth)-expected)>1||Math.abs(parseFloat(art.borderTopWidth)-(pig?19.5:expected))>1||b.scrollWidth>b.clientWidth+1||b.getBoundingClientRect().right>section.getBoundingClientRect().right||(circle&&b.dataset.kind==='one'&&Math.abs(b.offsetWidth-b.offsetHeight)>1))errors.push(section.querySelector('h2').textContent+': '+b.dataset.kind+' geometry/overflow');}
+ for(const b of bubbles){const cs=getComputedStyle(b);if(b.classList.contains('original-emo-kitty')||b.classList.contains('original-glitched')||b.classList.contains('original-citrus')||b.classList.contains('original-boneyard')){if(b.classList.contains('original-boneyard')&&b.dataset.kind==='one'&&(b.offsetWidth>60||b.offsetHeight>48))errors.push('Boneyard compact size');if(b.classList.contains('original-citrus')&&b.dataset.kind==='one'&&(b.offsetWidth>46||b.offsetHeight>46||Math.abs(b.offsetWidth-b.offsetHeight)>1))errors.push('Citrus compact circle');if(b.classList.contains('original-emo-kitty')&&b.dataset.kind==='one'&&(b.offsetWidth>48||b.offsetHeight>48))errors.push('Emo Kitty compact size');if(b.classList.contains('original-glitched')&&b.dataset.kind==='one'&&(b.offsetWidth>50||b.offsetHeight>46))errors.push('Glitched compact size');if(b.dataset.originalStatus&&b.dataset.originalStatus!=='ready')errors.push('Original asset: '+b.dataset.originalStatus);if(b.scrollWidth>b.clientWidth+1||b.getBoundingClientRect().right>section.getBoundingClientRect().right)errors.push('Original overflow: '+b.dataset.kind);continue;}const circle=b.classList.contains('watermelon-chat-text');const fox=b.classList.contains('tech-fox-chat-text');const pig=b.classList.contains('pig-nine-slice');const art=pig?cs:getComputedStyle(b,'::before'); const expected=circle?24:fox?16:18;if(art.borderImageSource==='none'||Math.abs(parseFloat(art.borderLeftWidth)-expected)>1||Math.abs(parseFloat(art.borderTopWidth)-(pig?19.5:expected))>1||b.scrollWidth>b.clientWidth+1||b.getBoundingClientRect().right>section.getBoundingClientRect().right||(circle&&b.dataset.kind==='one'&&Math.abs(b.offsetWidth-b.offsetHeight)>1))errors.push(section.querySelector('h2').textContent+': '+b.dataset.kind+' geometry/overflow');}
  }document.querySelector('#results').textContent=errors.length?errors.join('\n'):'Geometry checks passed. Visual inspection still required.';}
 document.querySelector('#sample').addEventListener('input',e=>{document.querySelectorAll('[data-kind=custom] p').forEach(p=>p.textContent=e.target.value);verify();});addEventListener('resize',verify);document.fonts.ready.then(verify);
 </script><script>/* Original art candidate renderer: retain fixed-size source rectangles,
@@ -203,6 +208,7 @@ document.querySelector('#sample').addEventListener('input',e=>{document.querySel
    Preview only until visual acceptance; does not replace equipped skins. */
 (() => {
  const configs={
+  'original-boneyard':{file:'boneyard',bone:true},
   'original-emo-kitty':{file:'emo-kitty',frame:true},
   'original-glitched':{file:'glitched',scale:.065,x:[[0,420],[420,421],[825,826],[826,1086]],y:[[0,145],[145,146],[146,362]],min:48}
  };
@@ -234,6 +240,35 @@ document.querySelector('#sample').addEventListener('input',e=>{document.querySel
   // Exact original bow, fixed scale, anchored to bottom center independently.
   decal(113,372,280,132,w/2-12.6,h-12,.09,[[113,410],[126,381],[152,373],[200,394],[224,393],[256,391],[283,398],[328,380],[366,373],[388,388],[393,440],[377,478],[308,484],[279,499],[230,504],[205,485],[140,484],[116,459]]);
  }
+ // Original Boneyard skulls remain fixed; tile a clean parchment sample and use a bone-colored rail.
+ function boneyard(ctx,img,w,h){
+  const inset=5,scale=.10;
+  ctx.save();
+  ctx.beginPath();ctx.moveTo(12,inset);ctx.lineTo(w-12,inset);ctx.quadraticCurveTo(w-inset,inset,w-inset,12);
+  ctx.lineTo(w-inset,h-12);ctx.quadraticCurveTo(w-inset,h-inset,w-12,h-inset);ctx.lineTo(12,h-inset);
+  ctx.quadraticCurveTo(inset,h-inset,inset,h-12);ctx.lineTo(inset,12);ctx.quadraticCurveTo(inset,inset,12,inset);ctx.closePath();
+  ctx.fillStyle='#d7b681';ctx.fill();ctx.clip();
+  // Tile the actual parchment at a fixed scale, alternating direction to soften joins.
+  const tw=56,th=28;
+  for(let y=0;y<h;y+=th)for(let x=0;x<w;x+=tw){
+   ctx.save();ctx.translate(x+(x/tw%2?tw:0),y+(y/th%2?th:0));ctx.scale(x/tw%2?-1:1,y/th%2?-1:1);
+   ctx.drawImage(img,375,102,280,140,0,0,tw,th);ctx.restore();
+  }
+  ctx.restore();
+  ctx.strokeStyle='#3e2816';ctx.lineWidth=5;ctx.stroke();
+  ctx.strokeStyle='#b28a52';ctx.lineWidth=3;ctx.stroke();
+  ctx.strokeStyle='#eed6a4';ctx.lineWidth=1.1;ctx.stroke();
+  function decal(sx,sy,sw,sh,dx,dy,poly){
+   ctx.save();ctx.translate(dx,dy);ctx.scale(scale,scale);
+   ctx.beginPath();poly.forEach(([x,y],i)=>i?ctx.lineTo(x-sx,y-sy):ctx.moveTo(x-sx,y-sy));ctx.closePath();ctx.clip();
+   ctx.drawImage(img,sx,sy,sw,sh,0,0,sw,sh);ctx.restore();
+  }
+  // Real horned skull and smaller skull on the left; fixed right skull cluster.
+  decal(10,0,270,240,0,0,[[10,0],[280,0],[280,70],[230,110],[208,150],[190,226],[150,240],[110,204],[65,217],[10,190]]);
+  decal(930,68,156,240,w-15.6,h-24,[[980,68],[1086,68],[1086,308],[930,308],[930,238],[952,195],[947,150]]);
+  // Preserve the original little bone speech point, independently anchored.
+  decal(45,263,128,99,2,h-9.9,[[45,263],[173,263],[115,314],[68,362],[45,345]]);
+ }
  function axis(parts,length,scale){
   const fixed=parts.reduce((sum,[a,b])=>sum+(b-a===1?0:(b-a)*scale),0);
   const n=parts.filter(([a,b])=>b-a===1).length;
@@ -247,12 +282,12 @@ document.querySelector('#sample').addEventListener('input',e=>{document.querySel
    for(const el of document.querySelectorAll('.'+cls)){
     const canvas=document.createElement('canvas');canvas.className='original-slice-canvas';canvas.setAttribute('aria-hidden','true');el.prepend(canvas);
     function paint(){
-     const w=el.clientWidth,h=el.clientHeight,xx=cfg.frame?[]:axis(cfg.x,w,cfg.scale),yy=cfg.frame?[]:axis(cfg.y,h,cfg.scale);
+     const w=el.clientWidth,h=el.clientHeight,xx=(cfg.frame||cfg.bone)?[]:axis(cfg.x,w,cfg.scale),yy=(cfg.frame||cfg.bone)?[]:axis(cfg.y,h,cfg.scale);
      if(!xx||!yy){el.dataset.originalStatus='too-small';return;}
      const dpr=Math.min(devicePixelRatio||1,2);canvas.width=Math.ceil(w*dpr);canvas.height=Math.ceil(h*dpr);
      canvas.style.width=w+'px';canvas.style.height=h+'px';
      const ctx=canvas.getContext('2d');ctx.setTransform(canvas.width/w,0,0,canvas.height/h,0,0);
-     if(cfg.frame)kitty(ctx,img,w,h);else for(const [sx,sw,dx,dw] of xx)for(const [sy,sh,dy,dh] of yy)ctx.drawImage(img,sx,sy,sw,sh,dx,dy,dw,dh);
+     if(cfg.bone)boneyard(ctx,img,w,h);else if(cfg.frame)kitty(ctx,img,w,h);else for(const [sx,sw,dx,dw] of xx)for(const [sy,sh,dy,dh] of yy)ctx.drawImage(img,sx,sy,sw,sh,dx,dy,dw,dh);
      el.dataset.originalStatus='ready';
     }
     new ResizeObserver(paint).observe(el);paint();
