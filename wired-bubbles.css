@@ -27,3 +27,25 @@
 :root body .profile-chat-text.watermelon-chat-text :is(p,[data-editable-body]) {
  margin:0!important;max-width:100%;white-space:pre-wrap;overflow-wrap:anywhere;color:inherit!important;
 }
+
+/* Circular watermelon: nine-slice art sits behind content, not in its padding.
+   Fixed 24px quadrants keep seeds and rind curvature at original size. */
+:root body .profile-chat-text.circular-watermelon-chat-text {
+ position:relative;isolation:isolate;box-sizing:border-box;display:grid;align-items:center;justify-items:center;
+ width:fit-content!important;min-width:min(100%,48px)!important;max-width:100%!important;
+ min-height:48px!important;height:auto!important;padding:12px 14px!important;margin-block:8px 4px!important;
+ border:0!important;border-radius:0!important;background:none!important;box-shadow:none!important;
+ color:#35100d!important;text-shadow:none!important;line-height:20px;overflow-wrap:anywhere;
+}
+:root body .profile-chat-text.circular-watermelon-chat-text::before {
+ content:"";position:absolute;inset:0;z-index:-1;pointer-events:none;
+ border:24px solid transparent;
+ border-image:url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%2250%22%20height%3D%2250%22%20viewBox%3D%220%200%2050%2050%22%3E%3Crect%20x%3D%221%22%20y%3D%221%22%20width%3D%2248%22%20height%3D%2248%22%20rx%3D%2224%22%20fill%3D%22%23245422%22%20stroke%3D%22%23163912%22%20stroke-width%3D%222%22%2F%3E%3Crect%20x%3D%224%22%20y%3D%224%22%20width%3D%2242%22%20height%3D%2242%22%20rx%3D%2221%22%20fill%3D%22%2379a53a%22%2F%3E%3Crect%20x%3D%227%22%20y%3D%227%22%20width%3D%2236%22%20height%3D%2236%22%20rx%3D%2218%22%20fill%3D%22%23f4e3ae%22%2F%3E%3Crect%20x%3D%229%22%20y%3D%229%22%20width%3D%2232%22%20height%3D%2232%22%20rx%3D%2216%22%20fill%3D%22%23ef6464%22%2F%3E%3Cg%20fill%3D%22%23421e1a%22%3E%3Cellipse%20cx%3D%2215%22%20cy%3D%2216%22%20rx%3D%221.25%22%20ry%3D%222.5%22%20transform%3D%22rotate(-40%2015%2016)%22%2F%3E%3Cellipse%20cx%3D%2235%22%20cy%3D%2216%22%20rx%3D%221.25%22%20ry%3D%222.5%22%20transform%3D%22rotate(40%2035%2016)%22%2F%3E%3Cellipse%20cx%3D%2215%22%20cy%3D%2234%22%20rx%3D%221.25%22%20ry%3D%222.5%22%20transform%3D%22rotate(40%2015%2034)%22%2F%3E%3Cellipse%20cx%3D%2235%22%20cy%3D%2234%22%20rx%3D%221.25%22%20ry%3D%222.5%22%20transform%3D%22rotate(-40%2035%2034)%22%2F%3E%3C%2Fg%3E%3C%2Fsvg%3E") 24 fill / 24px / 0 stretch;
+}
+:root body .profile-chat-text.circular-watermelon-chat-text::after {
+ content:"";position:absolute;left:50%;top:-5px;width:22px;height:10px;transform:translateX(-50%);
+ background:url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%2222%22%20height%3D%2210%22%20viewBox%3D%220%200%2022%2010%22%3E%3Cpath%20d%3D%22M11%209Q6%202%201%203Q3%209%2011%209Q15%200%2021%202Q20%208%2011%209%22%20fill%3D%22%2380ac39%22%20stroke%3D%22%23285820%22%20stroke-width%3D%221.2%22%2F%3E%3Cpath%20d%3D%22M11%209Q10%204%2013%201%22%20fill%3D%22none%22%20stroke%3D%22%23315b21%22%20stroke-width%3D%221.5%22%20stroke-linecap%3D%22round%22%2F%3E%3C%2Fsvg%3E") center/contain no-repeat;pointer-events:none;
+}
+:root body .profile-chat-text.circular-watermelon-chat-text :is(p,[data-editable-body]) {
+ margin:0!important;min-width:0;max-width:100%;white-space:pre-wrap;overflow-wrap:anywhere;color:inherit!important;text-align:start;
+}
