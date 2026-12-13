@@ -133,3 +133,9 @@
 /* Clear legacy fruit pseudo-element dimensions before painting the fixed quadrants. */
 :root body .profile-chat-text:is(.circular-watermelon-chat-text,.watermelon-chat-text)::before {inset:0;left:0;top:0;width:auto;height:auto;transform:none;box-sizing:border-box;background:none!important;box-shadow:none;}
 :root body .profile-chat-text:is(.circular-watermelon-chat-text,.watermelon-chat-text,.tech-fox-nine-slice,.tech-fox-chat-text) {overflow:visible!important;}
+
+/* Original artwork experiments are deliberately separate from equipped skin selectors. */
+:root body .profile-chat-text:is(.original-emo-kitty,.original-glitched) {position:relative;isolation:isolate;display:grid;align-items:center;justify-items:center;box-sizing:border-box;width:fit-content!important;min-width:min(100%,64px)!important;max-width:100%!important;min-height:44px!important;height:auto!important;padding:12px 23px 15px!important;margin-block:4px!important;border:0!important;border-radius:0!important;box-shadow:none!important;background:#17131b!important;color:#fff!important;line-height:20px;overflow-wrap:anywhere;}
+:root body .profile-chat-text:is(.original-emo-kitty,.original-glitched)[data-original-status=ready] {background:transparent!important;}
+:root body .profile-chat-text:is(.original-emo-kitty,.original-glitched) p {margin:0!important;min-width:0;max-width:100%;white-space:pre-wrap;overflow-wrap:anywhere;}
+.original-slice-canvas {position:absolute;left:0;top:0;z-index:-1;pointer-events:none;display:block;max-width:none!important;}
