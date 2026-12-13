@@ -1,0 +1,16 @@
+/* Tag-free Fluffy Dog: content-sized message and independent art layer. */
+:root body .profile-chat-text.fluffy-dog-chat-text {
+ position:relative;isolation:isolate;display:grid;align-items:center;justify-items:center;box-sizing:border-box;
+ width:fit-content!important;min-width:min(100%,76px)!important;max-width:100%!important;min-height:66px!important;height:auto!important;
+ padding:18px 20px 16px!important;line-height:1.35;border:0!important;border-image:none!important;
+ border-radius:28px!important;background:#4a2c1c!important;background-image:none!important;box-shadow:none!important;
+ color:#fff5e7!important;text-shadow:none!important;overflow-wrap:anywhere;white-space:pre-wrap;overflow:visible!important;
+}
+:root body .profile-chat-text.fluffy-dog-chat-text :is(p,[data-editable-body]) {
+ margin:0!important;min-width:0;max-width:100%;white-space:pre-wrap;overflow-wrap:anywhere;color:inherit!important;
+}
+:root body .profile-chat-text.fluffy-dog-chat-text > .wired-fluffy-dog-canvas {
+ position:absolute;inset:0;z-index:-1;pointer-events:none;display:block;width:100%!important;height:100%!important;max-width:none!important;max-height:none!important;
+}
+:root body .profile-chat-text.fluffy-dog-chat-text[data-wired-fluffy-dog-ready] {background:transparent!important}
+:root body .profile-chat-text.fluffy-dog-chat-text::before,:root body .profile-chat-text.fluffy-dog-chat-text::after {content:none!important}
