@@ -31,7 +31,12 @@ function build(){
  // The face, blush, eyes and snout are deliberately excluded.
  const makeEar=(mirror)=>{
   const [a,x]=surface(27,19);x.save();x.scale(.15,.15);x.translate(-32,-19);
-  x.beginPath();x.moveTo(34,18);x.lineTo(200,18);x.lineTo(210,58);
+  x.beginPath();x.moveTo(34,18);
+  // Right-hand source contains three floating comic accents above the ear.
+  // Follow the actual outer ear silhouette, excluding those accents at source
+  // resolution before rasterization (coordinates are in mirrored source space).
+  if(mirror){x.lineTo(150,18);x.lineTo(160,27);x.lineTo(175,39);x.lineTo(190,53);x.lineTo(200,60);x.lineTo(210,65);}
+  else{x.lineTo(200,18);x.lineTo(210,58);}
   x.bezierCurveTo(204,69,197,77,189,81);
   x.bezierCurveTo(173,76,147,84,130,100);
   x.bezierCurveTo(117,112,113,129,103,143);
