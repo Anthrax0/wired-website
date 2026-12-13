@@ -682,8 +682,8 @@ with sync_playwright() as p:
         end = source.index("\nfunction mountProfileMediaEditor(", start)
         # Isolate from the signed-in app's own event handlers and preferences.
         audio_page = browser.new_page()
-        audio_page.goto(page.url)
-        audio_page.evaluate("() => { document.open(); document.write('<!doctype html><body></body>'); document.close(); }")
+        audio_page.route("**/audio-regression-fixture", lambda route: route.fulfill(status=200, content_type="text/html", body="<!doctype html><body></body>"))
+        audio_page.goto(page.evaluate("location.origin") + "/audio-regression-fixture")
         result = audio_page.evaluate("""async () => {
           const state={user:{id:'audio-regression-fixture'}};
           const wiredRingtoneContext=null;
