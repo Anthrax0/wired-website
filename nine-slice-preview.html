@@ -49,9 +49,27 @@
 :root body .profile-chat-text.circular-watermelon-chat-text :is(p,[data-editable-body]) {
  margin:0!important;min-width:0;max-width:100%;white-space:pre-wrap;overflow-wrap:anywhere;color:inherit!important;text-align:start;
 }
+
+/* Tech Fox: fixed fox emblem, fixed metal corner details, clear expansion seams. */
+:root body .profile-chat-text.tech-fox-nine-slice {
+ position:relative;isolation:isolate;display:grid;align-items:center;justify-items:center;box-sizing:border-box;
+ width:fit-content!important;max-width:100%!important;min-width:min(100%,52px)!important;min-height:44px!important;height:auto!important;
+ padding:13px 12px 8px!important;margin-block:15px 4px!important;
+ border:0!important;border-radius:0!important;background:none!important;box-shadow:none!important;
+ color:#f4f6f5!important;text-shadow:none!important;line-height:20px;overflow-wrap:anywhere;
+}
+:root body .profile-chat-text.tech-fox-nine-slice::before {
+ content:"";position:absolute;inset:0;z-index:-1;pointer-events:none;border:16px solid transparent;
+ border-image:url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%2264%22%20height%3D%2248%22%20viewBox%3D%220%200%2064%2048%22%3E%3Cpath%20d%3D%22M10%201H54L63%2010V38L54%2047H10L1%2038V10Z%22%20fill%3D%22%2311191b%22%20stroke%3D%22%23536269%22%20stroke-width%3D%222%22%2F%3E%3Cpath%20d%3D%22M11%204H53L60%2011V37L53%2044H11L4%2037V11Z%22%20fill%3D%22%23101619%22%20stroke%3D%22%2316865d%22%20stroke-width%3D%221.6%22%2F%3E%3Cpath%20d%3D%22M5%2013L13%205H16M48%2043H53L59%2037M5%2035L13%2043H16M48%205H53L59%2011%22%20fill%3D%22none%22%20stroke%3D%22%23d74891%22%20stroke-width%3D%222%22%2F%3E%3Cg%20fill%3D%22%23b4bdc0%22%3E%3Ccircle%20cx%3D%2210%22%20cy%3D%2211%22%20r%3D%221.4%22%2F%3E%3Ccircle%20cx%3D%2254%22%20cy%3D%2211%22%20r%3D%221.4%22%2F%3E%3Ccircle%20cx%3D%2210%22%20cy%3D%2237%22%20r%3D%221.4%22%2F%3E%3Ccircle%20cx%3D%2254%22%20cy%3D%2237%22%20r%3D%221.4%22%2F%3E%3C%2Fg%3E%3C%2Fsvg%3E") 16 fill / 16px / 0 stretch;
+}
+:root body .profile-chat-text.tech-fox-nine-slice::after {
+ content:"";position:absolute;left:50%;top:-15px;width:28px;height:23.2px;transform:translateX(-50%);
+ background:url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%2235%22%20height%3D%2229%22%20viewBox%3D%220%200%2035%2029%22%3E%3Cpath%20d%3D%22M2%201L12%208Q17.5%205%2023%208L33%201L31%2016L27%2022L17.5%2028L8%2022L4%2016Z%22%20fill%3D%22%231b2227%22%20stroke%3D%22%23d64e99%22%20stroke-width%3D%221.4%22%20stroke-linejoin%3D%22round%22%2F%3E%3Cpath%20d%3D%22M5%205L12%2011L7%2015M30%205L23%2011L28%2015%22%20fill%3D%22%232c4040%22%20stroke%3D%22%23507c6d%22%20stroke-width%3D%22.8%22%2F%3E%3Cpath%20d%3D%22M7%2015L15%2018L11%2019Z%20M28%2015L20%2018L24%2019Z%22%20fill%3D%22%23ff80c4%22%2F%3E%3Cpath%20d%3D%22M15%2023L17.5%2025L20%2023%22%20fill%3D%22%23d64e99%22%2F%3E%3Cpath%20d%3D%22M11%2011L17.5%2014L24%2011%22%20fill%3D%22none%22%20stroke%3D%22%23738b8a%22%20stroke-width%3D%22.7%22%2F%3E%3C%2Fsvg%3E") center/contain no-repeat;pointer-events:none;
+}
+:root body .profile-chat-text.tech-fox-nine-slice :is(p,[data-editable-body]) {margin:0!important;min-width:0;max-width:100%;white-space:pre-wrap;overflow-wrap:anywhere;color:inherit!important;}
 </style><style>body{background:#151519;color:#eee;font:16px system-ui;margin:0;padding:16px}main{max-width:720px;margin:auto}section{margin:20px 0;border:1px solid #52525a;padding:10px;min-width:0}textarea{width:100%;box-sizing:border-box;font:inherit;padding:8px}h2{font-size:18px}output{display:block;white-space:pre-wrap}label{display:block;margin:10px 0}</style></head><body><main><h1>Nine-slice bubble pilot</h1><p>Fixed artwork at the ends, expandable clean center. Test designs only; compare at any viewport width.</p><label>Custom message<textarea id="sample">This is a longer message that wraps and grows with the available chat width.</textarea></label><div id="examples"></div><output id="results" aria-live="polite"></output></main><script>
 const examples=document.querySelector('#examples');
-for(const [title,cls] of [['Watermelon pilot','watermelon-chat-text'],['Pig sizing prototype','wired-nine-slice pig-nine-slice'],['Circular watermelon','circular-watermelon-chat-text']]){
+for(const [title,cls] of [['Watermelon pilot','watermelon-chat-text'],['Pig sizing prototype','wired-nine-slice pig-nine-slice'],['Circular watermelon','circular-watermelon-chat-text'],['Tech Fox','tech-fox-nine-slice']]){
  const section=document.createElement('section');const heading=document.createElement('h2');heading.textContent=title;section.append(heading);
  for(const [kind,message] of [['one','I'],['short','Hey!'],['wide','This is a wide single-line message when space permits.'],['multiline','First line\nSecond line\nThird line'],['unbroken','W'.repeat(120)],['custom',document.querySelector('#sample').value]]){
   const bubble=document.createElement('div');bubble.className='profile-chat-text '+cls;bubble.dataset.kind=kind;const p=document.createElement('p');p.textContent=message;bubble.append(p);section.append(bubble);
@@ -60,7 +78,7 @@ for(const [title,cls] of [['Watermelon pilot','watermelon-chat-text'],['Pig sizi
 function verify(){const errors=[];for(const section of examples.querySelectorAll('section')){
  const bubbles=[...section.querySelectorAll('.profile-chat-text')];const sizes=bubbles.map(b=>b.getBoundingClientRect());const [one,short,wide,multi]=sizes;
  if(!(one.width<=short.width && short.width<wide.width && multi.height>short.height))errors.push('Growth check: '+section.querySelector('h2').textContent);
- for(const b of bubbles){const cs=getComputedStyle(b);const circle=b.classList.contains('circular-watermelon-chat-text');const art=circle?getComputedStyle(b,'::before'):cs; if(art.borderImageSource==='none'||Math.abs(parseFloat(art.borderLeftWidth)-(circle?24:18))>1||Math.abs(parseFloat(art.borderTopWidth)-(circle?24:b.classList.contains('pig-nine-slice')?19.5:15))>1||b.scrollWidth>b.clientWidth+1||b.getBoundingClientRect().right>section.getBoundingClientRect().right||(circle&&b.dataset.kind==='one'&&Math.abs(b.offsetWidth-b.offsetHeight)>1))errors.push('Geometry/overflow: '+b.dataset.kind);}
+ for(const b of bubbles){const cs=getComputedStyle(b);const circle=b.classList.contains('circular-watermelon-chat-text');const fox=b.classList.contains('tech-fox-nine-slice');const art=circle||fox?getComputedStyle(b,'::before'):cs; if(art.borderImageSource==='none'||Math.abs(parseFloat(art.borderLeftWidth)-(circle?24:fox?16:18))>1||Math.abs(parseFloat(art.borderTopWidth)-(circle?24:fox?16:b.classList.contains('pig-nine-slice')?19.5:15))>1||b.scrollWidth>b.clientWidth+1||b.getBoundingClientRect().right>section.getBoundingClientRect().right||(circle&&b.dataset.kind==='one'&&Math.abs(b.offsetWidth-b.offsetHeight)>1))errors.push('Geometry/overflow: '+b.dataset.kind);}
  }document.querySelector('#results').textContent=errors.length?errors.join('\n'):'Geometry checks passed. Visual inspection still required.';}
 document.querySelector('#sample').addEventListener('input',e=>{document.querySelectorAll('[data-kind=custom] p').forEach(p=>p.textContent=e.target.value);verify();});addEventListener('resize',verify);document.fonts.ready.then(verify);
 </script></body></html>
