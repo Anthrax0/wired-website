@@ -45,12 +45,8 @@
     if(fitted.length<80)return null;
     const rs=fitted.map(h=>h.r), radius=quantile(rs,.9);
     if(radius<N*.23||radius>N*.49||quantile(rs,.15)<radius*.55)return null;
-    // Fit to the widest measured opening, not an inward decoration.
-    // Uniformly scale the entire original artwork; keep the photo unchanged.
-    // One sample of overlap covers radial rounding/antialiasing at the seam.
-    const inner=Math.max(...rs)+1;
-    if(inner>N*.52)return null;
-    const size=N/(2*inner)*100;
+    // Photo extends about 2% beneath the artwork, preventing a seam.
+    const size=N/(2*radius*1.02)*100;
     return {size,left:50-cx/N*size,top:50-cy/N*size};
   }
   function fit(url) {
@@ -83,7 +79,6 @@
     if(!key)return;
     fit(key).then(result=>{
       if(!result||!portrait.isConnected||pending.get(portrait)!==key)return;
-      for(const name of ["width","height"])portrait.style.removeProperty("--wired-fit-"+name);
       for(const [name,value] of Object.entries(result))
         portrait.style.setProperty("--wired-fit-"+name,value.toFixed(3)+"%");
       portrait.setAttribute("data-wired-frame-fit","");
