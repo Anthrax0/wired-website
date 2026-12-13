@@ -11,7 +11,7 @@ with sync_playwright() as p:
             page.wait_for_function("document.querySelector('#results').textContent.length > 0")
             page.wait_for_function("document.querySelectorAll('[data-original-status=ready]').length === 12")
             assert page.locator(".original-emo-kitty[data-kind=one]").bounding_box()["width"] <= 48
-            assert page.locator(".original-glitched[data-kind=one]").bounding_box()["width"] <= 58
+            assert page.locator(".original-glitched[data-kind=one]").bounding_box()["width"] <= 50
             assert page.locator("#examples section").count() == 19
             assert page.locator("#results").inner_text().startswith("Geometry checks passed"), page.locator("#results").inner_text()
             # Retain the CSS of actual production bubbles as well as the isolated preview.
