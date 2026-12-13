@@ -1,0 +1,56 @@
+name: Livewire V4 preview browser check
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'staff-livewire-v4-preview.html'
+      - '.github/workflows/staff-livewire-v4-preview.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  preview:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: pip install playwright==1.51.0
+      - run: python -m playwright install --with-deps chromium webkit
+      - name: Check preview at mobile and desktop sizes
+        run: |
+          python - <<'PY'
+          from pathlib import Path
+          from http.server import ThreadingHTTPServer, SimpleHTTPRequestHandler
+          from threading import Thread
+          from playwright.sync_api import sync_playwright
+          server=ThreadingHTTPServer(("127.0.0.1",0),SimpleHTTPRequestHandler)
+          Thread(target=server.serve_forever,daemon=True).start()
+          Path("test-results").mkdir(exist_ok=True)
+          with sync_playwright() as p:
+              for engine in (p.chromium,p.webkit):
+                  browser=engine.launch()
+                  for width in (320,390,1280):
+                      page=browser.new_page(viewport={"width":width,"height":844},device_scale_factor=2)
+                      errors=[]
+                      page.on("pageerror",lambda error:errors.append(str(error)))
+                      page.goto(f"http://127.0.0.1:{server.server_port}/staff-livewire-v4-preview.html")
+                      page.wait_for_function("()=>document.querySelectorAll('.bubble.ready').length===6")
+                      assert page.locator("h1").inner_text().endswith("V4")
+                      values=page.locator(".bubble").evaluate_all("""els=>els.map(e=>{const r=e.getBoundingClientRect(),t=e.querySelector('span').getBoundingClientRect(),c=e.querySelector('canvas');return {w:r.width,h:r.height,fit:r.right<=e.parentElement.getBoundingClientRect().right+1&&t.right<=r.right+1&&t.bottom<=r.bottom+1,canvas:c.width>0&&c.height>0}})""")
+                      assert all(v["fit"] and v["canvas"] for v in values),values
+                      assert 54<=values[0]["w"]<=75 and values[0]["h"]<=65,values
+                      assert values[4]["h"]>values[0]["h"],values
+                      assert page.evaluate("document.documentElement.scrollWidth<=innerWidth+1"),"page overflows"
+                      assert not errors,errors
+                      page.screenshot(path=f"test-results/livewire-v4-{engine.name}-{width}.png",full_page=True)
+                      page.close()
+                  browser.close()
+          server.shutdown()
+          PY
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: livewire-v4-preview-screenshots
+          path: test-results/
