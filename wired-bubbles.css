@@ -139,3 +139,6 @@
 :root body .profile-chat-text:is(.original-emo-kitty,.original-glitched)[data-original-status=ready] {background:transparent!important;}
 :root body .profile-chat-text:is(.original-emo-kitty,.original-glitched) p {margin:0!important;min-width:0;max-width:100%;white-space:pre-wrap;overflow-wrap:anywhere;}
 .original-slice-canvas {position:absolute;left:0;top:0;z-index:-1;pointer-events:none;display:block;max-width:none!important;}
+
+/* Approved direction: circular/faceted Emo Kitty frame with no tail. Art is canvas-rendered from fixed original decals. */
+:root body .profile-chat-text.original-emo-kitty {min-width:min(100%,46px)!important;min-height:46px!important;padding:12px 11px 14px!important;margin-block:5px!important;overflow:visible!important;}
