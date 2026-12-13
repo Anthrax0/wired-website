@@ -17,6 +17,7 @@
 const source=new Image(), MW=67,MH=59, K=4, L=30,R=30,T=28,B=28;
 const bubbles=[...document.querySelectorAll('.pig')];
 let master, ears=[], bow;
+const fixedCorners=new Map();
 function surface(w,h){const c=document.createElement('canvas');c.width=w*K;c.height=h*K;const x=c.getContext('2d');x.scale(K,K);return [c,x]}
 function build(){
  // All nine regions come from the same seamless master. Nested uniform
@@ -39,6 +40,9 @@ function build(){
   x.drawImage(source,0,0);x.restore();return a;
  };
  ears=[makeEar(false),makeEar(true)];
+ // Integrate the ears into the same source master as the rim, before slicing.
+ c.drawImage(ears[0],1,0,27,19);
+ c.save();c.translate(MW-1,0);c.scale(-1,1);c.drawImage(ears[1],0,0,27,19);c.restore();
  // Original bow, independently anchored at bottom center, never stretched.
  let x;[bow,x]=surface(17.4,9.6);
  x.save();x.scale(.15,.15);x.translate(-198,-375);
@@ -63,10 +67,23 @@ function paint(el){
   const sw=sx[i+1]-sx[i],sh=sy[j+1]-sy[j],dw=dx[i+1]-dx[i],dh=dy[j+1]-dy[j];
   if(dw>0&&dh>0)c.drawImage(master,sx[i],sy[j],sw,sh,dx[i],dy[j],dw,dh);
  }
- c.scale(W/w,H/h);
- c.drawImage(ears[0],1,0,27,19);
- // Flip the isolated right ear back into its original orientation.
- c.save();c.translate(w-1,0);c.scale(-1,1);c.drawImage(ears[1],0,0,27,19);c.restore();
+ // Rasterize each complete corner once per device pixel ratio. Using isolated
+ // source tiles and copying their pixels avoids browser interpolation changes
+ // at slice boundaries as the destination canvas grows.
+ if(!fixedCorners.has(d)){
+  const result=[];
+  for(const [i,j] of [[0,0],[2,0],[0,2],[2,2]]){
+   const sw=sx[i+1]-sx[i],sh=sy[j+1]-sy[j];
+   const tile=document.createElement('canvas');tile.width=Math.round(sw*d/K);tile.height=Math.round(sh*d/K);
+   const tc=tile.getContext('2d');
+   tc.drawImage(master,sx[i],sy[j],sw,sh,0,0,tile.width,tile.height);
+   result.push(tc.getImageData(0,0,tile.width,tile.height));
+  }
+  fixedCorners.set(d,result);
+ }
+ const corners=fixedCorners.get(d);
+ for(const [n,x,y] of [[0,0,0],[1,dx[2],0],[2,0,dy[2]],[3,dx[2],dy[2]]])c.putImageData(corners[n],x,y);
+ c.scale(d,d);
  c.drawImage(bow,(w-17.4)/2,h-10.2,17.4,9.6);
  el.classList.add('ready');
 }
