@@ -3,10 +3,10 @@
 <title>WIRED — Pink Pig nine-slice test</title>
 <style>
 *{box-sizing:border-box}html{color-scheme:dark}body{margin:0;padding:16px;background:#19191e;color:#f7eeee;font:16px system-ui}main{max-width:620px;margin:auto}h1{font-size:21px}h2,label{font-size:14px;font-weight:500;color:#c5b9be;display:block;margin:0 0 10px}section{margin:20px 0}.lane{width:100%;min-width:0}
-.pig{position:relative;isolation:isolate;display:grid;place-items:center;width:fit-content;min-width:min(100%,67px);max-width:100%;min-height:59px;padding:23px 17px 19px;line-height:17px;font-size:14px;color:#49202b;white-space:pre-wrap;overflow-wrap:anywhere;background:#ffcedc;border-radius:30px}
+.pig{position:relative;isolation:isolate;display:grid;place-items:center;width:fit-content;min-width:min(100%,67px);max-width:100%;min-height:59px;padding:20px 17px 22px;line-height:17px;font-size:14px;color:#49202b;white-space:pre-wrap;overflow-wrap:anywhere;background:#ffcedc;border-radius:30px}
 .pig.ready{background:none}.pig p{margin:0;min-width:0;max-width:100%;overflow-wrap:anywhere;white-space:pre-wrap}
 .pig canvas{position:absolute;inset:0;width:100%;height:100%;z-index:-1;pointer-events:none}textarea{width:100%;min-height:85px;padding:10px;font:inherit}input{width:100%}.note{font-size:13px;color:#c9bdc2}</style>
-<main><h1>Pink Pig — isolated responsive test</h1><p class="note">Uses the existing original frame artwork. Ear, face and bow geometry is fixed. This is a candidate preview, not a live store change.</p>
+<main><h1>Pink Pig — isolated responsive test</h1><p class="note">Uses the existing original frame artwork. Face removed. Original ears and bow stay fixed; the border is one continuous pink master. This is a candidate preview, not a live store change.</p>
 <section><h2>Single character</h2><div class="lane"><div class="pig" id="single"><p>I</p></div></div></section>
 <section><h2>Short message</h2><div class="lane"><div class="pig"><p>Hey!</p></div></div></section>
 <section><h2>Wide message</h2><div class="lane"><div class="pig"><p>Anyone want to hang out tonight?</p></div></div></section>
@@ -14,41 +14,64 @@
 <section><label for="message">Your own message</label><textarea id="message">Type anything here!</textarea><label for="width">Available width</label><input id="width" type="range" min="30" max="100" value="100"><div class="lane" id="custom-lane"><div class="pig" id="custom"><p>Type anything here!</p></div></div></section><p class="note" id="status">Loading original frame…</p></main>
 <script>
 (()=>{"use strict";
-const source=new Image(), S=.13, C=188*S, MID=136*S, T=224*S, B=224*S, BASE=512*S;
+const source=new Image(), MW=67,MH=59, K=4, L=30,R=30,T=28,B=28;
 const bubbles=[...document.querySelectorAll('.pig')];
+let master, ears=[], bow;
+function surface(w,h){const c=document.createElement('canvas');c.width=w*K;c.height=h*K;const x=c.getContext('2d');x.scale(K,K);return [c,x]}
+function build(){
+ // All nine regions come from the same seamless master. Nested uniform
+ // material bands keep the highlight, outline and thickness continuous.
+ let c;[master,c]=surface(MW,MH);
+ const layers=[[0,'#7b3043'],[.65,'#f785a3'],[1.35,'#ffe3ec'],[2.05,'#ffb5c9'],[3.05,'#f78ca8'],[4.25,'#d96b88'],[4.9,'#a34d64'],[5.55,'#ffd8e3']];
+ for(const [i,fill] of layers){
+  c.fillStyle=fill;c.beginPath();c.roundRect(6+i,6+i,55-2*i,47-2*i,Math.max(1,21-i));c.fill();
+ }
+ // Original fixed ear silhouettes, clipped at their natural roots.
+ // The face, blush, eyes and snout are deliberately excluded.
+ const makeEar=(mirror)=>{
+  const [a,x]=surface(27,19);x.save();x.scale(.15,.15);x.translate(-32,-19);
+  x.beginPath();x.moveTo(34,18);x.lineTo(200,18);x.lineTo(210,58);
+  x.bezierCurveTo(204,69,197,77,189,81);
+  x.bezierCurveTo(173,76,147,84,130,100);
+  x.bezierCurveTo(117,112,113,129,103,143);
+  x.lineTo(32,147);x.closePath();x.clip();
+  if(mirror){x.translate(512,0);x.scale(-1,1);}
+  x.drawImage(source,0,0);x.restore();return a;
+ };
+ ears=[makeEar(false),makeEar(true)];
+ // Original bow, independently anchored at bottom center, never stretched.
+ let x;[bow,x]=surface(17.4,9.6);
+ x.save();x.scale(.15,.15);x.translate(-198,-375);
+ x.beginPath();x.moveTo(201,391);x.bezierCurveTo(200,376,217,372,231,378);x.lineTo(256,391);
+ x.bezierCurveTo(279,377,296,370,306,380);x.bezierCurveTo(318,389,309,405,309,411);
+ x.bezierCurveTo(312,423,300,437,288,439);x.lineTo(258,423);x.lineTo(231,439);
+ x.bezierCurveTo(217,437,204,427,206,417);x.lineTo(208,406);x.closePath();x.clip();
+ x.drawImage(source,0,0);x.restore();
+}
 function paint(el){
- if(source.naturalWidth!==512||source.naturalHeight!==512)return;
+ if(!master)return;
  const w=el.clientWidth,h=el.clientHeight,d=Math.min(devicePixelRatio||1,3),W=Math.round(w*d),H=Math.round(h*d);
- if(w<BASE||h<T+B)return;
+ if(w<MW||h<MH)return;
  let canvas=el.querySelector('canvas');if(!canvas){canvas=document.createElement('canvas');canvas.setAttribute('aria-hidden','true');el.prepend(canvas)}
  if(canvas.width===W&&canvas.height===H&&el.classList.contains('ready'))return;
  canvas.width=W;canvas.height=H;
- const c=canvas.getContext('2d');c.scale(W/w,H/h);
- const off=(w-BASE)/2, ygap=h-T-B, right=w-C, center=w/2-MID/2, g=ygap/2;
- const draw=(sx,sy,sw,sh,x,y)=>c.drawImage(source,sx,sy,sw,sh,x,y,sw*S,sh*S);
- // Stretch only plain material strips; all illustrated regions are drawn at original fixed scale.
- const rail=(x,y,ww,hh,vertical,reverse=false)=>{
-  if(ww<=0||hh<=0)return;
-  const grad=c.createLinearGradient(x,y,vertical?x+ww:x,vertical?y:y+hh);
-  const stops=[[0,'#742e40'],[.12,'#f67f9c'],[.28,'#ffe0e8'],[.56,'#ffbdce'],[.86,'#ee829e'],[1,'#9e4056']];
-  for(const [p,color] of stops)grad.addColorStop(reverse?1-p:p,color);
-  c.fillStyle=grad;c.fillRect(x,y,ww,hh)
- };
- // Center: a continuous flexible pink fill, bounded by the fixed frame silhouette.
- c.fillStyle='#ffd8e3';c.beginPath();c.roundRect(12.5,14,w-25,h-23,Math.min(18,(h-23)/2,(w-25)/2));c.fill();
- // Four expandable plain edge regions, with a fixed center face and bow interrupting the horizontal rails.
- rail(C,7.5,off,8.8,false);rail(center+MID,7.5,off,8.8,false);
- rail(C,h-9.3,off,6,false,true);rail(center+MID,h-9.3,off,6,false,true);
- rail(7.8,T,5.8,ygap,true);rail(w-13.6,T,5.8,ygap,true,true);
- // Four intact illustrated corners: no resampling of their dimensions as messages resize.
- draw(0,0,188,224,0,0);draw(324,0,188,224,right,0);
- draw(0,224,188,224,0,h-B);draw(324,224,188,224,right,h-B);
- // Unique, fixed-size centered artwork. Source side decorations are not repeated.
- draw(188,0,136,224,center,0);draw(188,224,136,224,center,h-B);
- el.classList.add('ready')
+ const c=canvas.getContext('2d');
+ // Pixel-aligned destination cuts eliminate hairline seams at all DPRs.
+ const sx=[0,L,MW-R,MW].map(v=>v*K),sy=[0,T,MH-B,MH].map(v=>v*K);
+ const dx=[0,Math.round(L*d),W-Math.round(R*d),W],dy=[0,Math.round(T*d),H-Math.round(B*d),H];
+ for(let j=0;j<3;j++)for(let i=0;i<3;i++){
+  const sw=sx[i+1]-sx[i],sh=sy[j+1]-sy[j],dw=dx[i+1]-dx[i],dh=dy[j+1]-dy[j];
+  if(dw>0&&dh>0)c.drawImage(master,sx[i],sy[j],sw,sh,dx[i],dy[j],dw,dh);
+ }
+ c.scale(W/w,H/h);
+ c.drawImage(ears[0],1,0,27,19);
+ // Flip the isolated right ear back into its original orientation.
+ c.save();c.translate(w-1,0);c.scale(-1,1);c.drawImage(ears[1],0,0,27,19);c.restore();
+ c.drawImage(bow,(w-17.4)/2,h-10.2,17.4,9.6);
+ el.classList.add('ready');
 }
 const ro=new ResizeObserver(es=>es.forEach(e=>paint(e.target)));
-source.onload=()=>{if(source.naturalWidth!==512||source.naturalHeight!==512){document.querySelector('#status').textContent='Artwork dimensions do not match.';return}bubbles.forEach(e=>{ro.observe(e);paint(e)});document.querySelector('#status').textContent='Original artwork loaded. Candidate fixed-region test ready.'};
+source.onload=()=>{if(source.naturalWidth!==512||source.naturalHeight!==512){document.querySelector('#status').textContent='Artwork dimensions do not match.';return}build();bubbles.forEach(e=>{ro.observe(e);paint(e)});document.querySelector('#status').textContent='Face-free original ear and bow artwork with seamless nine-slice rim.'};
 source.onerror=()=>document.querySelector('#status').textContent='Artwork failed to load.';
 source.src='assets/profile/pink-pig/frame.webp';
 const msg=document.querySelector('#message');msg.oninput=()=>document.querySelector('#custom p').textContent=msg.value||' ';
