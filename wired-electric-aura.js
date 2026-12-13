@@ -13,7 +13,7 @@ function paint(el){
  if(mw<starW||mh<starH)return;
  let can=el.querySelector(':scope > .wired-electric-aura-canvas');if(!can){can=document.createElement('canvas');can.className='wired-electric-aura-canvas';can.setAttribute('aria-hidden','true');el.prepend(can);}
  can.width=W;can.height=H;can.style.width=w+'px';can.style.height=h+'px';
- const ctx=can.getContext('2d');
+ const ctx=can.getContext('2d',{willReadFrequently:true});
  const draw=(sx,sy,sw,sh,x,y,dw,dh)=>{if(dw>0&&dh>0)ctx.drawImage(source,sx,sy,sw,sh,x,y,dw,dh);};
  // Nine independent regions: fixed corners, expandable clean rails and dark center.
  draw(450,145,90,60,L,T,mw,mh);
