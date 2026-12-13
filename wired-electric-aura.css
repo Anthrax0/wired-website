@@ -1,0 +1,17 @@
+/* Owner-approved Electric Aura: match isolated preview geometry. */
+:root body .profile-chat-text.electric-aura-chat-text[data-wired-electric-aura] {
+ position:relative;isolation:isolate;display:grid;align-items:center;justify-items:center;box-sizing:border-box;
+ width:fit-content!important;min-width:min(100%,60px)!important;max-width:100%!important;min-height:46px!important;height:auto!important;
+ padding:11px 21px 12px 21px!important;line-height:20px;border:1px solid #9449fc!important;border-image:none!important;
+ border-radius:12px!important;background:#110d48!important;background-image:none!important;box-shadow:none!important;
+ color:#fff!important;text-shadow:none!important;overflow-wrap:anywhere;white-space:pre-wrap;overflow:visible!important;
+}
+:root body .profile-chat-text.electric-aura-chat-text[data-wired-electric-aura] :is(p,[data-editable-body]) {
+ margin:0!important;min-width:0;max-width:100%;white-space:pre-wrap;overflow-wrap:anywhere;color:inherit!important;
+}
+:root body .profile-chat-text.electric-aura-chat-text[data-wired-electric-aura] > .wired-electric-aura-canvas {
+ position:absolute;inset:0;z-index:-1;pointer-events:none;display:block;max-width:none!important;max-height:none!important;
+}
+:root body .profile-chat-text.electric-aura-chat-text[data-wired-electric-aura-ready] {
+ background:transparent!important;border-color:transparent!important;
+}
