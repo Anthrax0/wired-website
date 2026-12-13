@@ -2821,15 +2821,18 @@ function applyWiredAppAudio(media){
 function mountWiredAppAudioSetting(body){
  const section=document.createElement('section');
  section.className='settings-form';
- section.innerHTML='<label class="profile-audio-visibility"><span>App audio</span><span class="profile-audio-switch">'+
-  '<input type="checkbox" role="switch" aria-describedby="wiredAppAudioHint"><span class="profile-audio-switch-track" aria-hidden="true"></span></span></label>'+
+ section.innerHTML='<label class="profile-audio-visibility"><span>App audio · <strong data-app-audio-state></strong></span><span class="profile-audio-switch">'+
+  '<input type="checkbox" role="switch" aria-label="App audio" data-app-audio-toggle aria-describedby="wiredAppAudioHint"><span class="profile-audio-switch-track" aria-hidden="true"></span></span></label>'+
   '<p id="wiredAppAudioHint" class="hint">Turn off sound and music in WIRED on this device.</p>';
  body.append(section);
  const input=section.querySelector('input');
- input.checked=wiredAppAudioEnabled();
+ const syncLabel=()=>{input.checked=wiredAppAudioEnabled();section.querySelector('[data-app-audio-state]').textContent=input.checked?'On':'Off';};
+ syncLabel();
  input.addEventListener('change',()=>{
+  wiredAppAudioEnabled();
   appAudioPreference.enabled=input.checked;
   try{localStorage.setItem(appAudioPreference.key,input.checked?'on':'off');}catch{}
+  syncLabel();
   refreshWiredAppAudio();
  });
 }
@@ -2842,11 +2845,15 @@ function applyWiredHyperbeamAudio(surface){
  if(!appAudioShadowRoots.has(root)){
   appAudioShadowRoots.add(root);
   bindWiredAppAudioEvents(root);
+  new MutationObserver(()=>root.querySelectorAll('audio,video').forEach(applyWiredAppAudio)).observe(root,{childList:true,subtree:true});
  }
  root.querySelectorAll('audio,video').forEach(applyWiredAppAudio);
 }
 function refreshWiredAppAudio(){
+ const enabled=wiredAppAudioEnabled();
+ document.querySelectorAll('[data-app-audio-toggle]').forEach(input=>{input.checked=enabled;const label=input.closest('section')?.querySelector('[data-app-audio-state]');if(label)label.textContent=enabled?'On':'Off';});
  document.querySelectorAll('audio,video').forEach(applyWiredAppAudio);
+ if(!enabled&&wiredRingtoneContext?.state==='running')void wiredRingtoneContext.suspend().catch(()=>{});
  document.querySelectorAll('.wired-hyperbeam-surface').forEach(applyWiredHyperbeamAudio);
  document.querySelector('#wiredWatchParty')?.dispatchEvent(new Event('wired-app-audio-change'));
 }
@@ -6872,7 +6879,8 @@ function showYokaiDuelResult(duel, actor) {
     <form method="dialog" style="display:flex;justify-content:center;"><button class="primary" autofocus>Continue</button></form>`;
   const victory = !draw && !defeated && duel.winner === actor;
   const resultAudio = (victory || defeated || draw) ? document.querySelector('[data-duel-music-player]') : null;
-  const fallbackAudio = (defeated || draw) && !resultAudio ? new Audio() : null;
+  const fallbackAudio = (defeated || draw) && !resultAudio ? document.createElement('audio') : null;
+  if(fallbackAudio)dialog.append(fallbackAudio);
   const player = resultAudio || fallbackAudio;
   if (player) {
     dialog.dataset.duelResultAudio = 'true';
@@ -14491,7 +14499,7 @@ function mountWiredWatchParty(){
   openWiredGroupMedia(thread,{watchSlot:q('voice-slot')});
  };
  let movieGain=1,movieRecoveryTimer=null;
- function effectiveMovieVolume(){return Math.round(Number(volume.value)*movieGain);}
+ function effectiveMovieVolume(){return wiredAppAudioEnabled()?Math.round(Number(volume.value)*movieGain):0;}
  function updateMovieVolume(){
   const effective=effectiveMovieVolume();
   if(ready&&player){try{player.setVolume(effective);}catch{}}
@@ -14645,7 +14653,7 @@ function mountWiredWatchParty(){
   if(!wiredAppAudioEnabled()&&!player.isMuted()){player.mute();appMutedPlayer=player;}
   else if(wiredAppAudioEnabled()&&appMutedPlayer===player){appMutedPlayer=null;player.unMute();}
  }
- panel.addEventListener('wired-app-audio-change',applyWatchAudio);
+ panel.addEventListener('wired-app-audio-change',()=>{updateMovieVolume();applyWatchAudio();});
  let loadedItem=null,playedItem=null,appliedRevision=null,busy=false,reading=null,renderedQueue='',renderedMembers='',recoveryPending=false;
  const canControl=()=>!!row&&(row.host_id===user||row.cohosts.includes(user));
  const titles=new Map(),queueNames=new Map();
@@ -15546,7 +15554,7 @@ function mountWiredHyperbeam(q,thread,valid){
   const epoch=reconnectEpoch;
   reconnectTimer=setTimeout(()=>{reconnectTimer=null;if(epoch===reconnectEpoch)void recover(false);},[1500,4000,9000][reconnectAttempts]);
  }
- function setVolume(value){movieVolume=Math.min(1,Math.max(0,value));player.firstElementChild?.shadowRoot?.querySelectorAll('video,audio').forEach(media=>{try{media.volume=movieVolume;}catch{}});}
+ function setVolume(value){movieVolume=Math.min(1,Math.max(0,value));player.firstElementChild?.shadowRoot?.querySelectorAll('video,audio').forEach(media=>{try{applyWiredAppAudio(media);media.volume=wiredAppAudioEnabled()?movieVolume:0;}catch{}});}
  const roles=q('browser-roles'),manage=q('browser-manage'),members=q('browser-members'),mediaToggle=q('browser-media-toggle');
  let canControlMovie=false;
  const manageStatus=q('browser-manage-status');
