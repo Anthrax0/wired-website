@@ -4,7 +4,7 @@
 (() => {
  const configs={
   'original-emo-kitty':{file:'emo-kitty',frame:true},
-  'original-glitched':{file:'glitched',scale:.08,x:[[0,420],[480,481],[826,1086]],y:[[0,145],[145,146],[146,362]],min:64}
+  'original-glitched':{file:'glitched',scale:.065,x:[[0,420],[420,421],[825,826],[826,1086]],y:[[0,145],[145,146],[146,362]],min:48}
  };
  // Match the actual profile frame: fixed faceted ring, clipped original ears,
  // red tape, piercings and bottom-center skull bow. No chat tail.
