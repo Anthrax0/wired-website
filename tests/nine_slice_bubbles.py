@@ -9,10 +9,10 @@ with sync_playwright() as p:
             page = browser.new_page(viewport={"width": width, "height": 850})
             page.goto((ROOT / "nine-slice-bubble-test.html").as_uri())
             page.wait_for_function("document.querySelector('#results').textContent.length > 0")
-            page.wait_for_function("document.querySelectorAll('[data-original-status=ready]').length === 18")
+            page.wait_for_function("document.querySelectorAll('[data-original-status=ready]').length === 12")
             assert page.locator(".original-emo-kitty[data-kind=one]").bounding_box()["width"] <= 48
             assert page.locator(".original-glitched[data-kind=one]").bounding_box()["width"] <= 50
-            assert page.locator(".original-citrus[data-kind=one]").bounding_box()["width"] <= 50
+            assert page.locator(".original-citrus[data-kind=one]").bounding_box()["width"] <= 46
             assert page.locator("#examples section").count() == 20
             assert page.locator("#results").inner_text().startswith("Geometry checks passed"), page.locator("#results").inner_text()
             # Retain the CSS of actual production bubbles as well as the isolated preview.
