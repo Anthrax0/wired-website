@@ -1,16 +1,20 @@
 /* Owner-approved Neon Splatter: exact isolated preview slices and scale. */
 (()=>{"use strict";
 const source=new Image(),selector=".profile-chat-text.neon-splatter-chat-text",tracked=new Set();
-const S=.08,L=240*S,R=260*S,T=165*S,B=170*S;
+const S=.08;
 function paint(el){
  if(!source.complete||source.naturalWidth!==1086||source.naturalHeight!==362||!el.isConnected)return;
  const w=el.clientWidth,h=el.clientHeight;
- if(w<=L+R||h<=T+B)return;
+ if(w<=500*S||h<=335*S)return;
  let can=el.querySelector(':scope > .wired-neon-splatter-canvas');if(!can){can=document.createElement('canvas');can.className='wired-neon-splatter-canvas';can.setAttribute('aria-hidden','true');el.prepend(can);}
  const dpr=Math.min(devicePixelRatio||1,3);
  can.width=Math.ceil(w*dpr);can.height=Math.ceil(h*dpr);can.style.width=w+'px';can.style.height=h+'px';
- const ctx=can.getContext('2d');ctx.scale(can.width/w,can.height/h);
- const r=w-R,b=h-B,mw=w-L-R,mh=h-T-B;
+ const ctx=can.getContext('2d');
+ // Snap each fixed corner to the device-pixel grid independently of bubble size.
+ // WebKit can otherwise resample fractional joins differently as the canvas grows.
+ const px=can.width,py=can.height;
+ const L=Math.round(240*S*dpr),R=Math.round(260*S*dpr),T=Math.round(165*S*dpr),B=Math.round(170*S*dpr);
+ const r=px-R,b=py-B,mw=px-L-R,mh=py-T-B;
  const draw=(sx,sy,sw,sh,x,y,dw,dh)=>{if(dw>0&&dh>0)ctx.drawImage(source,sx,sy,sw,sh,x,y,dw,dh);};
  // The actual source has transparent outer margins. Use its occupied
  // 710px width, not the empty margins. Four corners stay uniformly scaled.
