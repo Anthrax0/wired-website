@@ -1240,7 +1240,7 @@ const PROFILE_PAGES={
  "profile-menu":"Profile menu",
  "profile-edit":"Edit Profile",
  "profile-communities":"Community profiles",
- "profile-account":"Account",
+ "profile-account":"Account Security",
  "profile-settings":"Settings",
  "profile-points":"Point stash",
  "profile-saved":"Saved Posts",
@@ -1530,7 +1530,7 @@ function renderProfilePage(view){
    body.append(button);
   }
  }else if(page==="profile-edit"){
-  body.innerHTML=`<div class="profile-person">${profilePortraitMarkup(state.profile?.avatar_url,state.profile?.equipped_frame_item_id,"Your profile photo",state.user?.id)}</div><div class="profile-upload-row"><label class="profile-upload">Change profile photo<input id="wiredAvatarUpload" type="file" accept="image/jpeg,image/png,image/webp,image/gif"></label></div><form id="usernameForm" class="settings-form"><label class="field">User ID<input id="settingsUsername" required minlength="3" maxlength="20" value="${escapeHTML(state.profile?.username||"")}"></label><button class="primary">Save User ID</button></form><form id="bioForm" class="profile-bio-form"><label class="field">Edit Bio<textarea id="profileBio" maxlength="1000" rows="4">${escapeHTML(state.profile?.bio||"")}</textarea></label><button class="primary" type="submit">Save biography</button></form><p id="settingsStatus" role="status"></p>`;
+  body.innerHTML=`<div class="profile-person">${profilePortraitMarkup(state.profile?.avatar_url,state.profile?.equipped_frame_item_id,"Your profile photo",state.user?.id)}</div><div class="profile-upload-row"><label class="profile-upload">Change profile photo<input id="wiredAvatarUpload" type="file" accept="image/jpeg,image/png,image/webp,image/gif"></label></div><button type="button" class="ghost wired-profile-row" id="profileEditAccountSecurity">${profilePageRow("Account Security","Change User ID, email, or password")}</button><form id="bioForm" class="profile-bio-form"><label class="field">Edit Bio<textarea id="profileBio" maxlength="1000" rows="4">${escapeHTML(state.profile?.bio||"")}</textarea></label><button class="primary" type="submit">Save biography</button></form><p id="settingsStatus" role="status"></p>`;
   const privacy=document.createElement("form");privacy.className="settings-form";
   privacy.innerHTML='<label class="field">Comment Permission<select name="permission"><option value="everyone">Everyone</option><option value="friends">Friends Only</option><option value="nobody">Nobody</option></select></label><button type="submit" class="primary">Save comment permission</button>';
   privacy.elements.permission.value=state.profile?.comment_permission||"everyone";
@@ -1569,7 +1569,7 @@ function renderProfilePage(view){
   banner.querySelector("#globalBannerRemove").onclick=()=>removeGlobalProfileBanner(banner);
   cosmetics.querySelector("#profileCosmeticStore").onclick=()=>nav("store",{storeSection:"profile"});
   cosmetics.append(banner);
-  body.querySelector("#usernameForm").onsubmit=saveUsername;
+  body.querySelector("#profileEditAccountSecurity").onclick=()=>openProfilePage("profile-account");
   body.querySelector("#bioForm").onsubmit=saveBiography;
   mountProfileMusicEditor(body,state.user.id);
   mountProfileMediaEditor(body,state.user.id,"video");
