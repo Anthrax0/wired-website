@@ -19,14 +19,14 @@ with sync_playwright() as p:
             page.wait_for_function("()=>document.querySelectorAll('.iguana.ready').length===5")
             single=page.locator("#single")
             g=single.bounding_box()
-            assert 67<=g["width"]<=69 and 43<=g["height"]<=45,g
+            assert 67<=g["width"]<=69 and 47<=g["height"]<=49,g
             page.screenshot(path=f"test-results/green-iguana-{engine.name}-{width}.png",full_page=True)
             page.locator("#message").fill("I")
             page.wait_for_function("()=>{const e=document.querySelector('#custom'),c=e.querySelector('canvas');return c&&c.width===e.clientWidth&&c.height===e.clientHeight}")
             fixed=page.locator("#custom").evaluate("e=>Array.from(e.querySelector('canvas').getContext('2d').getImageData(0,0,28,22).data)")
             right_fixed=page.locator("#custom").evaluate("e=>{const c=e.querySelector('canvas');return Array.from(c.getContext('2d').getImageData(c.width-30,0,28,22).data)}")
             def corners():
-                return page.locator("#custom").evaluate("e=>{const c=e.querySelector('canvas'),g=c.getContext('2d');return [[0,0,28,22],[c.width-23,0,23,22],[0,c.height-20,28,20],[c.width-23,c.height-20,23,20]].map(a=>Array.from(g.getImageData(...a).data))}")
+                return page.locator("#custom").evaluate("e=>{const c=e.querySelector('canvas'),g=c.getContext('2d');return [[0,0,28,22],[c.width-23,0,23,22],[0,c.height-24,28,24],[c.width-23,c.height-24,23,24]].map(a=>Array.from(g.getImageData(...a).data))}")
             fixed_limbs=corners()
             for msg in ("I","Hey!","Anyone want to hang out tonight?","First line\\nSecond line","A"*220):
                 page.locator("#message").fill(msg)
