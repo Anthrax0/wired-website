@@ -1,0 +1,57 @@
+<!doctype html>
+<html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>WIRED — Pink Pig nine-slice test</title>
+<style>
+*{box-sizing:border-box}html{color-scheme:dark}body{margin:0;padding:16px;background:#19191e;color:#f7eeee;font:16px system-ui}main{max-width:620px;margin:auto}h1{font-size:21px}h2,label{font-size:14px;font-weight:500;color:#c5b9be;display:block;margin:0 0 10px}section{margin:20px 0}.lane{width:100%;min-width:0}
+.pig{position:relative;isolation:isolate;display:grid;place-items:center;width:fit-content;min-width:min(100%,67px);max-width:100%;min-height:59px;padding:23px 17px 19px;line-height:17px;font-size:14px;color:#49202b;white-space:pre-wrap;overflow-wrap:anywhere;background:#ffcedc;border-radius:30px}
+.pig.ready{background:none}.pig p{margin:0;min-width:0;max-width:100%;overflow-wrap:anywhere;white-space:pre-wrap}
+.pig canvas{position:absolute;inset:0;width:100%;height:100%;z-index:-1;pointer-events:none}textarea{width:100%;min-height:85px;padding:10px;font:inherit}input{width:100%}.note{font-size:13px;color:#c9bdc2}</style>
+<main><h1>Pink Pig — isolated responsive test</h1><p class="note">Uses the existing original frame artwork. Ear, face and bow geometry is fixed. This is a candidate preview, not a live store change.</p>
+<section><h2>Single character</h2><div class="lane"><div class="pig" id="single"><p>I</p></div></div></section>
+<section><h2>Short message</h2><div class="lane"><div class="pig"><p>Hey!</p></div></div></section>
+<section><h2>Wide message</h2><div class="lane"><div class="pig"><p>Anyone want to hang out tonight?</p></div></div></section>
+<section><h2>Multiline message</h2><div class="lane"><div class="pig"><p>Hey, everyone!<br>See you later!<br>Have a good night.</p></div></div></section>
+<section><label for="message">Your own message</label><textarea id="message">Type anything here!</textarea><label for="width">Available width</label><input id="width" type="range" min="30" max="100" value="100"><div class="lane" id="custom-lane"><div class="pig" id="custom"><p>Type anything here!</p></div></div></section><p class="note" id="status">Loading original frame…</p></main>
+<script>
+(()=>{"use strict";
+const source=new Image(), S=.13, C=188*S, MID=136*S, T=224*S, B=224*S, BASE=512*S;
+const bubbles=[...document.querySelectorAll('.pig')];
+function paint(el){
+ if(source.naturalWidth!==512||source.naturalHeight!==512)return;
+ const w=el.clientWidth,h=el.clientHeight,d=Math.min(devicePixelRatio||1,3),W=Math.round(w*d),H=Math.round(h*d);
+ if(w<BASE||h<T+B)return;
+ let canvas=el.querySelector('canvas');if(!canvas){canvas=document.createElement('canvas');canvas.setAttribute('aria-hidden','true');el.prepend(canvas)}
+ if(canvas.width===W&&canvas.height===H&&el.classList.contains('ready'))return;
+ canvas.width=W;canvas.height=H;
+ const c=canvas.getContext('2d');c.scale(W/w,H/h);
+ const off=(w-BASE)/2, ygap=h-T-B, right=w-C, center=w/2-MID/2, g=ygap/2;
+ const draw=(sx,sy,sw,sh,x,y)=>c.drawImage(source,sx,sy,sw,sh,x,y,sw*S,sh*S);
+ // Stretch only plain material strips; all illustrated regions are drawn at original fixed scale.
+ const rail=(x,y,ww,hh,vertical,reverse=false)=>{
+  if(ww<=0||hh<=0)return;
+  const grad=c.createLinearGradient(x,y,vertical?x+ww:x,vertical?y:y+hh);
+  const stops=[[0,'#742e40'],[.12,'#f67f9c'],[.28,'#ffe0e8'],[.56,'#ffbdce'],[.86,'#ee829e'],[1,'#9e4056']];
+  for(const [p,color] of stops)grad.addColorStop(reverse?1-p:p,color);
+  c.fillStyle=grad;c.fillRect(x,y,ww,hh)
+ };
+ // Center: a continuous flexible pink fill, bounded by the fixed frame silhouette.
+ c.fillStyle='#ffd8e3';c.beginPath();c.roundRect(12.5,14,w-25,h-23,Math.min(18,(h-23)/2,(w-25)/2));c.fill();
+ // Four expandable plain edge regions, with a fixed center face and bow interrupting the horizontal rails.
+ rail(C,7.5,off,8.8,false);rail(center+MID,7.5,off,8.8,false);
+ rail(C,h-9.3,off,6,false,true);rail(center+MID,h-9.3,off,6,false,true);
+ rail(7.8,T,5.8,ygap,true);rail(w-13.6,T,5.8,ygap,true,true);
+ // Four intact illustrated corners: no resampling of their dimensions as messages resize.
+ draw(0,0,188,224,0,0);draw(324,0,188,224,right,0);
+ draw(0,224,188,224,0,h-B);draw(324,224,188,224,right,h-B);
+ // Unique, fixed-size centered artwork. Source side decorations are not repeated.
+ draw(188,0,136,224,center,0);draw(188,224,136,224,center,h-B);
+ el.classList.add('ready')
+}
+const ro=new ResizeObserver(es=>es.forEach(e=>paint(e.target)));
+source.onload=()=>{if(source.naturalWidth!==512||source.naturalHeight!==512){document.querySelector('#status').textContent='Artwork dimensions do not match.';return}bubbles.forEach(e=>{ro.observe(e);paint(e)});document.querySelector('#status').textContent='Original artwork loaded. Candidate fixed-region test ready.'};
+source.onerror=()=>document.querySelector('#status').textContent='Artwork failed to load.';
+source.src='assets/profile/pink-pig/frame.webp';
+const msg=document.querySelector('#message');msg.oninput=()=>document.querySelector('#custom p').textContent=msg.value||' ';
+const width=document.querySelector('#width');width.oninput=()=>document.querySelector('#custom-lane').style.width=width.value+'%';
+})();
+</script></html>
