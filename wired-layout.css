@@ -552,12 +552,25 @@ body .wired-dialog-overlay > .wired-dialog:not(:has(.profile-unified-card,.profi
 body .wired-dialog-overlay > .wired-dialog:not(:has(.profile-unified-card,.profile-custom-card,.community-local-profile-detail,.store-preview-profile,.equipped-profile-theme,[class*="-profile-background"])) > :is(h2,p) {
  max-inline-size:100%;overflow-wrap:anywhere;
 }
-body .wired-dialog-overlay > .wired-dialog > .wired-dialog-actions {
- flex-wrap:wrap;min-inline-size:0;
+/* Shared confirmation row: cancel first, confirm/save last in DOM order.
+   Allow long labels and small screens to wrap without changing tab order. */
+body :is(.wired-dialog-overlay > .wired-dialog,#communityPostActionDialog > form) > .wired-dialog-actions {
+ display:flex;flex-wrap:wrap;align-items:stretch;justify-content:flex-end;
+ min-inline-size:0;gap:12px;margin-block-start:12px;
 }
-body .wired-dialog-overlay > .wired-dialog > .wired-dialog-actions > button {
+body :is(.wired-dialog-overlay > .wired-dialog,#communityPostActionDialog > form) > .wired-dialog-actions > button {
  box-sizing:border-box;min-block-size:44px;min-inline-size:0;max-inline-size:100%;
  flex:1 1 8rem;white-space:normal;overflow-wrap:anywhere;
+ padding:8px 12px;line-height:1.35;
+}
+:root body :is(.wired-dialog-overlay > .wired-dialog,#communityPostActionDialog > form) > .wired-dialog-actions > .wired-dialog-danger:not(:disabled) {
+ background:#8b202b!important;color:#fff!important;border-color:#ff737d!important;
+}
+body :is(.wired-dialog-overlay > .wired-dialog,#communityPostActionDialog > form) > .wired-dialog-actions > button:focus-visible {
+ outline:2px solid currentColor;outline-offset:2px;
+}
+body :is(.wired-dialog-overlay > .wired-dialog,#communityPostActionDialog > form) > .wired-dialog-actions > button:disabled {
+ opacity:.55;cursor:not-allowed;
 }
 /* Standard form geometry belongs to the shared layout, not theme paint.
    Leave native switches, multi-selects, compact chat/media and cosmetics alone. */
