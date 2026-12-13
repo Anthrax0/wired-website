@@ -15967,6 +15967,7 @@ const WIRED_SHARED_BROWSER_INVITE='WIRED shared browser invitation';
 const WIRED_WATCH_SPOILER_PREFIX='[WIRED Watch Party spoiler] ';
 function wiredWatchSpoilerBody(body){return typeof body==='string'&&body.startsWith(WIRED_WATCH_SPOILER_PREFIX)?body.slice(WIRED_WATCH_SPOILER_PREFIX.length):null;}
 const chatBubbleStyles=[
+ {sku:'green-iguana-chat-bubble',id:'d59152a7-1446-44d7-a3dc-c80153cb275b',family:'green-iguana'},
  {sku:'pink-pig-chat-bubble',id:'43b1b806-662f-4efb-8f6a-4e947a29a34c',family:'pink-pig'},
  {sku:'fluffy-dog-chat-bubble',id:'c84278db-4ea6-493d-a916-8ce94814746e',family:'fluffy-dog'},
  {sku:'wired-staff-livewire-chat-bubble',id:'8fd620e5-0188-4f99-96df-2e887ddf0025',family:'wired-staff-livewire'},
