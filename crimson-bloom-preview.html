@@ -30,8 +30,8 @@ function paint(el){
  }
  // Fixed bottom-right floral decal from the original art. No repetition,
  // alpha filter, recoloring or independent x/y scaling. Keep it inside the frame.
- const fw=292*S,fh=225*S;
- ctx.save();ctx.translate(w-fw-1,h-fh-1);ctx.scale(S,S);
+ const flowerScale=.075,fw=292*flowerScale,fh=225*flowerScale;
+ ctx.save();ctx.translate(w-fw-1,h-fh-1);ctx.scale(flowerScale,flowerScale);
  ctx.beginPath();[[5,218],[7,195],[38,174],[67,170],[93,137],[105,102],[88,62],[101,26],[129,12],[181,1],[251,0],[279,25],[282,140],[271,182],[245,205],[210,219],[5,218]].forEach(([x,y],i)=>i?ctx.lineTo(x,y):ctx.moveTo(x,y));ctx.closePath();ctx.clip();
  ctx.drawImage(source,794,43,292,225,0,0,292,225);ctx.restore();
  // Preserve the source speech point as a single fixed region.
@@ -43,6 +43,6 @@ bubbles.forEach(b=>resize.observe(b));
 const msg=document.querySelector('#msg');function update(){document.querySelector('#live').textContent=msg.value||' ';requestAnimationFrame(()=>paint(document.querySelector('#live').parentElement));}
 msg.addEventListener('input',update);document.querySelectorAll('[data-msg]').forEach(b=>b.onclick=()=>{msg.value=b.dataset.msg;update()});
 document.querySelector('#width').oninput=e=>{document.querySelector('#liveLane').style.width=e.target.value+'%';document.querySelector('#widthLabel').value=e.target.value+'%';};
-source.onload=()=>{if(source.naturalWidth!==1086||source.naturalHeight!==362){status.textContent='Original source dimensions differ; artwork not applied.';return;}bubbles.forEach(paint);status.textContent='Original artwork loaded. Corners: 8 × 8 px; flower region: 29.2 × 22.5 px at every size.';};
+source.onload=()=>{if(source.naturalWidth!==1086||source.naturalHeight!==362){status.textContent='Original source dimensions differ; artwork not applied.';return;}bubbles.forEach(paint);status.textContent='Original artwork loaded. Corners: 8 × 8 px; flower region: 21.9 × 16.875 px at every size.';};
 source.onerror=()=>{status.textContent='Original artwork could not be loaded; fallback only.';};source.src='assets/profile/crimson-bloom/chat-bubble.webp';
 </script></html>
