@@ -1,0 +1,55 @@
+<!doctype html>
+<html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>WIRED — WIRED Staff — Livewire isolated preview</title>
+<style>
+*{box-sizing:border-box}html{color-scheme:dark}body{background:#17151a;color:#eee;font:15px system-ui;margin:0;padding:18px}main{max-width:640px;margin:auto}h1{font-size:22px}small{color:#c2b9bd}section{border:1px solid #393139;padding:16px;border-radius:10px;margin:16px 0}label{display:block;margin:12px 0 6px}textarea{width:100%;font:inherit;min-height:80px;padding:10px;background:#29242b;color:white;border:1px solid #63535c;border-radius:8px}button{font:inherit;padding:8px;margin:4px 4px 4px 0;border:1px solid #63535c;border-radius:6px;background:#29242b;color:white}.lane{width:100%;margin:9px 0 18px}.bubble{position:relative;isolation:isolate;display:grid;align-items:center;justify-items:center;box-sizing:border-box;width:fit-content;min-width:66px;max-width:80%;min-height:48px;padding:12px 21px 14px 21px;line-height:20px;overflow-wrap:anywhere;white-space:pre-wrap;color:#ffffff;background:#111113;border-radius:12px;border:1px solid #55565a}.bubble.ready{background:none;border-color:transparent}.bubble canvas{position:absolute;inset:0;pointer-events:none;z-index:-1}.bubble span{min-width:0;max-width:100%}input[type=range]{width:100%}
+</style><main><h1>WIRED Staff — Livewire</h1><small>Original WIRED artwork • isolated nine-slice preview • not a live chat change</small><p><small id="status" role="status">Loading original artwork…</small></p>
+<section><small>Single character</small><div class="lane"><div class="bubble"><span>1</span></div></div><small>Short</small><div class="lane"><div class="bubble"><span>Hey!</span></div></div><small>Wide</small><div class="lane"><div class="bubble"><span>Are you coming tonight?</span></div></div><small>Long unbroken word</small><div class="lane"><div class="bubble"><span>abcdefghijklmnopqrstuvwxyzabcdefghijklmnopqrstuvwxyz</span></div></div><small>Multiline</small><div class="lane"><div class="bubble"><span>Just a heads up — I'll be a little late tonight. Can we still meet at the usual place?</span></div></div></section>
+<section><h2>Live test</h2><label for="msg">Type a message</label><textarea id="msg">1</textarea><div><button data-msg="1">Compact</button><button data-msg="Hey!">Short</button><button data-msg="Are you coming tonight?">Long</button><button data-msg="Just a heads up — I'll be a little late tonight. Can we still meet at the usual place?">Multiline</button></div><label for="width">Available chat width <output id="widthLabel">100%</output></label><input id="width" type="range" min="55" max="100" value="100"><div class="lane" id="liveLane"><div class="bubble"><span id="live">1</span></div></div></section></main>
+<script>
+"use strict";
+const source=new Image(), bubbles=[...document.querySelectorAll('.bubble')], status=document.querySelector('#status');
+const S=.075,cache=new Map();
+function paint(el){
+ if(!source.complete||source.naturalWidth!==900||source.naturalHeight!==420)return;
+ const w=el.clientWidth,h=el.clientHeight,dpr=Math.min(devicePixelRatio||1,3);
+ const q=n=>Math.round(n*S*dpr),L=q(255),R=q(260),T=q(125),B=q(155),W=Math.ceil(w*dpr),H=Math.ceil(h*dpr),r=W-R,b=H-B,mw=W-L-R,mh=H-T-B;
+ const plateW=q(280);if(mw<plateW||mh<=0)return;
+ let can=el.querySelector('canvas');if(!can){can=document.createElement('canvas');can.setAttribute('aria-hidden','true');el.prepend(can);}
+ can.width=W;can.height=H;can.style.width=w+'px';can.style.height=h+'px';
+ const ctx=can.getContext('2d',{willReadFrequently:true});
+ // Each original art tile is rasterized at one device-pixel scale.
+ const key=[L,R,T,B,plateW,dpr].join(':');
+ if(!cache.has(key)){
+  const make=(sx,sy,sw,sh,dw,dh)=>{const t=document.createElement('canvas');t.width=dw;t.height=dh;const c=t.getContext('2d',{willReadFrequently:true});c.drawImage(source,sx,sy,sw,sh,0,0,dw,dh);return t;};
+  cache.set(key,{
+   tl:make(0,0,255,125,L,T),tr:make(640,0,260,125,R,T),
+   bl:make(0,265,255,155,L,B),br:make(640,265,260,155,R,B),
+   left:make(0,125,255,140,L,q(140)),right:make(640,125,260,140,R,q(140)),
+   topL:make(260,0,45,125,q(45),T),topR:make(590,0,45,125,q(45),T),
+   botL:make(260,265,45,155,q(45),B),botR:make(590,265,45,155,q(45),B),
+   topPlate:make(310,0,280,125,plateW,T),bottomPlate:make(310,265,280,155,plateW,B),
+   stone:make(330,137,210,110,q(210),q(110))
+  });
+ }
+ const a=cache.get(key);
+ const tile=(img,x,y,ww,hh)=>{if(ww<=0||hh<=0)return;ctx.save();ctx.beginPath();ctx.rect(x,y,ww,hh);ctx.clip();for(let yy=0;yy<hh;yy+=img.height)for(let xx=0;xx<ww;xx+=img.width)ctx.drawImage(img,x+xx,y+yy);ctx.restore();};
+ // True 9 regions: four fixed corners, four tiled rails, tiled stone center.
+ tile(a.stone,L,T,mw,mh);tile(a.left,0,T,L,mh);tile(a.right,r,T,R,mh);
+ const x=L+Math.floor((mw-plateW)/2);
+ tile(a.topL,L,0,x-L,T);tile(a.topR,x+plateW,0,r-x-plateW,T);
+ tile(a.botL,L,b,x-L,B);tile(a.botR,x+plateW,b,r-x-plateW,B);
+ const fixed=(img,x,y)=>ctx.putImageData(img.getContext('2d').getImageData(0,0,img.width,img.height),x,y);
+ fixed(a.tl,0,0);fixed(a.tr,r,0);fixed(a.bl,0,b);fixed(a.br,r,b);
+ // The center vent plates are independent fixed-size edge decorations.
+ fixed(a.topPlate,x,0);fixed(a.bottomPlate,x,b);
+ el.classList.add('ready');
+}
+const resize=new ResizeObserver(entries=>entries.forEach(e=>paint(e.target)));
+bubbles.forEach(b=>resize.observe(b));
+const msg=document.querySelector('#msg');function update(){document.querySelector('#live').textContent=msg.value||' ';requestAnimationFrame(()=>paint(document.querySelector('#live').parentElement));}
+msg.addEventListener('input',update);document.querySelectorAll('[data-msg]').forEach(b=>b.onclick=()=>{msg.value=b.dataset.msg;update()});
+document.querySelector('#width').oninput=e=>{document.querySelector('#liveLane').style.width=e.target.value+'%';document.querySelector('#widthLabel').value=e.target.value+'%';};
+source.onload=()=>{if(source.naturalWidth!==900||source.naturalHeight!==420){status.textContent='Original source dimensions differ; artwork not applied.';return;}bubbles.forEach(paint);status.textContent='Original artwork loaded (900 × 420). Fixed-size steel corners, cable clamps, vent plates and speech point. Native-scale tiled cable and stone seams.';};
+source.onerror=()=>{status.textContent='Original artwork could not be loaded; fallback only.';};source.src='assets/profile/wired-staff-livewire/chat-bubble.webp';
+</script></html>
