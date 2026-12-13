@@ -33,14 +33,15 @@ function paint(el){
    const mask=t.createRadialGradient(30,20,5,30,25,29);
    mask.addColorStop(0,'white');mask.addColorStop(.52,'white');mask.addColorStop(1,'transparent');
    t.fillStyle=mask;t.fillRect(0,0,60,54);
-   c.save();c.translate(right?w-24:24,14);c.rotate(right?.46:-.46);
-   c.drawImage(tile,-10,-7,20,18);c.restore();
+   c.save();c.translate(right?w-24:24,11);c.rotate(right?.36:-.36);
+   c.drawImage(tile,-10,-6,20,15);c.restore();
   }
   // Keep the artwork inside the original fur contour and off both ears.
   c.save();c.beginPath();
   c.moveTo(12,28);c.quadraticCurveTo(18,13,30,7);c.lineTo(34,12);c.lineTo(31,23);c.lineTo(23,29);c.closePath();
   c.moveTo(w-12,28);c.quadraticCurveTo(w-18,13,w-30,7);c.lineTo(w-34,12);c.lineTo(w-31,23);c.lineTo(w-23,29);c.closePath();c.clip();
   tuft(false);tuft(true);c.restore();
+  if(w===76){feather(410,18,90,39,23,3,['l','r','b']);}
  }
  c.fillStyle='#4a2c1c';c.beginPath();c.roundRect(8,9,w-16,h-16,Math.min(24,(w-16)/2,(h-16)/2));c.fill();
  if(w===76&&h===66){draw(0,0,228,198,0,0);earRootFur();el.setAttribute('data-wired-fluffy-dog-ready','');return}
