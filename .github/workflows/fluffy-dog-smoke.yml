@@ -1,0 +1,32 @@
+name: Fluffy Dog browser smoke
+on:
+  pull_request:
+    paths:
+      - 'wired-fluffy-dog.js'
+      - 'wired-fluffy-dog.css'
+      - 'fluffy-dog-tag-free-preview.html'
+      - 'tests/fluffy_dog_smoke.py'
+      - '.github/workflows/fluffy-dog-smoke.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  smoke:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: node --check wired-fluffy-dog.js
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: pip install playwright==1.51.0
+      - run: python -m playwright install --with-deps chromium webkit
+      - run: python tests/fluffy_dog_smoke.py
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: fluffy-dog-screenshots
+          path: test-results/
