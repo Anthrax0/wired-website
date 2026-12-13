@@ -3324,7 +3324,42 @@ body .profile-portrait.fluffy-dog-frame {
 :root body .profile-chat-text.electric-aura-chat-text {--wired-bubble-fill:#211745;--wired-bubble-edge:#a89aff;--wired-bubble-leading:#80e6ff;--wired-bubble-radius:14px 4px 14px 4px;--wired-bubble-art:linear-gradient(90deg,#4de9ff,#9667ff,#dc9fff) left top/100% 3px no-repeat,repeating-linear-gradient(120deg,#a6c6ff13 0 1px,transparent 1px 11px),linear-gradient(125deg,#302063,#102538);--wired-bubble-shadow:inset 0 0 9px #967cff2b,0 0 8px #956bff65;}
 :root body .profile-chat-text.boneyard-chat-text {--wired-bubble-fill:#2a221e;--wired-bubble-edge:#d4bd98;--wired-bubble-width:3px;--wired-bubble-radius:4px 10px 4px 10px;--wired-bubble-art:repeating-linear-gradient(90deg,#d4bd9899 0 7px,transparent 7px 12px) left top/100% 2px no-repeat,repeating-linear-gradient(45deg,#cfba9a10 0 1px,transparent 1px 5px),linear-gradient(145deg,#44372e,#1e1917);--wired-bubble-shadow:inset 0 0 0 1px #584637,0 2px 5px #0008;}
 :root body .profile-chat-text.black-serpent-chat-text {--wired-bubble-fill:#14241c;--wired-bubble-edge:#7e9b82;--wired-bubble-radius:16px 4px 16px 4px;--wired-bubble-art:repeating-linear-gradient(135deg,#78947b20 0 1px,transparent 1px 7px),repeating-linear-gradient(45deg,#78947b18 0 1px,transparent 1px 7px),linear-gradient(135deg,#253a30,#101713);--wired-bubble-shadow:inset 0 0 0 1px #7aa98e40,0 2px 6px #0008;}
-:root body .profile-chat-text.watermelon-chat-text {--wired-bubble-fill:#722b39;--wired-bubble-edge:#83ac57;--wired-bubble-width:3px;--wired-bubble-radius:15px 15px 5px 15px;--wired-bubble-art:linear-gradient(0deg,#28663b 0 2px,#8eb960 2px 4px,#e9d6af 4px 6px,transparent 6px) left bottom/100% 6px no-repeat,radial-gradient(ellipse at center,#301921aa 0 1px,transparent 1.5px) left top/14px 17px repeat,linear-gradient(145deg,#9b3949,#67202e);--wired-bubble-shadow:inset 0 0 0 1px #dca88e80,0 2px 5px #0006;}
+:root body .profile-chat-text.watermelon-chat-text {
+ --chat-text-color:#35100d;
+ --wired-bubble-edge:transparent;
+ --wired-bubble-width:5px;
+ --wired-bubble-radius:22px;
+ --wired-bubble-fill:#ff8580;
+ --wired-bubble-art:
+  radial-gradient(ellipse 1.3px 2.2px at center,#361912 65%,#753021 85%,transparent 100%) center top 2px/11px 5px repeat-x padding-box,
+  radial-gradient(ellipse 1.3px 2.2px at center,#361912 65%,#753021 85%,transparent 100%) center bottom 2px/11px 5px repeat-x padding-box,
+  radial-gradient(ellipse 2.2px 1.3px at center,#361912 65%,#753021 85%,transparent 100%) left 2px center/5px 11px repeat-y padding-box,
+  radial-gradient(ellipse 2.2px 1.3px at center,#361912 65%,#753021 85%,transparent 100%) right 2px center/5px 11px repeat-y padding-box,
+  radial-gradient(ellipse at center,#ffaaa0,#f77570 74%,#eb4c4d) padding-box,
+  url("data:image/webp;base64,UklGRvIAAABXRUJQVlA4WAoAAAAQAAAAFwAABwAAQUxQSEQAAAABClaRJDsRSYaHfwk5c/CFgLnbiJiAuun6BDjep7bMPC+ousRm7wfAOk/jMMKyMYGb4e5IAn9GxCqFzDD1cXuXMC1+EVZQOCCIAAAAUAQAnQEqGAAIAD6JNpZHJSMiITAIAKARCWYAnS8BDAOfVAeFlHVzJ7OkhAD+tay7OSoGW+2AczdeLJ+ym19y7cAkSGEJk7KcRCf/F7yTf+Iszh/0k7m5Pbe/bNHXqI80Abk8jkNW0ZYeHPRDidptsISqyNb+um/8QDaLsUz/8FMjlHsMEQiAAA==") 0 0/12px 4px repeat border-box,
+  linear-gradient(145deg,#9cbd47,#355d22) border-box;
+ --wired-bubble-shadow:inset 0 0 0 1.5px #f5e6ac,0 2px 4px #0004;
+ background:var(--wired-bubble-art)!important;
+ padding:7px 9px!important;
+ text-shadow:none!important;
+ text-align:center;
+ position:relative;
+ overflow:visible!important;
+ margin-block-start:12px;
+}
+:root body .profile-chat-text.watermelon-chat-text::before {
+ content:"";
+ position:absolute;
+ left:50%;
+ top:-13px;
+ width:30px;
+ height:10px;
+ transform:translateX(-50%);
+ background:url("data:image/webp;base64,UklGRjAEAABXRUJQVlA4WAoAAAAQAAAANwAAEQAAQUxQSLsBAAABkGzbtmk7c+/9bKP6Yqdmm0UnJatk27aNmm3bRs22k6O17grOufe+lx+IiAlA1BUQGwtolHSF3LnXby4vDVXClEq7LO8ey7My0MWnjdHaGP2PwUDZ0bz6ANnoo4zR2sQYFQ2jEKgMoHDYarfoftW9H7OglEGw0ZFoBZTrPmv95qX9qwFaAVdfjX8wpMzWb3mIBQo7Ttm4ZfXoNlmAUWEZoMX+b+JrH2wBGBz7PO3t1HF0SMcib8Zr8X86uwhQYcSgzA4Rti3btm0SWZ2iMUF6TRF5WV2j7kMR21/k0+gY6ACD9h/EdSnQseVQEsp+O5ndbVpFoMYX+eWSv2ux7E2D9olB/1DIJuZ/mIi8n7IAmCNzAcSk35FfHoXpWnIuFxpQMRggjkM+zMxE5FleC2SckmlxiRghvzzyZ/rXknOp0IhFp5DjUjjMRLYcT1BNrO+VTOqDkOPH7Me27ItXGg1tcikCZi/0NR8Fz6k+anueR0FMRMxky3IVc+h1yKUADiaiXZMWfvIOr7/LHvmyLzEzk0eXLgm7RBw5kYg4togQEUdOnojjcXTJsR2PXMfj6JLrcrTJl/9DIuJiBgBWUDggTgIAALALAJ0BKjgAEgA+iTqWSCUjIiEsCZigEQlsAKw5QVP95v5TkmuQ4CL3GA3PO+JnkwG8bftwkWBxArFba9QUTCGU5DulDh5rs95dj9CdWlusUJExRJAOLPK1vzrFlFceUzqgRSliAAD+UgyTbQUe+bZCS5QdRdNwbeEtdZ2G8pT6BLPOOZWFKmQOaCnpLWSM/uy2uwAS9i6uaPxr/F1vwpawX1wP7kQx9cVk3v8p0yVj+ZShzk4AcSHoJXdyXP/A0VkY7WHEopVzB4zxf+36tfDDC3XioOVwB54XbQl2Z4omglAqJNE1nSrO+fFM/GJOfntHen+hzP1jYSBrMrmyDNeTQ9IvYX1jfQ9Mo9LrlApeP+v366PXsK5iLm2IvlHJBT2wp0L9tRG4A0SAB5O62nnuoTDvif7Z3LR7C99xq/LldYtpOY/7a3NO/tmLfQ6spSmmRDgcqMRlf91Tv+MAXgHX0x0PDgRT1faI2AAVokvSLvP7pblXOubT4ZV39dd5ssVQ/L0If3Scz3/TBpYf+8/RK1eDU3bOZ4R0CLsU0hJWgWCoopXV9PGMT4lHPHgSn7Tu01sK865NA0cmf0DlXz77Ng7cIcVv+Df+yOCcbB2EzKFxoXK3JVzZhaHYGabwSk53sRpJEDxaW5ZnIC6wLUzD5MYyJ41Ft57p/+XzT92tc+hfVnQvZ+HJ5iu7F3ERzWXm3Iw80V+MkI6gF/7BQ2RJvoGP1hkr2VJaPwARhh4u+boAGThGB2zLhFbynIraePvdGxgt7kHBy93QAAAA") center/30px 10px no-repeat;
+ pointer-events:none;
+ z-index:1;
+}
+:root body .profile-chat-text.watermelon-chat-text :is(p,[data-editable-body]) {text-align:start;}
 :root body .profile-chat-text.neon-splatter-chat-text {--wired-bubble-fill:#252226;--wired-bubble-edge:#d9f75b;--wired-bubble-leading:#ff59c9;--wired-bubble-trailing:#4bdefa;--wired-bubble-radius:3px 13px 8px 2px;--wired-bubble-art:radial-gradient(circle,#daff655e 0 1px,transparent 2px) left top/17px 13px repeat-x,radial-gradient(circle,#f84dc45e 0 1px,transparent 2px) left bottom/13px 11px repeat-x,linear-gradient(130deg,#30301f,#22182b);--wired-bubble-shadow:inset 0 0 0 1px #8ecb6740,0 0 7px #caff4c40;}
 :root body .profile-chat-text.crimson-bloom-chat-text {--wired-bubble-fill:#3f172a;--wired-bubble-edge:#b9697c;--wired-bubble-radius:4px 16px 4px 16px;--wired-bubble-art:radial-gradient(circle at 7px 7px,#b96e8150 0 2px,transparent 3px) top left/14px 14px repeat-x,linear-gradient(90deg,#7f163b,#b75b71,#7f163b) left bottom/100% 3px no-repeat,linear-gradient(145deg,#6a2442,#301124);--wired-bubble-shadow:inset 0 0 0 1px #c58a9935,0 2px 5px #0007;}
 :root body .profile-chat-text.neon-punk-chat-text {--wired-bubble-fill:#301737;--wired-bubble-edge:#ff55c7;--wired-bubble-leading:#41e5e7;--wired-bubble-radius:0 12px 0 12px;--wired-bubble-art:repeating-linear-gradient(135deg,#fd55ca 0 4px,#31213f 4px 8px) left bottom/100% 4px no-repeat,repeating-linear-gradient(135deg,#54e9f010 0 1px,transparent 1px 6px),linear-gradient(130deg,#492044,#171d32);--wired-bubble-shadow:2px 2px #27cad2,0 0 7px #ff52ce4d;}
