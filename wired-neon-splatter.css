@@ -1,0 +1,17 @@
+/* Owner-approved Neon Splatter: match isolated preview geometry. */
+:root body .profile-chat-text.neon-splatter-chat-text[data-wired-neon-splatter] {
+ position:relative;isolation:isolate;display:grid;align-items:center;justify-items:center;box-sizing:border-box;
+ width:fit-content!important;min-width:min(100%,52px)!important;max-width:100%!important;min-height:44px!important;height:auto!important;
+ padding:10px 18px 13px 18px!important;line-height:20px;border:1px solid #d62bde!important;border-image:none!important;
+ border-radius:12px!important;background:#10071a!important;background-image:none!important;box-shadow:none!important;
+ color:#fff!important;text-shadow:none!important;overflow-wrap:anywhere;white-space:pre-wrap;overflow:visible!important;
+}
+:root body .profile-chat-text.neon-splatter-chat-text[data-wired-neon-splatter] :is(p,[data-editable-body]) {
+ margin:0!important;min-width:0;max-width:100%;white-space:pre-wrap;overflow-wrap:anywhere;color:inherit!important;
+}
+:root body .profile-chat-text.neon-splatter-chat-text[data-wired-neon-splatter] > .wired-neon-splatter-canvas {
+ position:absolute;inset:0;z-index:-1;pointer-events:none;display:block;max-width:none!important;max-height:none!important;
+}
+:root body .profile-chat-text.neon-splatter-chat-text[data-wired-neon-splatter-ready] {
+ background:transparent!important;border-color:transparent!important;
+}
