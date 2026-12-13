@@ -1,4 +1,4 @@
-/* Fluffy Dog v2: tag-free approved raster artwork, fixed-scale nine-slice geometry. Long natural edge samples and feathered joins; no generated fur. */
+/* Fluffy Dog v3: tag-free approved raster artwork, fixed-scale nine-slice geometry. Long natural edge samples and feathered joins; no generated fur. */
 (()=>{"use strict";
 const src=new Image(),selector=".profile-chat-text.fluffy-dog-chat-text",tracked=new Set();
 const S=1/3,L=30,R=30,T=27,B=24;
@@ -21,8 +21,29 @@ function paint(el){
    feather(vertical?sx:sx+offset,vertical?sy+offset:sy,vertical?sw:crop,vertical?crop:sh,ax,ay,[...(i>0||blend.includes(vertical?'t':'l')?[vertical?'t':'l']:[]),...(pos+n<len||blend.includes(vertical?'b':'r')?[vertical?'b':'r']:[])]);if(pos+n>=len)break;pos+=step;i++;}
   });
  }
+ // Fixed, feathered natural fur at the inner ear roots. This covers the
+ // exposed brown gaps without extending the silhouette or painting over ears.
+ function earRootFur(){
+  const tile=document.createElement('canvas');tile.width=60;tile.height=54;
+  const t=tile.getContext('2d');
+  function tuft(right){
+   t.clearRect(0,0,60,54);t.globalCompositeOperation='source-over';
+   t.drawImage(src,right?710:315,17,60,54,0,0,60,54);
+   t.globalCompositeOperation='destination-in';
+   const mask=t.createRadialGradient(30,20,5,30,25,29);
+   mask.addColorStop(0,'white');mask.addColorStop(.52,'white');mask.addColorStop(1,'transparent');
+   t.fillStyle=mask;t.fillRect(0,0,60,54);
+   c.save();c.translate(right?w-24:24,14);c.rotate(right?.46:-.46);
+   c.drawImage(tile,-10,-7,20,18);c.restore();
+  }
+  // Keep the artwork inside the original fur contour and off both ears.
+  c.save();c.beginPath();
+  c.moveTo(12,28);c.quadraticCurveTo(18,13,30,7);c.lineTo(34,12);c.lineTo(31,23);c.lineTo(23,29);c.closePath();
+  c.moveTo(w-12,28);c.quadraticCurveTo(w-18,13,w-30,7);c.lineTo(w-34,12);c.lineTo(w-31,23);c.lineTo(w-23,29);c.closePath();c.clip();
+  tuft(false);tuft(true);c.restore();
+ }
  c.fillStyle='#4a2c1c';c.beginPath();c.roundRect(8,9,w-16,h-16,Math.min(24,(w-16)/2,(h-16)/2));c.fill();
- if(w===76&&h===66){draw(0,0,228,198,0,0);el.setAttribute('data-wired-fluffy-dog-ready','');return}
+ if(w===76&&h===66){draw(0,0,228,198,0,0);earRootFur();el.setAttribute('data-wired-fluffy-dog-ready','');return}
  const native=16;
  if(mw===native){draw(90,0,48,81,L,0)}else rail(240,0,640,80,L-5,0,mw+10,false,['l','r']);
  if(mh===15){draw(0,81,90,45,0,T);draw(138,81,90,45,w-R,T)}else{rail(240,130,65,150,1,T-5,mh+10,true,['t','b']);rail(305,130,65,150,w-65*S,T-5,mh+10,true,['t','b'])}
@@ -34,6 +55,7 @@ function paint(el){
  // Four independent corner images with fixed 4px seam overlaps.
  feather(0,0,114,105,0,0,['r','b']);feather(114,0,114,105,w-R-8,0,['l','b']);
  feather(0,102,114,96,0,h-B-8,['r','t']);feather(114,102,114,96,w-R-8,h-B-8,['l','t']);
+ earRootFur();
  el.setAttribute('data-wired-fluffy-dog-ready','');
 }
 
