@@ -142,3 +142,6 @@
 
 /* Approved direction: circular/faceted Emo Kitty frame with no tail. Art is canvas-rendered from fixed original decals. */
 :root body .profile-chat-text.original-emo-kitty {min-width:min(100%,46px)!important;min-height:46px!important;padding:12px 11px 14px!important;margin-block:5px!important;overflow:visible!important;}
+
+/* Glitched original: 44.2 CSS px of fixed artwork plus a narrow flexible seam. */
+:root body .profile-chat-text.original-glitched {min-width:min(100%,48px)!important;min-height:44px!important;padding:10px 12px 14px!important;overflow:visible!important;}
