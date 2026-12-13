@@ -1,0 +1,23 @@
+name: Nine-slice bubble geometry
+on:
+  pull_request:
+    paths:
+      - 'wired-bubbles.css'
+      - 'nine-slice-bubble-test.html'
+      - 'styles.css'
+      - 'tests/nine_slice_bubbles.py'
+      - '.github/workflows/nine-slice-bubbles.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  geometry:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: pip install playwright==1.51.0
+      - run: python -m playwright install --with-deps chromium webkit
+      - run: python tests/nine_slice_bubbles.py
