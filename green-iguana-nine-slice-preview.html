@@ -5,7 +5,7 @@
 *{box-sizing:border-box}html{color-scheme:dark}body{margin:0;padding:16px;background:#19191e;color:#eceee8;font:16px system-ui}main{max-width:620px;margin:auto}h1{font-size:21px}h2,label{display:block;font-size:14px;font-weight:500;color:#c2c7b9;margin:0 0 10px}section{margin:20px 0}.lane{width:100%;min-width:0}
 .iguana{position:relative;isolation:isolate;display:grid;place-items:center;width:fit-content;min-width:min(100%,68px);max-width:100%;min-height:48px;padding:13px 21px 17px 28px;line-height:18px;font-size:14px;color:#203516;white-space:pre-wrap;overflow-wrap:anywhere;background:#b1cf67;border-radius:16px}
 .iguana.ready{background:none}.iguana p{margin:0;min-width:0;max-width:100%;white-space:pre-wrap;overflow-wrap:anywhere}.iguana canvas{position:absolute;inset:0;width:100%;height:100%;z-index:-1;pointer-events:none}textarea{width:100%;min-height:85px;padding:10px;font:inherit}input{width:100%}.note{font-size:13px;color:#bfc7b8}</style>
-<main><h1>Green Iguana — animal bubble</h1><p class="note">The message is the iguana’s body. A fixed little head, four short legs underneath with forward-facing claws and curled tail retain their shape as the body expands. Original theme palette, newly drawn stylized artwork. Isolated preview only.</p>
+<main><h1>Green Iguana — animal bubble</h1><p class="note">The message is the iguana’s body. A fixed little head, four bent reptile legs underneath with tapered forward-facing toes and curled tail retain their shape as the body expands. Original theme palette, newly drawn stylized artwork. Isolated preview only.</p>
 <section><h2>Single character</h2><div class="lane"><div class="iguana" id="single"><p>I</p></div></div></section>
 <section><h2>Short message</h2><div class="lane"><div class="iguana"><p>Hey!</p></div></div></section>
 <section><h2>Wide message</h2><div class="lane"><div class="iguana"><p>Anyone want to hang out tonight?</p></div></div></section>
@@ -43,26 +43,39 @@ function build(){
  c.fillStyle='#fff6c8';c.beginPath();c.arc(12.4,9.2,.55,0,Math.PI*2);c.fill();
  c.strokeStyle='#3a5821';c.lineWidth=.8;c.beginPath();c.moveTo(3,14.5);c.quadraticCurveTo(7,15.5,11,14.5);c.stroke();
  c.fillStyle='#3d5825';c.beginPath();c.arc(5.2,10.8,.65,0,Math.PI*2);c.fill();
- // Simple animal-bubble silhouette: four short, rounded legs under the belly.
- // Each pair remains entirely within a fixed bottom corner, never an expanding rail.
- function leg(x,far){
-  c.fillStyle=far?'#709735':'#91bd43';
-  c.strokeStyle='#36521b';c.lineWidth=.7;
-  // The iguana faces left. Every foot and tiny claw points left as well.
-  c.beginPath();c.moveTo(x+.8,35);c.quadraticCurveTo(x+3.8,34.5,x+3.8,37);
-  c.lineTo(x+3.5,42.8);c.quadraticCurveTo(x+3.5,44.8,x+1.7,44.8);
-  c.lineTo(x-1.9,44.8);c.quadraticCurveTo(x-2.7,44.1,x-1.9,43.3);
-  c.lineTo(x,42.1);c.lineTo(x,36.5);c.quadraticCurveTo(x,35.3,x+.8,35);
-  c.closePath();c.fill();c.stroke();
-  c.fillStyle=far?'#c0c98a':'#eee5ad';
-  for(const [y,len] of [[43.1,1.5],[44.1,1.8]]){
-   c.beginPath();c.moveTo(x-1.4,y-.4);c.lineTo(x-1.4-len,y+.1);c.lineTo(x-1.4,y+.5);c.closePath();c.fill();
+ // Side-view iguana anatomy: small bent forelegs, broader folded hind thighs,
+ // narrow ankles and long, forward-pointing digits. All four are below the belly.
+ // Entire silhouettes fit inside the fixed lower-left or lower-right slice.
+ function leg(x,far,hind){
+  const green=far?'#71963b':'#91bd43',shade=far?'#58782b':'#729d37';
+  c.save();c.translate(x,0);
+  if(hind){
+   shape(p=>{p.moveTo(1,33.5);p.bezierCurveTo(4.2,33,5.1,35.8,3.5,38.2);
+    p.lineTo(.2,40.4);p.lineTo(1.6,42.4);p.lineTo(.7,44.1);
+    p.lineTo(-2.1,44.2);p.lineTo(-2.7,42.3);p.lineTo(-2.1,39.7);
+    p.quadraticCurveTo(-4,37.4,-2.1,35.4);p.quadraticCurveTo(-.7,34,1,33.5);},green,'#36521b',.6);
+   c.strokeStyle=shade;c.lineWidth=.8;c.beginPath();c.moveTo(2.1,35.2);c.quadraticCurveTo(1.9,37.8,-.9,38.8);c.stroke();
+  }else{
+   shape(p=>{p.moveTo(-.1,34.2);p.quadraticCurveTo(2.5,33.8,2.6,36.4);
+    p.lineTo(3.1,39);p.quadraticCurveTo(3.1,40,1.9,40.9);
+    p.lineTo(-.3,42.9);p.lineTo(-.2,44.2);p.lineTo(-2.8,44.4);
+    p.lineTo(-2.8,42.2);p.lineTo(.1,39.4);p.lineTo(-1.5,36.6);
+    p.quadraticCurveTo(-2.1,35.1,-.1,34.2);},green,'#36521b',.6);
   }
+  // Fine, tapered reptile toes and restrained ivory claw tips. All point left.
+  const toes=[[-2,42.8,-5.2,42.2],[-2,43.5,-6.5,43.5],[-2,44.2,-5.8,44.9]];
+  c.lineCap='round';c.lineJoin='round';
+  for(const [sx,sy,ex,ey] of toes){
+   c.strokeStyle='#36521b';c.lineWidth=1.35;c.beginPath();c.moveTo(sx,sy);c.quadraticCurveTo(ex+1.2,ey-.3,ex,ey);c.stroke();
+   c.strokeStyle=green;c.lineWidth=.7;c.beginPath();c.moveTo(sx,sy);c.quadraticCurveTo(ex+1.2,ey-.3,ex,ey);c.stroke();
+   c.fillStyle=far?'#d3d7a0':'#f4e9b9';c.beginPath();c.moveTo(ex+.35,ey-.36);c.lineTo(ex-1.1,ey+.1);c.lineTo(ex+.25,ey+.36);c.closePath();c.fill();
+  }
+  c.restore();
  }
- leg(23,true);leg(56,true);leg(16,false);leg(49,false);
+ leg(23,true,false);leg(61,true,true);leg(14,false,false);leg(53,false,true);
  // Restrained fixed-size scale marks, never stretched along a rail.
  c.strokeStyle='#73983b';c.lineWidth=.65;
- for(const [x,y] of [[24,12],[23,16],[15,34],[19,35],[51,11],[55,14]]){
+ for(const [x,y] of [[24,12],[23,16],[51,11],[55,14]]){
   c.beginPath();c.moveTo(x-1.4,y);c.quadraticCurveTo(x,y+2,x+1.4,y);c.stroke()
  }
 }
