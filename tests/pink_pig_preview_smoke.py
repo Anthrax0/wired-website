@@ -24,12 +24,15 @@ with sync_playwright() as p:
             page.locator("#message").fill("I")
             page.wait_for_function("()=>{const e=document.querySelector('#custom'),c=e.querySelector('canvas');return c&&c.width===e.clientWidth&&c.height===e.clientHeight}")
             fixed=page.locator("#custom").evaluate("e=>Array.from(e.querySelector('canvas').getContext('2d').getImageData(0,0,30,28).data)")
+            right_fixed=page.locator("#custom").evaluate("e=>{const c=e.querySelector('canvas');return Array.from(c.getContext('2d').getImageData(c.width-30,0,30,28).data)}")
+            assert page.locator("#custom").evaluate("e=>{const c=e.querySelector('canvas'),p=c.getContext('2d').getImageData(c.width-27,0,4,3).data;return Array.from(p).every((v,i)=>i%4!==3||v===0)}"),"Stray pixels above inner right ear"
             for msg in ("I","Hey!","Anyone want to hang out tonight?","First line\\nSecond line","A"*220):
                 page.locator("#message").fill(msg)
                 page.wait_for_function("()=>{const e=document.querySelector('#custom'),c=e.querySelector('canvas');return c&&c.width===e.clientWidth&&c.height===e.clientHeight}")
                 v=page.locator("#custom").evaluate("e=>{const t=e.querySelector('p').getBoundingClientRect(),r=e.getBoundingClientRect();return {width:r.width,lane:e.parentElement.clientWidth,fit:t.left>=r.left-1&&t.right<=r.right+1&&t.top>=r.top-1&&t.bottom<=r.bottom+1}}")
                 assert v["width"]<=v["lane"]+1 and v["fit"],v
                 assert page.locator("#custom").evaluate("e=>Array.from(e.querySelector('canvas').getContext('2d').getImageData(0,0,30,28).data)")==fixed,"Fixed corner and ear changed during resize"
+                assert page.locator("#custom").evaluate("e=>{const c=e.querySelector('canvas');return Array.from(c.getContext('2d').getImageData(c.width-30,0,30,28).data)}")==right_fixed,"Right ear changed during resize"
             page.locator("#width").evaluate("e=>{e.value=40;e.dispatchEvent(new Event('input'))}")
             page.wait_for_function("()=>{const e=document.querySelector('#custom'),c=e.querySelector('canvas');return c&&c.width===e.clientWidth&&c.height===e.clientHeight}")
             assert page.locator("#custom").evaluate("e=>e.clientWidth<=e.parentElement.clientWidth+1")
