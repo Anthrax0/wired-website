@@ -3292,7 +3292,7 @@ body .profile-portrait.fluffy-dog-frame {
 }
 
 /* Basic, image-free chat cosmetics: one natural-height shape across all themes.
-   Only palette varies. Existing purchased IDs and equipped classes are unchanged. */
+   Palette and native CSS corner geometry vary by theme; purchased IDs remain unchanged. */
 :root body .profile-chat-text {
  --chat-text-color:#ffffff;
  --wired-bubble-fill:#26282d;
@@ -3301,7 +3301,7 @@ body .profile-portrait.fluffy-dog-frame {
  min-height:0!important;height:auto!important;
  padding:8px 12px!important;margin-block:.25rem;
  border:1px solid var(--wired-bubble-edge)!important;
- border-image:none!important;border-radius:4px!important;
+ border-image:none!important;border-radius:var(--wired-bubble-radius,4px)!important;
  background:var(--wired-bubble-fill)!important;background-image:none!important;
  box-shadow:none!important;color:var(--chat-text-color)!important;text-shadow:none!important;
  overflow-wrap:anywhere;white-space:normal;line-height:1.45;
@@ -3310,19 +3310,19 @@ body .profile-portrait.fluffy-dog-frame {
 :root body .profile-chat-text :is(a,span,strong,em,li,code,summary) {color:inherit!important;text-shadow:none!important;overflow-wrap:anywhere;}
 :root body .profile-chat-text a {text-decoration:underline;}
 :root body .profile-chat-text.wired-bubble-sample {display:grid;place-items:center;width:100%;min-height:0!important;overflow:visible;white-space:normal;}
-:root body .profile-chat-text.wired-staff-livewire-chat-text {--wired-bubble-fill:#22252a;--wired-bubble-edge:#e45760;}
-:root body .profile-chat-text.wired-staff-anarchy-chat-text {--wired-bubble-fill:#292323;--wired-bubble-edge:#c34b50;}
-:root body .profile-chat-text.wired-staff-chat-text {--wired-bubble-fill:#21182e;--wired-bubble-edge:#a775e7;}
-:root body .profile-chat-text.tech-fox-chat-text {--wired-bubble-fill:#142c38;--wired-bubble-edge:#4bb9da;}
-:root body .profile-chat-text.electric-aura-chat-text {--wired-bubble-fill:#271c47;--wired-bubble-edge:#b58aff;}
-:root body .profile-chat-text.boneyard-chat-text {--wired-bubble-fill:#352c25;--wired-bubble-edge:#d6ba98;}
-:root body .profile-chat-text.black-serpent-chat-text {--wired-bubble-fill:#191d1b;--wired-bubble-edge:#8eaa99;}
-:root body .profile-chat-text.watermelon-chat-text {--wired-bubble-fill:#60232b;--wired-bubble-edge:#8bd05c;}
-:root body .profile-chat-text.neon-splatter-chat-text {--wired-bubble-fill:#302b17;--wired-bubble-edge:#e2e84c;}
-:root body .profile-chat-text.crimson-bloom-chat-text {--wired-bubble-fill:#48202a;--wired-bubble-edge:#f06377;}
-:root body .profile-chat-text.neon-punk-chat-text {--wired-bubble-fill:#3a1b38;--wired-bubble-edge:#ee75c9;}
-:root body .profile-chat-text.red-tech-chat-text {--wired-bubble-fill:#341b21;--wired-bubble-edge:#e3545e;}
-:root body .profile-chat-text.citrus-chat-text {--wired-bubble-fill:#462b17;--wired-bubble-edge:#f7a64a;}
-:root body .profile-chat-text.emo-kitty-chat-text {--wired-bubble-fill:#3c2534;--wired-bubble-edge:#ee87aa;}
-:root body .profile-chat-text.glitched-chat-text {--wired-bubble-fill:#18333d;--wired-bubble-edge:#54d1ec;}
-:root body .profile-chat-text.thorn-garden-chat-text {--wired-bubble-fill:#36233d;--wired-bubble-edge:#b68ade;}
+:root body .profile-chat-text.wired-staff-livewire-chat-text {--wired-bubble-fill:#22252a;--wired-bubble-edge:#e45760;--wired-bubble-radius:2px;}
+:root body .profile-chat-text.wired-staff-anarchy-chat-text {--wired-bubble-fill:#292323;--wired-bubble-edge:#c34b50;--wired-bubble-radius:0;}
+:root body .profile-chat-text.wired-staff-chat-text {--wired-bubble-fill:#21182e;--wired-bubble-edge:#a775e7;--wired-bubble-radius:12px 3px;}
+:root body .profile-chat-text.tech-fox-chat-text {--wired-bubble-fill:#142c38;--wired-bubble-edge:#4bb9da;--wired-bubble-radius:3px 14px 3px 14px;}
+:root body .profile-chat-text.electric-aura-chat-text {--wired-bubble-fill:#271c47;--wired-bubble-edge:#b58aff;--wired-bubble-radius:14px 4px 14px 4px;}
+:root body .profile-chat-text.boneyard-chat-text {--wired-bubble-fill:#352c25;--wired-bubble-edge:#d6ba98;--wired-bubble-radius:3px 9px 3px 9px;}
+:root body .profile-chat-text.black-serpent-chat-text {--wired-bubble-fill:#191d1b;--wired-bubble-edge:#8eaa99;--wired-bubble-radius:16px 4px 16px 4px;}
+:root body .profile-chat-text.watermelon-chat-text {--wired-bubble-fill:#60232b;--wired-bubble-edge:#8bd05c;--wired-bubble-radius:18px 18px 5px 18px;}
+:root body .profile-chat-text.neon-splatter-chat-text {--wired-bubble-fill:#302b17;--wired-bubble-edge:#e2e84c;--wired-bubble-radius:3px 13px 8px 2px;}
+:root body .profile-chat-text.crimson-bloom-chat-text {--wired-bubble-fill:#48202a;--wired-bubble-edge:#f06377;--wired-bubble-radius:4px 16px 4px 16px;}
+:root body .profile-chat-text.neon-punk-chat-text {--wired-bubble-fill:#3a1b38;--wired-bubble-edge:#ee75c9;--wired-bubble-radius:0 12px 0 12px;}
+:root body .profile-chat-text.red-tech-chat-text {--wired-bubble-fill:#341b21;--wired-bubble-edge:#e3545e;--wired-bubble-radius:2px;}
+:root body .profile-chat-text.citrus-chat-text {--wired-bubble-fill:#462b17;--wired-bubble-edge:#f7a64a;--wired-bubble-radius:18px 6px 18px 6px;}
+:root body .profile-chat-text.emo-kitty-chat-text {--wired-bubble-fill:#3c2534;--wired-bubble-edge:#ee87aa;--wired-bubble-radius:12px 12px 3px 12px;}
+:root body .profile-chat-text.glitched-chat-text {--wired-bubble-fill:#18333d;--wired-bubble-edge:#54d1ec;--wired-bubble-radius:0 10px 0 3px;}
+:root body .profile-chat-text.thorn-garden-chat-text {--wired-bubble-fill:#36233d;--wired-bubble-edge:#b68ade;--wired-bubble-radius:5px 14px 5px 14px;}
