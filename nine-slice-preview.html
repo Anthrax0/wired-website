@@ -146,13 +146,47 @@
 /* Glitched original: 44.2 CSS px of fixed artwork plus a narrow flexible seam. */
 :root body .profile-chat-text.original-glitched {min-width:min(100%,48px)!important;min-height:44px!important;padding:10px 12px 14px!important;overflow:visible!important;}
 
-/* Circular Citrus candidate: fixed original fruit accents, content-sized center. */
-:root body .profile-chat-text.original-citrus {position:relative;isolation:isolate;display:grid;align-items:center;justify-items:center;box-sizing:border-box;width:fit-content!important;min-width:min(100%,48px)!important;max-width:100%!important;min-height:48px!important;height:auto!important;padding:13px 12px 15px!important;margin-block:4px!important;border:0!important;border-radius:0!important;box-shadow:none!important;background:#ffd48b!important;color:#492100!important;line-height:20px;overflow-wrap:anywhere;overflow:visible!important;}
-:root body .profile-chat-text.original-citrus[data-original-status=ready] {background:transparent!important;}
-:root body .profile-chat-text.original-citrus p {margin:0!important;min-width:0;max-width:100%;white-space:pre-wrap;overflow-wrap:anywhere;color:inherit!important;}
+
+/* Restore exact approved live Citrus peel and leaf art. */
+:root body .profile-chat-text.original-citrus {box-sizing:border-box;display:block;width:fit-content!important;min-width:min(100%,44px)!important;max-width:100%!important;min-height:44px!important;height:auto!important;margin-block:4px;border:5px solid transparent!important;border-image:none!important;border-radius:22px!important;box-shadow:var(--wired-bubble-shadow)!important;color:var(--chat-text-color)!important;line-height:20px;overflow-wrap:anywhere;white-space:normal;}
+:root body .profile-chat-text.original-citrus p {width:fit-content;max-width:100%;margin:0 auto;white-space:pre-wrap;overflow-wrap:anywhere;color:inherit!important;}
+:root body .profile-chat-text.original-citrus {
+ --chat-text-color:#452000;
+ --wired-bubble-fill:#ffdeb1;
+ --wired-bubble-edge:transparent;
+ --wired-bubble-width:5px;
+ --wired-bubble-radius:22px;
+ --wired-bubble-art:linear-gradient(145deg,#fff0d4,#ffd18e) padding-box,
+  url("data:image/webp;base64,UklGRswAAABXRUJQVlA4IMAAAADwBACdASogAAkAPm0skkWkIqGYBABABsS1AE6ZQiQD8QGf/2QcRGAt/r2uEd/uzAAA/vdlgJofYqtgZpUXAjlRLryTHC/g01BX/cIQdpaEB27ELZ/Fv/1lmYDH5znz9PaN+5N/844q8eX7F5ZTkyZV32c7zj+8PuEY08IvrW+Vya1k++5/5uOZ7rrzMsO/HFxrbAO7ga7B3MHyklOFaeIYsRhCBr1EJsedU4P2JKrq1vr3JDN/HHZXb/cXD2AAAAA=") 0 0/16px 4.5px repeat border-box,
+  linear-gradient(155deg,#ffb33e,#f47b13 52%,#d64c08) border-box;
+ --wired-bubble-shadow:inset 0 0 0 1px #ffd795,0 2px 4px #0004;
+ background:var(--wired-bubble-art)!important;
+ padding:7px 9px!important;
+ text-shadow:none!important;
+ text-align:center;
+ position:relative;
+ overflow:visible!important;
+ margin-block-start:11px;
+}
+:root body .profile-chat-text.original-citrus::before {
+ content:"";
+ position:absolute;
+ inset-inline-start:50%;
+ top:-12px;
+ width:28px;
+ height:7px;
+ box-sizing:border-box;
+ transform:translateX(-50%);
+ border:0;
+ background:url("data:image/webp;base64,UklGRjYEAABXRUJQVlA4WAoAAAAQAAAANwAADQAAQUxQSMsBAAABkLztk2G7K/pV9ZxzY9u2bdvm1rbtlZPVzcpeZWUnS+9s25nprj4VzLlRREwA/iKBCf8lZSQSFENsgsDwnyJjmNkYijOM9gkkiIgDQiwF9AfYIL3hX4jIFAUTBQDKtevdr105AAH9Bhkgd6d5mfu3z+uUD2ACEgARiAxyTr3wWlTty3OTCgAmSwRUXXczpb/Kra11AUa+nBUBUID+11VTNopcSvXOzNzgLBBo8QdVG0aRjZzqt425kUyWnEaMANNVI+tERFwUql7rCk5DnH2/+tCKiPciNvJ6rjxQYzSMwXBvIxH/i4jYb/ptGEwMGd6voRMR8fHyWZ9XT+47VJxR8lPqq/h4EREXypfWCABQAks1lF99vPP66v2Zxl+O5DKo8eCrehvnRURcmLpdEgYwmCifQyfiY8VGmlpbOs/sG/Z5fTLIXmPbN5XIiffei3NR9FkuFgADPTRWrHXOOlW92gIADqu2BhOAmntUVcVaq2mvFGTGrMxJc488/6TxH06ODJBM5OBelz8dL5MDQYYBmmRe+qiqGn56dOz4kimrzrWFQWyR0r3GzDp2bNnw0gBMtlILS4JKlwm4Wqk8ZBjg0oPGjBpTp3QBpAcAVlA4IEQCAABwCwCdASo4AA4APl0ijUWjoiEb9AA4BcS2AE6ZZd+IQPl3GW2zXPVbrB6pO8W/tpNUnt1SB0R+oEqCReefXnA+kvYC/WbrAeif+uRDkfBuLGZmczGP1MTC13icNYinVNNRgW1QAP3RYi9Y9mHuzE5dziQ81DsUKBu/21a7cy8CcPI6ZfxRPC7+xpNaU99czJk3M3sRGq4ZtVnReO6+8AM2pCPEe0jXRYr4vW6A4P9j25cd67lPoTn/Ulg8FnB4qHR2ap/1OieADMrtkw/3c4eFKMh1H/oEx/5dAnML/kG2KIZpJwt9TKsNdYUejxV+dwaHz/AUe1QyfKO8f+K7P1zJk+rcYx/l/2YcRuOD4zrUPmcE5BysO0t2wnczuBr+qXncPlcd6SmNKem2sfQzLaMlS2ro6V7fbSIGreksTSO74JQ2/p5uqh3rk2TQn7R7nXOZ9ZjWNWQ5UvXI6OO5g6wD6obiceCKRRfe2RUukTCfcpUAsri4dlRzFxoj4qQ+wSG70fv0K9JPGkMzGH3jxlTBE1nz+POhfaJVxOZEvt3hSB+OB3FZZmhk7DtqUdePxHhbUPOeP2JHUSwZQshNJpUOxfYxXyfwUJiJoj9KX4lpqbnX999Q2h7LbwpsUVr+wghlzC/6acSjBpvizOCxotCSvPTNUUEeO3AYMD6oXV1yDCJklP/sM8jOayH3NcvIGaQgmL7T42o3jR1ZJ/ojJPT353XXvPoK7B8DNMbbcjZ3x8lHc/+CUH9BjQBeGvSQxaICwAAA") center/28px 7px no-repeat;
+ box-shadow:none;
+ pointer-events:none;
+ z-index:1;
+}
+:root body .profile-chat-text.original-citrus :is(p,[data-editable-body]) {text-align:start;}
 </style><style>body{background:#151519;color:#eee;font:16px system-ui;margin:0;padding:16px}main{max-width:720px;margin:auto}section{margin:20px 0;border:1px solid #52525a;padding:10px;min-width:0}textarea{width:100%;box-sizing:border-box;font:inherit;padding:8px}h2{font-size:18px}output{display:block;white-space:pre-wrap}label{display:block;margin:10px 0}</style></head><body><main><h1>All WIRED bubble families</h1><p>Fixed artwork and expandable clean centers. Preview only: original images remain available, and Black Serpent remains disabled in the app.</p><label>Custom message<textarea id="sample">This is a longer message that wraps and grows with the available chat width.</textarea></label><div id="examples"></div><output id="results" aria-live="polite"></output></main><script>
 const examples=document.querySelector('#examples');
-for(const [title,cls] of [["Emo Kitty — profile-frame design (no tail)","original-emo-kitty"],["Glitched — compact original artwork","original-glitched"],["Citrus — circular with original fruit artwork","original-citrus"],["Watermelon (circular)","watermelon-chat-text"],["Tech Fox","tech-fox-chat-text"],["Citrus","citrus-chat-text"],["Boneyard","boneyard-chat-text"],["Crimson Bloom","crimson-bloom-chat-text"],["Electric Aura","electric-aura-chat-text"],["Glitched","glitched-chat-text"],["Neon Punk","neon-punk-chat-text"],["Neon Splatter","neon-splatter-chat-text"],["Red Tech","red-tech-chat-text"],["Thorn Garden","thorn-garden-chat-text"],["Emo Kitty","emo-kitty-chat-text"],["WIRED Staff (original neon)","wired-staff-chat-text"],["WIRED Staff Anarchy","wired-staff-anarchy-chat-text"],["WIRED Staff Livewire","wired-staff-livewire-chat-text"],["Black Serpent (disabled; preview only)","black-serpent-chat-text"],["Pig prototype","wired-nine-slice pig-nine-slice"]]){
+for(const [title,cls] of [["Emo Kitty — profile-frame design (no tail)","original-emo-kitty"],["Glitched — compact original artwork","original-glitched"],["Citrus — restored orange peel and stem","original-citrus"],["Watermelon (circular)","watermelon-chat-text"],["Tech Fox","tech-fox-chat-text"],["Citrus","citrus-chat-text"],["Boneyard","boneyard-chat-text"],["Crimson Bloom","crimson-bloom-chat-text"],["Electric Aura","electric-aura-chat-text"],["Glitched","glitched-chat-text"],["Neon Punk","neon-punk-chat-text"],["Neon Splatter","neon-splatter-chat-text"],["Red Tech","red-tech-chat-text"],["Thorn Garden","thorn-garden-chat-text"],["Emo Kitty","emo-kitty-chat-text"],["WIRED Staff (original neon)","wired-staff-chat-text"],["WIRED Staff Anarchy","wired-staff-anarchy-chat-text"],["WIRED Staff Livewire","wired-staff-livewire-chat-text"],["Black Serpent (disabled; preview only)","black-serpent-chat-text"],["Pig prototype","wired-nine-slice pig-nine-slice"]]){
  const section=document.createElement('section');const heading=document.createElement('h2');heading.textContent=title;section.append(heading);
  for(const [kind,message] of [['one','I'],['short','Hey!'],['wide','This is a wide single-line message when space permits.'],['multiline','First line\nSecond line\nThird line'],['unbroken','W'.repeat(120)],['custom',document.querySelector('#sample').value]]){
   const bubble=document.createElement('div');bubble.className='profile-chat-text '+cls;bubble.dataset.kind=kind;const p=document.createElement('p');p.textContent=message;bubble.append(p);section.append(bubble);
@@ -161,7 +195,7 @@ for(const [title,cls] of [["Emo Kitty — profile-frame design (no tail)","origi
 function verify(){const errors=[];for(const section of examples.querySelectorAll('section')){
  const bubbles=[...section.querySelectorAll('.profile-chat-text')];const sizes=bubbles.map(b=>b.getBoundingClientRect());const [one,short,wide,multi]=sizes;
  if(!(one.width<=short.width && short.width<wide.width && multi.height>short.height))errors.push('Growth check: '+section.querySelector('h2').textContent);
- for(const b of bubbles){const cs=getComputedStyle(b);if(b.classList.contains('original-emo-kitty')||b.classList.contains('original-glitched')||b.classList.contains('original-citrus')){if(b.classList.contains('original-citrus')&&b.dataset.kind==='one'&&(b.offsetWidth>50||b.offsetHeight>50||Math.abs(b.offsetWidth-b.offsetHeight)>1))errors.push('Citrus compact circle');if(b.classList.contains('original-emo-kitty')&&b.dataset.kind==='one'&&(b.offsetWidth>48||b.offsetHeight>48))errors.push('Emo Kitty compact size');if(b.classList.contains('original-glitched')&&b.dataset.kind==='one'&&(b.offsetWidth>50||b.offsetHeight>46))errors.push('Glitched compact size');if(b.dataset.originalStatus&&b.dataset.originalStatus!=='ready')errors.push('Original asset: '+b.dataset.originalStatus);if(b.scrollWidth>b.clientWidth+1||b.getBoundingClientRect().right>section.getBoundingClientRect().right)errors.push('Original overflow: '+b.dataset.kind);continue;}const circle=b.classList.contains('watermelon-chat-text');const fox=b.classList.contains('tech-fox-chat-text');const pig=b.classList.contains('pig-nine-slice');const art=pig?cs:getComputedStyle(b,'::before'); const expected=circle?24:fox?16:18;if(art.borderImageSource==='none'||Math.abs(parseFloat(art.borderLeftWidth)-expected)>1||Math.abs(parseFloat(art.borderTopWidth)-(pig?19.5:expected))>1||b.scrollWidth>b.clientWidth+1||b.getBoundingClientRect().right>section.getBoundingClientRect().right||(circle&&b.dataset.kind==='one'&&Math.abs(b.offsetWidth-b.offsetHeight)>1))errors.push(section.querySelector('h2').textContent+': '+b.dataset.kind+' geometry/overflow');}
+ for(const b of bubbles){const cs=getComputedStyle(b);if(b.classList.contains('original-emo-kitty')||b.classList.contains('original-glitched')||b.classList.contains('original-citrus')){if(b.classList.contains('original-citrus')&&b.dataset.kind==='one'&&(b.offsetWidth>46||b.offsetHeight>46||Math.abs(b.offsetWidth-b.offsetHeight)>1))errors.push('Citrus compact circle');if(b.classList.contains('original-emo-kitty')&&b.dataset.kind==='one'&&(b.offsetWidth>48||b.offsetHeight>48))errors.push('Emo Kitty compact size');if(b.classList.contains('original-glitched')&&b.dataset.kind==='one'&&(b.offsetWidth>50||b.offsetHeight>46))errors.push('Glitched compact size');if(b.dataset.originalStatus&&b.dataset.originalStatus!=='ready')errors.push('Original asset: '+b.dataset.originalStatus);if(b.scrollWidth>b.clientWidth+1||b.getBoundingClientRect().right>section.getBoundingClientRect().right)errors.push('Original overflow: '+b.dataset.kind);continue;}const circle=b.classList.contains('watermelon-chat-text');const fox=b.classList.contains('tech-fox-chat-text');const pig=b.classList.contains('pig-nine-slice');const art=pig?cs:getComputedStyle(b,'::before'); const expected=circle?24:fox?16:18;if(art.borderImageSource==='none'||Math.abs(parseFloat(art.borderLeftWidth)-expected)>1||Math.abs(parseFloat(art.borderTopWidth)-(pig?19.5:expected))>1||b.scrollWidth>b.clientWidth+1||b.getBoundingClientRect().right>section.getBoundingClientRect().right||(circle&&b.dataset.kind==='one'&&Math.abs(b.offsetWidth-b.offsetHeight)>1))errors.push(section.querySelector('h2').textContent+': '+b.dataset.kind+' geometry/overflow');}
  }document.querySelector('#results').textContent=errors.length?errors.join('\n'):'Geometry checks passed. Visual inspection still required.';}
 document.querySelector('#sample').addEventListener('input',e=>{document.querySelectorAll('[data-kind=custom] p').forEach(p=>p.textContent=e.target.value);verify();});addEventListener('resize',verify);document.fonts.ready.then(verify);
 </script><script>/* Original art candidate renderer: retain fixed-size source rectangles,
@@ -169,7 +203,6 @@ document.querySelector('#sample').addEventListener('input',e=>{document.querySel
    Preview only until visual acceptance; does not replace equipped skins. */
 (() => {
  const configs={
-  'original-citrus':{file:'citrus',citrus:true},
   'original-emo-kitty':{file:'emo-kitty',frame:true},
   'original-glitched':{file:'glitched',scale:.065,x:[[0,420],[420,421],[825,826],[826,1086]],y:[[0,145],[145,146],[146,362]],min:48}
  };
@@ -201,21 +234,6 @@ document.querySelector('#sample').addEventListener('input',e=>{document.querySel
   // Exact original bow, fixed scale, anchored to bottom center independently.
   decal(113,372,280,132,w/2-12.6,h-12,.09,[[113,410],[126,381],[152,373],[200,394],[224,393],[256,391],[283,398],[328,380],[366,373],[388,388],[393,440],[377,478],[308,484],[279,499],[230,504],[205,485],[140,484],[116,459]]);
  }
- // Circular citrus, with a fixed curved rind and original fruit clusters.
- function citrus(ctx,img,w,h){
-  const rounded=(inset,fill)=>{const x=inset,y=inset,W=w-2*inset,H=h-2*inset,r=24-inset;
-   ctx.beginPath();ctx.moveTo(x+r,y);ctx.lineTo(x+W-r,y);ctx.arcTo(x+W,y,x+W,y+r,r);
-   ctx.lineTo(x+W,y+H-r);ctx.arcTo(x+W,y+H,x+W-r,y+H,r);
-   ctx.lineTo(x+r,y+H);ctx.arcTo(x,y+H,x,y+H-r,r);ctx.lineTo(x,y+r);ctx.arcTo(x,y,x+r,y,r);ctx.closePath();ctx.fillStyle=fill;ctx.fill();};
-  const rind=ctx.createLinearGradient(0,0,0,48);rind.addColorStop(0,'#ffcc60');rind.addColorStop(.45,'#ec8c18');rind.addColorStop(1,'#c35a08');
-  rounded(0,'#9c470c');rounded(1.2,rind);rounded(4.2,'#fff0b0');rounded(6,'#ffd48b');
-  // Source regions from the original citrus profile frame (normalized to its 640×624 art).
-  function fruit(sx,sy,sw,sh,dy,scale){
-   ctx.drawImage(img,sx*img.naturalWidth/640,sy*img.naturalHeight/624,sw*img.naturalWidth/640,sh*img.naturalHeight/624,w/2-sw*scale/2,dy,sw*scale,sh*scale);
-  }
-  fruit(240,15,165,66,0,.15);
-  fruit(275,552,82,65,h-9.75,.15);
- }
  function axis(parts,length,scale){
   const fixed=parts.reduce((sum,[a,b])=>sum+(b-a===1?0:(b-a)*scale),0);
   const n=parts.filter(([a,b])=>b-a===1).length;
@@ -225,22 +243,22 @@ document.querySelector('#sample').addEventListener('input',e=>{document.querySel
  for(const [cls,cfg] of Object.entries(configs)){
   const img=new Image();
   img.onload=()=>{
-   if(cfg.citrus?(!img.naturalWidth||!img.naturalHeight):cfg.frame?(img.naturalWidth!==512||img.naturalHeight!==512):(img.naturalWidth!==1086||img.naturalHeight!==362)){for(const el of document.querySelectorAll('.'+cls))el.dataset.originalStatus='dimension-mismatch';return;}
+   if(cfg.frame?(img.naturalWidth!==512||img.naturalHeight!==512):(img.naturalWidth!==1086||img.naturalHeight!==362)){for(const el of document.querySelectorAll('.'+cls))el.dataset.originalStatus='dimension-mismatch';return;}
    for(const el of document.querySelectorAll('.'+cls)){
     const canvas=document.createElement('canvas');canvas.className='original-slice-canvas';canvas.setAttribute('aria-hidden','true');el.prepend(canvas);
     function paint(){
-     const w=el.clientWidth,h=el.clientHeight,xx=(cfg.frame||cfg.citrus)?[]:axis(cfg.x,w,cfg.scale),yy=(cfg.frame||cfg.citrus)?[]:axis(cfg.y,h,cfg.scale);
+     const w=el.clientWidth,h=el.clientHeight,xx=cfg.frame?[]:axis(cfg.x,w,cfg.scale),yy=cfg.frame?[]:axis(cfg.y,h,cfg.scale);
      if(!xx||!yy){el.dataset.originalStatus='too-small';return;}
      const dpr=Math.min(devicePixelRatio||1,2);canvas.width=Math.ceil(w*dpr);canvas.height=Math.ceil(h*dpr);
      canvas.style.width=w+'px';canvas.style.height=h+'px';
      const ctx=canvas.getContext('2d');ctx.setTransform(canvas.width/w,0,0,canvas.height/h,0,0);
-     if(cfg.citrus)citrus(ctx,img,w,h);else if(cfg.frame)kitty(ctx,img,w,h);else for(const [sx,sw,dx,dw] of xx)for(const [sy,sh,dy,dh] of yy)ctx.drawImage(img,sx,sy,sw,sh,dx,dy,dw,dh);
+     if(cfg.frame)kitty(ctx,img,w,h);else for(const [sx,sw,dx,dw] of xx)for(const [sy,sh,dy,dh] of yy)ctx.drawImage(img,sx,sy,sw,sh,dx,dy,dw,dh);
      el.dataset.originalStatus='ready';
     }
     new ResizeObserver(paint).observe(el);paint();
    }
   };
   img.onerror=()=>{for(const el of document.querySelectorAll('.'+cls))el.dataset.originalStatus='image-error';};
-  img.src='assets/profile/'+cfg.file+((cfg.frame||cfg.citrus)?'/frame.webp':'/chat-bubble.webp');
+  img.src='assets/profile/'+cfg.file+(cfg.frame?'/frame.webp':'/chat-bubble.webp');
  }
 })();</script><script>new MutationObserver(()=>verify()).observe(examples,{subtree:true,attributes:true,attributeFilter:["data-original-status"]});</script></body></html>
