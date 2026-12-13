@@ -431,22 +431,24 @@ with sync_playwright() as p:
         expect(page.locator(".brand-wordmark")).to_have_attribute("src", "assets/wired-electric-ired.webp?v=electric-3")
         expect(page.locator(".wired-staff-livewire-chat-text p")).to_have_css("color", "rgb(255, 255, 255)")
 
-        # Every cosmetic uses a native, image-free shape that grows with text.
+        # Every cosmetic uses native borders and CSS patterns that grow without stretching artwork.
         samples = page.evaluate("""() => {
           const families=['wired-staff-livewire','wired-staff-anarchy','wired-staff','tech-fox','electric-aura','boneyard','black-serpent','watermelon','neon-splatter','crimson-bloom','neon-punk','red-tech','citrus','emo-kitty','glitched','thorn-garden'];
           const host=document.createElement('div');host.style.width='180px';document.querySelector('#view').append(host);
           const results=families.map(family=>{
             const b=document.createElement('div');b.className='profile-chat-text '+family+'-chat-text';b.textContent='Hi';host.append(b);
             const short=b.getBoundingClientRect().height,style=getComputedStyle(b);
-            const radius=style.borderRadius,fill=style.backgroundColor,border=style.borderImageSource,background=style.backgroundImage;
+            const radius=style.borderRadius,fill=style.backgroundColor,border=style.borderImageSource,background=style.backgroundImage,size=style.backgroundSize,width=style.borderTopWidth;
             b.textContent='A much longer message that should wrap naturally without distorting anything. '.repeat(4);
-            const result={family,short,long:b.getBoundingClientRect().height,radius,fill,border,background,overflow:b.scrollWidth>b.clientWidth};
+            const after=getComputedStyle(b); const result={family,short,long:b.getBoundingClientRect().height,radius,fill,border,background,size,width,stable:size===after.backgroundSize&&width===after.borderTopWidth&&radius===after.borderRadius&&background===after.backgroundImage,overflow:b.scrollWidth>b.clientWidth};
             b.remove();return result;
           });host.remove();return results;
         }""")
         assert len({x["radius"] for x in samples}) >= 8, samples
+        assert len({x["background"] for x in samples}) == len(samples), samples
         for sample in samples:
-            assert sample["border"] == sample["background"] == "none", sample
+            assert sample["border"] == "none" and "url(" not in sample["background"] and "gradient(" in sample["background"], sample
+            assert sample["stable"], sample
             assert sample["long"] > sample["short"] and not sample["overflow"], sample
 
         dlg.locator("button[type=submit]").click()
