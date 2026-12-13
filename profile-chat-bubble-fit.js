@@ -65,7 +65,7 @@
   if(extraH>1){
    const inset=Math.min(12,w*.055),top=Math.max(3,ih*scale*.16),bottom=Math.max(4,ih*scale*.20);
    ctx.fillStyle=fill;ctx.strokeStyle=rail;ctx.lineWidth=1.5;
-   ctx.beginPath();ctx.roundRect(inset,top,Math.max(1,w-2*inset),Math.max(1,h-top-bottom),Math.min(12,w*.06));ctx.fill();ctx.stroke();
+   ctx.beginPath();ctx.rect(inset,top,Math.max(1,w-2*inset),Math.max(1,h-top-bottom));ctx.fill();ctx.stroke();
   }
   // Draw end caps and the center motif with exactly equal x/y scale.
   ctx.drawImage(img,0,0,a,ih,0,y,left,ih*scale);
