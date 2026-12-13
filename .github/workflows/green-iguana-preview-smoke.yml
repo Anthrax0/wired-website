@@ -4,6 +4,12 @@ on:
     paths:
       - green-iguana-nine-slice-preview.html
       - tests/green_iguana_preview_smoke.py
+      - tests/green_iguana_integration_smoke.py
+      - wired-green-iguana.js
+      - wired-green-iguana.css
+      - app.js
+      - index.html
+      - sw.js
       - .github/workflows/green-iguana-preview-smoke.yml
   workflow_dispatch:
 permissions:
@@ -19,6 +25,7 @@ jobs:
       - run: pip install playwright==1.51.0
       - run: python -m playwright install --with-deps chromium webkit
       - run: python tests/green_iguana_preview_smoke.py
+      - run: python tests/green_iguana_integration_smoke.py
       - uses: actions/upload-artifact@v4
         if: always()
         with:
