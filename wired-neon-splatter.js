@@ -1,7 +1,7 @@
 /* Owner-approved Neon Splatter: exact isolated preview slices and scale. */
 (()=>{"use strict";
 const source=new Image(),selector=".profile-chat-text.neon-splatter-chat-text",tracked=new Set();
-const S=.08;
+const S=.08,cornerCache=new Map();
 function paint(el){
  if(!source.complete||source.naturalWidth!==1086||source.naturalHeight!==362||!el.isConnected)return;
  const w=el.clientWidth,h=el.clientHeight;
@@ -25,11 +25,23 @@ function paint(el){
  draw(472,192,1,170,L,b,mw,B);
  draw(190,175,240,1,0,T,L,mh);
  draw(640,155,260,1,r,T,R,mh);
- // Fixed source corners preserve the original starbursts and speech point.
- draw(190,0,240,165,0,0,L,T);
- draw(640,0,260,165,r,0,R,T);
- draw(190,192,240,170,0,b,L,B);
- draw(640,192,260,170,r,b,R,B);
+ // Cache each original corner at its exact device-pixel size. Reuse the
+ // same raster on every repaint; changing canvas dimensions cannot resample it.
+ const key=[L,R,T,B].join(':');
+ if(!cornerCache.has(key)){
+  const make=(sx,sy,sw,sh,dw,dh)=>{
+   const tile=document.createElement('canvas');tile.width=dw;tile.height=dh;
+   const tc=tile.getContext('2d',{willReadFrequently:true});
+   tc.drawImage(source,sx,sy,sw,sh,0,0,dw,dh);
+   return tc.getImageData(0,0,dw,dh);
+  };
+  cornerCache.set(key,[make(190,0,240,165,L,T),make(640,0,260,165,R,T),make(190,192,240,170,L,B),make(640,192,260,170,R,B)]);
+ }
+ const corners=cornerCache.get(key);
+ ctx.putImageData(corners[0],0,0);
+ ctx.putImageData(corners[1],r,0);
+ ctx.putImageData(corners[2],0,b);
+ ctx.putImageData(corners[3],r,b);
  el.setAttribute('data-wired-neon-splatter-ready','');
 }
 const resize=new ResizeObserver(entries=>entries.forEach(e=>paint(e.target)));
