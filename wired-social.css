@@ -3951,6 +3951,8 @@ body .profile-chat-text.wired-staff-anarchy-chat-text {border:1px solid transpar
  background-color:transparent!important;
  background-image:var(--wired-bubble-render)!important;
  background-size:100% 100%!important;
+ background-origin:border-box!important;
+ background-clip:border-box!important;
  background-repeat:no-repeat!important;
  background-position:center!important;
 }
