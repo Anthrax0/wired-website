@@ -1,0 +1,51 @@
+<!doctype html>
+<html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>WIRED — Toilet Paper nine-slice preview</title>
+<style>
+*{box-sizing:border-box}html{color-scheme:dark}body{margin:0;padding:16px;background:#19191e;color:#eee;font:16px system-ui}main{max-width:620px;margin:auto}h1{font-size:21px}h2,label{display:block;font-size:14px;font-weight:500;color:#c7c4c1;margin:0 0 10px}section{margin:20px 0}.lane{width:100%;min-width:0}
+.roll{position:relative;isolation:isolate;display:grid;place-items:center;width:fit-content;min-width:min(100%,48px);max-width:100%;min-height:48px;padding:19px 12px 11px;line-height:18px;font-size:14px;color:#3d3730;white-space:pre-wrap;overflow-wrap:anywhere;background:#f3eee7;border-radius:10px}.roll.ready{background:none}.roll p{margin:0;min-width:0;max-width:100%;white-space:pre-wrap;overflow-wrap:anywhere}.roll canvas{position:absolute;inset:0;width:100%;height:100%;z-index:-1;pointer-events:none}textarea{width:100%;min-height:85px;padding:10px;font:inherit}input{width:100%}.note{font-size:13px;color:#bfc0bc}
+</style>
+<main><h1>Toilet Paper — standing roll bubble</h1><p class="note">The roll itself is the bubble. The cardboard opening stays at a fixed size, centered at the top. Only plain paper regions expand. Isolated preview, not a store release.</p>
+<section><h2>Single character</h2><div class="lane"><div class="roll" id="single"><p>I</p></div></div></section>
+<section><h2>Short message</h2><div class="lane"><div class="roll"><p>Hey!</p></div></div></section>
+<section><h2>Wide message</h2><div class="lane"><div class="roll"><p>Anyone want to hang out tonight?</p></div></div></section>
+<section><h2>Multiline message</h2><div class="lane"><div class="roll"><p>Hey, everyone!<br>See you later!<br>Have a good night.</p></div></div></section>
+<section><label for="message">Your own message</label><textarea id="message">Type anything here!</textarea><label for="width">Available width</label><input id="width" type="range" min="30" max="100" value="100"><div id="custom-lane" class="lane"><div class="roll" id="custom"><p>Type anything here!</p></div></div></section><p class="note" id="status"></p></main>
+<script>
+(()=>{"use strict";
+const MW=48,MH=48,K=4,L=18,R=18,T=18,B=12;
+const bubbles=[...document.querySelectorAll('.roll')],cache=new Map();let master,core;
+function surface(w,h){const c=document.createElement('canvas');c.width=w*K;c.height=h*K;const x=c.getContext('2d',{willReadFrequently:true});x.scale(K,K);return [c,x]}
+function build(){
+ let c;[master,c]=surface(MW,MH);
+ // One standing paper roll, with continuous rounded paper edges.
+ for(const [i,color] of [[0,'#77716b'],[.7,'#c8c2b9'],[1.4,'#f8f6ef'],[2.1,'#e8e4dc'],[3,'#f7f4ee']]){
+  c.fillStyle=color;c.beginPath();c.roundRect(2+i,4+i,44-2*i,42-2*i,Math.max(1,10-i));c.fill();
+ }
+ // Top paper winding surface. Only the straight ivory strip expands.
+ for(const [i,color] of [[0,'#c8c1b7'],[.7,'#faf8f4'],[1.5,'#d9d3ca'],[2.2,'#f4f0ea']]){
+  c.fillStyle=color;c.beginPath();c.roundRect(2+i,1+i,44-2*i,15-2*i,Math.max(1,7-i));c.fill();
+ }
+ // Cardboard opening is an independent, fixed-size, centered oval.
+ let x;[core,x]=surface(18,12);
+ const oval=(cx,cy,rx,ry,color)=>{x.fillStyle=color;x.beginPath();x.ellipse(cx,cy,rx,ry,0,0,Math.PI*2);x.fill()};
+ oval(9,6,8.6,5.5,'#b9b0a3');oval(9,6,7.8,4.8,'#e3d1ad');oval(9,6,6.5,3.7,'#a78157');oval(9,6.7,5.8,2.8,'#6b4d32');oval(9,5.2,5.5,1.5,'#98734d');
+}
+function paint(el){
+ const w=el.clientWidth,h=el.clientHeight,d=Math.min(devicePixelRatio||1,3),W=Math.round(w*d),H=Math.round(h*d);
+ if(w<MW||h<MH)return;
+ let can=el.querySelector('canvas');if(!can){can=document.createElement('canvas');can.setAttribute('aria-hidden','true');el.prepend(can)}
+ if(can.width===W&&can.height===H&&el.classList.contains('ready'))return;
+ can.width=W;can.height=H;const c=can.getContext('2d',{willReadFrequently:true});
+ const sx=[0,L,MW-R,MW].map(v=>v*K),sy=[0,T,MH-B,MH].map(v=>v*K);
+ const dx=[0,Math.round(L*d),W-Math.round(R*d),W],dy=[0,Math.round(T*d),H-Math.round(B*d),H];
+ for(let j=0;j<3;j++)for(let i=0;i<3;i++){const sw=sx[i+1]-sx[i],sh=sy[j+1]-sy[j],dw=dx[i+1]-dx[i],dh=dy[j+1]-dy[j];if((i===1||j===1)&&dw>0&&dh>0)c.drawImage(master,sx[i],sy[j],sw,sh,dx[i],dy[j],dw,dh)}
+ if(!cache.has(d)){const tiles=[];for(const [i,j] of [[0,0],[2,0],[0,2],[2,2]]){const t=document.createElement('canvas');t.width=Math.round((sx[i+1]-sx[i])*d/K);t.height=Math.round((sy[j+1]-sy[j])*d/K);const tc=t.getContext('2d',{willReadFrequently:true});tc.drawImage(master,sx[i],sy[j],sx[i+1]-sx[i],sy[j+1]-sy[j],0,0,t.width,t.height);tiles.push(tc.getImageData(0,0,t.width,t.height))}cache.set(d,tiles)}
+ for(const [i,x,y] of [[0,0,0],[1,dx[2],0],[2,0,dy[2]],[3,dx[2],dy[2]]])c.putImageData(cache.get(d)[i],x,y);
+ c.drawImage(core,Math.round((W-18*d)/2),Math.round(2*d),Math.round(18*d),Math.round(12*d));el.classList.add('ready');
+}
+build();const ro=new ResizeObserver(es=>es.forEach(e=>paint(e.target)));bubbles.forEach(e=>{ro.observe(e);paint(e)});document.querySelector('#status').textContent='Standing roll: fixed core and nine-slice paper.';
+document.querySelector('#message').oninput=e=>document.querySelector('#custom p').textContent=e.target.value||' ';
+document.querySelector('#width').oninput=e=>document.querySelector('#custom-lane').style.width=e.target.value+'%';
+})();
+</script></html>
