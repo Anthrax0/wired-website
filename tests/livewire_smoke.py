@@ -676,6 +676,28 @@ with sync_playwright() as p:
                         expect(portrait).not_to_have_attribute("data-wired-frame-fit", "")
             fixture.evaluate("el => el.remove()")
         page.set_viewport_size(viewport)
+        # Shared text actions stay usable with long labels on mobile and desktop.
+        page.locator("html").evaluate("el => el.dataset.wiredTheme='livewire'")
+        page.locator("#view").evaluate("""el => el.insertAdjacentHTML('beforeend',
+          '<div id="button-geometry-fixture" style="width:100%;max-width:260px"><div class="form-card"><button class="primary" type="button">Save notification and privacy preferences</button><button class="ghost" type="button" disabled>Cancel changes</button></div><div class="wired-notification-switch"><button aria-pressed="true">Global notifications</button><button aria-pressed="false">Community notifications</button></div><div class="wired-aesthetic-tabs"><button type="button">Profile aesthetics</button></div></div>')""")
+        fixture = page.locator("#button-geometry-fixture")
+        for width in (320, 390, 1280):
+            page.set_viewport_size({"width": width, "height": 844})
+            # Desktop displays both notification columns; its mobile switch is deliberately hidden.
+            switch = fixture.locator(".wired-notification-switch")
+            if width <= 650:
+                expect(switch).to_be_visible()
+            else:
+                expect(switch).to_be_hidden()
+            for button in fixture.locator("button:visible").all():
+                assert button.bounding_box()["height"] >= 44, (width, button.inner_text())
+                assert button.evaluate("el => el.scrollWidth <= el.clientWidth + 1"), (width, button.inner_text())
+            expect(fixture.locator("button.ghost")).to_be_disabled()
+            selected = fixture.locator("[aria-pressed=true]")
+            other = fixture.locator("[aria-pressed=false]")
+            assert selected.evaluate("el => getComputedStyle(el).borderColor") != other.evaluate("el => getComputedStyle(el).borderColor")
+        fixture.evaluate("el => el.remove()")
+        page.set_viewport_size(viewport)
         # The points ledger must not inherit Anarchy colors.
         page.locator("html").evaluate("el => {el.dataset.wiredTheme = 'livewire';el.dataset.lwEdge = 'industrial';}")
         page.locator("body").evaluate("""el => el.insertAdjacentHTML('beforeend', '<div class="wired-points-overlay"><section class="wired-points-dialog"><div class="wired-points-dialog-head"><span class="pet-kicker">THE LEDGER OF FORTUNES</span><h2>Points History</h2><button data-close-points>Close</button></div><div id="wiredPointsHistoryBody"><div class="wired-points-totals"><div><strong class="points-earned">+100</strong></div><div><strong class="points-spent">−50</strong></div></div><h3>Transaction History</h3><div class="wired-points-transactions"><article class="wired-points-transaction"><div><strong>Adopted Yanari</strong><small>Today</small></div><b class="points-spent">−50</b></article></div></div></section></div>')""")
