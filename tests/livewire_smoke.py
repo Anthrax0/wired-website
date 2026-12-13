@@ -622,7 +622,7 @@ with sync_playwright() as p:
           host.innerHTML='<section class="profile-unified-card"><div class="profile-cover"><img src="/assets/wired-livewire-w.webp"></div><div class="profile-person"><span class="profile-portrait"><span class="profile-portrait-photo">W</span></span></div></section>';
           document.querySelector('#view').append(host);
           const portrait=host.querySelector('.profile-portrait'),banner=host.querySelector('.profile-cover');
-          const dimensions=()=>{const p=portrait.getBoundingClientRect(),b=banner.getBoundingClientRect(),s=getComputedStyle(portrait);return [p.width,p.height,s.marginTop,s.marginBottom,b.width,b.height];};
+          const dimensions=()=>{const p=portrait.getBoundingClientRect(),b=banner.getBoundingClientRect(),s=getComputedStyle(portrait);return [p.width,p.height,b.width,b.height];};
           const samples=[];
           for(const theme of ['livewire','anarchy','neon']){
             document.documentElement.dataset.wiredTheme=theme;
@@ -637,9 +637,9 @@ with sync_playwright() as p:
         }""")
         for plain,fitted in result:
             assert plain == fitted, (plain,fitted)
-            assert plain[0] == plain[1] and abs(plain[4] / plain[5] - 3) < .02, plain
+            assert plain[0] == plain[1] and abs(plain[2] / plain[3] - 3) < .02, plain
         # Test real portrait artwork, not just a manually set fit attribute.
-        # The edit page must use the same stable footprint as profile cards.
+        # Historical frame spacing is restored; retain fixed photo size and circular overlay checks.
         for theme in ("livewire", "anarchy", "neon"):
             page.locator("#accountSettingsPanel [data-wired-appearance]").click()
             dlg.locator("select[name=theme]").select_option(theme)
@@ -656,7 +656,7 @@ with sync_playwright() as p:
                     geometry = """el => {
                         const photo=el.querySelector('.profile-portrait-photo'),p=el.getBoundingClientRect(),f=photo.getBoundingClientRect();
                         const parent=el.closest('.profile-person').getBoundingClientRect();
-                        return [p.width,p.height,f.width,f.height,f.x-parent.x,f.y-parent.y];
+                        return [p.width,p.height,f.width,f.height];
                     }"""
                     baseline = portrait.evaluate(geometry)
                     for frame in ("wired-staff-livewire", "fluffy-dog", "watermelon"):

@@ -23,11 +23,35 @@
   <link rel="manifest" href="manifest.webmanifest?v=anarchy-2">
   <link rel="icon" type="image/svg+xml" sizes="any" href="assets/wired-anarchy-icon.svg?v=2">
   <link rel="apple-touch-icon" href="assets/wired-anarchy-icon.svg?v=2">
-  <link rel="stylesheet" href="styles.css?v=round-frame-4">
+  <link rel="stylesheet" href="styles.css?v=restore-dec11-6">
   <link rel="stylesheet" href="wired-layout.css?v=shared-ui-geometry-5">
   <link rel="stylesheet" id="wiredSocialTheme" href="wired-social.css?v=shared-frame-art-1">
   <link rel="stylesheet" id="wiredNeonTheme" href="wired-neon.css?v=1" media="not all">
-  <script defer src="profile-frame-fit.js?v=aperture-contact-5"></script>
+  <style>
+    /* All illustrated frames use the same circular portrait aperture.
+       Fit the artwork's inner edge without changing the profile photo size. */
+    :root body .profile-portrait[data-wired-frame-fit] {
+      margin: 25px;
+      overflow: visible;
+      box-shadow: none !important;
+      border: 0 !important;
+    }
+    :root body .profile-portrait[data-wired-frame-fit] > .profile-portrait-photo {
+      border: 0 !important;
+      box-shadow: none !important;
+    }
+    :root body .profile-portrait[data-wired-frame-fit]::after {
+      inset: auto;
+      left: var(--wired-fit-left);
+      top: var(--wired-fit-top);
+      width: var(--wired-fit-size);
+      height: var(--wired-fit-size);
+      transform: none;
+      background-size: 100% 100%;
+      pointer-events: none;
+    }
+  </style>
+  <script defer src="profile-frame-fit.js?v=restore-dec11-6"></script>
   <style>
     .wired-presence-avatar {
       position: relative;
