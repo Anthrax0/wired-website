@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>WIRED — WIRED Staff — Livewire isolated preview</title>
+<style>
+*{box-sizing:border-box}html{color-scheme:dark}body{background:#17151a;color:#eee;font:15px system-ui;margin:0;padding:18px}main{width:100%;max-width:640px;margin:auto}h1{font-size:22px}small{color:#c2b9bd}section{border:1px solid #393139;padding:16px;border-radius:10px;margin:16px 0}label{display:block;margin:12px 0 6px}textarea{width:100%;font:inherit;min-height:80px;padding:10px;background:#29242b;color:white;border:1px solid #63535c;border-radius:8px}button{font:inherit;padding:8px;margin:4px 4px 4px 0;border:1px solid #63535c;border-radius:6px;background:#29242b;color:white}.lane{width:100%;margin:9px 0 18px}.bubble{position:relative;isolation:isolate;display:grid;align-items:center;justify-items:center;box-sizing:border-box;width:fit-content;min-width:min(52px,100%);max-width:80%;min-height:44px;padding:12px 15px;line-height:20px;overflow-wrap:anywhere;white-space:pre-wrap;color:#ffffff;background:#111113;border-radius:12px;border:1px solid #55565a}.bubble.ready{background:none;border-color:transparent}.bubble canvas{position:absolute;inset:0;pointer-events:none;z-index:-1}.bubble span{min-width:0;max-width:100%;overflow-wrap:anywhere;word-break:break-word}.lane,section{min-width:0;max-width:100%}main{min-width:0}input[type=range]{width:100%}
+</style><main><h1>WIRED Staff — Livewire V5 — geometry test</h1><small>V5 • continuous closed-loop rails • simplified geometry test only</small><p><small id="status" role="status">Rendering frame…</small></p>
+<section><small>Single character</small><div class="lane"><div class="bubble"><span>1</span></div></div><small>Short</small><div class="lane"><div class="bubble"><span>Hey!</span></div></div><small>Wide</small><div class="lane"><div class="bubble"><span>Are you coming tonight?</span></div></div><small>Long unbroken word</small><div class="lane"><div class="bubble"><span>abcdefghijklmnopqrstuvwxyzabcdefghijklmnopqrstuvwxyz</span></div></div><small>Multiline</small><div class="lane"><div class="bubble"><span>Just a heads up — I'll be a little late tonight. Can we still meet at the usual place?</span></div></div></section>
+<section><h2>Live test</h2><label for="msg">Type a message</label><textarea id="msg">1</textarea><div><button data-msg="1">Compact</button><button data-msg="Hey!">Short</button><button data-msg="Are you coming tonight?">Long</button><button data-msg="Just a heads up — I'll be a little late tonight. Can we still meet at the usual place?">Multiline</button></div><label for="width">Available chat width <output id="widthLabel">100%</output></label><input id="width" type="range" min="55" max="100" value="100"><div class="lane" id="liveLane"><div class="bubble"><span id="live">1</span></div></div></section></main>
+<script>
+"use strict";
+const bubbles=[...document.querySelectorAll('.bubble')],status=document.querySelector('#status');
+const Q=4,MW=64,MH=44,L=16,R=16,T=15,B=15;
+const master=document.createElement('canvas');master.width=MW*Q;master.height=MH*Q;
+const c=master.getContext('2d');c.scale(Q,Q);
+function shape(g,x,y,r,b,k){g.beginPath();g.moveTo(x+k,y);g.lineTo(r-k,y);g.quadraticCurveTo(r,y,r,y+k);g.lineTo(r,b-k);g.quadraticCurveTo(r,b,r-k,b);g.lineTo(x+k,b);g.quadraticCurveTo(x,b,x,b-k);g.lineTo(x,y+k);g.quadraticCurveTo(x,y,x+k,y);g.closePath();}
+function loop(inset,width,color,offset=0){shape(c,3+inset,3+inset+offset,MW-3-inset,MH-3-inset+offset,Math.max(3,10-inset));c.lineWidth=width;c.strokeStyle=color;c.stroke();}
+shape(c,2,2,MW-2,MH-2,11);c.fillStyle='#181719';c.fill();
+loop(0,4,'#080809');loop(0,2.7,'#68666a');loop(0,1.1,'#b0adaf',-.35);
+loop(2.4,3.8,'#09090a');loop(2.4,2.8,'#2e2d30');loop(2.4,.75,'#69666a',-.45);
+loop(6.1,3.7,'#38080a');loop(6.1,2.7,'#a7191d');loop(6.1,.7,'#f56a62',-.4);
+for(const [x,y] of [[10,4.8],[MW-10,4.8],[10,MH-4.8],[MW-10,MH-4.8]]){
+ c.save();c.translate(x,y);const gr=c.createLinearGradient(-2,0,2,0);gr.addColorStop(0,'#373638');gr.addColorStop(.45,'#c3bfc0');gr.addColorStop(1,'#555356');c.fillStyle=gr;c.strokeStyle='#252426';c.lineWidth=.45;c.beginPath();c.roundRect(-1.8,-3.4,3.6,6.8,.8);c.fill();c.stroke();c.restore();
+}
+function paint(el){
+ const w=el.clientWidth,h=el.clientHeight,dpr=Math.min(devicePixelRatio||1,3);if(w<=L+R||h<=T+B)return;
+ let can=el.querySelector('canvas');if(!can){can=document.createElement('canvas');can.setAttribute('aria-hidden','true');el.prepend(can);}
+ can.width=Math.round(w*dpr);can.height=Math.round(h*dpr);can.style.width=w+'px';can.style.height=h+'px';const g=can.getContext('2d');
+ const X=[0,L,MW-R,MW],Y=[0,T,MH-B,MH],dx=[0,Math.round(L*dpr),can.width-Math.round(R*dpr),can.width],dy=[0,Math.round(T*dpr),can.height-Math.round(B*dpr),can.height];
+ for(let j=0;j<3;j++)for(let i=0;i<3;i++)g.drawImage(master,X[i]*Q,Y[j]*Q,(X[i+1]-X[i])*Q,(Y[j+1]-Y[j])*Q,dx[i],dy[j],dx[i+1]-dx[i],dy[j+1]-dy[j]);
+ g.setTransform(can.width/w,0,0,can.height/h,0,0);
+ function plate(y){const x=w/2;g.beginPath();g.moveTo(x-8,y-3);g.lineTo(x+8,y-3);g.lineTo(x+11,y);g.lineTo(x+8,y+3);g.lineTo(x-8,y+3);g.lineTo(x-11,y);g.closePath();const p=g.createLinearGradient(0,y-3,0,y+3);p.addColorStop(0,'#b4afb0');p.addColorStop(.35,'#777275');p.addColorStop(1,'#353235');g.fillStyle=p;g.fill();g.strokeStyle='#171618';g.lineWidth=.6;g.stroke();for(let i=-6;i<=6;i+=4){g.beginPath();g.moveTo(x+i,y+1.7);g.lineTo(x+i+2,y-1.7);g.strokeStyle='#43090b';g.lineWidth=2;g.stroke();g.strokeStyle='#f03c39';g.lineWidth=.65;g.stroke();}}
+ plate(6);plate(h-6);el.classList.add('ready');
+}
+const resize=new ResizeObserver(entries=>entries.forEach(e=>paint(e.target)));
+bubbles.forEach(b=>resize.observe(b));
+const msg=document.querySelector('#msg');function update(){document.querySelector('#live').textContent=msg.value||' ';requestAnimationFrame(()=>paint(document.querySelector('#live').parentElement));}
+msg.addEventListener('input',update);document.querySelectorAll('[data-msg]').forEach(b=>b.onclick=()=>{msg.value=b.dataset.msg;update()});
+document.querySelector('#width').oninput=e=>{document.querySelector('#liveLane').style.width=e.target.value+'%';document.querySelector('#widthLabel').value=e.target.value+'%';};
+bubbles.forEach(paint);status.textContent='V5 geometry test: both rails are closed loops, including all four corners. Fixed clamps and center vents. Simplified artwork for structural approval only.';
+</script></html>
