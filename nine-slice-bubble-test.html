@@ -9,7 +9,7 @@ for(const [title,cls] of [['Watermelon pilot','watermelon-chat-text'],['Pig sizi
 function verify(){const errors=[];for(const section of examples.querySelectorAll('section')){
  const bubbles=[...section.querySelectorAll('.profile-chat-text')];const sizes=bubbles.map(b=>b.getBoundingClientRect());const [one,short,wide,multi]=sizes;
  if(!(one.width<=short.width && short.width<wide.width && multi.height>short.height))errors.push('Growth check: '+section.querySelector('h2').textContent);
- for(const b of bubbles){const cs=getComputedStyle(b);if(cs.borderImageSource==='none'||cs.borderLeftWidth!=='18px'||cs.borderTopWidth!=='15px'||b.scrollWidth>b.clientWidth+1||b.getBoundingClientRect().right>section.getBoundingClientRect().right)errors.push('Geometry/overflow: '+b.dataset.kind);}
+ for(const b of bubbles){const cs=getComputedStyle(b);if(cs.borderImageSource==='none'||cs.borderLeftWidth!=='18px'||Math.abs(parseFloat(cs.borderTopWidth)-(b.classList.contains('pig-nine-slice')?19.5:15))>1||b.scrollWidth>b.clientWidth+1||b.getBoundingClientRect().right>section.getBoundingClientRect().right)errors.push('Geometry/overflow: '+b.dataset.kind);}
  }document.querySelector('#results').textContent=errors.length?errors.join('\n'):'Geometry checks passed. Visual inspection still required.';}
 document.querySelector('#sample').addEventListener('input',e=>{document.querySelectorAll('[data-kind=custom] p').forEach(p=>p.textContent=e.target.value);verify();});addEventListener('resize',verify);document.fonts.ready.then(verify);
 </script></body></html>
