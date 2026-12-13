@@ -436,19 +436,29 @@ with sync_playwright() as p:
           const families=['wired-staff-livewire','wired-staff-anarchy','wired-staff','tech-fox','electric-aura','boneyard','black-serpent','watermelon','neon-splatter','crimson-bloom','neon-punk','red-tech','citrus','emo-kitty','glitched','thorn-garden'];
           const host=document.createElement('div');host.style.width='180px';document.querySelector('#view').append(host);
           const results=families.map(family=>{
-            const b=document.createElement('div');b.className='profile-chat-text '+family+'-chat-text';b.textContent='Hi';host.append(b);
-            const short=b.getBoundingClientRect().height,style=getComputedStyle(b);
+            const b=document.createElement('div');b.className='profile-chat-text '+family+'-chat-text';b.textContent='I';host.append(b);
+            const short=b.getBoundingClientRect().height,shortWidth=b.getBoundingClientRect().width,style=getComputedStyle(b);
+            b.textContent='Hello';const mediumWidth=b.getBoundingClientRect().width;
+            const stem=getComputedStyle(b,'::before');
+            const stemShort=[stem.width,stem.height,stem.transform,stem.top,stem.content].join('|');
             const radius=style.borderRadius,fill=style.backgroundColor,border=style.borderImageSource,background=style.backgroundImage,size=style.backgroundSize,width=style.borderTopWidth;
             b.textContent='A much longer message that should wrap naturally without distorting anything. '.repeat(4);
-            const after=getComputedStyle(b); const result={family,short,long:b.getBoundingClientRect().height,radius,fill,border,background,size,width,stable:size===after.backgroundSize&&width===after.borderTopWidth&&radius===after.borderRadius&&background===after.backgroundImage,overflow:b.scrollWidth>b.clientWidth};
+            const after=getComputedStyle(b),stemAfter=getComputedStyle(b,'::before');
+            const stemStable=stemShort===[stemAfter.width,stemAfter.height,stemAfter.transform,stemAfter.top,stemAfter.content].join('|');
+            const result={family,short,shortWidth,mediumWidth,stemStable,stemWidth:stemAfter.width,stemHeight:stemAfter.height,long:b.getBoundingClientRect().height,radius,fill,border,background,size,width,stable:size===after.backgroundSize&&width===after.borderTopWidth&&radius===after.borderRadius&&background===after.backgroundImage,overflow:b.scrollWidth>b.clientWidth};
             b.remove();return result;
           });host.remove();return results;
         }""")
         assert len({x["radius"] for x in samples}) >= 8, samples
         assert len({x["background"] for x in samples}) == len(samples), samples
         for sample in samples:
-            assert sample["border"] == "none" and "url(" not in sample["background"] and "gradient(" in sample["background"], sample
+            assert sample["border"] == "none" and ("url(" not in sample["background"] or (sample["family"] == "citrus" and "16px 4.5px" in sample["size"])) and "gradient(" in sample["background"], sample
             assert sample["stable"], sample
+            assert sample["shortWidth"] <= 56 and sample["mediumWidth"] > sample["shortWidth"], sample
+            if sample["family"] == "citrus":
+                assert abs(sample["shortWidth"] - sample["short"]) <= 1, sample
+                assert sample["radius"] == "22px" and sample["width"] == "5px", sample
+                assert sample["stemStable"] and sample["stemWidth"] == "28px" and sample["stemHeight"] == "7px", sample
             assert sample["long"] > sample["short"] and not sample["overflow"], sample
 
         dlg.locator("button[type=submit]").click()
