@@ -1,0 +1,26 @@
+name: Green Iguana preview browser smoke
+on:
+  pull_request:
+    paths:
+      - green-iguana-nine-slice-preview.html
+      - tests/green_iguana_preview_smoke.py
+      - .github/workflows/green-iguana-preview-smoke.yml
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  smoke:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: pip install playwright==1.51.0
+      - run: python -m playwright install --with-deps chromium webkit
+      - run: python tests/green_iguana_preview_smoke.py
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: green-iguana-preview-screenshots
+          path: test-results/
