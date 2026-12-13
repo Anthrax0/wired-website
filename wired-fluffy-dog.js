@@ -2,7 +2,7 @@
  * The original profile frame is never resized non-uniformly or repeated.
  * The bottom-center charm from the source is never drawn. */
 (()=>{"use strict";
-const selector=".profile-chat-text.fluffy-dog-chat-text",source=new Image(),tracked=new Set();
+const selector=".profile-chat-text.fluffy-dog-chat-text",source=new Image(),tracked=new Set(),fixedPixels=new Map();
 const S=.14,L=28,R=28,T=25.2,B=23.52;
 const rnd=n=>{const x=Math.sin(n*127.1+311.7)*43758.5453123;return x-Math.floor(x)};
 const palette=["#9a6037","#b67b4b","#d69c65","#edbd87","#f8d9ab","#c68c52","#ffe7b9"];
@@ -36,13 +36,28 @@ function paint(el){
  can.width=W;can.height=H;
  const c=can.getContext("2d");c.scale(W/w,H/h);
  // Flexible center, four independently drawn rails, four fixed raster corners.
- const g=c.createLinearGradient(0,0,0,h);g.addColorStop(0,"#64432a");g.addColorStop(.45,"#41291d");g.addColorStop(1,"#4a2c1c");
+ const g=c.createLinearGradient(0,0,0,h);g.addColorStop(0,"#64432a");g.addColorStop(24/h,"#41291d");g.addColorStop(1-24/h,"#41291d");g.addColorStop(1,"#4a2c1c");
  c.fillStyle=g;c.beginPath();c.roundRect(6,6,w-12,h-11,Math.min(24,(h-11)/2,(w-12)/2));c.fill();
  fur(c,L-3,6,w-L-R+6,0,21);
  fur(c,6,h-B+3,h-T-B+6,-Math.PI/2,97);
  fur(c,w-6,T-3,h-T-B+6,Math.PI/2,173);
  // Fixed source corner artwork, with no original tag or center buckle pixels.
  corner(c,0,0,200,180,0,0);corner(c,312,0,200,180,w-R,0);
+ // Preserve exact fixed outer-corner pixels across engines (including
+ // antialiasing and transparent source pixels). Local background matches the
+ // main fill and is sampled once per device scale, independent of message size.
+ const pixelKey=W/w;
+ if(!fixedPixels.has(pixelKey)){
+  const tile=document.createElement("canvas");
+  tile.width=Math.ceil(10*pixelKey);tile.height=Math.ceil(12*pixelKey);
+  const tc=tile.getContext("2d");tc.scale(pixelKey,pixelKey);
+  const tg=tc.createLinearGradient(0,0,0,24);
+  tg.addColorStop(0,"#64432a");tg.addColorStop(1,"#41291d");
+  tc.fillStyle=tg;tc.beginPath();tc.roundRect(6,6,64,64,24);tc.fill();
+  corner(tc,0,0,200,180,0,0);
+  fixedPixels.set(pixelKey,tc.getImageData(0,0,tile.width,tile.height));
+ }
+ c.putImageData(fixedPixels.get(pixelKey),0,0);
  corner(c,0,280,200,168,0,h-B);corner(c,312,280,200,168,w-R,h-B);
  // Draw one coherent bottom leather rail over the join. Collar holes and
  // stitching are fixed-size; a single fixed buckle is centered independently.
