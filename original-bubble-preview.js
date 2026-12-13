@@ -3,6 +3,7 @@
    Preview only until visual acceptance; does not replace equipped skins. */
 (() => {
  const configs={
+  'original-citrus':{file:'citrus',citrus:true},
   'original-emo-kitty':{file:'emo-kitty',frame:true},
   'original-glitched':{file:'glitched',scale:.065,x:[[0,420],[420,421],[825,826],[826,1086]],y:[[0,145],[145,146],[146,362]],min:48}
  };
@@ -34,6 +35,21 @@
   // Exact original bow, fixed scale, anchored to bottom center independently.
   decal(113,372,280,132,w/2-12.6,h-12,.09,[[113,410],[126,381],[152,373],[200,394],[224,393],[256,391],[283,398],[328,380],[366,373],[388,388],[393,440],[377,478],[308,484],[279,499],[230,504],[205,485],[140,484],[116,459]]);
  }
+ // Circular citrus, with a fixed curved rind and original fruit clusters.
+ function citrus(ctx,img,w,h){
+  const rounded=(inset,fill)=>{const x=inset,y=inset,W=w-2*inset,H=h-2*inset,r=24-inset;
+   ctx.beginPath();ctx.moveTo(x+r,y);ctx.lineTo(x+W-r,y);ctx.arcTo(x+W,y,x+W,y+r,r);
+   ctx.lineTo(x+W,y+H-r);ctx.arcTo(x+W,y+H,x+W-r,y+H,r);
+   ctx.lineTo(x+r,y+H);ctx.arcTo(x,y+H,x,y+H-r,r);ctx.lineTo(x,y+r);ctx.arcTo(x,y,x+r,y,r);ctx.closePath();ctx.fillStyle=fill;ctx.fill();};
+  const rind=ctx.createLinearGradient(0,0,0,48);rind.addColorStop(0,'#ffcc60');rind.addColorStop(.45,'#ec8c18');rind.addColorStop(1,'#c35a08');
+  rounded(0,'#9c470c');rounded(1.2,rind);rounded(4.2,'#fff0b0');rounded(6,'#ffd48b');
+  // Source regions from the original citrus profile frame (normalized to its 640×624 art).
+  function fruit(sx,sy,sw,sh,dy,scale){
+   ctx.drawImage(img,sx*img.naturalWidth/640,sy*img.naturalHeight/624,sw*img.naturalWidth/640,sh*img.naturalHeight/624,w/2-sw*scale/2,dy,sw*scale,sh*scale);
+  }
+  fruit(240,15,165,66,0,.15);
+  fruit(275,552,82,65,h-9.75,.15);
+ }
  function axis(parts,length,scale){
   const fixed=parts.reduce((sum,[a,b])=>sum+(b-a===1?0:(b-a)*scale),0);
   const n=parts.filter(([a,b])=>b-a===1).length;
@@ -43,22 +59,22 @@
  for(const [cls,cfg] of Object.entries(configs)){
   const img=new Image();
   img.onload=()=>{
-   if(cfg.frame?(img.naturalWidth!==512||img.naturalHeight!==512):(img.naturalWidth!==1086||img.naturalHeight!==362)){for(const el of document.querySelectorAll('.'+cls))el.dataset.originalStatus='dimension-mismatch';return;}
+   if(cfg.citrus?(!img.naturalWidth||!img.naturalHeight):cfg.frame?(img.naturalWidth!==512||img.naturalHeight!==512):(img.naturalWidth!==1086||img.naturalHeight!==362)){for(const el of document.querySelectorAll('.'+cls))el.dataset.originalStatus='dimension-mismatch';return;}
    for(const el of document.querySelectorAll('.'+cls)){
     const canvas=document.createElement('canvas');canvas.className='original-slice-canvas';canvas.setAttribute('aria-hidden','true');el.prepend(canvas);
     function paint(){
-     const w=el.clientWidth,h=el.clientHeight,xx=cfg.frame?[]:axis(cfg.x,w,cfg.scale),yy=cfg.frame?[]:axis(cfg.y,h,cfg.scale);
+     const w=el.clientWidth,h=el.clientHeight,xx=(cfg.frame||cfg.citrus)?[]:axis(cfg.x,w,cfg.scale),yy=(cfg.frame||cfg.citrus)?[]:axis(cfg.y,h,cfg.scale);
      if(!xx||!yy){el.dataset.originalStatus='too-small';return;}
      const dpr=Math.min(devicePixelRatio||1,2);canvas.width=Math.ceil(w*dpr);canvas.height=Math.ceil(h*dpr);
      canvas.style.width=w+'px';canvas.style.height=h+'px';
      const ctx=canvas.getContext('2d');ctx.setTransform(canvas.width/w,0,0,canvas.height/h,0,0);
-     if(cfg.frame)kitty(ctx,img,w,h);else for(const [sx,sw,dx,dw] of xx)for(const [sy,sh,dy,dh] of yy)ctx.drawImage(img,sx,sy,sw,sh,dx,dy,dw,dh);
+     if(cfg.citrus)citrus(ctx,img,w,h);else if(cfg.frame)kitty(ctx,img,w,h);else for(const [sx,sw,dx,dw] of xx)for(const [sy,sh,dy,dh] of yy)ctx.drawImage(img,sx,sy,sw,sh,dx,dy,dw,dh);
      el.dataset.originalStatus='ready';
     }
     new ResizeObserver(paint).observe(el);paint();
    }
   };
   img.onerror=()=>{for(const el of document.querySelectorAll('.'+cls))el.dataset.originalStatus='image-error';};
-  img.src='assets/profile/'+cfg.file+(cfg.frame?'/frame.webp':'/chat-bubble.webp');
+  img.src='assets/profile/'+cfg.file+((cfg.frame||cfg.citrus)?'/frame.webp':'/chat-bubble.webp');
  }
 })();
