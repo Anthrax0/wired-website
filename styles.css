@@ -3344,6 +3344,26 @@ body .profile-portrait.fluffy-dog-frame {
  padding:7px 9px!important;
  text-shadow:none!important;
  text-align:center;
+ position:relative;
+ overflow:visible!important;
+ margin-block-start:11px;
+}
+:root body .profile-chat-text.citrus-chat-text::before {
+ content:"";
+ position:absolute;
+ inset-inline-start:50%;
+ top:-13px;
+ width:6px;
+ height:11px;
+ box-sizing:border-box;
+ transform:translateX(-50%) rotate(12deg);
+ transform-origin:center bottom;
+ border:1px solid #486424;
+ border-radius:3px 3px 2px 2px;
+ background:linear-gradient(90deg,#3b521d,#91a34a 48%,#5b702b);
+ box-shadow:0 1px 1px #301a0033;
+ pointer-events:none;
+ z-index:1;
 }
 :root body .profile-chat-text.citrus-chat-text :is(p,[data-editable-body]) {text-align:start;}
 
