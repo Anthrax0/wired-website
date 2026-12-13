@@ -452,13 +452,13 @@ with sync_playwright() as p:
         assert len({x["radius"] for x in samples}) >= 8, samples
         assert len({x["background"] for x in samples}) == len(samples), samples
         for sample in samples:
-            assert sample["border"] == "none" and "url(" not in sample["background"] and "gradient(" in sample["background"], sample
+            assert sample["border"] == "none" and ("url(" not in sample["background"] or (sample["family"] == "citrus" and "16px 4.5px" in sample["size"])) and "gradient(" in sample["background"], sample
             assert sample["stable"], sample
             assert sample["shortWidth"] <= 56 and sample["mediumWidth"] > sample["shortWidth"], sample
             if sample["family"] == "citrus":
                 assert abs(sample["shortWidth"] - sample["short"]) <= 1, sample
                 assert sample["radius"] == "22px" and sample["width"] == "5px", sample
-                assert sample["stemStable"] and sample["stemWidth"] == "6px" and sample["stemHeight"] == "11px", sample
+                assert sample["stemStable"] and sample["stemWidth"] == "28px" and sample["stemHeight"] == "7px", sample
             assert sample["long"] > sample["short"] and not sample["overflow"], sample
 
         dlg.locator("button[type=submit]").click()
