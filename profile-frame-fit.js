@@ -49,6 +49,36 @@
     const size=N/(2*radius*1.02)*100;
     return {size,left:50-cx/N*size,top:50-cy/N*size};
   }
+  // Watermelon only: the bottom fruit projects inward and biases the
+  // generic aperture-center estimator. Find a circular perimeter lying on
+  // the actual opaque vine rail, including the top and both side arcs.
+  function measureWatermelon(pixels) {
+    const directions=Array.from({length:144},(_,i)=>[Math.cos(i*Math.PI/72),Math.sin(i*Math.PI/72)]);
+    const alpha=(x,y)=>x<0||y<0||x>=N||y>=N?0:pixels[(Math.round(y)*N+Math.round(x))*4+3]||0;
+    let best=null;
+    function candidate(cx,cy,r) {
+      const sectors=Array(12).fill(0);
+      let total=0;
+      for(let i=0;i<directions.length;i++){
+        const [dx,dy]=directions[i];
+        // Require opaque art on either side of the photo seam as well.
+        const a=Math.min(...[-.75,0,.75].map(d=>alpha(cx+dx*(r+d),cy+dy*(r+d))));
+        const covered=a>=180?1:a/255;
+        sectors[Math.floor(i/12)]+=covered;
+        total+=covered;
+      }
+      const score=Math.min(...sectors)*24+total-Math.hypot(cx-127.5,cy-127.5)*.12-Math.abs(r-113)*.04;
+      if(!best||score>best.score)best={cx,cy,r,score,total,minSector:Math.min(...sectors)};
+    }
+    for(let y=119.5;y<=135.5;y+=2)for(let x=121.5;x<=133.5;x+=2)
+      for(let r=104;r<=122;r+=1)candidate(x,y,r);
+    const coarse=best;
+    for(let y=coarse.cy-1;y<=coarse.cy+1;y+=.5)for(let x=coarse.cx-1;x<=coarse.cx+1;x+=.5)
+      for(let r=coarse.r-1;r<=coarse.r+1;r+=.25)candidate(x,y,r);
+    if(best.total<126||best.minSector<8)return null;
+    const size=N/(2*best.r)*100;
+    return {size,left:50-best.cx/N*size,top:50-best.cy/N*size};
+  }
   function fit(url) {
     if(!cache.has(url))cache.set(url,new Promise(resolve=>{
       const img=new Image();
@@ -59,7 +89,9 @@
           canvas.width=canvas.height=N;
           const ctx=canvas.getContext("2d",{willReadFrequently:true});
           ctx.drawImage(img,0,0,N,N);
-          resolve(measure(ctx.getImageData(0,0,N,N).data));
+          const pixels=ctx.getImageData(0,0,N,N).data;
+          const watermelon=/\/assets\/profile\/watermelon\/frame\.webp$/.test(new URL(url).pathname);
+          resolve(watermelon ? (measureWatermelon(pixels)||measure(pixels)) : measure(pixels));
         }catch(e){resolve(null);}
       };
       img.onerror=()=>resolve(null);
