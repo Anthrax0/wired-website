@@ -13,36 +13,62 @@ const S=.075,cache=new Map();
 function paint(el){
  if(!source.complete||source.naturalWidth!==900||source.naturalHeight!==420)return;
  const w=el.clientWidth,h=el.clientHeight,dpr=Math.min(devicePixelRatio||1,3);
- const q=n=>Math.round(n*S*dpr),L=q(255),R=q(260),T=q(125),B=q(155),W=Math.ceil(w*dpr),H=Math.ceil(h*dpr),r=W-R,b=H-B,mw=W-L-R,mh=H-T-B;
+ const q=n=>Math.max(1,Math.round(n*S*dpr)),L=q(255),R=q(260),T=q(175),B=q(195),W=Math.ceil(w*dpr),H=Math.ceil(h*dpr),r=W-R,b=H-B,mw=W-L-R,mh=H-T-B;
  const plateW=q(280);if(mw<plateW||mh<=0)return;
  let can=el.querySelector('canvas');if(!can){can=document.createElement('canvas');can.setAttribute('aria-hidden','true');el.prepend(can);}
  can.width=W;can.height=H;can.style.width=w+'px';can.style.height=h+'px';
  const ctx=can.getContext('2d',{willReadFrequently:true});
- // Each original art tile is rasterized at one device-pixel scale.
  const key=[L,R,T,B,plateW,dpr].join(':');
  if(!cache.has(key)){
   const make=(sx,sy,sw,sh,dw,dh)=>{const t=document.createElement('canvas');t.width=dw;t.height=dh;const c=t.getContext('2d',{willReadFrequently:true});c.drawImage(source,sx,sy,sw,sh,0,0,dw,dh);return t;};
-  cache.set(key,{
-   tl:make(0,0,255,125,L,T),tr:make(640,0,260,125,R,T),
-   bl:make(0,265,255,155,L,B),br:make(640,265,260,155,R,B),
-   left:make(0,125,255,140,L,q(140)),right:make(640,125,260,140,R,q(140)),
-   topL:make(260,0,45,125,q(45),T),topR:make(590,0,45,125,q(45),T),
-   botL:make(260,265,45,155,q(45),B),botR:make(590,265,45,155,q(45),B),
-   topPlate:make(310,0,280,125,plateW,T),bottomPlate:make(310,265,280,155,plateW,B),
-   stone:make(330,137,210,110,q(210),q(110))
-  });
+  // Sample only straight cross-sections of the actual cables and metal rails.
+  // No side brackets, clamps, vents, or honeycomb panels are ever repeated.
+  const a={
+   tl:make(0,0,255,175,L,T),tr:make(640,0,260,175,R,T),
+   bl:make(0,225,255,195,L,B),br:make(640,225,260,195,R,B),
+   left:make(0,195,255,1,L,1),right:make(640,195,260,1,R,1),
+   topL:make(284,0,1,175,1,T),topR:make(610,0,1,175,1,T),
+   botL:make(284,225,1,195,1,B),botR:make(610,225,1,195,1,B),
+   topPlate:make(310,0,280,175,plateW,T),bottomPlate:make(310,225,280,195,plateW,B)
+  };
+  // Build a single continuous texture from the original dark stone, without
+  // retaining the rectangular crop boundaries. Mirrored source sampling
+  // plus two offset layers removes hard seams and obvious rows of blocks.
+  const N=Math.max(64,Math.round(96*dpr)),P=192,Q=96;
+  const raw=make(325,140,240,115,P,Q),data=raw.getContext('2d').getImageData(0,0,P,Q).data;
+  const tile=document.createElement('canvas');tile.width=N;tile.height=N;
+  const tc=tile.getContext('2d'),pixels=tc.createImageData(N,N);
+  const mirror=(n,m)=>{n=((n%(2*m))+2*m)%(2*m);return n<m?n:2*m-1-n;};
+  const sample=(x,y,k)=>data[(mirror(y,Q)*P+mirror(x,P))*4+k];
+  for(let y=0;y<N;y++)for(let x=0;x<N;x++){
+   const u=Math.floor(x*2*P/N),v=Math.floor(y*2*Q/N),i=(y*N+x)*4;
+   for(let k=0;k<3;k++){
+    const a1=sample(u,v,k),a2=sample(u+71,v+43,k),a3=sample(Math.floor(y*2*P/N)+19,Math.floor(x*2*Q/N)+31,k);
+    pixels.data[i+k]=Math.round(a1*.36+a2*.34+a3*.30);
+   }
+   pixels.data[i+3]=255;
+  }
+  tc.putImageData(pixels,0,0);a.stone=tile;cache.set(key,a);
  }
  const a=cache.get(key);
- const tile=(img,x,y,ww,hh)=>{if(ww<=0||hh<=0)return;ctx.save();ctx.beginPath();ctx.rect(x,y,ww,hh);ctx.clip();for(let yy=0;yy<hh;yy+=img.height)for(let xx=0;xx<ww;xx+=img.width)ctx.drawImage(img,x+xx,y+yy);ctx.restore();};
- // True 9 regions: four fixed corners, four tiled rails, tiled stone center.
- tile(a.stone,L,T,mw,mh);tile(a.left,0,T,L,mh);tile(a.right,r,T,R,mh);
- const x=L+Math.floor((mw-plateW)/2);
- tile(a.topL,L,0,x-L,T);tile(a.topR,x+plateW,0,r-x-plateW,T);
- tile(a.botL,L,b,x-L,B);tile(a.botR,x+plateW,b,r-x-plateW,B);
+ const stretch=(img,x,y,ww,hh)=>{if(ww>0&&hh>0)ctx.drawImage(img,x,y,ww,hh);};
  const fixed=(img,x,y)=>ctx.putImageData(img.getContext('2d').getImageData(0,0,img.width,img.height),x,y);
+ // Nine-slice expansion: fixed corners, continuous unillustrated rails,
+ // and seamless texture. Two vent plates are independent fixed overlays.
+ ctx.fillStyle=ctx.createPattern(a.stone,'repeat');ctx.fillRect(L,T,mw,mh);
+ stretch(a.left,0,T,L,mh);stretch(a.right,r,T,R,mh);
+ const x=L+Math.floor((mw-plateW)/2);
+ stretch(a.topL,L,0,x-L,T);stretch(a.topR,x+plateW,0,r-x-plateW,T);
+ stretch(a.botL,L,b,x-L,B);stretch(a.botR,x+plateW,b,r-x-plateW,B);
  fixed(a.tl,0,0);fixed(a.tr,r,0);fixed(a.bl,0,b);fixed(a.br,r,b);
- // The center vent plates are independent fixed-size edge decorations.
  fixed(a.topPlate,x,0);fixed(a.bottomPlate,x,b);
+ // Feather only the inside dark portions of the rails into the stone.
+ // The original metal and red cable profiles remain untouched.
+ const fade=Math.max(2,Math.round(5*dpr));
+ const blend=(x,y,ww,hh,gradient)=>{ctx.save();ctx.beginPath();ctx.rect(x,y,ww,hh);ctx.clip();ctx.fillStyle=ctx.createPattern(a.stone,'repeat');ctx.globalCompositeOperation='source-over';const temp=document.createElement('canvas');temp.width=ww;temp.height=hh;const g=temp.getContext('2d');g.fillStyle=g.createPattern(a.stone,'repeat');g.translate(-x,-y);g.fillRect(x,y,ww,hh);g.setTransform(1,0,0,1,0,0);g.globalCompositeOperation='destination-in';const mask=gradient(g,ww,hh);g.fillStyle=mask;g.fillRect(0,0,ww,hh);ctx.drawImage(temp,x,y);ctx.restore();};
+ const mask=(g,x1,y1,x2,y2)=>{const m=g.createLinearGradient(x1,y1,x2,y2);m.addColorStop(0,'rgba(0,0,0,0)');m.addColorStop(1,'rgba(0,0,0,1)');return m;};
+ blend(L-fade,T,fade,mh,(g,ww,hh)=>mask(g,0,0,ww,0));
+ blend(r,T,fade,mh,(g,ww,hh)=>mask(g,ww,0,0,0));
  el.classList.add('ready');
 }
 const resize=new ResizeObserver(entries=>entries.forEach(e=>paint(e.target)));
@@ -50,6 +76,6 @@ bubbles.forEach(b=>resize.observe(b));
 const msg=document.querySelector('#msg');function update(){document.querySelector('#live').textContent=msg.value||' ';requestAnimationFrame(()=>paint(document.querySelector('#live').parentElement));}
 msg.addEventListener('input',update);document.querySelectorAll('[data-msg]').forEach(b=>b.onclick=()=>{msg.value=b.dataset.msg;update()});
 document.querySelector('#width').oninput=e=>{document.querySelector('#liveLane').style.width=e.target.value+'%';document.querySelector('#widthLabel').value=e.target.value+'%';};
-source.onload=()=>{if(source.naturalWidth!==900||source.naturalHeight!==420){status.textContent='Original source dimensions differ; artwork not applied.';return;}bubbles.forEach(paint);status.textContent='Original artwork loaded (900 × 420). Fixed-size steel corners, cable clamps, vent plates and speech point. Native-scale tiled cable and stone seams.';};
+source.onload=()=>{if(source.naturalWidth!==900||source.naturalHeight!==420){status.textContent='Original source dimensions differ; artwork not applied.';return;}bubbles.forEach(paint);status.textContent='Original artwork loaded (900 × 420). Fixed-size steel corners, cable clamps, vent plates and speech point. Continuous rails and seamless original-stone texture; no repeating metal boxes.';};
 source.onerror=()=>{status.textContent='Original artwork could not be loaded; fallback only.';};source.src='assets/profile/wired-staff-livewire/chat-bubble.webp';
 </script></html>
