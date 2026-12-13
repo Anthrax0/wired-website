@@ -5,7 +5,7 @@
 *{box-sizing:border-box}html{color-scheme:dark}body{margin:0;padding:16px;background:#19191e;color:#eceee8;font:16px system-ui}main{max-width:620px;margin:auto}h1{font-size:21px}h2,label{display:block;font-size:14px;font-weight:500;color:#c2c7b9;margin:0 0 10px}section{margin:20px 0}.lane{width:100%;min-width:0}
 .iguana{position:relative;isolation:isolate;display:grid;place-items:center;width:fit-content;min-width:min(100%,68px);max-width:100%;min-height:48px;padding:13px 21px 17px 28px;line-height:18px;font-size:14px;color:#203516;white-space:pre-wrap;overflow-wrap:anywhere;background:#b1cf67;border-radius:16px}
 .iguana.ready{background:none}.iguana p{margin:0;min-width:0;max-width:100%;white-space:pre-wrap;overflow-wrap:anywhere}.iguana canvas{position:absolute;inset:0;width:100%;height:100%;z-index:-1;pointer-events:none}textarea{width:100%;min-height:85px;padding:10px;font:inherit}input{width:100%}.note{font-size:13px;color:#bfc7b8}</style>
-<main><h1>Green Iguana — animal bubble</h1><p class="note">The message is the iguana’s body. A fixed little head, four simple rounded legs underneath and curled tail retain their shape as the body expands. Original theme palette, newly drawn stylized artwork. Isolated preview only.</p>
+<main><h1>Green Iguana — animal bubble</h1><p class="note">The message is the iguana’s body. A fixed little head, four short legs underneath with forward-facing claws and curled tail retain their shape as the body expands. Original theme palette, newly drawn stylized artwork. Isolated preview only.</p>
 <section><h2>Single character</h2><div class="lane"><div class="iguana" id="single"><p>I</p></div></div></section>
 <section><h2>Short message</h2><div class="lane"><div class="iguana"><p>Hey!</p></div></div></section>
 <section><h2>Wide message</h2><div class="lane"><div class="iguana"><p>Anyone want to hang out tonight?</p></div></div></section>
@@ -48,7 +48,16 @@ function build(){
  function leg(x,far){
   c.fillStyle=far?'#709735':'#91bd43';
   c.strokeStyle='#36521b';c.lineWidth=.7;
-  c.beginPath();c.roundRect(x,35,3.8,10,1.3);c.fill();c.stroke();
+  // The iguana faces left. Every foot and tiny claw points left as well.
+  c.beginPath();c.moveTo(x+.8,35);c.quadraticCurveTo(x+3.8,34.5,x+3.8,37);
+  c.lineTo(x+3.5,42.8);c.quadraticCurveTo(x+3.5,44.8,x+1.7,44.8);
+  c.lineTo(x-1.9,44.8);c.quadraticCurveTo(x-2.7,44.1,x-1.9,43.3);
+  c.lineTo(x,42.1);c.lineTo(x,36.5);c.quadraticCurveTo(x,35.3,x+.8,35);
+  c.closePath();c.fill();c.stroke();
+  c.fillStyle=far?'#c0c98a':'#eee5ad';
+  for(const [y,len] of [[43.1,1.5],[44.1,1.8]]){
+   c.beginPath();c.moveTo(x-1.4,y-.4);c.lineTo(x-1.4-len,y+.1);c.lineTo(x-1.4,y+.5);c.closePath();c.fill();
+  }
  }
  leg(23,true);leg(56,true);leg(16,false);leg(49,false);
  // Restrained fixed-size scale marks, never stretched along a rail.
