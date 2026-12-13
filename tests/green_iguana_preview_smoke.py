@@ -25,6 +25,9 @@ with sync_playwright() as p:
             page.wait_for_function("()=>{const e=document.querySelector('#custom'),c=e.querySelector('canvas');return c&&c.width===e.clientWidth&&c.height===e.clientHeight}")
             fixed=page.locator("#custom").evaluate("e=>Array.from(e.querySelector('canvas').getContext('2d').getImageData(0,0,28,22).data)")
             right_fixed=page.locator("#custom").evaluate("e=>{const c=e.querySelector('canvas');return Array.from(c.getContext('2d').getImageData(c.width-30,0,28,22).data)}")
+            def corners():
+                return page.locator("#custom").evaluate("e=>{const c=e.querySelector('canvas'),g=c.getContext('2d');return [[0,0,28,22],[c.width-23,0,23,22],[0,c.height-20,28,20],[c.width-23,c.height-20,23,20]].map(a=>Array.from(g.getImageData(...a).data))}")
+            fixed_limbs=corners()
             for msg in ("I","Hey!","Anyone want to hang out tonight?","First line\\nSecond line","A"*220):
                 page.locator("#message").fill(msg)
                 page.wait_for_function("()=>{const e=document.querySelector('#custom'),c=e.querySelector('canvas');return c&&c.width===e.clientWidth&&c.height===e.clientHeight}")
@@ -32,6 +35,7 @@ with sync_playwright() as p:
                 assert v["width"]<=v["lane"]+1 and v["fit"],v
                 assert page.locator("#custom").evaluate("e=>Array.from(e.querySelector('canvas').getContext('2d').getImageData(0,0,28,22).data)")==fixed,"Fixed head changed during resize"
                 assert page.locator("#custom").evaluate("e=>{const c=e.querySelector('canvas');return Array.from(c.getContext('2d').getImageData(c.width-30,0,28,22).data)}")==right_fixed,"Fixed tail changed during resize"
+                assert corners()==fixed_limbs,"A fixed limb corner changed during resize"
             page.locator("#width").evaluate("e=>{e.value=40;e.dispatchEvent(new Event('input'))}")
             page.wait_for_function("()=>{const e=document.querySelector('#custom'),c=e.querySelector('canvas');return c&&c.width===e.clientWidth&&c.height===e.clientHeight}")
             assert page.locator("#custom").evaluate("e=>e.clientWidth<=e.parentElement.clientWidth+1")
