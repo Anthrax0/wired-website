@@ -1,0 +1,71 @@
+<!doctype html>
+<html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>WIRED — Green Iguana nine-slice preview</title>
+<style>
+*{box-sizing:border-box}html{color-scheme:dark}body{margin:0;padding:16px;background:#19191e;color:#eceee8;font:16px system-ui}main{max-width:620px;margin:auto}h1{font-size:21px}h2,label{display:block;font-size:14px;font-weight:500;color:#c2c7b9;margin:0 0 10px}section{margin:20px 0}.lane{width:100%;min-width:0}
+.iguana{position:relative;isolation:isolate;display:grid;place-items:center;width:fit-content;min-width:min(100%,48px);max-width:100%;min-height:44px;padding:12px 13px 12px;line-height:20px;font-size:14px;color:#eff6d2;white-space:pre-wrap;overflow-wrap:anywhere;background:#27371c;border-radius:16px}
+.iguana.ready{background:none}.iguana p{margin:0;min-width:0;max-width:100%;white-space:pre-wrap;overflow-wrap:anywhere}.iguana canvas{position:absolute;inset:0;width:100%;height:100%;z-index:-1;pointer-events:none}textarea{width:100%;min-height:85px;padding:10px;font:inherit}input{width:100%}.note{font-size:13px;color:#bfc7b8}</style>
+<main><h1>Green Iguana — simplified bubble</h1><p class="note">One continuous wood-and-green rim with one small original tropical leaf. No head, claws, spikes or repeated decorations. Isolated preview only.</p>
+<section><h2>Single character</h2><div class="lane"><div class="iguana" id="single"><p>I</p></div></div></section>
+<section><h2>Short message</h2><div class="lane"><div class="iguana"><p>Hey!</p></div></div></section>
+<section><h2>Wide message</h2><div class="lane"><div class="iguana"><p>Anyone want to hang out tonight?</p></div></div></section>
+<section><h2>Multiline message</h2><div class="lane"><div class="iguana"><p>Hey, everyone!<br>See you later!<br>Have a good night.</p></div></div></section>
+<section><label for="message">Your own message</label><textarea id="message">Type anything here!</textarea><label for="width">Available width</label><input id="width" type="range" min="30" max="100" value="100"><div id="custom-lane" class="lane"><div class="iguana" id="custom"><p>Type anything here!</p></div></div></section><p class="note" id="status">Loading original frame…</p></main>
+<script>
+(()=>{"use strict";
+const source=new Image(),MW=48,MH=44,K=4,L=20,R=20,T=20,B=20;
+const bubbles=[...document.querySelectorAll('.iguana')],cache=new Map();
+let master;
+function surface(w,h){const c=document.createElement('canvas');c.width=w*K;c.height=h*K;const x=c.getContext('2d');x.scale(K,K);return [c,x]}
+function build(){
+ let c;[master,c]=surface(MW,MH);
+ // A single continuous master with a thin woody outer rim and leaf-green inner trim.
+ // All expandable bands are plain material, so no veins or scales can stretch.
+ for(const [i,color] of [[0,'#18220d'],[.8,'#674523'],[1.5,'#aa7841'],[2.4,'#4d351d'],[3.1,'#415f21'],[4,'#8cb746'],[4.8,'#233516']]){
+  c.fillStyle=color;c.beginPath();c.roundRect(1+i,2+i,45-2*i,41-2*i,Math.max(1,14-i));c.fill();
+ }
+ // Mask the single glossy leaf from the original frame, retaining natural veins.
+ // No surrounding branches, spikes or duplicate leaves.
+ const [leaf,x]=surface(14,15);
+ x.save();x.scale(.17,.17);x.translate(-345,-115);
+ x.beginPath();x.moveTo(346,148);x.bezierCurveTo(355,132,368,125,389,124);
+ x.bezierCurveTo(405,116,424,122,430,140);
+ x.bezierCurveTo(433,154,415,171,406,181);x.bezierCurveTo(401,190,399,200,393,201);
+ x.bezierCurveTo(379,187,376,174,375,160);x.bezierCurveTo(364,149,354,146,346,148);x.closePath();x.clip();
+ x.drawImage(source,0,0);x.restore();
+ // The complete leaf is part of the fixed upper-right corner.
+ c.drawImage(leaf,MW-15,0,14,15);
+}
+function paint(el){
+ if(!master)return;
+ const w=el.clientWidth,h=el.clientHeight,d=Math.min(devicePixelRatio||1,3),W=Math.round(w*d),H=Math.round(h*d);
+ if(w<MW||h<MH)return;
+ let canvas=el.querySelector('canvas');if(!canvas){canvas=document.createElement('canvas');canvas.setAttribute('aria-hidden','true');el.prepend(canvas)}
+ if(canvas.width===W&&canvas.height===H&&el.classList.contains('ready'))return;
+ canvas.width=W;canvas.height=H;const c=canvas.getContext('2d');
+ const sx=[0,L,MW-R,MW].map(v=>v*K),sy=[0,T,MH-B,MH].map(v=>v*K);
+ const dx=[0,Math.round(L*d),W-Math.round(R*d),W],dy=[0,Math.round(T*d),H-Math.round(B*d),H];
+ for(let j=0;j<3;j++)for(let i=0;i<3;i++){
+  const sw=sx[i+1]-sx[i],sh=sy[j+1]-sy[j],dw=dx[i+1]-dx[i],dh=dy[j+1]-dy[j];
+  if(dw>0&&dh>0)c.drawImage(master,sx[i],sy[j],sw,sh,dx[i],dy[j],dw,dh)
+ }
+ if(!cache.has(d)){
+  const tiles=[];
+  for(const [i,j] of [[0,0],[2,0],[0,2],[2,2]]){
+   const sw=sx[i+1]-sx[i],sh=sy[j+1]-sy[j],tile=document.createElement('canvas');
+   tile.width=Math.round(sw*d/K);tile.height=Math.round(sh*d/K);
+   const tc=tile.getContext('2d');tc.drawImage(master,sx[i],sy[j],sw,sh,0,0,tile.width,tile.height);
+   tiles.push(tc.getImageData(0,0,tile.width,tile.height))
+  }cache.set(d,tiles)
+ }
+ for(const [i,x,y] of [[0,0,0],[1,dx[2],0],[2,0,dy[2]],[3,dx[2],dy[2]]])c.putImageData(cache.get(d)[i],x,y);
+ el.classList.add('ready')
+}
+const ro=new ResizeObserver(es=>es.forEach(e=>paint(e.target)));
+source.onload=()=>{if(source.naturalWidth!==512||source.naturalHeight!==512){document.querySelector('#status').textContent='Original frame size mismatch.';return}build();bubbles.forEach(e=>{ro.observe(e);paint(e)});document.querySelector('#status').textContent='Original leaf loaded. Fixed-corner nine-slice preview ready.'};
+source.onerror=()=>document.querySelector('#status').textContent='Original frame failed to load.';
+source.src='assets/profile/green-iguana/frame.webp';
+document.querySelector('#message').oninput=e=>document.querySelector('#custom p').textContent=e.target.value||' ';
+document.querySelector('#width').oninput=e=>document.querySelector('#custom-lane').style.width=e.target.value+'%';
+})();
+</script></html>
