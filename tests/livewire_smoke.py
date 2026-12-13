@@ -683,7 +683,13 @@ with sync_playwright() as p:
         fixture = page.locator("#button-geometry-fixture")
         for width in (320, 390, 1280):
             page.set_viewport_size({"width": width, "height": 844})
-            for button in fixture.locator("button").all():
+            # Desktop displays both notification columns; its mobile switch is deliberately hidden.
+            switch = fixture.locator(".wired-notification-switch")
+            if width <= 650:
+                expect(switch).to_be_visible()
+            else:
+                expect(switch).to_be_hidden()
+            for button in fixture.locator("button:visible").all():
                 assert button.bounding_box()["height"] >= 44, (width, button.inner_text())
                 assert button.evaluate("el => el.scrollWidth <= el.clientWidth + 1"), (width, button.inner_text())
             expect(fixture.locator("button.ghost")).to_be_disabled()
