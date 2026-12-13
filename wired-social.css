@@ -3943,3 +3943,14 @@ body .profile-chat-text.wired-staff-anarchy-chat-text {border:1px solid transpar
 :root body .profile-chat-text.wired-staff-livewire-chat-text,:root body .profile-chat-text.wired-staff-livewire-chat-text :is(p,a,span,strong,em,li,code){color:#fff!important;text-shadow:0 1px 2px #000!important;}
 
 /* Fluffy Dog frame metadata is shared in styles.css. */
+
+/* Artwork rendered at fixed proportions by profile-chat-bubble-fit.js.
+   The bitmap already matches the message box: do not nine-slice it again. */
+:root body .profile-chat-text[data-wired-bubble-safe] {
+ border-image:none!important;
+ background-color:transparent!important;
+ background-image:var(--wired-bubble-render)!important;
+ background-size:100% 100%!important;
+ background-repeat:no-repeat!important;
+ background-position:center!important;
+}
