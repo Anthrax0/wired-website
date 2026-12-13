@@ -5,7 +5,7 @@
 *{box-sizing:border-box}html{color-scheme:dark}body{margin:0;padding:16px;background:#19191e;color:#eceee8;font:16px system-ui}main{max-width:620px;margin:auto}h1{font-size:21px}h2,label{display:block;font-size:14px;font-weight:500;color:#c2c7b9;margin:0 0 10px}section{margin:20px 0}.lane{width:100%;min-width:0}
 .iguana{position:relative;isolation:isolate;display:grid;place-items:center;width:fit-content;min-width:min(100%,68px);max-width:100%;min-height:44px;padding:13px 21px 13px 28px;line-height:18px;font-size:14px;color:#203516;white-space:pre-wrap;overflow-wrap:anywhere;background:#b1cf67;border-radius:16px}
 .iguana.ready{background:none}.iguana p{margin:0;min-width:0;max-width:100%;white-space:pre-wrap;overflow-wrap:anywhere}.iguana canvas{position:absolute;inset:0;width:100%;height:100%;z-index:-1;pointer-events:none}textarea{width:100%;min-height:85px;padding:10px;font:inherit}input{width:100%}.note{font-size:13px;color:#bfc7b8}</style>
-<main><h1>Green Iguana — animal bubble</h1><p class="note">The message is the iguana’s body. A fixed little head and curled tail retain their shape as the body expands. Original theme palette, newly drawn stylized artwork. Isolated preview only.</p>
+<main><h1>Green Iguana — animal bubble</h1><p class="note">The message is the iguana’s body. A fixed little head, four little feet and curled tail retain their shape as the body expands. Original theme palette, newly drawn stylized artwork. Isolated preview only.</p>
 <section><h2>Single character</h2><div class="lane"><div class="iguana" id="single"><p>I</p></div></div></section>
 <section><h2>Short message</h2><div class="lane"><div class="iguana"><p>Hey!</p></div></div></section>
 <section><h2>Wide message</h2><div class="lane"><div class="iguana"><p>Anyone want to hang out tonight?</p></div></div></section>
@@ -43,6 +43,20 @@ function build(){
  c.fillStyle='#fff6c8';c.beginPath();c.arc(12.4,9.2,.55,0,Math.PI*2);c.fill();
  c.strokeStyle='#3a5821';c.lineWidth=.8;c.beginPath();c.moveTo(3,14.5);c.quadraticCurveTo(7,15.5,11,14.5);c.stroke();
  c.fillStyle='#3d5825';c.beginPath();c.arc(5.2,10.8,.65,0,Math.PI*2);c.fill();
+ // Four little splayed iguana limbs, entirely inside the fixed corner regions.
+ // Upper pair hugs the top rim; lower pair hooks over the lower rim.
+ function foot(x,y,flipX,flipY){
+  c.save();c.translate(x,y);c.scale(flipX,flipY);
+  shape(p=>{p.moveTo(4,3);p.quadraticCurveTo(1,2,0,5);p.lineTo(-2,7);
+   p.quadraticCurveTo(-3.5,8.2,-4.5,7.2);p.lineTo(-6,6.2);
+   p.quadraticCurveTo(-7,5.4,-6.3,4.5);p.lineTo(-4,4.8);
+   p.lineTo(-5.4,2.7);p.quadraticCurveTo(-6,1.4,-4.8,1.3);p.lineTo(-2.9,3);
+   p.lineTo(-3.2,.7);p.quadraticCurveTo(-3.3,-.4,-2.2,-.2);p.lineTo(-.9,2.1);
+   p.quadraticCurveTo(1,-.7,4.5,.5);p.quadraticCurveTo(6,1.7,4,3);},'#8cb843','#36521b',.75);
+  c.restore();
+ }
+ foot(23,6,1,-1);foot(51,6,-1,-1);
+ foot(19,36,1,1);foot(51,36,-1,1);
  // Restrained fixed-size scale marks, never stretched along a rail.
  c.strokeStyle='#73983b';c.lineWidth=.65;
  for(const [x,y] of [[24,12],[23,16],[15,34],[19,35],[51,11],[55,14]]){
@@ -75,7 +89,7 @@ function paint(el){
  el.classList.add('ready')
 }
 const ro=new ResizeObserver(es=>es.forEach(e=>paint(e.target)));
-build();bubbles.forEach(e=>{ro.observe(e);paint(e)});document.querySelector('#status').textContent='Fixed head and tail nine-slice preview ready.';
+build();bubbles.forEach(e=>{ro.observe(e);paint(e)});document.querySelector('#status').textContent='Fixed head, four feet and tail nine-slice preview ready.';
 document.querySelector('#message').oninput=e=>document.querySelector('#custom p').textContent=e.target.value||' ';
 document.querySelector('#width').oninput=e=>document.querySelector('#custom-lane').style.width=e.target.value+'%';
 })();
