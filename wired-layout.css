@@ -2014,3 +2014,41 @@ body :is(#wiredGlobalMenu > .wired-drawer-header form[method="dialog"],#communit
 }
 body #authDialog > .dialog-head {align-items:flex-start;gap:8px;}
 body #authDialog > .dialog-head > div {min-inline-size:0;overflow-wrap:anywhere;}
+
+/* Ordinary checkbox rows: enlarge the label target, not the native checkbox.
+   Preserve native keyboard behavior and leave custom toggles, polls and media alone. */
+body :is(#authDialog label.check,#view label.manager-check,#view label.community-joined-toggle):has(> input[type="checkbox"]) {
+ display:flex;align-items:center;gap:10px;box-sizing:border-box;
+ min-block-size:44px;min-inline-size:0;max-inline-size:100%;
+ line-height:1.35;overflow-wrap:anywhere;cursor:pointer;
+}
+body :is(#authDialog label.check,#view label.manager-check,#view label.community-joined-toggle) > input[type="checkbox"] {
+ flex:0 0 auto;inline-size:18px;block-size:18px;margin:0;
+}
+body :is(#authDialog label.check,#view label.manager-check,#view label.community-joined-toggle):has(> input[type="checkbox"]:disabled) {
+ cursor:not-allowed;
+}
+
+/* Reduce duplicate whitespace in ordinary community management panels.
+   Keep the selected Livewire spacing setting and 44px option targets. */
+body #view .manager-panel > .manager-grid {
+ margin-block:var(--lw-space,12px);gap:var(--lw-space,10px);
+ min-inline-size:0;
+}
+body #view .manager-settings > .field {
+ margin-block:var(--lw-space,12px);
+}
+body #view .manager-settings > .manager-check {
+ margin-block:4px;min-block-size:44px;
+}
+body #view .manager-settings > .field + .hint {
+ margin-block:-4px 8px;
+}
+@media(max-width:600px) {
+ body #view .manager-panel > .manager-grid {
+  grid-template-columns:repeat(auto-fit,minmax(min(100%,145px),1fr));
+ }
+ body #view .manager-panel > .manager-grid > .manager-tile {
+  min-inline-size:0;padding:12px;overflow-wrap:anywhere;
+ }
+}
