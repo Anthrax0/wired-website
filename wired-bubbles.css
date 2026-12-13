@@ -184,3 +184,8 @@
  z-index:1;
 }
 :root body .profile-chat-text.original-citrus :is(p,[data-editable-body]) {text-align:start;}
+
+/* Boneyard original-art candidate: fixed skulls, parchment center, bone rails. */
+:root body .profile-chat-text.original-boneyard {position:relative;isolation:isolate;display:grid;align-items:center;justify-items:center;box-sizing:border-box;width:fit-content!important;min-width:min(100%,58px)!important;max-width:100%!important;min-height:46px!important;height:auto!important;padding:12px 16px 14px 27px!important;margin-block:4px!important;border:0!important;border-radius:0!important;box-shadow:none!important;background:#d7b681!important;color:#29190f!important;line-height:20px;overflow-wrap:anywhere;overflow:visible!important;}
+:root body .profile-chat-text.original-boneyard[data-original-status=ready] {background:transparent!important;}
+:root body .profile-chat-text.original-boneyard p {margin:0!important;min-width:0;max-width:100%;white-space:pre-wrap;overflow-wrap:anywhere;color:inherit!important;}
