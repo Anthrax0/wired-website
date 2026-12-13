@@ -1980,3 +1980,24 @@ body #wiredGlobalMenu .wired-drawer-icon {width:1.3em; flex:none; color:var(--dr
  font-size:12px!important;white-space:nowrap;min-height:36px;padding:4px 8px!important;
 }
 :root body #view #wiredWatchParty[data-watch-active][data-options-collapsed] [data-watch-chat-view]::before {content:none!important;}
+
+/* Menu and native auth header geometry (#168). Keep existing theme paint and
+   native dialog submit/close behavior; only the community content scrolls. */
+body #communityMenu[open] {
+ display:flex;flex-direction:column;box-sizing:border-box;
+ max-block-size:100dvh;overflow:hidden;
+}
+body #communityMenu > .community-drawer-close {
+ flex:0 0 auto;display:flex;justify-content:flex-end;margin:0 0 8px;
+}
+body #communityMenu > #communityDrawer {
+ flex:1 1 auto;min-block-size:0;min-inline-size:0;
+ overflow-y:auto;overscroll-behavior-y:contain;overflow-wrap:anywhere;
+}
+body :is(#wiredGlobalMenu > .wired-drawer-header form[method="dialog"],#communityMenu > .community-drawer-close,#authDialog > .dialog-head) > button {
+ box-sizing:border-box;flex:0 0 auto;min-inline-size:44px;min-block-size:44px;
+ display:inline-flex;align-items:center;justify-content:center;
+ line-height:1;padding:6px;
+}
+body #authDialog > .dialog-head {align-items:flex-start;gap:8px;}
+body #authDialog > .dialog-head > div {min-inline-size:0;overflow-wrap:anywhere;}
