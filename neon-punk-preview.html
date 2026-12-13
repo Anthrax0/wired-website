@@ -2,37 +2,67 @@
 <html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <title>WIRED — Neon Punk isolated preview</title>
 <style>
-*{box-sizing:border-box}html{color-scheme:dark}body{background:#17151a;color:#eee;font:15px system-ui;margin:0;padding:18px}main{max-width:640px;margin:auto}h1{font-size:22px}small{color:#c2b9bd}section{border:1px solid #393139;padding:16px;border-radius:10px;margin:16px 0}label{display:block;margin:12px 0 6px}textarea{width:100%;font:inherit;min-height:80px;padding:10px;background:#29242b;color:white;border:1px solid #63535c;border-radius:8px}button{font:inherit;padding:8px;margin:4px 4px 4px 0;border:1px solid #63535c;border-radius:6px;background:#29242b;color:white}.lane{width:100%;margin:9px 0 18px}.bubble{position:relative;isolation:isolate;display:grid;align-items:center;justify-items:center;box-sizing:border-box;width:fit-content;min-width:52px;max-width:80%;min-height:44px;padding:9px 20px 14px 20px;line-height:20px;overflow-wrap:anywhere;white-space:pre-wrap;color:#ffffff;background:#10090e;border-radius:12px;border:1px solid #b32373}.bubble.ready{background:none;border-color:transparent}.bubble canvas{position:absolute;inset:0;pointer-events:none;z-index:-1}.bubble span{min-width:0;max-width:100%}input[type=range]{width:100%}
+*{box-sizing:border-box}html{color-scheme:dark}body{background:#17151a;color:#eee;font:15px system-ui;margin:0;padding:18px}main{max-width:640px;margin:auto}h1{font-size:22px}small{color:#c2b9bd}section{border:1px solid #393139;padding:16px;border-radius:10px;margin:16px 0}label{display:block;margin:12px 0 6px}textarea{width:100%;font:inherit;min-height:80px;padding:10px;background:#29242b;color:white;border:1px solid #63535c;border-radius:8px}button{font:inherit;padding:8px;margin:4px 4px 4px 0;border:1px solid #63535c;border-radius:6px;background:#29242b;color:white}.lane{width:100%;margin:9px 0 18px}.bubble{position:relative;isolation:isolate;display:grid;align-items:center;justify-items:center;box-sizing:border-box;width:fit-content;min-width:52px;max-width:80%;min-height:46px;padding:9px 20px 14px 20px;line-height:20px;overflow-wrap:anywhere;white-space:pre-wrap;color:#ffffff;background:#10090e;border-radius:12px;border:1px solid #b32373}.bubble.ready{background:none;border-color:transparent}.bubble canvas{position:absolute;inset:0;pointer-events:none;z-index:-1}.bubble span{min-width:0;max-width:100%}input[type=range]{width:100%}
 </style><main><h1>Neon Punk</h1><small>Original WIRED artwork • isolated nine-slice preview • not a live chat change</small><p><small id="status" role="status">Loading original artwork…</small></p>
 <section><small>Single character</small><div class="lane"><div class="bubble"><span>1</span></div></div><small>Short</small><div class="lane"><div class="bubble"><span>Hey!</span></div></div><small>Wide</small><div class="lane"><div class="bubble"><span>Are you coming tonight?</span></div></div><small>Long unbroken word</small><div class="lane"><div class="bubble"><span>abcdefghijklmnopqrstuvwxyzabcdefghijklmnopqrstuvwxyz</span></div></div><small>Multiline</small><div class="lane"><div class="bubble"><span>Just a heads up — I'll be a little late tonight. Can we still meet at the usual place?</span></div></div></section>
 <section><h2>Live test</h2><label for="msg">Type a message</label><textarea id="msg">1</textarea><div><button data-msg="1">Compact</button><button data-msg="Hey!">Short</button><button data-msg="Are you coming tonight?">Long</button><button data-msg="Just a heads up — I'll be a little late tonight. Can we still meet at the usual place?">Multiline</button></div><label for="width">Available chat width <output id="widthLabel">100%</output></label><input id="width" type="range" min="55" max="100" value="100"><div class="lane" id="liveLane"><div class="bubble"><span id="live">1</span></div></div></section></main>
 <script>
 "use strict";
 const source=new Image(), bubbles=[...document.querySelectorAll('.bubble')], status=document.querySelector('#status');
-const S=.085, C=220*S, T=151*S, B=157*S;
+const S=.075, C=22, T=20, B=21, W=56, H=46, Q=4;
+let master=null;
+function makeMaster(){
+ const tile=document.createElement('canvas');tile.width=W*Q;tile.height=H*Q;
+ const c=tile.getContext('2d');c.scale(Q,Q);
+ // A continuous, slim leather rail. Build one master before making nine slices.
+ // The fixed original hardware is clipped to its own silhouette, never the rail.
+ function ring(inset){
+  const x=3+inset,y=5+inset,r=W-3-inset,b=H-7-inset,rad=Math.max(2,12-inset);
+  c.beginPath();c.moveTo(x+rad,y);c.lineTo(r-rad,y);c.quadraticCurveTo(r,y,r,y+rad);
+  c.lineTo(r,b-rad);c.quadraticCurveTo(r,b,r-rad,b);c.lineTo(x+rad,b);
+  c.quadraticCurveTo(x,b,x,b-rad);c.lineTo(x,y+rad);c.quadraticCurveTo(x,y,x+rad,y);c.closePath();
+ }
+ ring(0);c.fillStyle='#10090e';c.fill();
+ for(const [i,color,lw] of [[0,'#64133d',5.2],[0,'#f1258c',3.8],[.7,'#1b1118',3.1],[1.8,'#f834a4',.9]]){
+  ring(i);c.strokeStyle=color;c.lineWidth=lw;c.stroke();
+ }
+ // Draw selected intact source details once at uniform scale, anchored to corners.
+ function decal(sx,sy,sw,sh,x,y,points){
+  c.save();c.translate(x,y);c.scale(S,S);c.beginPath();
+  points.forEach(([px,py],i)=>i?c.lineTo(px-sx,py-sy):c.moveTo(px-sx,py-sy));c.closePath();c.clip();
+  c.drawImage(source,sx,sy,sw,sh,0,0,sw,sh);c.restore();
+ }
+ // Left top original pin and pink burst.
+ decal(79,48,111,71,1,5,[[79,76],[84,55],[105,48],[137,54],[170,76],[190,98],[183,115],[161,119],[117,100],[91,88]]);
+ decal(131,5,98,86,12,1,[[131,39],[156,49],[150,17],[181,40],[199,5],[201,43],[229,28],[214,62],[228,91],[188,79],[166,91],[171,69]]);
+ // Right top intact pin and hot-pink star, each confined to its corner.
+ decal(866,8,111,82,W-19,1,[[866,68],[883,46],[929,13],[951,8],[971,18],[977,37],[967,53],[927,81],[902,90],[881,86]]);
+ decal(943,33,135,116,W-11,5,[[943,89],[971,84],[960,55],[987,64],[1013,33],[1010,68],[1060,47],[1044,77],[1078,80],[1049,96],[1066,113],[1023,107],[1001,149],[992,116],[964,134],[973,109]]);
+ // Left bottom original speech point and intact diagonal pin.
+ decal(88,248,133,114,5,H-10,[[88,279],[134,263],[157,248],[221,248],[185,279],[104,362],[98,350],[114,300]]);
+ decal(106,251,64,78,7,H-17,[[106,309],[113,287],[140,252],[155,251],[168,262],[170,276],[153,298],[129,329],[115,326]]);
+ // Right bottom: both metal pins have their complete silhouettes. Neither
+ // touches a stretch seam; no silver hardware is used to construct a rail.
+ decal(775,245,103,76,W-21,H-14,[[775,266],[781,250],[798,245],[824,253],[862,277],[878,294],[874,310],[859,321],[842,316],[806,294],[786,280]]);
+ decal(952,185,87,99,W-9,H-20,[[952,265],[958,248],[983,210],[1008,187],[1022,185],[1039,197],[1039,213],[1027,234],[997,270],[977,284],[960,281]]);
+ return tile;
+}
 function paint(el){
  if(!source.complete||source.naturalWidth!==1086||source.naturalHeight!==362)return;
+ if(!master)master=makeMaster();
  const w=el.clientWidth,h=el.clientHeight;
  if(w<=2*C||h<=T+B)return;
  let can=el.querySelector('canvas');if(!can){can=document.createElement('canvas');can.setAttribute('aria-hidden','true');el.prepend(can);}
  const dpr=Math.min(devicePixelRatio||1,3);
  can.width=Math.ceil(w*dpr);can.height=Math.ceil(h*dpr);can.style.width=w+'px';can.style.height=h+'px';
  const ctx=can.getContext('2d');ctx.scale(can.width/w,can.height/h);
- const r=w-C,b=h-B,mw=w-2*C,mh=h-T-B;
- const draw=(sx,sy,sw,sh,x,y,dw,dh)=>{if(dw>0&&dh>0)ctx.drawImage(source,sx,sy,sw,sh,x,y,dw,dh);};
- // Nine regions. Only unobstructed samples from the original leather rails expand.
- ctx.fillStyle='#10090e';ctx.fillRect(C,8,mw,h-18);
- draw(500,153,60,45,C,T,mw,mh);
- draw(333,0,1,151,C,0,mw,T);
- draw(404,205,1,157,C,b,mw,B);
- draw(0,202,220,1,0,T,C,mh);
- draw(866,145,220,1,r,T,C,mh);
- // Retain the original corner pins, spikes, lightning, and speech point
- // at identical x/y scale. No additional hardware appears as text grows.
- draw(0,0,220,151,0,0,C,T);
- draw(866,0,220,151,r,0,C,T);
- draw(0,205,220,157,0,b,C,B);
- draw(866,205,220,157,r,b,C,B);
+ const sx=[0,C,W-C,W],sy=[0,T,H-B,H],dx=[0,C,w-C,w],dy=[0,T,h-B,h];
+ // True nine slices of one master. All four joins use the same continuous
+ // rail; all original decals are confined to fixed corners.
+ for(let row=0;row<3;row++)for(let col=0;col<3;col++){
+  const a=sx[col],b=sy[row],sw=sx[col+1]-a,sh=sy[row+1]-b;
+  ctx.drawImage(master,a*Q,b*Q,sw*Q,sh*Q,dx[col],dy[row],dx[col+1]-dx[col],dy[row+1]-dy[row]);
+ }
  el.classList.add('ready');
 }
 const resize=new ResizeObserver(entries=>entries.forEach(e=>paint(e.target)));
@@ -40,6 +70,6 @@ bubbles.forEach(b=>resize.observe(b));
 const msg=document.querySelector('#msg');function update(){document.querySelector('#live').textContent=msg.value||' ';requestAnimationFrame(()=>paint(document.querySelector('#live').parentElement));}
 msg.addEventListener('input',update);document.querySelectorAll('[data-msg]').forEach(b=>b.onclick=()=>{msg.value=b.dataset.msg;update()});
 document.querySelector('#width').oninput=e=>{document.querySelector('#liveLane').style.width=e.target.value+'%';document.querySelector('#widthLabel').value=e.target.value+'%';};
-source.onload=()=>{if(source.naturalWidth!==1086||source.naturalHeight!==362){status.textContent='Original source dimensions differ; artwork not applied.';return;}bubbles.forEach(paint);status.textContent='Original artwork loaded (1086 × 362). Fixed corner scale: 8.5%. Original pins, spikes, lightning and speech point retain their dimensions.';};
+source.onload=()=>{if(source.naturalWidth!==1086||source.naturalHeight!==362){status.textContent='Original source dimensions differ; artwork not applied.';return;}bubbles.forEach(paint);status.textContent='Original artwork loaded (1086 × 362). Continuous nine-slice rail. Original hardware is confined to fixed corners at 7.5% scale.';};
 source.onerror=()=>{status.textContent='Original artwork could not be loaded; fallback only.';};source.src='assets/profile/neon-punk/chat-bubble.webp';
 </script></html>
