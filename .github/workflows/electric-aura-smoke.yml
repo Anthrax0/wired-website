@@ -1,0 +1,31 @@
+name: Electric Aura browser smoke
+on:
+  pull_request:
+    paths:
+      - 'wired-electric-aura.js'
+      - 'wired-electric-aura.css'
+      - 'tests/electric_aura_smoke.py'
+      - '.github/workflows/electric-aura-smoke.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  smoke:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: node --check wired-electric-aura.js
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: pip install playwright==1.51.0
+      - run: python -m playwright install --with-deps chromium webkit
+      - run: python tests/electric_aura_smoke.py
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: electric-aura-screenshots
+          path: test-results/
