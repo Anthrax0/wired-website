@@ -16,7 +16,7 @@
 const MW=68,MH=48,K=4,L=28,R=23,T=22,B=24;
 const bubbles=[...document.querySelectorAll('.iguana')],cache=new Map();
 let master;
-function surface(w,h){const c=document.createElement('canvas');c.width=w*K;c.height=h*K;const x=c.getContext('2d');x.scale(K,K);return [c,x]}
+function surface(w,h){const c=document.createElement('canvas');c.width=w*K;c.height=h*K;const x=c.getContext('2d',{willReadFrequently:true});x.scale(K,K);return [c,x]}
 function build(){
  let c;[master,c]=surface(MW,MH);
  function shape(draw,fill,stroke='#36521b',width=.9){
@@ -72,19 +72,20 @@ function paint(el){
  if(w<MW||h<MH)return;
  let canvas=el.querySelector('canvas');if(!canvas){canvas=document.createElement('canvas');canvas.setAttribute('aria-hidden','true');el.prepend(canvas)}
  if(canvas.width===W&&canvas.height===H&&el.classList.contains('ready'))return;
- canvas.width=W;canvas.height=H;const c=canvas.getContext('2d');
+ canvas.width=W;canvas.height=H;const c=canvas.getContext('2d',{willReadFrequently:true});
  const sx=[0,L,MW-R,MW].map(v=>v*K),sy=[0,T,MH-B,MH].map(v=>v*K);
  const dx=[0,Math.round(L*d),W-Math.round(R*d),W],dy=[0,Math.round(T*d),H-Math.round(B*d),H];
  for(let j=0;j<3;j++)for(let i=0;i<3;i++){
   const sw=sx[i+1]-sx[i],sh=sy[j+1]-sy[j],dw=dx[i+1]-dx[i],dh=dy[j+1]-dy[j];
-  if(dw>0&&dh>0)c.drawImage(master,sx[i],sy[j],sw,sh,dx[i],dy[j],dw,dh)
+  // Corners are copied from cached immutable raster tiles below; do not draw them twice.
+  if((i===1||j===1)&&dw>0&&dh>0)c.drawImage(master,sx[i],sy[j],sw,sh,dx[i],dy[j],dw,dh)
  }
  if(!cache.has(d)){
   const tiles=[];
   for(const [i,j] of [[0,0],[2,0],[0,2],[2,2]]){
    const sw=sx[i+1]-sx[i],sh=sy[j+1]-sy[j],tile=document.createElement('canvas');
    tile.width=Math.round(sw*d/K);tile.height=Math.round(sh*d/K);
-   const tc=tile.getContext('2d');tc.drawImage(master,sx[i],sy[j],sw,sh,0,0,tile.width,tile.height);
+   const tc=tile.getContext('2d',{willReadFrequently:true});tc.drawImage(master,sx[i],sy[j],sw,sh,0,0,tile.width,tile.height);
    tiles.push(tc.getImageData(0,0,tile.width,tile.height))
   }cache.set(d,tiles)
  }
