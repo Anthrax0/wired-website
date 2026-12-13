@@ -2141,7 +2141,8 @@ body .profile-chat-text.tech-fox-chat-text {border:1px solid transparent;border-
 :root body :is(#view,dialog) .profile-chat-text.tech-fox-chat-text :is(p,a,span,strong,em,li,code) {color:#ffffff!important;}
 :root body .profile-chat-text.black-serpent-chat-text {border-image:url("assets/profile/black-serpent/chat-bubble.webp") 165 300 187 430 fill / 31.35px 57px 35.53px 81.7px / 0 stretch repeat!important;min-height:73px; padding:22px min(59px,26%) 25px min(84px,29%);--chat-text-color:#f5f5f5;color:#f5f5f5!important;}
 :root body :is(#view,dialog) .profile-chat-text.black-serpent-chat-text :is(p,a,span,strong,em,li,code) {color:#f5f5f5!important;}
-:root body .profile-chat-text.watermelon-chat-text {border-image:url("assets/profile/watermelon/chat-bubble.webp") 198 320 154 300 fill / 35.64px 57.6px 27.72px 54px / 0 stretch repeat!important;min-height:70px; padding:19px min(60px,26%) 24px min(57px,29%);--chat-text-color:#baff54;color:#baff54!important;}
+/* Watermelon: preserve the seeded end caps and expand only the narrow seam. */
+:root body .profile-chat-text.watermelon-chat-text {border-image:url("assets/profile/watermelon/chat-bubble.webp") 117 365 244 320 fill / 21.06px 65.7px 43.92px 57.6px / 0 stretch!important;min-height:72px; padding:19px min(68px,29%) 26px min(60px,29%);--chat-text-color:#baff54;color:#baff54!important;}
 :root body :is(#view,dialog) .profile-chat-text.watermelon-chat-text :is(p,a,span,strong,em,li,code) {color:#baff54!important;}
 :root body .profile-chat-text.neon-splatter-chat-text {border-image:url("assets/profile/neon-splatter/chat-bubble.webp") 157 350 195 340 fill / 29.83px 66.5px 37.05px 64.6px / 0 stretch repeat!important;min-height:73px; padding:20px min(69px,26%) 26px min(67px,29%);--chat-text-color:#ffff00;color:#ffff00!important;}
 :root body :is(#view,dialog) .profile-chat-text.neon-splatter-chat-text :is(p,a,span,strong,em,li,code) {color:#ffff00!important;}
