@@ -2,7 +2,7 @@
 :root body .profile-chat-text.fluffy-dog-chat-text {
  position:relative;isolation:isolate;display:grid;align-items:center;justify-items:center;box-sizing:border-box;
  width:fit-content!important;min-width:min(100%,76px)!important;max-width:100%!important;min-height:66px!important;height:auto!important;
- padding:18px 20px 16px!important;line-height:1.35;border:0!important;border-image:none!important;
+ padding:20px 24px 17px!important;line-height:1.35;border:0!important;border-image:none!important;
  border-radius:28px!important;background:#4a2c1c!important;background-image:none!important;box-shadow:none!important;
  color:#fff5e7!important;text-shadow:none!important;overflow-wrap:anywhere;white-space:pre-wrap;overflow:visible!important;
 }
