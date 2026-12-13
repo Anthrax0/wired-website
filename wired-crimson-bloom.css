@@ -1,0 +1,14 @@
+/* Approved Crimson Bloom: match isolated preview dimensions. */
+:root body .profile-chat-text.crimson-bloom-chat-text[data-wired-crimson] {
+ position:relative;isolation:isolate;display:grid;align-items:center;justify-items:center;box-sizing:border-box;
+ width:fit-content!important;min-width:min(100%,44px)!important;max-width:100%!important;min-height:44px!important;height:auto!important;
+ padding:8px 25px 13px 9px!important;line-height:20px;border:1px solid transparent!important;border-image:none!important;
+ border-radius:12px!important;background:transparent!important;background-image:none!important;box-shadow:none!important;
+ color:#f7e9e8!important;text-shadow:none!important;overflow-wrap:anywhere;white-space:pre-wrap;overflow:visible!important;
+}
+:root body .profile-chat-text.crimson-bloom-chat-text[data-wired-crimson] :is(p,[data-editable-body]) {
+ margin:0!important;min-width:0;max-width:100%;white-space:pre-wrap;overflow-wrap:anywhere;color:inherit!important;
+}
+:root body .profile-chat-text.crimson-bloom-chat-text[data-wired-crimson] > .wired-crimson-canvas {
+ position:absolute;inset:0;z-index:-1;pointer-events:none;display:block;max-width:none!important;max-height:none!important;
+}
