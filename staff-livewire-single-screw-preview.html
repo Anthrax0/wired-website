@@ -3,7 +3,7 @@
 <title>WIRED — WIRED Staff — Livewire isolated preview</title>
 <style>
 *{box-sizing:border-box}html{color-scheme:dark}body{background:#17151a;color:#eee;font:15px system-ui;margin:0;padding:18px}main{width:100%;max-width:640px;margin:auto}h1{font-size:22px}small{color:#c2b9bd}section{border:1px solid #393139;padding:16px;border-radius:10px;margin:16px 0}label{display:block;margin:12px 0 6px}textarea{width:100%;font:inherit;min-height:80px;padding:10px;background:#29242b;color:white;border:1px solid #63535c;border-radius:8px}button{font:inherit;padding:8px;margin:4px 4px 4px 0;border:1px solid #63535c;border-radius:6px;background:#29242b;color:white}.lane{width:100%;margin:9px 0 18px}.bubble{position:relative;isolation:isolate;display:grid;align-items:center;justify-items:center;box-sizing:border-box;width:fit-content;min-width:min(56px,100%);max-width:80%;min-height:48px;padding:12px 14px 12px 14px;line-height:20px;overflow-wrap:anywhere;white-space:pre-wrap;color:#ffffff;background:#111113;border-radius:12px;border:1px solid #55565a}.bubble.ready{background:none;border-color:transparent}.bubble canvas{position:absolute;inset:0;pointer-events:none;z-index:-1}.bubble span{min-width:0;max-width:100%;overflow-wrap:anywhere;word-break:break-word}.lane,section{min-width:0;max-width:100%}main{min-width:0}input[type=range]{width:100%}
-</style><main><h1>WIRED Staff — Livewire — single screw</h1><small>Flush, symmetrical metal corners • continuous frame and separate curved cables • preview only</small><p><small id="status" role="status">Loading original artwork…</small></p>
+</style><main><h1>WIRED Staff — Livewire — single screw</h1><small>Integrated flush steel corners • continuous frame and separate curved cables • preview only</small><p><small id="status" role="status">Loading original artwork…</small></p>
 <section><small>Single character</small><div class="lane"><div class="bubble"><span>1</span></div></div><small>Short</small><div class="lane"><div class="bubble"><span>Hey!</span></div></div><small>Wide</small><div class="lane"><div class="bubble"><span>Are you coming tonight?</span></div></div><small>Long unbroken word</small><div class="lane"><div class="bubble"><span>abcdefghijklmnopqrstuvwxyzabcdefghijklmnopqrstuvwxyz</span></div></div><small>Multiline</small><div class="lane"><div class="bubble"><span>Just a heads up — I'll be a little late tonight. Can we still meet at the usual place?</span></div></div></section>
 <section><h2>Live test</h2><label for="msg">Type a message</label><textarea id="msg">1</textarea><div><button data-msg="1">Compact</button><button data-msg="Hey!">Short</button><button data-msg="Are you coming tonight?">Long</button><button data-msg="Just a heads up — I'll be a little late tonight. Can we still meet at the usual place?">Multiline</button></div><label for="width">Available chat width <output id="widthLabel">100%</output></label><input id="width" type="range" min="55" max="100" value="100"><div class="lane" id="liveLane"><div class="bubble"><span id="live">1</span></div></div></section></main>
 <script>
@@ -26,27 +26,20 @@ function makeMaster(){
  shape(4.2);c.strokeStyle='#444448';c.lineWidth=1.1;c.stroke();
  // The dark center is deliberately uniform, never an array of cropped boxes.
  shape(5.4);c.fillStyle='#18181a';c.fill();
- // Original steel texture confined to the four fixed corner caps.
- // Use the same original metal crop and screw, but remove its red inserts.
- const cornerTexture=document.createElement('canvas');cornerTexture.width=110;cornerTexture.height=110;
- const metal=cornerTexture.getContext('2d');metal.drawImage(source,25,44,110,110,0,0,110,110);
- const pixels=metal.getImageData(0,0,110,110),rgba=pixels.data;
- for(let i=0;i<rgba.length;i+=4){
-  const r=rgba[i],g=rgba[i+1],b=rgba[i+2];
-  if(r>g+9&&r>b+9){const v=Math.round(.2126*r+.7152*g+.0722*b);rgba[i]=v;rgba[i+1]=v;rgba[i+2]=v;}
+ // The chamfered rail itself forms each corner. No separate cropped
+ // corner plates, triangular inserts, masks, or outward-facing tips.
+ // One small flush screw sits on the same continuous metal rail.
+ c.save();shape(0);c.clip();
+ for(const [x,y] of [[7,9],[MW-7,9],[7,MH-9],[MW-7,MH-9]]){
+  const steel=c.createRadialGradient(x-.35,y-.35,.1,x,y,1.45);
+  steel.addColorStop(0,'#d0d0d2');steel.addColorStop(.65,'#77777b');steel.addColorStop(1,'#353538');
+  c.beginPath();c.arc(x,y,1.35,0,Math.PI*2);c.fillStyle=steel;c.fill();
+  c.strokeStyle='#232326';c.lineWidth=.45;c.stroke();
+  c.beginPath();c.moveTo(x-.55,y-.55);c.lineTo(x+.55,y+.55);
+  c.moveTo(x-.55,y+.55);c.lineTo(x+.55,y-.55);
+  c.strokeStyle='#424246';c.lineWidth=.4;c.stroke();
  }
- metal.putImageData(pixels,0,0);
- const corners=[[0,0],[MW-12,0],[0,MH-12],[MW-12,MH-12]];
- for(const [x,y] of corners){
-  const right=x>0,bottom=y>0;c.save();c.translate(x+(right?12:0),y+(bottom?12:0));c.scale(right?-1:1,bottom?-1:1);
-  // Use the same inward offset for all four corners in local coordinates.
-  // Bottom corners are already mirrored; a negative offset pushes them outside the frame.
-  c.translate(0,3);
-  c.beginPath();c.moveTo(1,8);c.lineTo(8,1);c.lineTo(13,1);c.lineTo(6,8);c.lineTo(6,13);c.lineTo(1,13);c.closePath();c.clip();
-  c.drawImage(cornerTexture,0,0,13,13);c.restore();
- }
- // Preserve the screwheads already present in the original corner artwork.
- // Do not draw a second screwhead on top of each corner cap.
+ c.restore();
  cache.master=master;
  // Extract both original vent plates without the surrounding cable ends,
  // stone rectangle, or background. They are separate fixed decorations.
@@ -103,6 +96,6 @@ bubbles.forEach(b=>resize.observe(b));
 const msg=document.querySelector('#msg');function update(){document.querySelector('#live').textContent=msg.value||' ';requestAnimationFrame(()=>paint(document.querySelector('#live').parentElement));}
 msg.addEventListener('input',update);document.querySelectorAll('[data-msg]').forEach(b=>b.onclick=()=>{msg.value=b.dataset.msg;update()});
 document.querySelector('#width').oninput=e=>{document.querySelector('#liveLane').style.width=e.target.value+'%';document.querySelector('#widthLabel').value=e.target.value+'%';};
-source.onload=()=>{if(source.naturalWidth!==900||source.naturalHeight!==420){status.textContent='Original source dimensions differ; artwork not applied.';return;}bubbles.forEach(paint);status.textContent='Single-screw preview loaded. Original hardware source (900 × 420). Continuous nine-slice steel frame, fixed original metal hardware without additional screws, red wedges or lower overhang, separate red and black cable paths, no rectangular art patches.';};
+source.onload=()=>{if(source.naturalWidth!==900||source.naturalHeight!==420){status.textContent='Original source dimensions differ; artwork not applied.';return;}bubbles.forEach(paint);status.textContent='Integrated-corner preview loaded. Continuous nine-slice steel frame, one flush screw per corner, original center vents and separate red and black cable paths. No pasted-on corner plates.';};
 source.onerror=()=>{status.textContent='Original artwork could not be loaded; fallback only.';};source.src='assets/profile/wired-staff-livewire/chat-bubble.webp';
 </script></html>
