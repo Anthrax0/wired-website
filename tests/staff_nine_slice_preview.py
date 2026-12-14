@@ -26,7 +26,7 @@ with sync_playwright() as p:
                 return live.locator('#'+id).evaluate("""e=>{const b=e.getBoundingClientRect(),a=getComputedStyle(e,'::before'),z=getComputedStyle(e,'::after'),p=e.querySelector('p');return {w:b.width,h:b.height,slice:a.borderImageSlice,edge:a.borderImageWidth,logos:z.backgroundImage,sizes:z.backgroundSize,positions:z.backgroundPosition,overflow:p.scrollWidth>p.clientWidth}}""")
             small,wide,tall=[actual(k) for k in ('small','wide','tall')]
             assert small['w']<=48 and wide['w']>small['w'] and tall['h']>wide['h'], (small['w'],wide['w'],tall['h'])
-            assert all(n['slice']=='8 fill' and n['edge']=='8px' and n['sizes'] in ('20px, 20px','20px auto, 20px auto') and n['logos']==small['logos'] and n['logos'].count('url(')==2 and not n['overflow'] for n in (small,wide,tall))
+            assert all(n['slice']=='8 fill' and n['edge']=='8px' and n['sizes'] in ('20px, 20px','20px auto, 20px auto') and n['logos']==small['logos'] and n['logos'].count('data:image/svg+xml,')==2 and not n['overflow'] for n in (small,wide,tall)), [{**n,'logos':n['logos'].count('data:image/svg+xml,')} for n in (small,wide,tall)]
             assert actual('other')['logos']!=small['logos']
             live.screenshot(path=f'test-results/staff-production-{engine.name}-{width}.png',full_page=True)
             live.close()
