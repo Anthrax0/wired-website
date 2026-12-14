@@ -14,6 +14,7 @@ with sync_playwright() as p:
             assert sizes[4]["h"]>sizes[2]["h"],sizes
             assert all(s["w"]==s["cw"] and s["h"]==s["ch"] and not s["overflow"] for s in sizes),sizes
             assert page.evaluate("cache.master.width===288 && cache.master.height===192")
+            assert page.evaluate("""()=>{const m=cache.master, d=m.getContext('2d').getImageData(0,0,m.width,m.height).data;for(let i=0;i<d.length;i+=4)if(d[i+3]>128&&d[i]>d[i+1]+12&&d[i]>d[i+2]+12)return false;return true}"""), "Metal frame must contain no red triangular inserts before cables are drawn"
             page.locator("#msg").fill("This is a longer test message that should wrap without changing the corner artwork.")
             page.wait_for_timeout(200)
             assert page.locator("#live").inner_text().startswith("This is a longer")
