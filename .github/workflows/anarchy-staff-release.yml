@@ -1,0 +1,23 @@
+name: Anarchy Staff release browser checks
+on:
+  pull_request:
+    paths:
+      - 'wired-anarchy-staff-bubble.css'
+      - 'tests/anarchy_staff_release.py'
+      - '.github/workflows/anarchy-staff-release.yml'
+jobs:
+  release:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: pip install playwright==1.51.0
+      - run: python -m playwright install --with-deps chromium webkit
+      - run: python tests/anarchy_staff_release.py
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: anarchy-release-screenshots
+          path: test-results/
