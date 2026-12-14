@@ -12,6 +12,8 @@ with sync_playwright() as p:
             def measure(selector):
                 return page.locator(selector).evaluate("""e=>{const b=e.getBoundingClientRect();return {w:b.width,h:b.height,overflow:e.scrollWidth>e.clientWidth,corners:[...e.querySelectorAll('.tile-0-0,.tile-0-2,.tile-2-0,.tile-2-2')].map(n=>[n.getBoundingClientRect().width,n.getBoundingClientRect().height]),slices:e.querySelectorAll('.tile').length}}""")
             a,b,c=[measure('#'+k) for k in 'abc']
+            assert page.locator('.bubble .tile svg').count()==16, 'Only four fixed corner cells per bubble may contain original artwork'
+            assert page.locator('.tile-1-0 svg,.tile-1-2 svg,.tile-0-1 svg,.tile-2-1 svg,.tile-1-1 svg').count()==0, 'Decorative artwork must never enter expandable regions'
             assert a['w']<=65 and a['h']>=44,a
             assert b['w']>a['w'] and c['h']>b['h'],(a,b,c)
             assert a['corners']==b['corners']==c['corners'] and all(n['slices']==9 and not n['overflow'] for n in (a,b,c)),(a,b,c)
