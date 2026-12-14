@@ -14374,7 +14374,8 @@ function mountWiredWatchParty(){
  }
  optionsButton.onclick=()=>{if(panel.hasAttribute('data-watch-active')&&panel.hasAttribute('data-options-collapsed'))openWatchSheet();else setOptionsCollapsed(!panel.hasAttribute('data-options-collapsed'),true);};
  panel.addEventListener('wired-watch-stream-playing',()=>{if(!q('hyperbeam').hidden)autoFoldWatchOptions();});
- panel.addEventListener('wired-watch-stream-recovery',()=>{if(!q('hyperbeam').hidden)setOptionsCollapsed(false);});
+ panel.addEventListener('wired-watch-stream-recovery',()=>{if(!q('hyperbeam').hidden){autoFoldedOptions=false;setOptionsCollapsed(false);}});
+ panel.addEventListener('wired-watch-stream-ended',()=>{if(!q('hyperbeam').hidden){autoFoldedOptions=false;panel.removeAttribute('data-watch-active');resetWatchGestures();setOptionsCollapsed(false);applyChatView();}});
  let mini=false,disposed=false;
  const valid=()=>!disposed&&panel.isConnected&&(mini||state.activeThread===thread)&&state.user?.id===user;
  function setWatchRecovery(message='',manual=false){
@@ -15079,7 +15080,7 @@ function mountWiredWatchParty(){
      if(valid()&&token===generation&&row?.playing)q('resume').hidden=false;
     },
     onError:()=>{
-     if(valid()&&token===generation){setOptionsCollapsed(false);status('Video unavailable for embedded playback. Choose another video or skip it.');}
+     if(valid()&&token===generation){autoFoldedOptions=false;setOptionsCollapsed(false);status('Video unavailable for embedded playback. Choose another video or skip it.');}
     }
    }});
   }catch(error){if(token===generation)close();throw error;}
@@ -15544,7 +15545,7 @@ function mountWiredHyperbeam(q,thread,valid){
  function scheduleReconnect(){
   if(!valid()||details.hidden||q('panel').hidden||Date.now()>=expiresAt)return;
   if(!navigator.onLine){connectionNotice('Offline · waiting for internet');return;}
-  if(reconnectAttempts>=3){connectionNotice('Connection interrupted.',true);return;}
+  if(reconnectAttempts>=3){connectionNotice('Connection interrupted.',true);panel.dispatchEvent(new Event('wired-watch-stream-recovery'));return;}
   connectionNotice('Reconnecting…');
   if(reconnectTimer!==null||reconnectBusy)return;
   const epoch=reconnectEpoch;
@@ -15558,7 +15559,9 @@ function mountWiredHyperbeam(q,thread,valid){
   sessionId=room?.session_id||null;
   roles.replaceChildren();
   members.replaceChildren();
+  const wasPrivate=setupPrivate;
   setupPrivate=room?.setup_private===true;
+  if(setupPrivate&&!wasPrivate)panel.dispatchEvent(new Event('wired-watch-stream-recovery'));
   if(room)q('entry-back').hidden=true;
   canControlMovie=!!room&&(room.can_manage===true||(room.members||[]).some(m=>m.id===state.user?.id&&['host','cohost'].includes(m.role)));
   mediaToggle.hidden=!canControlMovie;
@@ -15824,7 +15827,10 @@ function mountWiredHyperbeam(q,thread,valid){
   if(results.some(result=>result.status==='rejected')){
    status.textContent='Playback could not start. Retry the in-chat player or open the same browser in a new tab.';
    clearPlayer();needsReconnect=true;view.hidden=false;fallback.hidden=false;scheduleReconnect();
-  }else status.textContent='Shared browser connected.';
+  }else{
+   status.textContent=setupPrivate?'Private setup. Finish signing in and close any account or payment screens before sharing.':'Shared browser connected.';
+   if(!setupPrivate)panel.dispatchEvent(new Event('wired-watch-stream-playing'));
+  }
  };
  const previewEditor=q('browser-preview-editor'),previewForm=q('browser-title-form');
  const previewImg=previewForm.querySelector('[data-preview-cover]');
@@ -15905,7 +15911,7 @@ function mountWiredHyperbeam(q,thread,valid){
   if(reconnectBusy)return;
   if(manual){clearTimeout(reconnectTimer);reconnectTimer=null;reconnectAttempts=0;}
   if(request){scheduleReconnect();return;}
-  if(reconnectAttempts>=3){connectionNotice('Connection interrupted.',true);return;}
+  if(reconnectAttempts>=3){connectionNotice('Connection interrupted.',true);panel.dispatchEvent(new Event('wired-watch-stream-recovery'));return;}
   reconnectAttempts++;reconnectBusy=true;
   const epoch=reconnectEpoch;
   connectionNotice('Reconnecting…');status.textContent='Reconnecting…';
