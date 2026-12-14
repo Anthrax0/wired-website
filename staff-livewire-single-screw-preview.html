@@ -3,7 +3,7 @@
 <title>WIRED — WIRED Staff — Livewire isolated preview</title>
 <style>
 *{box-sizing:border-box}html{color-scheme:dark}body{background:#17151a;color:#eee;font:15px system-ui;margin:0;padding:18px}main{width:100%;max-width:640px;margin:auto}h1{font-size:22px}small{color:#c2b9bd}section{border:1px solid #393139;padding:16px;border-radius:10px;margin:16px 0}label{display:block;margin:12px 0 6px}textarea{width:100%;font:inherit;min-height:80px;padding:10px;background:#29242b;color:white;border:1px solid #63535c;border-radius:8px}button{font:inherit;padding:8px;margin:4px 4px 4px 0;border:1px solid #63535c;border-radius:6px;background:#29242b;color:white}.lane{width:100%;margin:9px 0 18px}.bubble{position:relative;isolation:isolate;display:grid;align-items:center;justify-items:center;box-sizing:border-box;width:fit-content;min-width:min(56px,100%);max-width:80%;min-height:48px;padding:12px 14px 12px 14px;line-height:20px;overflow-wrap:anywhere;white-space:pre-wrap;color:#ffffff;background:#111113;border-radius:12px;border:1px solid #55565a}.bubble.ready{background:none;border-color:transparent}.bubble canvas{position:absolute;inset:0;pointer-events:none;z-index:-1}.bubble span{min-width:0;max-width:100%;overflow-wrap:anywhere;word-break:break-word}.lane,section{min-width:0;max-width:100%}main{min-width:0}input[type=range]{width:100%}
-</style><main><h1>WIRED Staff — Livewire — single screw</h1><small>Clean neutral metal corners • continuous frame and separate curved cables • preview only</small><p><small id="status" role="status">Loading original artwork…</small></p>
+</style><main><h1>WIRED Staff — Livewire — single screw</h1><small>Flush, symmetrical metal corners • continuous frame and separate curved cables • preview only</small><p><small id="status" role="status">Loading original artwork…</small></p>
 <section><small>Single character</small><div class="lane"><div class="bubble"><span>1</span></div></div><small>Short</small><div class="lane"><div class="bubble"><span>Hey!</span></div></div><small>Wide</small><div class="lane"><div class="bubble"><span>Are you coming tonight?</span></div></div><small>Long unbroken word</small><div class="lane"><div class="bubble"><span>abcdefghijklmnopqrstuvwxyzabcdefghijklmnopqrstuvwxyz</span></div></div><small>Multiline</small><div class="lane"><div class="bubble"><span>Just a heads up — I'll be a little late tonight. Can we still meet at the usual place?</span></div></div></section>
 <section><h2>Live test</h2><label for="msg">Type a message</label><textarea id="msg">1</textarea><div><button data-msg="1">Compact</button><button data-msg="Hey!">Short</button><button data-msg="Are you coming tonight?">Long</button><button data-msg="Just a heads up — I'll be a little late tonight. Can we still meet at the usual place?">Multiline</button></div><label for="width">Available chat width <output id="widthLabel">100%</output></label><input id="width" type="range" min="55" max="100" value="100"><div class="lane" id="liveLane"><div class="bubble"><span id="live">1</span></div></div></section></main>
 <script>
@@ -39,7 +39,9 @@ function makeMaster(){
  const corners=[[0,0],[MW-12,0],[0,MH-12],[MW-12,MH-12]];
  for(const [x,y] of corners){
   const right=x>0,bottom=y>0;c.save();c.translate(x+(right?12:0),y+(bottom?12:0));c.scale(right?-1:1,bottom?-1:1);
-  if(bottom)c.translate(0,-1);else c.translate(0,3);
+  // Use the same inward offset for all four corners in local coordinates.
+  // Bottom corners are already mirrored; a negative offset pushes them outside the frame.
+  c.translate(0,3);
   c.beginPath();c.moveTo(1,8);c.lineTo(8,1);c.lineTo(13,1);c.lineTo(6,8);c.lineTo(6,13);c.lineTo(1,13);c.closePath();c.clip();
   c.drawImage(cornerTexture,0,0,13,13);c.restore();
  }
@@ -101,6 +103,6 @@ bubbles.forEach(b=>resize.observe(b));
 const msg=document.querySelector('#msg');function update(){document.querySelector('#live').textContent=msg.value||' ';requestAnimationFrame(()=>paint(document.querySelector('#live').parentElement));}
 msg.addEventListener('input',update);document.querySelectorAll('[data-msg]').forEach(b=>b.onclick=()=>{msg.value=b.dataset.msg;update()});
 document.querySelector('#width').oninput=e=>{document.querySelector('#liveLane').style.width=e.target.value+'%';document.querySelector('#widthLabel').value=e.target.value+'%';};
-source.onload=()=>{if(source.naturalWidth!==900||source.naturalHeight!==420){status.textContent='Original source dimensions differ; artwork not applied.';return;}bubbles.forEach(paint);status.textContent='Single-screw preview loaded. Original hardware source (900 × 420). Continuous nine-slice steel frame, fixed original metal hardware without additional screws or red wedges, separate red and black cable paths, no rectangular art patches.';};
+source.onload=()=>{if(source.naturalWidth!==900||source.naturalHeight!==420){status.textContent='Original source dimensions differ; artwork not applied.';return;}bubbles.forEach(paint);status.textContent='Single-screw preview loaded. Original hardware source (900 × 420). Continuous nine-slice steel frame, fixed original metal hardware without additional screws, red wedges or lower overhang, separate red and black cable paths, no rectangular art patches.';};
 source.onerror=()=>{status.textContent='Original artwork could not be loaded; fallback only.';};source.src='assets/profile/wired-staff-livewire/chat-bubble.webp';
 </script></html>
