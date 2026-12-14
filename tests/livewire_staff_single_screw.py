@@ -1,0 +1,22 @@
+from pathlib import Path
+from playwright.sync_api import sync_playwright
+root=Path(__file__).resolve().parents[1]
+Path("test-results").mkdir(exist_ok=True)
+with sync_playwright() as p:
+    for engine in (p.chromium,p.webkit):
+        browser=engine.launch()
+        for width in (320,390,1280):
+            page=browser.new_page(viewport={"width":width,"height":900})
+            page.goto((root/"staff-livewire-single-screw-preview.html").as_uri())
+            page.wait_for_function("document.querySelectorAll('.bubble.ready').length === 6")
+            sizes=page.locator(".bubble").evaluate_all("""els=>els.map(e=>({w:e.clientWidth,h:e.clientHeight,cw:e.querySelector('canvas').clientWidth,ch:e.querySelector('canvas').clientHeight,overflow:e.scrollWidth>e.clientWidth}))""")
+            assert sizes[0]["w"]<=56 and sizes[2]["w"]>sizes[0]["w"],sizes
+            assert sizes[4]["h"]>sizes[2]["h"],sizes
+            assert all(s["w"]==s["cw"] and s["h"]==s["ch"] and not s["overflow"] for s in sizes),sizes
+            assert page.evaluate("cache.master.width===288 && cache.master.height===192")
+            page.locator("#msg").fill("This is a longer test message that should wrap without changing the corner artwork.")
+            page.wait_for_timeout(200)
+            assert page.locator("#live").inner_text().startswith("This is a longer")
+            page.screenshot(path=f"test-results/livewire-single-screw-{engine.name}-{width}.png",full_page=True)
+            page.close()
+        browser.close()
