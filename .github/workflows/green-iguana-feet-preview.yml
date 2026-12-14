@@ -1,0 +1,23 @@
+name: Green Iguana anatomical feet preview
+on:
+  pull_request:
+    paths:
+      - 'green-iguana-feet-preview.html'
+      - 'tests/green_iguana_feet_preview.py'
+      - '.github/workflows/green-iguana-feet-preview.yml'
+jobs:
+  preview:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: pip install playwright==1.51.0
+      - run: python -m playwright install --with-deps chromium webkit
+      - run: python tests/green_iguana_feet_preview.py
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: green-iguana-feet-preview
+          path: test-results/
