@@ -18,4 +18,16 @@ with sync_playwright() as p:
             assert all(n['slice']=='8 fill' and n['edge']=='8px' and n['repeat']=='stretch' and n['source']==a['source'] and not n['overflow'] and n['loaded'] and n['logo']==a['logo'] and n['anchors']==[[-2,-2],[-2,-2]] for n in (a,b,c,d)),(a,b,c,d)
             page.screenshot(path=f'test-results/staff-{engine.name}-{width}.png',full_page=True)
             page.close()
+            live=browser.new_page(viewport={'width':width,'height':850},device_scale_factor=2)
+            live.set_content('<body style="margin:16px;background:#171719"><div style="max-width:240px"><div id="small" class="profile-chat-text wired-staff-chat-text"><p>A</p></div><div id="wide" class="profile-chat-text wired-staff-chat-text"><p>Get connected!</p></div><div id="tall" class="profile-chat-text wired-staff-chat-text"><p>This longer message verifies the continuous border and the fixed pair of logos.</p></div><div id="other" class="profile-chat-text wired-staff-livewire-chat-text"><p>A</p></div></div></body>')
+            live.add_style_tag(path=root/'styles.css')
+            live.add_style_tag(path=root/'wired-original-staff.css')
+            def actual(id):
+                return live.locator('#'+id).evaluate("""e=>{const b=e.getBoundingClientRect(),a=getComputedStyle(e,'::before'),z=getComputedStyle(e,'::after'),p=e.querySelector('p');return {w:b.width,h:b.height,slice:a.borderImageSlice,edge:a.borderImageWidth,logos:z.backgroundImage,sizes:z.backgroundSize,positions:z.backgroundPosition,overflow:p.scrollWidth>p.clientWidth}}""")
+            small,wide,tall=[actual(k) for k in ('small','wide','tall')]
+            assert small['w']<=48 and wide['w']>small['w'] and tall['h']>wide['h'], (small['w'],wide['w'],tall['h'])
+            assert all(n['slice']=='8 fill' and n['edge']=='8px' and n['sizes'] in ('20px, 20px','20px auto, 20px auto') and n['logos']==small['logos'] and n['logos'].count('url(')==2 and not n['overflow'] for n in (small,wide,tall))
+            assert actual('other')['logos']!=small['logos']
+            live.screenshot(path=f'test-results/staff-production-{engine.name}-{width}.png',full_page=True)
+            live.close()
         browser.close()
