@@ -1,0 +1,23 @@
+name: Original Staff nine-slice preview
+on:
+  pull_request:
+    paths:
+      - 'previews/wired-staff-nine-slice.html'
+      - 'tests/staff_nine_slice_preview.py'
+      - '.github/workflows/staff-nine-slice-preview.yml'
+jobs:
+  preview:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: pip install playwright==1.51.0 pillow
+      - run: python -m playwright install --with-deps chromium webkit
+      - run: python tests/staff_nine_slice_preview.py
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: staff-nine-slice-preview
+          path: test-results/
