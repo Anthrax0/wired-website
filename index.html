@@ -505,6 +505,8 @@
   <script defer src="wired-neon-splatter.js?v=1"></script>
   <link rel="stylesheet" href="wired-electric-aura.css?v=1">
   <script defer src="wired-electric-aura.js?v=1"></script>
+  <link rel="stylesheet" href="wired-toilet-paper.css?v=1">
+  <script defer src="wired-toilet-paper.js?v=1"></script>
 </head>
 <body>
   <header class="topbar">
@@ -592,7 +594,7 @@
         script.src = sources[index];
         script.onload = function () {
           const app = document.createElement("script");
-          app.src = "app.js?v=watch-autofold-1";
+          app.src = "app.js?v=toilet-paper-1";
           app.onerror = function () {
             document.getElementById("view").innerHTML =
               '<div class="card"><h2>WIRED could not start</h2><p>The app script did not load. Please reload the page.</p><button class="primary" onclick="location.reload()">Reload WIRED</button></div>';
