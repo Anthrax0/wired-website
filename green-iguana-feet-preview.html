@@ -25,9 +25,9 @@ function build(){
  }
  // Fixed-size iguana limbs: bent forearm, muscular rear thigh, narrow wrist
  // and five long, separated, tapered digits. Every foot faces the head.
- function leg(x,far,hind){
+ function leg(x,far,hind,offsetY=0){
   const green=far?'#729737':'#91bd43',shade=far?'#526f27':'#658b2d',outline='#36521b';
-  c.save();c.translate(x,0);
+  c.save();c.translate(x,offsetY);
   // A natural folded hind knee projects rearward, while the forearm bends
   // forward underneath the shoulder. Both end at the same low wrist.
   if(hind){
@@ -52,7 +52,7 @@ function build(){
  // Fixed curled tail, attached to the lower right of the body.
  shape(p=>{p.moveTo(49,30);p.bezierCurveTo(57,31,61,35,64,33);p.bezierCurveTo(66,30,63,27,61,25);p.bezierCurveTo(67,26,68,32,66,36);p.bezierCurveTo(63,42,55,39,50,36);},'#7eaa3c');
  // Far-side limbs attach behind the body, not on its face.
- leg(23,true,false);leg(61,true,true);
+ leg(23,true,false);leg(58,true,true,-1.5);
  // Body is a single nine-region master. Only its plain straight material expands.
  for(const [i,color] of [[0,'#36521b'],[1,'#719b33'],[2.1,'#d0e88b'],[3.1,'#a9cd61']]){
   c.fillStyle=color;c.beginPath();c.roundRect(9+i,7+i,51-2*i,32-2*i,Math.max(1,11-i));c.fill()
