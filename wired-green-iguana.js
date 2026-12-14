@@ -9,8 +9,36 @@ function build(){
   c.beginPath();draw(c);c.closePath();c.fillStyle=fill;c.fill();
   if(stroke){c.strokeStyle=stroke;c.lineWidth=width;c.lineJoin='round';c.lineCap='round';c.stroke()}
  }
+ // Fixed-size iguana limbs: bent forearm, muscular rear thigh, narrow wrist
+ // and five long, separated, tapered digits. Every foot faces the head.
+ function leg(x,far,hind,offsetY=0){
+  const green=far?'#729737':'#91bd43',shade=far?'#526f27':'#658b2d',outline='#36521b';
+  c.save();c.translate(x,offsetY);
+  // A natural folded hind knee projects rearward, while the forearm bends
+  // forward underneath the shoulder. Both end at the same low wrist.
+  if(hind){
+   shape(p=>{p.moveTo(-2.6,33.2);p.bezierCurveTo(1.2,30.9,5.1,33.7,4.6,36.5);p.bezierCurveTo(4.3,38.4,2.1,39.2,.3,40.1);p.quadraticCurveTo(-1.5,41.1,-1.7,43.3);p.quadraticCurveTo(-3.2,44,-3.7,42.6);p.quadraticCurveTo(-3.5,40.3,-.7,38.3);p.quadraticCurveTo(-3.5,37.2,-2.6,33.2);},green,outline,.65);
+   c.strokeStyle=shade;c.lineWidth=.75;c.beginPath();c.moveTo(-.7,34.1);c.bezierCurveTo(2.8,33.5,3.5,36.2,1,37.9);c.stroke();
+  }else{
+   shape(p=>{p.moveTo(1.8,33.1);p.quadraticCurveTo(4.1,34.2,2.8,37.1);p.quadraticCurveTo(2,39,.1,40);p.quadraticCurveTo(-1.8,41.4,-1.7,43.2);p.quadraticCurveTo(-3.1,44.2,-3.7,42.7);p.quadraticCurveTo(-3.5,40.5,-1.6,38.7);p.quadraticCurveTo(.2,37.1,-.2,35.6);p.quadraticCurveTo(-.7,33.7,1.8,33.1);},green,outline,.65);
+   c.strokeStyle=shade;c.lineWidth=.7;c.beginPath();c.moveTo(1.5,35);c.quadraticCurveTo(1.4,37.4,-.1,38.5);c.stroke();
+  }
+  // Five distinct splayed reptile toes, longest in the middle, all curling
+  // forward rather than looking like parallel sticks or mammal paws.
+  const toes=[[-3.1,42.3,-5.6,41.0],[-3.1,42.8,-6.8,42.2],[-3.0,43.2,-7.4,43.7],[-2.7,43.6,-6.7,45.1],[-2.2,43.8,-5.0,46.0]];
+  c.lineCap='round';c.lineJoin='round';
+  for(const [sx,sy,ex,ey] of toes){
+   const cx=ex+1.7,cy=ey-.25;
+   for(const [color,width] of [[outline,1.1],[green,.62]]){c.strokeStyle=color;c.lineWidth=width;c.beginPath();c.moveTo(sx,sy);c.quadraticCurveTo(cx,cy,ex,ey);c.stroke();}
+   c.fillStyle=far?'#c6cc96':'#e9dfae';c.beginPath();c.moveTo(ex+.27,ey-.25);c.quadraticCurveTo(ex-.65,ey-.2,ex-.95,ey+.35);c.lineTo(ex+.14,ey+.26);c.closePath();c.fill();
+  }
+  c.restore();
+ }
+
  // Fixed curled tail, attached to the lower right of the body.
  shape(p=>{p.moveTo(49,30);p.bezierCurveTo(57,31,61,35,64,33);p.bezierCurveTo(66,30,63,27,61,25);p.bezierCurveTo(67,26,68,32,66,36);p.bezierCurveTo(63,42,55,39,50,36);},'#7eaa3c');
+ // Far-side limbs attach behind the body, not on its face.
+ leg(23,true,false);leg(58,true,true,-1.5);
  // Body is a single nine-region master. Only its plain straight material expands.
  for(const [i,color] of [[0,'#36521b'],[1,'#719b33'],[2.1,'#d0e88b'],[3.1,'#a9cd61']]){
   c.fillStyle=color;c.beginPath();c.roundRect(9+i,7+i,51-2*i,32-2*i,Math.max(1,11-i));c.fill()
@@ -29,36 +57,8 @@ function build(){
  c.fillStyle='#fff6c8';c.beginPath();c.arc(12.4,9.2,.55,0,Math.PI*2);c.fill();
  c.strokeStyle='#3a5821';c.lineWidth=.8;c.beginPath();c.moveTo(3,14.5);c.quadraticCurveTo(7,15.5,11,14.5);c.stroke();
  c.fillStyle='#3d5825';c.beginPath();c.arc(5.2,10.8,.65,0,Math.PI*2);c.fill();
- // Side-view iguana anatomy: small bent forelegs, broader folded hind thighs,
- // narrow ankles and long, forward-pointing digits. All four are below the belly.
- // Entire silhouettes fit inside the fixed lower-left or lower-right slice.
- function leg(x,far,hind){
-  const green=far?'#71963b':'#91bd43',shade=far?'#58782b':'#729d37';
-  c.save();c.translate(x,0);
-  if(hind){
-   shape(p=>{p.moveTo(1,33.5);p.bezierCurveTo(4.2,33,5.1,35.8,3.5,38.2);
-    p.lineTo(.2,40.4);p.lineTo(1.6,42.4);p.lineTo(.7,44.1);
-    p.lineTo(-2.1,44.2);p.lineTo(-2.7,42.3);p.lineTo(-2.1,39.7);
-    p.quadraticCurveTo(-4,37.4,-2.1,35.4);p.quadraticCurveTo(-.7,34,1,33.5);},green,'#36521b',.6);
-   c.strokeStyle=shade;c.lineWidth=.8;c.beginPath();c.moveTo(2.1,35.2);c.quadraticCurveTo(1.9,37.8,-.9,38.8);c.stroke();
-  }else{
-   shape(p=>{p.moveTo(-.1,34.2);p.quadraticCurveTo(2.5,33.8,2.6,36.4);
-    p.lineTo(3.1,39);p.quadraticCurveTo(3.1,40,1.9,40.9);
-    p.lineTo(-.3,42.9);p.lineTo(-.2,44.2);p.lineTo(-2.8,44.4);
-    p.lineTo(-2.8,42.2);p.lineTo(.1,39.4);p.lineTo(-1.5,36.6);
-    p.quadraticCurveTo(-2.1,35.1,-.1,34.2);},green,'#36521b',.6);
-  }
-  // Fine, tapered reptile toes and restrained ivory claw tips. All point left.
-  const toes=[[-2,42.8,-5.2,42.2],[-2,43.5,-6.5,43.5],[-2,44.2,-5.8,44.9]];
-  c.lineCap='round';c.lineJoin='round';
-  for(const [sx,sy,ex,ey] of toes){
-   c.strokeStyle='#36521b';c.lineWidth=1.35;c.beginPath();c.moveTo(sx,sy);c.quadraticCurveTo(ex+1.2,ey-.3,ex,ey);c.stroke();
-   c.strokeStyle=green;c.lineWidth=.7;c.beginPath();c.moveTo(sx,sy);c.quadraticCurveTo(ex+1.2,ey-.3,ex,ey);c.stroke();
-   c.fillStyle=far?'#d3d7a0':'#f4e9b9';c.beginPath();c.moveTo(ex+.35,ey-.36);c.lineTo(ex-1.1,ey+.1);c.lineTo(ex+.25,ey+.36);c.closePath();c.fill();
-  }
-  c.restore();
- }
- leg(23,true,false);leg(61,true,true);leg(14,false,false);leg(53,false,true);
+ // Near-side legs overlap the belly naturally; the far-side pair is behind it.
+ leg(14,false,false);leg(54,false,true);
  // Restrained fixed-size scale marks, never stretched along a rail.
  c.strokeStyle='#73983b';c.lineWidth=.65;
  for(const [x,y] of [[24,12],[23,16],[51,11],[55,14]]){
