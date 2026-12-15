@@ -83,3 +83,33 @@ const hyperbeamRecover=take(' async function recover(manual=false){',' return {c
  assert.equal(sandbox.mounts.length,2);
  console.log('Hyperbeam local recovery tests passed');
 })().catch(e=>{console.error(e);process.exitCode=1});
+
+{
+ const retain=vm.runInNewContext(take('function wiredWatchRetainableSource(', 'function protectWiredWatchView(')+';wiredWatchRetainableSource');
+ assert.equal(retain({youtube:true,joined:true,videoId:'video'}),'youtube');
+ assert.equal(retain({youtube:true,joined:false,videoId:'video'}),null);
+ assert.equal(retain({hyperbeam:true,hasRoom:true,isPrivate:false}),'hyperbeam');
+ assert.equal(retain({hyperbeam:true,hasRoom:true,isPrivate:true}),null);
+ assert.equal(retain({hyperbeam:true,hasRoom:false,isPrivate:false}),null);
+ const context=vm.createContext({console});
+ vm.runInContext(`
+ class Element{
+  get innerHTML(){return this.content;}
+  set innerHTML(v){this.content=v;}
+  contains(p){return p===this.panel;}
+ }
+ const view=new Element();view.panel={};
+ let attempts=0;
+ const document={body:{moveBefore(){}}};
+ const wiredWatchProtectedViews=new WeakSet();
+ let wiredWatchDocked={panel:view.panel,minimize(){attempts++;throw Error('move failed')}};
+ `+take('function protectWiredWatchView(', 'function clearWiredWatchReturn(')+`
+ protectWiredWatchView(view);
+ protectWiredWatchView(view);
+ view.innerHTML='next route';
+ globalThis.result={attempts,content:view.innerHTML};
+ `,context);
+ assert.equal(context.result.attempts,1);
+ assert.equal(context.result.content,'next route');
+ console.log('Watch Party navigation retention tests passed');
+}
