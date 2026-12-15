@@ -3316,9 +3316,8 @@ body .profile-portrait.fluffy-dog-frame {
 :root body .profile-chat-text :is(p,[data-editable-body]) {width:fit-content;max-width:100%;margin:0 auto;white-space:pre-wrap;overflow-wrap:anywhere;color:inherit!important;}
 :root body .profile-chat-text :is(a,span,strong,em,li,code,summary) {color:inherit!important;text-shadow:inherit!important;overflow-wrap:anywhere;}
 :root body .profile-chat-text a {text-decoration:underline;}
-:root body .profile-chat-text.wired-bubble-sample {display:grid;place-items:center;width:100%;overflow:visible;white-space:normal;}
-:root body .profile-chat-text.wired-bubble-sample:not(.store-item-art *) {min-height:0!important;}
-/* Store samples retain the real skin's minimum height and artwork geometry. */
+:root body .profile-chat-text.wired-bubble-sample {display:grid;place-items:center;width:100%;min-height:0!important;overflow:visible;white-space:normal;}
+/* Shop previews are content-sized; preserve fixed artwork and actual skin minimums. */
 :root body .store-item-art .profile-chat-text.wired-bubble-sample {width:fit-content;max-width:100%;flex:0 1 auto;}
 
 :root body .profile-chat-text.wired-staff-livewire-chat-text {--wired-bubble-fill:#202328;--wired-bubble-edge:#8d969f;--wired-bubble-leading:#c92c39;--wired-bubble-trailing:#c1c8d0;--wired-bubble-radius:3px;--wired-bubble-art:linear-gradient(90deg,#c82b39,#a51426 65%,#c66c72) left top/100% 3px no-repeat,repeating-linear-gradient(135deg,#ffffff0c 0 1px,transparent 1px 5px),linear-gradient(165deg,#373d45,#1b1d22 60%,#262930);--wired-bubble-shadow:inset 0 0 0 1px #111318,0 2px 5px #0008;}
