@@ -2114,3 +2114,19 @@ body #view .manager-settings > .field + .hint {
   position:fixed;inset:var(--chat-viewport-top,0px) 0 auto;z-index:100;height:var(--chat-viewport-height,100dvh);min-height:0;max-height:none;max-width:none;margin:0;
  }
 }
+
+
+/* Prevent inherited button padding and theme minimum sizes from inflating the room bar. */
+:root body #view .chat-window:not(.chat-watch-typing) > .chat-window-header {
+ box-sizing:border-box;min-height:56px;padding:5px 8px!important;
+}
+:root body #view .chat-window .chat-window-header .chat-window-title > button {
+ display:flex;align-items:center;box-sizing:border-box;min-height:44px;
+ padding:0!important;margin:0!important;gap:6px!important;line-height:1.2;
+}
+:root body #view .chat-window .chat-window-header .chat-window-title > button > span:not(.chat-window-avatar):not(.wired-presence-avatar) {
+ display:block;min-width:0;overflow:hidden;
+}
+:root body #view .chat-window .chat-window-header :is(.chat-back,.chat-window-actions > details > summary) {
+ box-sizing:border-box;min-height:44px;height:44px;padding:0!important;margin:0!important;line-height:1;
+}
