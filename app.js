@@ -14061,6 +14061,12 @@ function mountWiredLiveActivityRow(row,kind){
 let wiredWatchReturn=null;
 let wiredWatchDocked=null,wiredWatchMini=null;
 const wiredWatchProtectedViews=new WeakSet();
+// Navigation may occur during loading or recovery, not just during playback.
+function wiredWatchRetainableSource({youtube,joined,videoId,hyperbeam,hasRoom,isPrivate}){
+ if(youtube&&joined&&videoId)return 'youtube';
+ if(hyperbeam&&hasRoom&&!isPrivate)return 'hyperbeam';
+ return null;
+}
 function protectWiredWatchView(view){
  if(!view||wiredWatchProtectedViews.has(view)||typeof document.body.moveBefore!=='function')return;
  const descriptor=Object.getOwnPropertyDescriptor(Element.prototype,'innerHTML');
@@ -14072,7 +14078,9 @@ function protectWiredWatchView(view){
    get(){return descriptor.get.call(this);},
    set(value){
     const active=wiredWatchDocked;
-    if(active&&this.contains(active.panel))active.minimize();
+    if(active&&this.contains(active.panel)){
+     try{active.minimize();}catch(error){console.debug('Watch Party navigation fallback',error);}
+    }
     descriptor.set.call(this,value);
    }});
   wiredWatchProtectedViews.add(view);
@@ -14111,6 +14119,7 @@ function showWiredWatchReturn(user,thread,route,source,title){
 function mountWiredWatchParty(){
  const thread=state.activeThread,user=state.user?.id,header=document.querySelector('.chat-window-header');
  if(!thread||!user||!header)return;
+ if(wiredWatchMini&&wiredWatchMini.user!==user)wiredWatchMini.close();
  if(wiredWatchMini){
   if(wiredWatchMini.user===user&&wiredWatchMini.thread===thread&&wiredWatchMini.attach(header))return;
   const existing=wiredWatchMini;
@@ -14784,11 +14793,10 @@ function mountWiredWatchParty(){
   closeWatchSheet();
   setTheater(false);
   clearInterval(timelineTimer);
-  const sharedBrowser=!q('hyperbeam').hidden&&browser.hasRoom()&&!browser.isPrivate()&&browser.isStreaming();
-  const joinedVideo=!q('youtube').hidden&&joined&&!!row?.video_id;
+  const resumableSource=retainableSource();
   const sameThread=state.activeThread===thread&&document.getElementById('wiredWatchParty');
-  if(state.user?.id===user&&!sameThread&&!q('panel').hidden&&(sharedBrowser||joinedVideo)){
-   showWiredWatchReturn(user,thread,partyRoute,sharedBrowser?'hyperbeam':'youtube',partyTitle);
+  if(state.user?.id===user&&!sameThread&&!q('panel').hidden&&resumableSource){
+   showWiredWatchReturn(user,thread,partyRoute,resumableSource,partyTitle);
   }else if(!q('hyperbeam').hidden&&browser.isPrivate()){
    try{sessionStorage.removeItem(restoreKey);}catch{}
   }
@@ -15421,18 +15429,23 @@ function mountWiredWatchParty(){
  miniDrag.onpointermove=event=>{if(miniPointer?.id===event.pointerId){miniPosition={x:event.clientX-miniPointer.x,y:event.clientY-miniPointer.y};placeMini();}};
  for(const type of ['pointerup','pointercancel','lostpointercapture'])miniDrag.addEventListener(type,()=>{miniPointer=null;});
  miniDrag.onkeydown=event=>{const d={ArrowLeft:[-20,0],ArrowRight:[20,0],ArrowUp:[0,-20],ArrowDown:[0,20]}[event.key];if(d){event.preventDefault();const r=panel.getBoundingClientRect();miniPosition={x:r.left+d[0],y:r.top+d[1]};placeMini();}};
+ function retainableSource(){
+  return wiredWatchRetainableSource({youtube:!q('youtube').hidden,joined,videoId:row?.video_id,
+   hyperbeam:!q('hyperbeam').hidden,hasRoom:browser.hasRoom(),isPrivate:browser.isPrivate()});
+ }
  function minimizeWatch(){
   if(mini||disposed||!panel.isConnected||q('panel').hidden||state.user?.id!==user||typeof document.body.moveBefore!=='function')return false;
-  const youtube=!q('youtube').hidden&&joined&&ready&&!!row?.video_id;
-  const shared=!q('hyperbeam').hidden&&browser.hasRoom()&&!browser.isPrivate()&&browser.isStreaming();
-  if(!youtube&&!shared)return false;
+  const source=retainableSource();
+  if(!source)return false;
   clearGestureTap();setGestureControls(false);
   closeWatchSheet();setTheater(false);setPop(false);browser.dock();setFolded(false);
   q('voice-slot').querySelector('dialog[open]')?.close();
-  try{document.body.moveBefore(panel,null);}catch{return false;}
-  mini=true;panel.setAttribute('data-watch-mini',youtube?'youtube':'hyperbeam');
+  // Keep callbacks valid while the route's activeThread is already changing.
+  mini=true;
+  try{document.body.moveBefore(panel,null);}catch{mini=false;return false;}
+  panel.setAttribute('data-watch-mini',source);
   chat?.removeAttribute('data-watch-chat-view');openButton.remove();
-  wiredWatchMini={panel,user,thread,attach:attachWatch,resume:resumeMini};
+  wiredWatchMini={panel,user,thread,attach:attachWatch,resume:resumeMini,close:()=>endMini(false)};
   wiredWatchDocked=null;placeMini();rememberWatchParty();
   return true;
  }
