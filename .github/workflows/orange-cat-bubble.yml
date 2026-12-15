@@ -1,0 +1,26 @@
+name: Orange Cat bubble release browser checks
+on:
+  pull_request:
+    paths:
+      - 'wired-orange-cat.*'
+      - 'app.js'
+      - 'index.html'
+      - 'sw.js'
+      - 'tests/orange_cat_bubble.py'
+      - '.github/workflows/orange-cat-bubble.yml'
+jobs:
+  release:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: pip install playwright==1.51.0
+      - run: python -m playwright install --with-deps chromium webkit
+      - run: python tests/orange_cat_bubble.py
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: orange-cat-screenshots
+          path: test-results/
