@@ -2052,3 +2052,65 @@ body #view .manager-settings > .field + .hint {
   min-inline-size:0;padding:12px;overflow-wrap:anywhere;
  }
 }
+
+
+/* Amino-inspired room structure: one compact header, independently scrolling
+   history, and a stable bottom composer. Theme colors and cosmetics untouched. */
+:root body #view .chat-window:not(.chat-watch-typing) > .chat-window-header{
+ display:flex;flex:0 0 auto;flex-wrap:nowrap;align-items:center;gap:5px;
+ min-width:0;padding:5px 8px;position:relative;z-index:4;
+}
+:root body #view .chat-window > .chat-window-header > .chat-back{
+ flex:0 0 44px;width:44px;min-width:44px;height:44px;padding:0;
+}
+:root body #view .chat-window > .chat-window-header > .chat-window-title{
+ flex:1 1 0;min-width:0;overflow:visible;
+}
+:root body #view .chat-window-title > button{
+ width:100%;min-width:0;max-width:100%;gap:6px!important;
+}
+:root body #view .chat-window-title > button > :is(.chat-window-avatar,.wired-presence-avatar){
+ width:36px!important;height:36px!important;flex:0 0 36px;
+}
+:root body #view .chat-window-title > button > span:not(.chat-window-avatar):not(.wired-presence-avatar){
+ min-width:0;flex:1 1 auto;
+}
+:root body #view .chat-window-title > button strong{
+ display:block;min-width:0;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;line-height:1.25;
+}
+:root body #view .chat-window-title > button small{
+ display:block;font-size:11px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;
+}
+:root body #view .chat-window-header > .chat-window-actions{
+ display:flex;flex:0 0 auto;flex-wrap:nowrap;min-width:0;gap:0;
+}
+:root body #view .chat-window-header > .chat-window-actions > details > summary{
+ display:grid;place-items:center;width:44px;height:44px;padding:0!important;
+}
+:root body #view .chat-window:not(.chat-watch-typing):not(:has(#wiredWatchParty[data-watch-active]:not([hidden],[data-watch-folded],[data-theater]))) > .chat-log{
+ flex:1 1 0;min-height:0;max-height:none;overflow-y:auto;overscroll-behavior:contain;
+ padding:10px 12px;gap:10px;
+}
+:root body #view .chat-window:not(.chat-keyboard-open):not(:has(#wiredWatchParty[data-watch-active]:not([hidden],[data-watch-folded],[data-theater]))){
+ height:calc(100dvh - 190px);min-height:320px;max-height:none;
+}
+:root body #view .chat-window > .chat-composer{
+ flex:0 0 auto;align-items:flex-end;gap:5px;padding:5px 8px;
+}
+:root body #view .chat-window > .chat-composer > textarea{
+ flex:1 1 0;min-width:0;font-size:16px;resize:none;
+}
+:root body #view .chat-window > .chat-composer :is(.wired-chat-shortcut,.wired-chat-send){
+ flex:0 0 44px;width:44px;min-width:44px;min-height:44px;padding:0!important;
+}
+:root body #view .chat-window > .chat-attachments:not([open]){display:none;}
+:root body #view .chat-window > .chat-attachments[open]{flex:0 0 auto;}
+:root body #view .chat-window > [data-wired-call-history]:not([open]){display:none;}
+@media(max-width:600px){
+ :root body #view .chat-window:not(.chat-keyboard-open):not(:has(#wiredWatchParty[data-watch-active]:not([hidden],[data-watch-folded],[data-theater]))){
+  height:calc(100dvh - 155px);min-height:240px;margin-inline:-7px;
+ }
+ :root body #view .chat-window.chat-keyboard-open:not(.chat-watch-typing):not(:has(#wiredWatchParty[data-watch-active]:not([hidden],[data-watch-folded],[data-theater]))){
+  position:fixed;inset:var(--chat-viewport-top,0px) 0 auto;z-index:100;height:var(--chat-viewport-height,100dvh);min-height:0;max-height:none;max-width:none;margin:0;
+ }
+}
