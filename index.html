@@ -493,6 +493,8 @@
   <script defer src="wired-red-tech.js?v=1"></script>
   <link rel="stylesheet" href="wired-tech-fox.css?v=1">
   <script defer src="wired-tech-fox.js?v=1"></script>
+  <link rel="stylesheet" href="wired-banana.css?v=1">
+  <script defer src="wired-banana.js?v=1"></script>
   <link rel="stylesheet" href="wired-orange-cat.css?v=1">
   <script defer src="wired-orange-cat.js?v=1"></script>
   <link rel="stylesheet" href="wired-green-iguana.css?v=1">
@@ -600,7 +602,7 @@
         script.src = sources[index];
         script.onload = function () {
           const app = document.createElement("script");
-          app.src = "app.js?v=orange-cat-1";
+          app.src = "app.js?v=banana-1";
           app.onerror = function () {
             document.getElementById("view").innerHTML =
               '<div class="card"><h2>WIRED could not start</h2><p>The app script did not load. Please reload the page.</p><button class="primary" onclick="location.reload()">Reload WIRED</button></div>';
