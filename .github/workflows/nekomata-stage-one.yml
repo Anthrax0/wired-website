@@ -1,0 +1,31 @@
+name: Nekomata stage one asset check
+on:
+  pull_request:
+    paths:
+      - 'app.js'
+      - 'assets/yokai/nekomata-stage-1.gif'
+      - '.github/workflows/nekomata-stage-one.yml'
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Verify approved animation bytes
+        run: echo '286a9f327cc4db4a2568290fa733c6a7a600f4cdd9dbeadc75f857364a4f735c  assets/yokai/nekomata-stage-1.gif' | sha256sum -c -
+      - name: Verify evolution boundaries
+        run: |
+          node --input-type=module <<'JS'
+          import fs from 'node:fs';
+          import assert from 'node:assert/strict';
+          const code=fs.readFileSync('app.js','utf8');
+          const start=code.indexOf('function yokaiPortraitUrl(');
+          const end=code.indexOf('function yokaiTestSubjectBadge(',start);
+          assert(start>=0&&end>start);
+          const portrait=new Function(code.slice(start,end)+';return yokaiPortraitUrl;')();
+          for(const level of [1,14]) assert.equal(portrait('Nekomata','nekomata',level),'./assets/yokai/nekomata-stage-1.gif?v=1');
+          for(const level of [15,45,90,99]) assert.equal(portrait('Nekomata','nekomata',level),'./assets/yokai/nekomata.GIF?v=105');
+          assert.equal(portrait('Kappa','kappa',1),'./assets/yokai/kappa-stage-1.gif');
+          JS
