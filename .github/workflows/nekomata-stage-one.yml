@@ -1,9 +1,10 @@
-name: Nekomata stage one asset check
+name: Nekomata stage asset check
 on:
   pull_request:
     paths:
       - 'app.js'
       - 'assets/yokai/nekomata-stage-1.gif'
+      - 'assets/nekomata-stage-2-clean-animation.gif'
       - '.github/workflows/nekomata-stage-one.yml'
 jobs:
   verify:
@@ -15,6 +16,8 @@ jobs:
           node-version: '22'
       - name: Verify approved animation bytes
         run: echo '286a9f327cc4db4a2568290fa733c6a7a600f4cdd9dbeadc75f857364a4f735c  assets/yokai/nekomata-stage-1.gif' | sha256sum -c -
+      - name: Verify approved stage two animation bytes
+        run: echo '86e5cfe88134b2b6fce6e11f25a79c81c158c95bcde28ed179646023597590ae  assets/nekomata-stage-2-clean-animation.gif' | sha256sum -c -
       - name: Verify evolution boundaries
         run: |
           node --input-type=module <<'JS'
@@ -26,6 +29,7 @@ jobs:
           assert(start>=0&&end>start);
           const portrait=new Function(code.slice(start,end)+';return yokaiPortraitUrl;')();
           for(const level of [1,14]) assert.equal(portrait('Nekomata','nekomata',level),'./assets/yokai/nekomata-stage-1.gif?v=1');
-          for(const level of [15,45,90,99]) assert.equal(portrait('Nekomata','nekomata',level),'./assets/yokai/nekomata.GIF?v=105');
+          for(const level of [15,16,44]) assert.equal(portrait('Nekomata','nekomata',level),'./assets/nekomata-stage-2-clean-animation.gif?v=1');
+          for(const level of [45,90,99]) assert.equal(portrait('Nekomata','nekomata',level),'./assets/yokai/nekomata.GIF?v=105');
           assert.equal(portrait('Kappa','kappa',1),'./assets/yokai/kappa-stage-1.gif');
           JS
