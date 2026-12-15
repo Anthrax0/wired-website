@@ -1,0 +1,16 @@
+name: Watch Party recovery regression checks
+on:
+  pull_request:
+    paths:
+      - 'app.js'
+      - 'tests/watch_recovery.cjs'
+      - '.github/workflows/watch-recovery.yml'
+jobs:
+  recovery:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: node --check app.js && node tests/watch_recovery.cjs

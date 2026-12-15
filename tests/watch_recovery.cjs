@@ -1,0 +1,162 @@
+const assert=require('node:assert/strict');
+const fs=require('node:fs');
+const vm=require('node:vm');
+const source=fs.readFileSync('app.js','utf8');
+const take=(a,b)=>{const i=source.indexOf(a);const j=source.indexOf(b,i+1);assert(i>=0&&j>i);return source.slice(i,j)};
+const deadline=take('function wiredWatchReadWithDeadline(', 'function wiredYTApi(');
+const refresh=take(' async function refresh(){\n  if(!youtubeVisible())return;', ' async function command(operation');
+const poll=take(' const poll=async(force=false)=>{',' function watchOffline(){');
+(async()=>{
+ const sandbox={setTimeout,clearTimeout,performance,Date,navigator:{onLine:true}, requests:[], notices:[], rows:[]};
+ const context=vm.createContext(sandbox);
+ vm.runInContext(deadline+`
+ let snapshotEpoch=0,reading=null,polling=null,snapshotFailures=0,nextSnapshotRetry=0,recoveryPending=false,row=null;
+ let ready=false,joined=false,mini=false,appliedRevision=null,thread='test';
+ const youtubeVisible=()=>true, panel={hasAttribute:()=>false};
+ const sb={rpc:()=>new Promise(resolve=>requests.push(resolve))};
+ const synchronize=()=>rows.push(row?.video_id);
+ const render=()=>{},canControl=()=>false,close=()=>{},endMini=()=>{},setWatchRecovery=(...args)=>notices.push(args);
+ const watchOffline=()=>{recoveryPending=true;notices.push(['offline'])};
+ const invalidate=()=>{snapshotEpoch++;reading=null;polling=null;row=null;recoveryPending=false;snapshotFailures=0;nextSnapshotRetry=0};
+ `+refresh+poll+`
+ globalThis.test={refresh,poll,invalidate,deadline:wiredWatchReadWithDeadline,state:()=>({row,reading:!!reading,polling:!!polling,recoveryPending})};
+ `,context);
+ const t=sandbox.test;
+ await assert.rejects(t.deadline(()=>new Promise(()=>{}),15),/timed out/);
+ assert.equal(await t.deadline(()=>42,30),42);
+ const old=t.refresh(); await Promise.resolve();await Promise.resolve();
+ t.invalidate();
+ const latest=t.refresh();await Promise.resolve();await Promise.resolve();
+ assert.equal(sandbox.requests.length,2);
+ sandbox.requests[0]({data:{video_id:'old'}});await old;
+ assert.equal(t.state().reading,true);assert.equal(t.state().row,null);
+ sandbox.requests[1]({data:{video_id:'new'}});await latest;
+ assert.equal(t.state().row.video_id,'new');assert.equal(t.state().reading,false);
+ assert.deepEqual(sandbox.rows,['new']);
+ const prior=t.poll(true);await Promise.resolve();await Promise.resolve();
+ t.invalidate();
+ const current=t.poll(true);await Promise.resolve();await Promise.resolve();
+ sandbox.requests[2]({error:new Error('stale')});await prior;
+ assert.equal(t.state().polling,true);assert.equal(sandbox.notices.length,0);
+ sandbox.requests[3]({data:{video_id:'current'}});await current;
+ assert.equal(t.state().polling,false);assert.equal(t.state().row.video_id,'current');
+ const offline=t.poll(true);await Promise.resolve();await Promise.resolve();
+ sandbox.navigator.onLine=false;sandbox.requests[4]({data:{video_id:'offline-response'}});await offline;
+ assert.equal(t.state().row.video_id,'current');assert.equal(t.state().recoveryPending,true);
+ console.log('Watch recovery tests passed');
+})().catch(e=>{console.error(e);process.exitCode=1});
+
+const hyperbeamRecover=take(' async function recover(manual=false){',' return {close,connect,recover');
+(async()=>{
+ const sandbox={URL,Date,setTimeout,clearTimeout,navigator:{onLine:true}, events:[], mounts:[], cleared:0};
+ const context=vm.createContext(sandbox);
+ vm.runInContext(`
+ let reconnectEpoch=0,reconnectAttempts=0,reconnectBusy=false,reconnectTimer=null,sessionId='room-A',request=null,streaming=false,needsReconnect=true,client=null,setupPrivate=true;
+ let expiresAt=Date.now()+60000;
+ const valid=()=>true,details={hidden:false},q=()=>({hidden:false}),status={},view={},fallback={};
+ const panel={dispatchEvent:()=>events.push('event')};
+ const connectionNotice=(...args)=>events.push(args);
+ const direct={href:'https://room.hyperbeam.com/?token=test',hasAttribute:()=>true};
+ const scheduleReconnect=()=>events.push('scheduled');
+ const clearPlayer=()=>{client=null;streaming=false;globalThis.cleared++};
+ const mountLocalPlayer=async(url,current)=>{if(current()){mounts.push(url.href);client={reconnect:()=>Promise.resolve()};streaming=true;needsReconnect=false;reconnectAttempts=0;return true;}};
+ const wiredWatchReadWithDeadline=(read)=>Promise.resolve().then(read);
+ `+hyperbeamRecover+`
+ globalThis.hb={recover,setClient:c=>{client=c;streaming=false;needsReconnect=true},invalidate:()=>{reconnectEpoch++;sessionId='room-B';reconnectBusy=false;client=null;},state:()=>({busy:reconnectBusy,sessionId,streaming,needsReconnect}),setPrivate:v=>setupPrivate=v};
+ `,context);
+ const h=sandbox.hb;
+ await h.recover(true);
+ assert.deepEqual(sandbox.mounts,['https://room.hyperbeam.com/?token=test']);
+ assert.equal(h.state().streaming,true);assert.equal(h.state().busy,false);
+ h.setClient({reconnect:()=>Promise.reject(new Error('timeout'))});
+ await h.recover(true);
+ assert.equal(sandbox.cleared,1);assert.equal(h.state().needsReconnect,true);
+ await h.recover(false);
+ assert.equal(sandbox.mounts.length,2);assert.equal(h.state().streaming,true);
+ h.setPrivate(false);
+ let reject;
+ h.setClient({reconnect:()=>new Promise((_,r)=>reject=r)});
+ const pending=h.recover(true);await Promise.resolve();await Promise.resolve();
+ h.invalidate();reject(new Error('old failure'));await pending;
+ assert.equal(sandbox.cleared,1);assert.equal(h.state().sessionId,'room-B');
+ sandbox.navigator.onLine=false;await h.recover(true);
+ assert.equal(sandbox.mounts.length,2);
+ console.log('Hyperbeam local recovery tests passed');
+})().catch(e=>{console.error(e);process.exitCode=1});
+
+{
+ const retain=vm.runInNewContext(take('function wiredWatchRetainableSource(', 'function protectWiredWatchView(')+';wiredWatchRetainableSource');
+ assert.equal(retain({youtube:true,joined:true,videoId:'video'}),'youtube');
+ assert.equal(retain({youtube:true,joined:false,videoId:'video'}),null);
+ assert.equal(retain({hyperbeam:true,hasRoom:true,isPrivate:false}),'hyperbeam');
+ assert.equal(retain({hyperbeam:true,hasRoom:true,isPrivate:true}),null);
+ assert.equal(retain({hyperbeam:true,hasRoom:false,isPrivate:false}),null);
+ const context=vm.createContext({console});
+ vm.runInContext(`
+ class Element{
+  get innerHTML(){return this.content;}
+  set innerHTML(v){this.content=v;}
+  contains(p){return p===this.panel;}
+ }
+ const view=new Element();view.panel={};
+ let attempts=0;
+ const document={body:{moveBefore(){}}};
+ const wiredWatchProtectedViews=new WeakSet();
+ let wiredWatchDocked={panel:view.panel,minimize(){attempts++;throw Error('move failed')}};
+ `+take('function protectWiredWatchView(', 'function clearWiredWatchReturn(')+`
+ protectWiredWatchView(view);
+ protectWiredWatchView(view);
+ view.innerHTML='next route';
+ globalThis.result={attempts,content:view.innerHTML};
+ `,context);
+ assert.equal(context.result.attempts,1);
+ assert.equal(context.result.content,'next route');
+ console.log('Watch Party navigation retention tests passed');
+}
+
+{
+ const inPip=vm.runInNewContext(take('function wiredWatchVideoInPip(', 'function wiredWatchRetainableSource(')+';wiredWatchVideoInPip');
+ const doc={pictureInPictureElement:null};
+ const v={webkitPresentationMode:'inline',getRootNode:()=>({pictureInPictureElement:null})};
+ assert.equal(inPip(null,doc),false);
+ assert.equal(inPip(v,doc),false);
+ v.webkitPresentationMode='picture-in-picture';
+ assert.equal(inPip(v,doc),true);
+ v.webkitPresentationMode='inline';doc.pictureInPictureElement=v;
+ assert.equal(inPip(v,doc),true);
+ doc.pictureInPictureElement={};v.getRootNode=()=>({pictureInPictureElement:v});
+ assert.equal(inPip(v,doc),true);
+ v.getRootNode=()=>({pictureInPictureElement:{}});
+ assert.equal(inPip(v,doc),false);
+ console.log('Native PiP ownership tests passed');
+}
+
+(async()=>{
+ const sandbox={Date,Promise,events:[],commands:[],toast:()=>{}};
+ const context=vm.createContext(sandbox);
+ vm.runInContext(`
+ const document={pictureInPictureElement:null};
+ const video={paused:false,play(){this.paused=false;events.push('video play');return Promise.resolve()},pause(){this.paused=true;events.push('video pause')}};
+ const audio={play(){events.push('audio play');return Promise.resolve()},pause(){events.push('audio pause')}};
+ const surface={shadowRoot:{querySelector:()=>video,querySelectorAll:()=>[video,audio]}};
+ const player={firstElementChild:surface},client={sendEvent:e=>commands.push(e)};
+ let canControlMovie=false,needsReconnect=false,setupPrivate=false,expiresAt=Date.now()+60000;
+ const valid=()=>true,details={hidden:false},panel={hasAttribute:()=>true};
+ const buttons={};const q=k=>buttons[k]||=( {});
+ const mediaToggle={};
+ const wiredWatchVideoInPip=()=>true;
+ `+take(' let localPipBusy=false;', ' function paintPip(active)')+take(' function toggleSharedMovie(){',' q(\'browser-play\').onclick=')+`
+ globalThis.test={toggleLocalStream,toggleSharedMovie,refreshPipControls,buttons,role:v=>canControlMovie=v,privacy:v=>setupPrivate=v};
+ `,context);
+ const t=sandbox.test;
+ t.refreshPipControls();
+ assert.equal(t.buttons['pip-movie'].hidden,true);
+ await t.toggleLocalStream();assert.deepEqual(sandbox.events,['video pause','audio pause']);
+ assert.equal(t.buttons['pip-local'].textContent,'Resume my stream');
+ await t.toggleLocalStream();assert.deepEqual(sandbox.events,['video pause','audio pause','video play','audio play']);
+ t.toggleSharedMovie();assert.equal(sandbox.commands.length,0);
+ t.role(true);t.refreshPipControls();assert.equal(t.buttons['pip-movie'].hidden,false);
+ t.toggleSharedMovie();assert.equal(sandbox.commands.length,2);
+ t.privacy(true);t.refreshPipControls();assert.equal(t.buttons['pip-controls'].hidden,true);
+ console.log('PiP local playback and host permission tests passed');
+})().catch(e=>{console.error(e);process.exitCode=1});
