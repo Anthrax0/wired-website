@@ -1,0 +1,25 @@
+name: Compact shop preview browser checks
+on:
+  pull_request:
+    paths:
+      - 'app.js'
+      - 'styles.css'
+      - 'index.html'
+      - 'tests/shop_compact_hi.py'
+      - '.github/workflows/shop-compact-hi.yml'
+jobs:
+  previews:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: pip install playwright==1.51.0
+      - run: python -m playwright install --with-deps chromium webkit
+      - run: python tests/shop_compact_hi.py
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: compact-shop-preview-screenshots
+          path: test-results/
