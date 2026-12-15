@@ -15655,12 +15655,14 @@ function mountWiredHyperbeam(q,thread,valid){
   q('browser-pip').textContent='Picture in Picture';
   setCompact(false);
   shell.hidden=true;
-  client?.destroy();
+  const previous=client;
   client=null;
   needsReconnect=false;
   streaming=false;
   pinch=null;
+  // Detach first so synchronous SDK callbacks cannot mutate a discarded player.
   player.replaceChildren();
+  try{previous?.destroy();}catch{}
   currentUrl=null;
   view.hidden=true;
  }
@@ -15671,6 +15673,48 @@ function mountWiredHyperbeam(q,thread,valid){
   start.disabled=join.disabled=site.disabled=false;
   status.textContent='';
   clearRoom();
+ }
+ // Mount only this member's player; never start or switch the remote browser here.
+ async function mountLocalPlayer(url,current){
+    if(!current()||Date.now()>=expiresAt)return false;
+    clearPlayer();
+    const surface=document.createElement('div');
+    surface.setAttribute('aria-label','Hyperbeam Watch Party player');
+    surface.className='wired-hyperbeam-surface';
+    player.replaceChildren(surface);
+    view.hidden=shell.hidden=false;
+    applyZoom();
+    const isMounted=()=>valid()&&player.firstChild===surface;
+    status.textContent='Connecting the in-chat player…';
+    let connection;
+    try{
+     const {default:Hyperbeam}=await import('https://unpkg.com/@hyperbeam/web@0.0.38/dist/index.js');
+     if(!current()||!isMounted())return false;
+     connection=await Hyperbeam(surface,url.href,{
+      timeout:25000,
+      onConnectionStateChange:({state:connectionState})=>{
+       if(!isMounted())return;
+       streaming=connectionState==='playing';
+       applyWiredHyperbeamAudio(surface);
+       setVolume(movieVolume);
+       needsReconnect=connectionState==='failed';
+       if(connectionState==='playing'){cancelReconnect();connectionNotice();fallback.hidden=true;status.textContent=setupPrivate?'Private setup. Finish signing in and close any account or payment screens before sharing.':'Shared browser connected.';if(!setupPrivate)panel.dispatchEvent(new Event('wired-watch-stream-playing'));}
+       if(connectionState==='reconnecting'){status.textContent='Reconnecting…';connectionNotice('Reconnecting…');}
+       if(connectionState==='failed'){fallback.hidden=false;status.textContent='Connection interrupted.';scheduleReconnect();}
+      }
+     });
+    }catch{
+     if(current()&&isMounted()&&Date.now()<expiresAt){clearPlayer();needsReconnect=true;view.hidden=false;fallback.hidden=false;status.textContent='Connection interrupted.';scheduleReconnect();}
+     return false;
+    }
+    if(!current()||!isMounted()||Date.now()>=expiresAt){connection.destroy();return false;}
+    client=connection;
+    bindPictureInPicture(surface.shadowRoot?.querySelector('video'));
+    applyWiredHyperbeamAudio(surface);
+    setVolume(movieVolume);
+    currentUrl=url.href;
+    view.hidden=shell.hidden=false;
+    return true;
  }
  async function connect(action,member=null){
   const sharing=action==='share',switching=action==='switch';
@@ -15739,45 +15783,7 @@ function mountWiredHyperbeam(q,thread,valid){
     clearRoom();
     if(valid()){status.textContent='This shared browser session expired. Start a new one to continue.';panel.dispatchEvent(new Event('wired-watch-stream-ended'));}
    },remaining);
-   if(currentUrl!==url.href){
-    clearPlayer();
-    const surface=document.createElement('div');
-    surface.setAttribute('aria-label','Hyperbeam Watch Party player');
-    surface.className='wired-hyperbeam-surface';
-    player.replaceChildren(surface);
-    view.hidden=shell.hidden=false;
-    applyZoom();
-    const isMounted=()=>valid()&&player.firstChild===surface;
-    status.textContent='Connecting the in-chat player…';
-    let connection;
-    try{
-     const {default:Hyperbeam}=await import('https://unpkg.com/@hyperbeam/web@0.0.38/dist/index.js');
-     if(!current()||!isMounted())return;
-     connection=await Hyperbeam(surface,url.href,{
-      timeout:25000,
-      onConnectionStateChange:({state:connectionState})=>{
-       if(!isMounted())return;
-       streaming=connectionState==='playing';
-       applyWiredHyperbeamAudio(surface);
-       setVolume(movieVolume);
-       needsReconnect=connectionState==='failed';
-       if(connectionState==='playing'){cancelReconnect();connectionNotice();fallback.hidden=true;status.textContent=setupPrivate?'Private setup. Finish signing in and close any account or payment screens before sharing.':'Shared browser connected.';if(!setupPrivate)panel.dispatchEvent(new Event('wired-watch-stream-playing'));}
-       if(connectionState==='reconnecting'){status.textContent='Reconnecting…';connectionNotice('Reconnecting…');}
-       if(connectionState==='failed'){fallback.hidden=false;status.textContent='Connection interrupted.';scheduleReconnect();}
-      }
-     });
-    }catch{
-     if(current()&&isMounted()&&Date.now()<expiresAt){clearPlayer();needsReconnect=true;view.hidden=false;fallback.hidden=false;status.textContent='Connection interrupted.';scheduleReconnect();}
-     return;
-    }
-    if(!current()||!isMounted()||Date.now()>=expiresAt){connection.destroy();return;}
-    client=connection;
-    bindPictureInPicture(surface.shadowRoot?.querySelector('video'));
-    applyWiredHyperbeamAudio(surface);
-    setVolume(movieVolume);
-    currentUrl=url.href;
-    view.hidden=shell.hidden=false;
-   }
+   if(currentUrl!==url.href&&!await mountLocalPlayer(url,current))return;
    status.textContent=setupPrivate?'Private setup. Finish signing in and close any account or payment screens before sharing.':streaming?'Shared browser connected.':'Tap Enable playback if the shared browser is paused.';
    return true;
   }catch(error){
@@ -15786,6 +15792,7 @@ function mountWiredHyperbeam(q,thread,valid){
    if(request===pending){
     request=null;
     start.disabled=join.disabled=site.disabled=false;
+    if(needsReconnect&&!streaming&&Date.now()<expiresAt)scheduleReconnect();
    }
   }
  }
@@ -15831,13 +15838,11 @@ function mountWiredHyperbeam(q,thread,valid){
   catch{toast('Movie shortcut could not be sent. Tap the movie controls directly.');}
  };
  q('browser-play').onclick=async()=>{
-  if(!valid()||!client)return;
+  if(!valid()||Date.now()>=expiresAt)return;
   const surface=player.firstElementChild;
   const media=Array.from(surface?.shadowRoot?.querySelectorAll('video, audio')||[]);
-  if(needsReconnect||!media.length){
-   status.textContent='Reconnecting the in-chat player…';
-   await connect('join');
-   if(client&&needsReconnect)client.reconnect();
+  if(!client||needsReconnect||!media.length){
+   await recover(true);
    return;
   }
   const results=await Promise.allSettled(media.map(element=>{
@@ -15848,7 +15853,8 @@ function mountWiredHyperbeam(q,thread,valid){
   if(surface!==player.firstElementChild)return;
   if(results.some(result=>result.status==='rejected')){
    status.textContent='Playback could not start. Retry the in-chat player or open the same browser in a new tab.';
-   clearPlayer();needsReconnect=true;view.hidden=false;fallback.hidden=false;scheduleReconnect();
+   // Autoplay denial is local, not proof that the shared browser disconnected.
+   fallback.hidden=false;
   }else{
    status.textContent=setupPrivate?'Private setup. Finish signing in and close any account or payment screens before sharing.':'Shared browser connected.';
    if(!setupPrivate)panel.dispatchEvent(new Event('wired-watch-stream-playing'));
@@ -15929,23 +15935,34 @@ function mountWiredHyperbeam(q,thread,valid){
  async function recover(manual=false){
   if(!valid()||details.hidden||q('panel').hidden||Date.now()>=expiresAt)return;
   if(!navigator.onLine){connectionNotice('Offline · waiting for internet');return;}
-  if(streaming&&!needsReconnect){connectionNotice();return;}
+  if(streaming&&!needsReconnect&&client){connectionNotice();return;}
   if(reconnectBusy)return;
   if(manual){clearTimeout(reconnectTimer);reconnectTimer=null;reconnectAttempts=0;}
   if(request){scheduleReconnect();return;}
   if(reconnectAttempts>=3){connectionNotice('Connection interrupted.',true);panel.dispatchEvent(new Event('wired-watch-stream-recovery'));return;}
   reconnectAttempts++;reconnectBusy=true;
-  const epoch=reconnectEpoch;
+  const epoch=reconnectEpoch,expected=sessionId,previous=client;
+  const current=()=>epoch===reconnectEpoch&&expected===sessionId&&valid()&&!details.hidden&&!q('panel').hidden&&Date.now()<expiresAt;
   connectionNotice('Reconnecting…');status.textContent='Reconnecting…';
   try{
-   if(client){await Promise.resolve(client.reconnect());}
-   else if(!setupPrivate){await connect('join');}
-   else {connectionNotice('Private browser connection interrupted.',true);fallback.hidden=false;reconnectAttempts=3;return;}
-  }catch{needsReconnect=true;}
-  finally{
+   if(previous){
+    await wiredWatchReadWithDeadline(()=>previous.reconnect(),10000);
+   }else{
+    // Reuse this member's existing authorized link, including private setup.
+    // Never call start/switch/join automatically during local recovery.
+    const url=new URL(direct.href);
+    if(!direct.hasAttribute('href')||url.protocol!=='https:'||!url.hostname.endsWith('.hyperbeam.com')||!url.searchParams.get('token'))throw new Error('No valid existing browser link.');
+    await mountLocalPlayer(url,current);
+   }
+  }catch{
+   if(current()){
+    if(previous&&client===previous)clearPlayer();
+    needsReconnect=true;view.hidden=false;fallback.hidden=false;
+   }
+  }finally{
    if(epoch===reconnectEpoch){
     reconnectBusy=false;
-    if(valid()&&!streaming&&Date.now()<expiresAt)scheduleReconnect();
+    if(current()&&!streaming)scheduleReconnect();
    }
   }
  }
