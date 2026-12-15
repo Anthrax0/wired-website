@@ -14162,6 +14162,10 @@ function mountWiredWatchParty(){
   <div data-watch-recovery hidden role="group" aria-label="Playback connection"><span data-watch-recovery-label role="status" aria-live="polite"></span><button type="button" class="ghost small" data-watch-reconnect>Reconnect</button></div>
   <button type="button" class="ghost small" data-watch-entry-back hidden>‹ Party options</button>
   <button type="button" class="ghost small" data-watch-fold hidden aria-expanded="true">Hide Watch Party ▴</button>
+  <div data-watch-pip-controls hidden role="group" aria-label="Picture in Picture playback controls">
+   <button type="button" class="ghost small" data-watch-pip-local>Pause my stream</button>
+   <button type="button" class="ghost small" data-watch-pip-movie hidden title="Send Space to the shared movie player">Play / Pause movie</button>
+  </div>
   <button type="button" class="ghost small" data-watch-gesture hidden aria-expanded="true" aria-label="Toggle playback toolbar. Swipe down for chat view, swipe up for video view, double-tap for full screen." title="Tap controls · swipe to resize · double-tap full screen"><span aria-hidden="true" class="watch-gesture-grip"></span><span data-watch-gesture-label>Playback controls</span></button>
   <div class="watch-party-header">
   <div data-watch-sources role="group" aria-label="Watch Party source">
@@ -14288,7 +14292,7 @@ function mountWiredWatchParty(){
 :root body #view #wiredWatchParty [data-watch-fold][hidden]{display:none!important}
 :root body #view #wiredWatchParty [data-watch-fold]:not([hidden]){display:block;width:100%;margin:0}
 :root body #view .chat-window #wiredWatchParty[data-watch-folded]{position:relative!important;flex:none!important;width:100%!important;min-height:0!important;max-height:none!important;overflow:visible!important;padding:4px 8px!important;margin:0!important;box-sizing:border-box}
-#wiredWatchParty[data-watch-folded] [data-watch-panel] > :not([data-watch-fold],[data-watch-hyperbeam],[data-watch-youtube],[data-watch-recovery]),#wiredWatchParty[data-watch-folded] [data-watch-hyperbeam] > :not([data-watch-browser-shell]),#wiredWatchParty[data-watch-folded] [data-watch-youtube] > :not([data-watch-player-shell]){display:none!important}
+#wiredWatchParty[data-watch-folded] [data-watch-panel] > :not([data-watch-fold],[data-watch-hyperbeam],[data-watch-youtube],[data-watch-recovery],[data-watch-pip-controls]),#wiredWatchParty[data-watch-folded] [data-watch-hyperbeam] > :not([data-watch-browser-shell]),#wiredWatchParty[data-watch-folded] [data-watch-youtube] > :not([data-watch-player-shell]){display:none!important}
 #wiredWatchParty[data-watch-folded][data-watch-native-pip] [data-watch-browser-shell]{position:fixed!important;inset:0 auto auto 0!important;width:min(310px,90vw)!important;clip-path:inset(50%);pointer-events:none!important}
 #wiredWatchParty[data-watch-folded][data-watch-native-pip] [data-watch-browser-toolbar]{display:none!important}
 #wiredWatchParty[data-watch-folded][data-watch-native-pip] [data-watch-browser-shell] .wired-hyperbeam-surface{height:180px!important}
@@ -14303,6 +14307,12 @@ body > #wiredWatchParty[data-watch-mini][data-watch-native-pip] [data-watch-brow
 body > #wiredWatchParty[data-watch-mini][data-watch-native-pip] .wired-watch-mini-hit{display:none!important}
 body > #wiredWatchParty[data-watch-mini] .wired-watch-mini-header button[hidden]{display:none!important}
 body > #wiredWatchParty[data-watch-mini] [data-watch-recovery]:not([hidden]){position:relative;z-index:16}
+#wiredWatchParty [data-watch-pip-controls][hidden]{display:none!important}
+:root body #wiredWatchParty [data-watch-pip-controls]:not([hidden]){display:flex!important;flex-wrap:wrap;gap:4px;padding:4px 0;position:relative;z-index:16}
+:root body #wiredWatchParty [data-watch-pip-controls] button{flex:1 1 auto;min-height:44px;white-space:normal}
+:root body #wiredWatchParty [data-watch-pip-controls] button[hidden]{display:none!important}
+body > #wiredWatchParty[data-watch-mini] .wired-watch-mini-hit{z-index:14}
+
 `;
  panel.append(theaterStyle);
  function setTheater(open){
@@ -15403,6 +15413,7 @@ body > #wiredWatchParty[data-watch-mini] [data-watch-recovery]:not([hidden]){pos
  miniPip.onclick=()=>void browser.togglePip();
  function updateMiniPip(){
   const active=panel.hasAttribute('data-watch-native-pip');
+  browser.refreshPipControls();
   miniPip.hidden=q('hyperbeam').hidden||browser.isPrivate()||(!active&&!browser.canPip());
   miniPip.textContent=active?'Exit PiP':'PiP';
   miniPip.setAttribute('aria-pressed',String(active));
@@ -15481,6 +15492,7 @@ body > #wiredWatchParty[data-watch-mini] [data-watch-recovery]:not([hidden]){pos
   $('chatLog')?.addEventListener('click',handleWatchInvite);
   wiredWatchDocked={panel,minimize:minimizeWatch};
   if(panel.hasAttribute('data-watch-native-pip'))setFolded(true);
+  browser.refreshPipControls();
   applyChatView();queueMicrotask(()=>void refreshWiredLiveList());return true;
  }
  panel.addEventListener('wired-watch-stream-ended',()=>{if(mini)endMini();});
@@ -15623,6 +15635,7 @@ function mountWiredHyperbeam(q,thread,valid){
   if(room)q('entry-back').hidden=true;
   canControlMovie=!!room&&(room.can_manage===true||(room.members||[]).some(m=>m.id===state.user?.id&&['host','cohost'].includes(m.role)));
   mediaToggle.hidden=!canControlMovie;
+  refreshPipControls();
   const editor=q('browser-preview-editor');editor.hidden=!canControlMovie||setupPrivate||!!state.threads.find(t=>t.id===thread)?.community_id;
   if(editor.hidden){editor.open=false;capturedCover=null;}
   const visibility=q('browser-visibility');
@@ -15706,6 +15719,7 @@ function mountWiredHyperbeam(q,thread,valid){
   try{previous?.destroy();}catch{}
   currentUrl=null;
   view.hidden=true;
+  refreshPipControls();
  }
  function close(){
   if(!valid())viewportEvents.abort();
@@ -15840,10 +15854,39 @@ function mountWiredHyperbeam(q,thread,valid){
   }
  }
  const pipVideos=new WeakSet();
+ let localPipBusy=false;
+ function refreshPipControls(){
+  const video=player.firstElementChild?.shadowRoot?.querySelector('video');
+  const active=wiredWatchVideoInPip(video);
+  const controls=q('pip-controls'),local=q('pip-local'),movie=q('pip-movie');
+  // Keep controls available in the app-owned mini-player if native PiP exits.
+  controls.hidden=!(valid()&&!details.hidden&&!setupPrivate&&Date.now()<expiresAt&&(active||panel.hasAttribute('data-watch-mini')));
+  local.disabled=localPipBusy||!video||!client;
+  local.textContent=video?.paused?'Resume my stream':'Pause my stream';
+  movie.hidden=!canControlMovie;
+  movie.disabled=!client||needsReconnect;
+ }
+ async function toggleLocalStream(){
+  const surface=player.firstElementChild;
+  const video=surface?.shadowRoot?.querySelector('video');
+  if(!valid()||!video||!client||setupPrivate||localPipBusy||Date.now()>=expiresAt)return;
+  localPipBusy=true;refreshPipControls();
+  const media=Array.from(surface.shadowRoot.querySelectorAll('video,audio'));
+  const resume=video.paused;
+  try{
+   if(resume){
+    const results=await Promise.allSettled(media.map(element=>Promise.resolve().then(()=>element.play())));
+    if(results.some(r=>r.status==='rejected')&&valid()&&player.firstElementChild===surface)toast('Your stream could not resume. Try again.');
+   }else for(const element of media)element.pause();
+  }catch{if(valid()&&player.firstElementChild===surface)toast('Your stream could not change playback. Try again.');}
+  finally{localPipBusy=false;refreshPipControls();}
+ }
+ q('pip-local').onclick=()=>void toggleLocalStream();
  function paintPip(active){
   panel.toggleAttribute('data-watch-native-pip',!!active);
   q('browser-pip').setAttribute('aria-pressed',String(!!active));
   q('browser-pip').textContent=active?'Exit PiP':'Picture in Picture';
+  refreshPipControls();
   panel.dispatchEvent(new Event('wired-watch-floating-change'));
  }
  function bindPictureInPicture(video){
@@ -15854,7 +15897,16 @@ function mountWiredHyperbeam(q,thread,valid){
   };
   if(!pipVideos.has(video)){
    pipVideos.add(video);
-   for(const type of ['webkitpresentationmodechanged','enterpictureinpicture','leavepictureinpicture','playing','loadedmetadata','pause'])video.addEventListener(type,sync);
+   for(const type of ['webkitpresentationmodechanged','enterpictureinpicture','leavepictureinpicture','playing','loadedmetadata','pause','play'])video.addEventListener(type,sync);
+   // Native PiP may pause only its video track. Mirror local audio, never remote movie input.
+   const mirrorAudio=()=>{
+    if(!valid()||!wiredWatchVideoInPip(video)||player.firstElementChild?.shadowRoot?.querySelector('video')!==video)return;
+    for(const audio of player.firstElementChild.shadowRoot.querySelectorAll('audio')){
+     try{if(video.paused)audio.pause();else Promise.resolve(audio.play()).catch(()=>{});}catch{}
+    }
+   };
+   video.addEventListener('pause',mirrorAudio);
+   video.addEventListener('play',mirrorAudio);
   }
   sync();
  }
@@ -15881,11 +15933,13 @@ function mountWiredHyperbeam(q,thread,valid){
   if(valid()&&player.firstElementChild?.shadowRoot?.querySelector('video')===video)paintPip(wiredWatchVideoInPip(video));
  }
  q('browser-pip').onclick=()=>void togglePip();
- mediaToggle.onclick=()=>{
-  if(!valid()||!client||!canControlMovie||Date.now()>=expiresAt)return;
+ function toggleSharedMovie(){
+  if(!valid()||!client||!canControlMovie||needsReconnect||Date.now()>=expiresAt)return;
   try{client.sendEvent({type:'keydown',key:' '});client.sendEvent({type:'keyup',key:' '});}
   catch{toast('Movie shortcut could not be sent. Tap the movie controls directly.');}
- };
+ }
+ mediaToggle.onclick=toggleSharedMovie;
+ q('pip-movie').onclick=toggleSharedMovie;
  q('browser-play').onclick=async()=>{
   if(!valid()||Date.now()>=expiresAt)return;
   const surface=player.firstElementChild;
@@ -16017,7 +16071,7 @@ function mountWiredHyperbeam(q,thread,valid){
    }
   }
  }
- return {close,connect,recover,setVolume,togglePip,canPip,dock:()=>setCompact(false),isPrivate:()=>setupPrivate,hasRoom:()=>Date.now()<expiresAt,
+ return {close,connect,recover,setVolume,togglePip,canPip,refreshPipControls,dock:()=>setCompact(false),isPrivate:()=>setupPrivate,hasRoom:()=>Date.now()<expiresAt,
   sessionId:()=>sessionId,isStreaming:()=>streaming&&!!client&&Date.now()<expiresAt};
 }
 function wiredYouTubeId(value){
