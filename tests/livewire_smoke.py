@@ -431,6 +431,16 @@ with sync_playwright() as p:
         expect(page.locator(".brand-wordmark")).to_have_attribute("src", "assets/wired-electric-ired.webp?v=electric-3")
         expect(page.locator(".wired-staff-livewire-chat-text p")).to_have_css("color", "rgb(255, 255, 255)")
 
+        # Shop previews must show the actual compact Hi! bubble, not stretch to the card.
+        assert 'bubble.family+\'-chat-text">Hi!</span>\'' in (ROOT / "app.js").read_text()
+        compact = page.evaluate("""() => {
+          const art=document.createElement('div');art.className='store-item-art';art.style.width='240px';
+          const b=document.createElement('span');b.className='wired-bubble-sample profile-chat-text citrus-chat-text';b.textContent='Hi!';art.append(b);document.querySelector('#view').append(art);
+          const short=b.getBoundingClientRect().width,card=art.getBoundingClientRect().width;
+          b.textContent='Hello there';const longer=b.getBoundingClientRect().width;
+          art.remove();return {short,card,longer};
+        }""")
+        assert compact["short"] < compact["card"] * .6 and compact["longer"] > compact["short"], compact
         # Every cosmetic uses native borders and CSS patterns that grow without stretching artwork.
         samples = page.evaluate("""() => {
           const families=['wired-staff-livewire','wired-staff-anarchy','wired-staff','tech-fox','electric-aura','boneyard','black-serpent','watermelon','neon-splatter','crimson-bloom','neon-punk','red-tech','citrus','emo-kitty','glitched','thorn-garden'];
@@ -452,7 +462,7 @@ with sync_playwright() as p:
         assert len({x["radius"] for x in samples}) >= 8, samples
         assert len({x["background"] for x in samples}) == len(samples), samples
         for sample in samples:
-            assert sample["border"] == "none" and ("url(" not in sample["background"] or (sample["family"] == "citrus" and "16px 4.5px" in sample["size"]) or (sample["family"] == "watermelon" and "12px 4px" in sample["size"] and "11px 5px" in sample["size"] and "5px 11px" in sample["size"])) and "gradient(" in sample["background"], sample
+            assert sample["border"] == "none" and ("url(" not in sample["background"] or (sample["family"] == "citrus" and "48px 48px" in sample["size"] and "data:image/svg+xml" in sample["background"]) or (sample["family"] == "watermelon" and "12px 4px" in sample["size"] and "11px 5px" in sample["size"] and "5px 11px" in sample["size"])) and "gradient(" in sample["background"], sample
             assert sample["stable"], sample
             assert sample["shortWidth"] <= 56 and sample["mediumWidth"] > sample["shortWidth"], sample
             if sample["family"] == "citrus":
