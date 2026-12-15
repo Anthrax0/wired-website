@@ -17299,19 +17299,21 @@ async function mountMemberRoomManagement(windowElement,thread){
  paint();
  const menu=wiredChatMediaMenu();
  if(!menu)return;
- const manage=document.createElement('button');manage.type='button';manage.className='ghost small';manage.textContent='Room Hosts & Guidelines';menu.append(manage);
+ const manage=document.createElement('button');manage.type='button';manage.className='ghost small';manage.textContent='Room Members & Management';menu.append(manage);
  manage.onclick=async()=>{
   if(!current())return;
   manage.disabled=true;
   try{
    const fresh=await request();if(fresh.error)throw fresh.error;if(!current())return;room=fresh.data;paint();
-   const dialog=openProfileReportDialog('Room hosts & guidelines','<div data-room-management-content></div><p role="status"></p>');
+   const dialog=openProfileReportDialog('Room Members & Management','<div data-room-management-content></div><p role="status"></p>');
    const host=dialog.querySelector('[data-room-management-content]'),status=dialog.querySelector('[role="status"]');
    let busy=false;
    function draw(){
     const members=room.members||[];
-    host.innerHTML='<p class="hint">Host controls ownership and roles. Co-hosts can update guidelines and announcements.</p><div style="max-height:35vh;overflow:auto">'+members.map(m=>'<div class="moderation-row"><b>'+escapeHTML(m.name)+'</b><small>'+escapeHTML(m.role)+'</small></div>').join('')+'</div>'+
+    host.innerHTML='<p class="hint">Hosts and co-hosts manage members, guidelines, announcements and room artwork. Only the host manages roles.</p><div style="max-height:35vh;overflow:auto">'+members.map(m=>'<div class="moderation-row"><b>'+escapeHTML(m.name)+'</b><small>'+escapeHTML(m.role)+'</small></div>').join('')+'</div>'+
     ((room.is_host||room.is_cohost)?'<form data-room-rules><label class="field">Guidelines<textarea name="guidelines" maxlength="2000" rows="4">'+escapeHTML(room.guidelines)+'</textarea></label><label class="field">Pinned announcement<textarea name="announcement" maxlength="1000" rows="3">'+escapeHTML(room.announcement)+'</textarea></label><button type="submit" class="primary">Save guidelines & announcement</button></form>':'<p style="white-space:pre-wrap">'+escapeHTML(room.guidelines||'No room guidelines')+'</p>')+
+    ((room.is_host||room.is_cohost)?'<form data-room-kick><label class="field">Remove member<select name="target" required><option value="">Choose member</option>'+members.filter(m=>m.id!==uid&&m.role!=='Host'&&(room.is_host||m.role!=='Co-host')).map(m=>'<option value="'+escapeHTML(m.id)+'">'+escapeHTML(m.name)+'</option>').join('')+'</select></label><button type="button" class="ghost small" data-role-action="kick">Kick</button> <button type="button" class="ghost small" data-role-action="kick_permanent">Kick Permanently</button></form>':'')+
+    (room.is_host&&(room.banned_members||[]).length?'<form data-room-bans><label class="field">Permanently removed members<select name="target" required><option value="">Choose member</option>'+room.banned_members.map(m=>'<option value="'+escapeHTML(m.id)+'">'+escapeHTML(m.name)+'</option>').join('')+'</select></label><button type="button" class="ghost small" data-role-action="unban">Restore Room Access</button></form>':'')+
     (room.is_host?'<form data-room-roles><label class="field">Room member<select name="target" required><option value="">Choose member</option>'+members.filter(m=>m.id!==uid).map(m=>'<option value="'+escapeHTML(m.id)+'">'+escapeHTML(m.name)+' · '+escapeHTML(m.role)+'</option>').join('')+'</select></label><button type="button" class="ghost small" data-role-action="appoint">Appoint co-host</button> <button type="button" class="ghost small" data-role-action="remove">Remove co-host</button> <button type="button" class="ghost small" data-role-action="transfer">Transfer host</button></form>':'');
    }
    async function change(action,target=null,guidelines=null,announcement=null){
@@ -17327,6 +17329,9 @@ async function mountMemberRoomManagement(windowElement,thread){
     const b=event.target.closest('[data-role-action]');if(!b||busy)return;
     const target=b.closest('form').elements.target.value;if(!target){status.textContent='Choose a room member.';return;}
     if(b.dataset.roleAction==='transfer'&&!await wiredDialog('Transfer this room to the selected member? You will lose host permissions.'))return;
+    if(b.dataset.roleAction==='kick'&&!await wiredDialog('Remove this member from the room? They may rejoin.'))return;
+    if(b.dataset.roleAction==='kick_permanent'&&!await wiredDialog('Permanently remove this member? They cannot rejoin or be invited back unless the host restores access.'))return;
+    if(b.dataset.roleAction==='unban'&&!await wiredDialog('Restore this member’s ability to join the room?'))return;
     void change(b.dataset.roleAction,target);
    });
    draw();
@@ -17376,7 +17381,7 @@ async function mountChatRoomAppearance(windowElement,thread){
   button.type='button';button.className='ghost small';button.textContent='Room Appearance';
   button.onclick=()=>openChatRoomAppearanceEditor(thread,appearance,images,current,refresh);
   menu.append(button);
-  if(thread.room_name){
+  if(thread.room_name&&thread.created_by===viewer){
    const manage=document.createElement('button');
    manage.type='button';manage.className='ghost small';manage.textContent='Manage Chat Room';
    manage.onclick=()=>openMemberChatRoomListing(thread,current);
