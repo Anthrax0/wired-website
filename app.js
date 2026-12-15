@@ -13798,6 +13798,13 @@ const WIRED_CHAT_STICKERS={
 };
 
 let wiredYTApiPromise;
+// Bound read-only Watch Party requests: a stalled network must not block recovery.
+function wiredWatchReadWithDeadline(read,ms=8000){
+ let timer;
+ return Promise.race([Promise.resolve().then(read),new Promise((_,reject)=>{
+  timer=setTimeout(()=>reject(new Error('Watch Party connection timed out.')),ms);
+ })]).finally(()=>clearTimeout(timer));
+}
 function wiredYTApi(){
  if(window.YT?.Player)return Promise.resolve(window.YT);
  if(!wiredYTApiPromise)wiredYTApiPromise=new Promise((resolve,reject)=>{
@@ -14652,6 +14659,7 @@ function mountWiredWatchParty(){
  }
  panel.addEventListener('wired-app-audio-change',()=>{updateMovieVolume();applyWatchAudio();});
  let loadedItem=null,playedItem=null,appliedRevision=null,busy=false,reading=null,renderedQueue='',renderedMembers='',recoveryPending=false;
+ let snapshotEpoch=0,snapshotFailures=0,nextSnapshotRetry=0,polling=null;
  const canControl=()=>!!row&&(row.host_id===user||row.cohosts.includes(user));
  const titles=new Map(),queueNames=new Map();
  function queueMemberName(id){
@@ -14711,6 +14719,9 @@ function mountWiredWatchParty(){
   q('timeline').hidden=true;
  }
  function stop(){
+  // Invalidate outstanding reads on provider changes, close and disposal.
+  snapshotEpoch++;reading=null;polling=null;row=null;recoveryPending=false;
+  snapshotFailures=0;nextSnapshotRetry=0;
   closeWatchSheet();
   autoFoldedOptions=false;
   setWatchRecovery();
@@ -14999,11 +15010,13 @@ function mountWiredWatchParty(){
  async function refresh(){
   if(!youtubeVisible())return;
   if(reading)return reading;
-  reading=(async()=>{
+  const epoch=snapshotEpoch;
+  const operation=(async()=>{
    const before=performance.now();
-   const {data,error}=await sb.rpc('wired_watch_snapshot',{tid:thread});
+   const {data,error}=await wiredWatchReadWithDeadline(()=>sb.rpc('wired_watch_snapshot',{tid:thread}));
+   if(epoch!==snapshotEpoch||!youtubeVisible())return;
+   if(!navigator.onLine)throw new Error('Offline');
    if(error)throw error;
-   if(!youtubeVisible())return;
    row=data;
    if(row){
     const received=performance.now();
@@ -15019,16 +15032,22 @@ function mountWiredWatchParty(){
    render();
    if(ready&&canControl()&&row?.playing&&player.getPlayerState()===0)void advance();
   })();
-  try{await reading;}finally{reading=null;}
+  reading=operation;
+  try{await operation;}catch(error){if(epoch===snapshotEpoch&&youtubeVisible())throw error;}
+  finally{if(reading===operation)reading=null;}
  }
  async function command(operation,args={},joinAfter=false){
   if(busy||!valid())return;
   busy=true;
+  const epoch=snapshotEpoch;
   try{
    const {data,error}=await sb.rpc('wired_watch_command',{tid:thread,operation,expected:row?.revision||null,...args});
+   if(epoch!==snapshotEpoch||!youtubeVisible())return;
    if(error)throw error;
    if(reading)await reading.catch(()=>{});
+   if(epoch!==snapshotEpoch||!youtubeVisible())return;
    await refresh();
+   if(epoch!==snapshotEpoch||!youtubeVisible())return;
    if(!data){
     status('The party changed. Try again with the updated queue.');
     return;
@@ -15085,23 +15104,26 @@ function mountWiredWatchParty(){
    }});
   }catch(error){if(token===generation)close();throw error;}
  }
- let snapshotFailures=0,nextSnapshotRetry=0,polling=false;
  const poll=async(force=false)=>{
   if(!youtubeVisible()||panel.hasAttribute('data-watch-entry-open')||polling)return;
   if(!navigator.onLine){recoveryPending=true;setWatchRecovery('Offline · waiting for internet');return;}
   if(!force&&Date.now()<nextSnapshotRetry)return;
-  polling=true;
+  const epoch=snapshotEpoch,attempt={};
+  polling=attempt;
   try{
    await refresh();
-   if(!youtubeVisible())return;
+   if(epoch!==snapshotEpoch||!youtubeVisible())return;
+   if(!navigator.onLine){watchOffline();return;}
    snapshotFailures=0;nextSnapshotRetry=0;setWatchRecovery();
   }catch{
-   if(youtubeVisible()){
-    recoveryPending=true;snapshotFailures++;
+   if(epoch===snapshotEpoch&&youtubeVisible()){
+    recoveryPending=true;
+    if(!navigator.onLine){watchOffline();return;}
+    snapshotFailures++;
     nextSnapshotRetry=Date.now()+Math.min(15000,1000*2**Math.min(snapshotFailures,4));
     setWatchRecovery(snapshotFailures>=3?'Connection interrupted.':'Reconnecting…',snapshotFailures>=3);
    }
-  }finally{polling=false;}
+  }finally{if(polling===attempt)polling=null;}
  };
  function watchOffline(){
   if(!valid()||q('panel').hidden||panel.hasAttribute('data-watch-entry-open'))return;
