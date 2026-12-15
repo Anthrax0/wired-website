@@ -788,6 +788,32 @@ with sync_playwright() as p:
         assert "data:image/svg+xml" in ledger.evaluate("el => getComputedStyle(el).borderImageSource")
         assert "gradient" in ledger.locator(".wired-points-transaction").evaluate("el => getComputedStyle(el).backgroundImage")
         page.locator(".wired-points-overlay").evaluate("el => el.remove()")
+        # Render the actual theme-set markup and real bubble artwork at phone card widths.
+        for family in ("thorn-garden", "glitched", "emo-kitty", "red-tech"):
+            page.add_style_tag(url=page.evaluate("location.origin") + f"/wired-{family}.css")
+            page.add_script_tag(url=page.evaluate("location.origin") + f"/wired-{family}.js")
+        store_start = source.index("function storeItemArt(item){")
+        store_end = source.index(" // Staff artwork is keyed", store_start)
+        markup_fn = source[store_start:store_end] + "return '<span>Art</span>';}"
+        for card_width in (82, 100, 145):
+            page.evaluate("""width => {
+              document.querySelector('#theme-set-test')?.remove();
+              const host=document.createElement('div');host.id='theme-set-test';
+              const chatBubbleStyles=['thorn-garden','glitched','emo-kitty','citrus','red-tech','neon-punk'].map(family=>({family,sku:family+'-chat-bubble'}));
+              """ + markup_fn + """
+              host.innerHTML=chatBubbleStyles.map(b=>'<div class="wired-cosmetic-art-button" style="width:'+width+'px"><div class="store-item-art">'+storeItemArt({theme_set:true,pieces:[{},{},{},{},{sku:b.sku}]})+'</div></div>').join('');
+              document.querySelector('#view').append(host);
+            }""", card_width)
+            page.wait_for_timeout(200)
+            measures=page.locator("#theme-set-test .piece-4").evaluate_all("""cells=>cells.map(cell=>{
+              const b=cell.querySelector('.wired-bubble-sample'), c=cell.getBoundingClientRect(),r=b.getBoundingClientRect();
+              const range=document.createRange();range.selectNodeContents(Array.from(b.childNodes).find(n=>n.nodeType===3));
+              const text=Array.from(range.getClientRects()).filter(x=>x.width>0);
+              return {family:b.className, width:c.width,height:c.height, fits:r.left>=c.left-1&&r.right<=c.right+1&&r.top>=c.top-1&&r.bottom<=c.bottom+1,
+                textFits:text.length===1&&text.every(t=>t.left>=c.left&&t.right<=c.right&&t.top>=c.top&&t.bottom<=c.bottom),word:b.textContent};
+            })""")
+            assert len(measures)==6 and all(m["fits"] and m["textFits"] and m["word"]=="Hi!" and m["height"]>=56 for m in measures), measures
+        page.locator("#theme-set-test").evaluate("el=>el.remove()")
         assert not errors, errors
         browser.close()
         print(f"{engine.name} appearance smoke test passed")

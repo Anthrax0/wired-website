@@ -2095,8 +2095,16 @@ body .tech-fox-nameplate::before,body .tech-fox-nameplate::after {content:none!i
 @media(max-width:350px){:root body #view .wired-cosmetics-catalog .store-grid {grid-template-columns:repeat(2,minmax(0,1fr));}}
 
 /* Keep all five theme-set artworks visible on compact mobile cards. */
-:root body #view .wired-cosmetic-art-button .store-item-art:has(.wired-theme-set-art){height:112px;}
-:root body #view .wired-cosmetic-art-button .wired-theme-set-art{min-height:0;}
+/* Give the bubble its own full-width cell, preserving all five artworks. */
+:root body #view :is(.wired-cosmetic-art-button,.wired-shop-shelf-item) .store-item-art:has(.wired-theme-set-art){height:160px;}
+:root body #view .wired-theme-set-art{min-height:0;grid-template-rows:repeat(3,minmax(0,1fr)) 58px;}
+:root body #view .wired-theme-set-piece.piece-3{grid-column:1/-1;}
+:root body #view .wired-theme-set-piece.piece-4{grid-column:1/-1;position:relative;}
+:root body #view .wired-theme-set-piece.piece-4 > .profile-chat-text.wired-bubble-sample{
+ position:absolute!important;left:50%;top:50%;width:max-content!important;max-width:none!important;max-height:none!important;
+ margin:0!important;white-space:nowrap!important;overflow-wrap:normal!important;
+ transform:translate(-50%,-50%) scale(.72)!important;transform-origin:center;
+}
 :root body #view .wired-cosmetic-art-button:focus-visible {outline:2px solid var(--neon-gold,#ffdb32);outline-offset:2px;}
 
 /* Expandable nine-slice chat artwork: fixed-scale corners and a narrow tiled vertical seam. */
