@@ -45,3 +45,41 @@ const poll=take(' const poll=async(force=false)=>{',' function watchOffline(){')
  assert.equal(t.state().row.video_id,'current');assert.equal(t.state().recoveryPending,true);
  console.log('Watch recovery tests passed');
 })().catch(e=>{console.error(e);process.exitCode=1});
+
+const hyperbeamRecover=take(' async function recover(manual=false){',' return {close,connect,recover');
+(async()=>{
+ const sandbox={URL,Date,setTimeout,clearTimeout,navigator:{onLine:true}, events:[], mounts:[], cleared:0};
+ const context=vm.createContext(sandbox);
+ vm.runInContext(`
+ let reconnectEpoch=0,reconnectAttempts=0,reconnectBusy=false,reconnectTimer=null,sessionId='room-A',request=null,streaming=false,needsReconnect=true,client=null,setupPrivate=true;
+ let expiresAt=Date.now()+60000;
+ const valid=()=>true,details={hidden:false},q=()=>({hidden:false}),status={},view={},fallback={};
+ const panel={dispatchEvent:()=>events.push('event')};
+ const connectionNotice=(...args)=>events.push(args);
+ const direct={href:'https://room.hyperbeam.com/?token=test',hasAttribute:()=>true};
+ const scheduleReconnect=()=>events.push('scheduled');
+ const clearPlayer=()=>{client=null;streaming=false;globalThis.cleared++};
+ const mountLocalPlayer=async(url,current)=>{if(current()){mounts.push(url.href);client={reconnect:()=>Promise.resolve()};streaming=true;needsReconnect=false;reconnectAttempts=0;return true;}};
+ const wiredWatchReadWithDeadline=(read)=>Promise.resolve().then(read);
+ `+hyperbeamRecover+`
+ globalThis.hb={recover,setClient:c=>{client=c;streaming=false;needsReconnect=true},invalidate:()=>{reconnectEpoch++;sessionId='room-B';reconnectBusy=false;client=null;},state:()=>({busy:reconnectBusy,sessionId,streaming,needsReconnect}),setPrivate:v=>setupPrivate=v};
+ `,context);
+ const h=sandbox.hb;
+ await h.recover(true);
+ assert.deepEqual(sandbox.mounts,['https://room.hyperbeam.com/?token=test']);
+ assert.equal(h.state().streaming,true);assert.equal(h.state().busy,false);
+ h.setClient({reconnect:()=>Promise.reject(new Error('timeout'))});
+ await h.recover(true);
+ assert.equal(sandbox.cleared,1);assert.equal(h.state().needsReconnect,true);
+ await h.recover(false);
+ assert.equal(sandbox.mounts.length,2);assert.equal(h.state().streaming,true);
+ h.setPrivate(false);
+ let reject;
+ h.setClient({reconnect:()=>new Promise((_,r)=>reject=r)});
+ const pending=h.recover(true);await Promise.resolve();await Promise.resolve();
+ h.invalidate();reject(new Error('old failure'));await pending;
+ assert.equal(sandbox.cleared,1);assert.equal(h.state().sessionId,'room-B');
+ sandbox.navigator.onLine=false;await h.recover(true);
+ assert.equal(sandbox.mounts.length,2);
+ console.log('Hyperbeam local recovery tests passed');
+})().catch(e=>{console.error(e);process.exitCode=1});
