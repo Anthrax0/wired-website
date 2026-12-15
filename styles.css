@@ -3319,6 +3319,20 @@ body .profile-portrait.fluffy-dog-frame {
 :root body .profile-chat-text.wired-bubble-sample {display:grid;place-items:center;width:100%;min-height:0!important;overflow:visible;white-space:normal;}
 /* Shop previews use the bubble's natural content width, not the card width. */
 :root body :is(.store-item-art,.store-purchase-icon) .profile-chat-text.wired-bubble-sample {width:fit-content;max-width:100%;justify-self:center;flex:0 1 auto;}
+/* Only the shop thumbnails: preserve the complete nine-slice artwork and
+   shrink it uniformly so the large fixed decorations don't crowd small cards.
+   The real chat bubble sizes and try-on previews remain unchanged. */
+:root body .store-item-art .profile-chat-text.wired-bubble-sample:is(.orange-cat-chat-text,.banana-chat-text) {
+ width:max-content!important;max-width:none!important;flex:none;
+ margin:0!important;white-space:nowrap!important;overflow-wrap:normal!important;
+ transform-origin:center;justify-self:center;font-size:20px!important;
+}
+:root body .store-item-art .profile-chat-text.wired-bubble-sample.orange-cat-chat-text {
+ min-width:106px!important;transform:scale(.52);
+}
+:root body .store-item-art .profile-chat-text.wired-bubble-sample.banana-chat-text {
+ min-width:114px!important;transform:scale(.58);
+}
 :root body .profile-chat-text.wired-staff-livewire-chat-text {--wired-bubble-fill:#202328;--wired-bubble-edge:#8d969f;--wired-bubble-leading:#c92c39;--wired-bubble-trailing:#c1c8d0;--wired-bubble-radius:3px;--wired-bubble-art:linear-gradient(90deg,#c82b39,#a51426 65%,#c66c72) left top/100% 3px no-repeat,repeating-linear-gradient(135deg,#ffffff0c 0 1px,transparent 1px 5px),linear-gradient(165deg,#373d45,#1b1d22 60%,#262930);--wired-bubble-shadow:inset 0 0 0 1px #111318,0 2px 5px #0008;}
 :root body .profile-chat-text.wired-staff-anarchy-chat-text {--wired-bubble-fill:#21191b;--wired-bubble-edge:#a83a3b;--wired-bubble-radius:0;--wired-bubble-art:repeating-linear-gradient(135deg,#ae353c 0 5px,#171518 5px 10px) left top/100% 4px no-repeat,repeating-linear-gradient(35deg,#e9d7ce09 0 1px,transparent 1px 7px),linear-gradient(130deg,#3c2528,#161416);--wired-bubble-shadow:3px 3px #080808;}
 :root body .profile-chat-text.wired-staff-chat-text {--wired-bubble-fill:#21152c;--wired-bubble-edge:#c58bfa;--wired-bubble-leading:#ff68b1;--wired-bubble-trailing:#53dbf6;--wired-bubble-radius:12px 3px;--wired-bubble-art:linear-gradient(90deg,#ff54ac,#9253e9,#48daf2) left top/100% 3px no-repeat,linear-gradient(150deg,#392047,#161926);--wired-bubble-shadow:inset 0 0 0 1px #cc9bf33b,0 0 7px #9b52e94d;}
