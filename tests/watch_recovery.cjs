@@ -113,3 +113,20 @@ const hyperbeamRecover=take(' async function recover(manual=false){',' return {c
  assert.equal(context.result.content,'next route');
  console.log('Watch Party navigation retention tests passed');
 }
+
+{
+ const inPip=vm.runInNewContext(take('function wiredWatchVideoInPip(', 'function wiredWatchRetainableSource(')+';wiredWatchVideoInPip');
+ const doc={pictureInPictureElement:null};
+ const v={webkitPresentationMode:'inline',getRootNode:()=>({pictureInPictureElement:null})};
+ assert.equal(inPip(null,doc),false);
+ assert.equal(inPip(v,doc),false);
+ v.webkitPresentationMode='picture-in-picture';
+ assert.equal(inPip(v,doc),true);
+ v.webkitPresentationMode='inline';doc.pictureInPictureElement=v;
+ assert.equal(inPip(v,doc),true);
+ doc.pictureInPictureElement={};v.getRootNode=()=>({pictureInPictureElement:v});
+ assert.equal(inPip(v,doc),true);
+ v.getRootNode=()=>({pictureInPictureElement:{}});
+ assert.equal(inPip(v,doc),false);
+ console.log('Native PiP ownership tests passed');
+}
