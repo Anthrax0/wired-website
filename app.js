@@ -15563,7 +15563,8 @@ function mountWiredHyperbeam(q,thread,valid){
  let request=null,expiry=null,expiresAt=0,currentUrl=null,client=null,needsReconnect=false,sessionId=null,streaming=false,setupPrivate=false,movieVolume=1;
  let reconnectTimer=null,reconnectAttempts=0,reconnectBusy=false,reconnectEpoch=0;
  const connectionNotice=(message='',manual=false)=>panel.dispatchEvent(new CustomEvent('wired-watch-connection',{detail:{message,manual}}));
- function cancelReconnect(){clearTimeout(reconnectTimer);reconnectTimer=null;reconnectAttempts=0;reconnectBusy=false;reconnectEpoch++;}
+ function settleReconnect(){clearTimeout(reconnectTimer);reconnectTimer=null;reconnectAttempts=0;}
+ function cancelReconnect(){settleReconnect();reconnectBusy=false;reconnectEpoch++;}
  function scheduleReconnect(){
   if(!valid()||details.hidden||q('panel').hidden||Date.now()>=expiresAt)return;
   if(!navigator.onLine){connectionNotice('Offline · waiting for internet');return;}
@@ -15684,7 +15685,7 @@ function mountWiredHyperbeam(q,thread,valid){
     player.replaceChildren(surface);
     view.hidden=shell.hidden=false;
     applyZoom();
-    const isMounted=()=>valid()&&player.firstChild===surface;
+    const isMounted=()=>valid()&&!details.hidden&&!q('panel').hidden&&Date.now()<expiresAt&&player.firstChild===surface;
     status.textContent='Connecting the in-chat player…';
     let connection;
     try{
@@ -15698,7 +15699,7 @@ function mountWiredHyperbeam(q,thread,valid){
        applyWiredHyperbeamAudio(surface);
        setVolume(movieVolume);
        needsReconnect=connectionState==='failed';
-       if(connectionState==='playing'){cancelReconnect();connectionNotice();fallback.hidden=true;status.textContent=setupPrivate?'Private setup. Finish signing in and close any account or payment screens before sharing.':'Shared browser connected.';if(!setupPrivate)panel.dispatchEvent(new Event('wired-watch-stream-playing'));}
+       if(connectionState==='playing'){settleReconnect();connectionNotice();fallback.hidden=true;status.textContent=setupPrivate?'Private setup. Finish signing in and close any account or payment screens before sharing.':'Shared browser connected.';if(!setupPrivate)panel.dispatchEvent(new Event('wired-watch-stream-playing'));}
        if(connectionState==='reconnecting'){status.textContent='Reconnecting…';connectionNotice('Reconnecting…');}
        if(connectionState==='failed'){fallback.hidden=false;status.textContent='Connection interrupted.';scheduleReconnect();}
       }
@@ -15719,6 +15720,7 @@ function mountWiredHyperbeam(q,thread,valid){
  async function connect(action,member=null){
   const sharing=action==='share',switching=action==='switch';
   if(request||!valid()||((member||sharing||switching)&&!sessionId))return;
+  if(reconnectBusy&&!member&&!sharing){status.textContent='Reconnecting the current browser. Try again when connected.';return;}
   const feedback=member?manageStatus:sharing?q('browser-invite-status'):status;
   request=new AbortController();
   const pending=request;
@@ -15842,6 +15844,7 @@ function mountWiredHyperbeam(q,thread,valid){
   const surface=player.firstElementChild;
   const media=Array.from(surface?.shadowRoot?.querySelectorAll('video, audio')||[]);
   if(!client||needsReconnect||!media.length){
+   needsReconnect=true;
    await recover(true);
    return;
   }
@@ -15951,7 +15954,7 @@ function mountWiredHyperbeam(q,thread,valid){
     // Reuse this member's existing authorized link, including private setup.
     // Never call start/switch/join automatically during local recovery.
     const url=new URL(direct.href);
-    if(!direct.hasAttribute('href')||url.protocol!=='https:'||!url.hostname.endsWith('.hyperbeam.com')||!url.searchParams.get('token'))throw new Error('No valid existing browser link.');
+    if(!direct.hasAttribute('href')||url.protocol!=='https:'||url.username||url.password||url.port||!url.hostname.endsWith('.hyperbeam.com')||!url.searchParams.get('token'))throw new Error('No valid existing browser link.');
     await mountLocalPlayer(url,current);
    }
   }catch{
