@@ -130,3 +130,33 @@ const hyperbeamRecover=take(' async function recover(manual=false){',' return {c
  assert.equal(inPip(v,doc),false);
  console.log('Native PiP ownership tests passed');
 }
+
+(async()=>{
+ const sandbox={Date,Promise,events:[],commands:[],toast:()=>{}};
+ const context=vm.createContext(sandbox);
+ vm.runInContext(`
+ const document={pictureInPictureElement:null};
+ const video={paused:false,play(){this.paused=false;events.push('video play');return Promise.resolve()},pause(){this.paused=true;events.push('video pause')}};
+ const audio={play(){events.push('audio play');return Promise.resolve()},pause(){events.push('audio pause')}};
+ const surface={shadowRoot:{querySelector:()=>video,querySelectorAll:()=>[video,audio]}};
+ const player={firstElementChild:surface},client={sendEvent:e=>commands.push(e)};
+ let canControlMovie=false,needsReconnect=false,setupPrivate=false,expiresAt=Date.now()+60000;
+ const valid=()=>true,details={hidden:false},panel={hasAttribute:()=>true};
+ const buttons={};const q=k=>buttons[k]||=( {});
+ const mediaToggle={};
+ const wiredWatchVideoInPip=()=>true;
+ `+take(' let localPipBusy=false;', ' function paintPip(active)')+take(' function toggleSharedMovie(){',' q(\'browser-play\').onclick=')+`
+ globalThis.test={toggleLocalStream,toggleSharedMovie,refreshPipControls,buttons,role:v=>canControlMovie=v,privacy:v=>setupPrivate=v};
+ `,context);
+ const t=sandbox.test;
+ t.refreshPipControls();
+ assert.equal(t.buttons['pip-movie'].hidden,true);
+ await t.toggleLocalStream();assert.deepEqual(sandbox.events,['video pause','audio pause']);
+ assert.equal(t.buttons['pip-local'].textContent,'Resume my stream');
+ await t.toggleLocalStream();assert.deepEqual(sandbox.events,['video pause','audio pause','video play','audio play']);
+ t.toggleSharedMovie();assert.equal(sandbox.commands.length,0);
+ t.role(true);t.refreshPipControls();assert.equal(t.buttons['pip-movie'].hidden,false);
+ t.toggleSharedMovie();assert.equal(sandbox.commands.length,2);
+ t.privacy(true);t.refreshPipControls();assert.equal(t.buttons['pip-controls'].hidden,true);
+ console.log('PiP local playback and host permission tests passed');
+})().catch(e=>{console.error(e);process.exitCode=1});
