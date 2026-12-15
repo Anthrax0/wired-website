@@ -14883,7 +14883,7 @@ body > #wiredWatchParty[data-watch-mini] .wired-watch-mini-hit{z-index:14}
   const playbackState=ready&&joined?player?.getPlayerState?.():null;
   status(row?(row.video_id?(!joined?'Watch Party available':!ready?'Connecting player…':playbackState===3?'Buffering…':row.playing?(playbackState===1?'Watching together':'Ready to resume'):'Paused by host'):'Queue finished. Add or select a video to continue.'):'No active Watch Party');
   q('queue').hidden=!row;
-  q('manage').hidden=!original;
+  q('manage').hidden=!original||row?.role_managed===true;
   q('add').disabled=!row;
   q('search-results').querySelectorAll('[data-watch-result-queue]').forEach(b=>b.disabled=!row);
   q('search-results').querySelectorAll('[data-watch-result-play]').forEach(b=>{b.disabled=!!row&&!operator;b.textContent=row?'Play now':'Start party';});
@@ -14892,7 +14892,7 @@ body > #wiredWatchParty[data-watch-mini] .wired-watch-mini-hit{z-index:14}
   q('join').disabled=!row?.video_id||(joined&&!ready);
   q('join').textContent=joined?(ready?'Resync':'Joining…'):'Join party';
   q('pop').hidden=!row?.video_id&&!joined;
-  q('end').hidden=!original;
+  q('end').hidden=!(original||(row?.role_managed&&operator));
   q('controls').hidden=!(joined&&operator);
   for(const key of ['play','pause','seek','skip','seconds','restart-track'])q(key).disabled=!row?.video_id||!ready;
   q('shuffle-next').disabled=!row?.queue?.some(item=>item.id!==row.current_item)||!ready;
@@ -14910,7 +14910,7 @@ body > #wiredWatchParty[data-watch-mini] .wired-watch-mini-hit{z-index:14}
      badge.textContent=member.name+' · '+(host?'Host':'Co-host');
      q('roles').append(badge,document.createTextNode(' '));
     }
-    if(!original||host)continue;
+    if(!original||host||row?.role_managed)continue;
     const entry=document.createElement('p');
     entry.append(document.createTextNode(member.name+' '),
      button(cohost?'Remove co-host':'Make co-host',()=>command(cohost?'revoke':'appoint',{item:member.id})),
@@ -15388,7 +15388,7 @@ body > #wiredWatchParty[data-watch-mini] .wired-watch-mini-hit{z-index:14}
   const item=upcoming[Math.floor(Math.random()*upcoming.length)];
   return command('select',{item:item.id},true);
  });
- q('end').onclick=action(()=>command('end'));
+ q('end').onclick=action(async()=>{if(await wiredDialog('End this Watch Party for everyone?',{heading:'End Watch Party',acceptLabel:'End Watch Party'}))return command('end');});
  q('leave').onclick=()=>setWatchPartyOpen(false);
 
  const restoreWatchParty=action(async()=>{
@@ -15648,7 +15648,7 @@ function mountWiredHyperbeam(q,thread,valid){
   share.toggleAttribute('data-stream-ready',setupPrivate);
   q('browser-link').hidden=!room||setupPrivate;
   start.textContent=!room?'Open private browser':setupPrivate?'Open site privately':'Open site in shared browser';
-  manage.hidden=!room?.can_manage||setupPrivate;
+  manage.hidden=!room?.can_manage||setupPrivate||room?.role_managed===true;
   if(manage.hidden)manage.open=false;
   for(const member of room?.members||[]){
    if(member.role!=='member'){
@@ -15657,7 +15657,7 @@ function mountWiredHyperbeam(q,thread,valid){
     badge.textContent=member.name+' · '+(member.role==='host'?'Host':'Co-host');
     roles.append(badge,document.createTextNode(' '));
    }
-   if(!room.can_manage||member.role==='host')continue;
+   if(!room.can_manage||member.role==='host'||room.role_managed)continue;
    const entry=document.createElement('p');
    const button=document.createElement('button');
    const appointed=member.role==='cohost';
@@ -18851,6 +18851,11 @@ function openWiredGroupMedia(threadId,{watchSlot=null}={}){
   controls.append(control);return control;
  };
  const roomRequest=(action,args={})=>request(action,{p_connection:session.connection,...args});
+ let endSharedRoomButton=null;
+ function updateSharedRoomModeration(allowed){
+  if(!endSharedRoomButton||!endSharedRoomButton.isConnected){endSharedRoomButton=button('End Live Room',async()=>{if(!await wiredDialog('End this live room for everyone?',{heading:'End Live Room',acceptLabel:'End Room'})||!alive())return;try{await request('end');dialog.close();cleanup();}catch(e){if(alive())status.textContent=errorText(e);}});}
+  endSharedRoomButton.hidden=!allowed;
+ }
  function dropPeer(id){
   const peer=peers.get(id);
   if(!peer)return;
@@ -18949,6 +18954,7 @@ function openWiredGroupMedia(threadId,{watchSlot=null}={}){
    if(!alive())return;
    if(!update){toast('This live room has ended.');dialog.close();cleanup();return;}
    roomFailures=0;
+   updateSharedRoomModeration(update.can_moderate===true&&session.host!==uid);
    const visible=update.peers;
    const participants=session.mode==='voice'||session.host===uid?visible:visible.filter(person=>person.user===session.host);
    const ids=new Set(participants.map(person=>person.id));
@@ -19015,6 +19021,7 @@ function openWiredGroupMedia(threadId,{watchSlot=null}={}){
    if(!session)throw new Error('This room has ended. Reopen the menu to start another.');
    controls.replaceChildren();
    exit.textContent=session.host===uid?'End room':'Leave room';
+   updateSharedRoomModeration(session.can_moderate===true&&session.host!==uid);
    if(!watchSlot)button('Minimize',minimize);
    if(watchSlot)button('Reconnect voice',()=>{lastRecovery=-Infinity;recoverRoom();if(voiceContext?.state==='suspended')void voiceContext.resume().catch(()=>{});for(const entry of tiles.values())if(entry.player&&!entry.self)void entry.player.play().catch(()=>{});});
    if(stream){
@@ -19110,6 +19117,7 @@ function openWiredGroupMedia(threadId,{watchSlot=null}={}){
   if(room){
    if(watchSlot&&room.mode!=='voice'){status.textContent='A livestream is already active in this chat. Voice chat is unavailable until it ends.';return;}
    status.textContent=room.mode==='live'?'A livestream is running.':'A group voice chat is open.';
+   updateSharedRoomModeration(room.can_moderate===true);
    button(room.mode==='voice'?'Join voice chat':room.host===uid?'Resume livestream':'Watch livestream',()=>void enter('join',room.mode,room.host));
   }else{
    status.textContent='Start voice chat or go live in this chat.';
