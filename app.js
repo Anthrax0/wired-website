@@ -15875,7 +15875,7 @@ function mountWiredHyperbeam(q,thread,valid){
   const resume=video.paused;
   try{
    if(resume){
-    const results=await Promise.allSettled(media.map(element=>Promise.resolve().then(()=>element.play())));
+    const results=await Promise.allSettled(media.map(element=>{try{return element.play();}catch(error){return Promise.reject(error);}}));
     if(results.some(r=>r.status==='rejected')&&valid()&&player.firstElementChild===surface)toast('Your stream could not resume. Try again.');
    }else for(const element of media)element.pause();
   }catch{if(valid()&&player.firstElementChild===surface)toast('Your stream could not change playback. Try again.');}
