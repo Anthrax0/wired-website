@@ -2130,3 +2130,219 @@ body #view .manager-settings > .field + .hint {
 :root body #view .chat-window .chat-window-header :is(.chat-back,.chat-window-actions > details > summary) {
  box-sizing:border-box;min-height:44px;height:44px;padding:0!important;margin:0!important;line-height:1;
 }
+
+/* Room chrome and message metadata use the active room palette. */
+:root body #view .chat-window {
+ --chat-room-accent:var(--lw-accent,var(--community-accent,var(--neon-pink,#ff3657)));
+ --chat-room-ink:var(--lw-ink,var(--text,#f2f3f5));
+ --chat-room-muted:var(--lw-muted,#aeb3bd);
+}:root body.wired-community-space #view .community-chat-window {
+ --chat-room-accent:var(--community-accent,var(--lw-accent,var(--neon-pink,#ff3657)));
+}:root body #view .chat-window #wiredChatHeader :is(button.chat-back,.chat-window-actions > details > summary) {
+ place-items:center;
+}.wired-room-identity {
+ display:flex;
+ align-items:center;
+ gap:8px;
+ min-width:0;
+}.wired-room-identity .chat-window-avatar {
+ display:grid;
+ place-items:center;
+ flex:0 0 36px;
+ width:36px;
+ height:36px;
+ border-radius:50%;
+ background-color:color-mix(in srgb,var(--chat-room-accent) 22%,#191a1d);
+ background-position:center;
+ background-size:cover;
+ color:var(--chat-room-ink);
+ font-weight:700;
+}.wired-room-identity .chat-window-avatar.has-room-avatar {
+ color:transparent;
+}.wired-room-name {
+ display:grid;
+ min-width:0;
+ gap:2px;
+}.wired-room-name > :is(strong,small) {
+ overflow:hidden;
+ text-overflow:ellipsis;
+ white-space:nowrap;
+}.wired-room-name > strong {
+ font-size:15px;
+ color:var(--chat-room-ink);
+}.wired-room-name > small {
+ font-size:11px;
+ color:var(--chat-room-muted);
+}:root body #view .chat-window > .wired-chat-settings-dialog {
+ width:min(440px,calc(100% - 28px));
+ max-height:80dvh;
+ overflow:auto;
+ margin:auto;
+ padding:18px;
+ border-radius:16px;
+}.wired-chat-settings-dialog::backdrop {
+ background:#000a;
+}.wired-chat-settings-dialog h2 {
+ margin:0 0 10px;
+ font-size:18px;
+}.wired-chat-settings-dialog .wired-chat-room-cover:not([hidden]) {
+ display:block;
+ width:100%;
+ max-height:180px;
+ object-fit:cover;
+ border-radius:10px;
+}.chat-message-row {
+ display:flex;
+ align-items:flex-start;
+ gap:8px;
+ width:100%;
+ min-width:0;
+ flex:none;
+}.chat-message-row-own {
+ flex-direction:row-reverse;
+}.chat-message-row > .wired-compact-avatar {
+ position:relative;
+ display:grid;
+ place-items:center;
+ flex:0 0 32px;
+ width:32px;
+ height:32px;
+ margin:3px 0 0;
+ border-radius:50%;
+ background:color-mix(in srgb,var(--chat-room-accent) 20%,#212227);
+ color:var(--chat-room-ink);
+ font-size:12px;
+ font-weight:700;
+}.chat-message-row > .wired-compact-avatar img {
+ width:100%;
+ height:100%;
+ object-fit:cover;
+ border-radius:inherit;
+}:root body #view .chat-window #chatLog .chat-message-row > article.message-bubble {
+ min-width:0;
+ max-width:calc(100% - 40px);
+}:root body #view .chat-window #chatLog .chat-message-row > article.message-bubble > .meta {
+ display:flex;
+ align-items:center;
+ flex-wrap:wrap;
+ gap:3px 6px;
+ margin:0 0 3px;
+ font-size:12px;
+ line-height:1.25;
+}.chat-message-row-own .meta {
+ justify-content:flex-end;
+}.chat-message-row .meta time {
+ font-size:10px;
+ color:var(--chat-room-muted);
+}:root body #view .chat-window #chatLog .chat-message-row .meta .chat-message-author {
+ padding:2px 0;
+ min-height:0;
+ font-weight:700;
+ text-decoration:none;
+ overflow-wrap:anywhere;
+}:root body #view .chat-window #chatLog .chat-message-row .meta .pill {
+ padding:1px 5px;
+ font-size:9px;
+ border-radius:10px;
+}:root body #view .chat-window #chatLog .chat-message-row .meta button.wired-compact-message-menu {
+ min-height:24px;
+}:root body #view .chat-window #chatLog .chat-message-row .message-bubble > :is(p,[data-editable-content] > p) {
+ width:fit-content;
+ max-width:100%;
+ margin:0;
+ padding:6px 10px;
+ border-radius:14px;
+ background:var(--lw-chat,#ffffff12);
+ overflow-wrap:anywhere;
+}:root body #view .chat-window #chatLog .chat-message-row-own .message-bubble > :is(p,[data-editable-content] > p) {
+ margin-inline-start:auto;
+ background:color-mix(in srgb,var(--chat-room-accent) 14%,var(--lw-chat,#202126));
+}:root body #view .chat-window #chatLog .chat-message-row .message-bubble > button[data-jump-chat-reply] {
+ width:fit-content;
+ max-width:min(100%,260px);
+ min-height:24px;
+ margin:0 0 3px;
+ font-size:10px;
+ line-height:1.35;
+ overflow:hidden;
+ text-overflow:ellipsis;
+ white-space:nowrap;
+}:root body #view .chat-window #chatLog .chat-message-row-own .message-bubble > button[data-jump-chat-reply] {
+ margin-inline-start:auto;
+}:root body #view .chat-window:has(#wiredChatHeader) > form.chat-composer#messageForm {
+ padding:3px 8px;
+ gap:5px;
+ align-items:center;
+}:root body #view .chat-window:has(#wiredChatHeader) > form.chat-composer#messageForm > button:is(.wired-chat-shortcut,.wired-chat-send) {
+ display:grid;
+ place-items:center;
+}
+
+/* Place room chrome above older theme control treatments in the important cascade. */
+@layer wired-chat-room-polish {
+ :root body #view .chat-window > #wiredChatHeader {
+  border:0!important;
+  border-radius:0!important;
+ }
+ :root body #view .chat-window #wiredChatHeader :is(button.chat-back,.chat-window-actions > details > summary) {
+  display:grid!important;
+  background:none!important;
+  border:0!important;
+  border-radius:50%!important;
+  box-shadow:none!important;
+  color:var(--chat-room-ink)!important;
+ }
+ :root body #view .chat-window #wiredChatHeader :is(.chat-back,summary):hover {
+  background:#ffffff12!important;
+ }
+ :root body #view .chat-window > .wired-chat-settings-dialog:not([open]) {
+  display:none!important;
+ }
+ :root body #view .chat-window #chatLog .chat-message-row > article.message-bubble {
+  padding:0!important;
+  background:none!important;
+  border:0!important;
+  border-radius:0!important;
+  box-shadow:none!important;
+ }
+ :root body #view .chat-window #chatLog .chat-message-row > article.message-bubble > .meta {
+  color:var(--chat-room-ink)!important;
+ }
+ :root body #view .chat-window #chatLog .chat-message-row .meta button.wired-compact-message-menu {
+  background:none!important;
+  border:0!important;
+  box-shadow:none!important;
+  padding:0 5px!important;
+  color:var(--chat-room-muted)!important;
+ }
+ :root body #view .chat-window #chatLog .chat-message-row .message-bubble > button[data-jump-chat-reply] {
+  padding:3px 7px!important;
+  border:0!important;
+  border-inline-start:2px solid var(--chat-room-accent)!important;
+  border-radius:3px!important;
+  background:#ffffff09!important;
+  color:var(--chat-room-muted)!important;
+  box-shadow:none!important;
+ }
+ :root body #view .chat-window:has(#wiredChatHeader) > form.chat-composer#messageForm {
+  border:0!important;
+  box-shadow:none!important;
+ }
+ :root body #view .chat-window:has(#wiredChatHeader) > form.chat-composer#messageForm > textarea#messageBody {
+  border:1px solid #ffffff20!important;
+  border-radius:24px!important;
+  background:#ffffff0c!important;
+  box-shadow:none!important;
+ }
+ :root body #view .chat-window:has(#wiredChatHeader) > form.chat-composer#messageForm > button:is(.wired-chat-shortcut,.wired-chat-send) {
+  box-shadow:none!important;
+  border:0!important;
+  border-radius:50%!important;
+  background:transparent!important;
+  color:var(--chat-room-ink)!important;
+ }
+ :root body #view .chat-window:has(#wiredChatHeader) > form.chat-composer#messageForm > button.wired-chat-send {
+  background:color-mix(in srgb,var(--chat-room-accent) 24%,#202126)!important;
+  color:#fff!important;
+ }
+}
