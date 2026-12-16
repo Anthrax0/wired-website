@@ -25,6 +25,21 @@ revoke all on function wired_private.prevent_banned_room_reentry() from public,a
 drop trigger if exists wired_permanent_room_kick_guard on public.thread_members;
 create trigger wired_permanent_room_kick_guard before insert or update of thread_id,user_id,hidden_at on public.thread_members for each row execute function wired_private.prevent_banned_room_reentry();
 
+-- Leaving or hiding a membership drops its role grant. Rejoining starts as a member.
+create or replace function wired_private.revoke_departed_room_cohost()
+returns trigger language plpgsql security definer set search_path='' as $$
+begin
+ if tg_op='DELETE' or new.hidden_at is not null or (old.thread_id,old.user_id) is distinct from (new.thread_id,new.user_id) then
+  delete from wired_private.member_room_cohosts where thread_id=old.thread_id and user_id=old.user_id;
+ end if;
+ return null;
+end $$;
+revoke all on function wired_private.revoke_departed_room_cohost() from public,anon,authenticated;
+drop trigger if exists wired_revoke_departed_room_cohost on public.thread_members;
+create trigger wired_revoke_departed_room_cohost
+ after delete or update of thread_id,user_id,hidden_at on public.thread_members
+ for each row execute function wired_private.revoke_departed_room_cohost();
+
 CREATE OR REPLACE FUNCTION public.can_manage_chat_room_appearance(p_thread_id uuid)
  RETURNS boolean
  LANGUAGE sql
@@ -156,6 +171,12 @@ returns uuid[] language sql stable security definer set search_path='' as $$
   and private.wired_named_room_manager(tid,m.user_id) and private.wired_watch_party_access(tid,m.user_id) order by m.user_id)
  else coalesce(legacy,'{}'::uuid[]) end;
 $$;
+create or replace function private.wired_can_control_shared_room(tid uuid, actor uuid, session_host uuid, legacy uuid[])
+returns boolean language sql stable security definer set search_path='' as $$
+ select case when private.wired_named_room(tid) then private.wired_named_room_manager(tid,actor)
+ else coalesce(actor=session_host or actor=any(legacy),false) end;
+$$;
+revoke all on function private.wired_can_control_shared_room(uuid,uuid,uuid,uuid[]) from public,anon,authenticated;
 revoke all on function private.wired_named_room(uuid),private.wired_named_room_manager(uuid,uuid),private.wired_effective_room_cohosts(uuid,uuid,uuid[]) from public,anon,authenticated;
 
 CREATE OR REPLACE FUNCTION private.wired_watch_command(tid uuid, operation text, expected uuid, item uuid, media text, label text, at_seconds double precision, should_play boolean, direction integer)
@@ -197,6 +218,9 @@ begin
     if operation <> 'start' or not private.wired_watch_party_access(tid, actor) then
       raise exception 'Watch Party unavailable' using errcode = '42501';
     end if;
+    if private.wired_named_room(tid) and not private.wired_named_room_manager(tid,actor) then
+      raise exception 'Room host or co-host required to start Watch Party' using errcode='42501';
+    end if;
     insert into public.wired_watch_parties (thread_id, host_id)
     values (tid, actor) returning * into party;
   end if;
@@ -213,17 +237,17 @@ begin
   if operation in ('transfer_host','claim_host') then
     if not private.wired_watch_party_access(tid, actor) then raise exception 'Watch Party unavailable' using errcode = '42501'; end if;
     if operation = 'transfer_host' then
-      if party.host_id <> actor or item is null or item = actor or not private.wired_watch_party_access(tid,item) then raise exception 'Choose an eligible chat member as host' using errcode = '42501'; end if;
+      if party.host_id <> actor or not private.wired_can_control_shared_room(tid,actor,party.host_id,party.cohosts) or item is null or item = actor or not private.wired_watch_party_access(tid,item) then raise exception 'Choose an eligible chat member as host' using errcode = '42501'; end if;
     else
-      if not (actor = any(party.cohosts)) or exists (select 1 from public.thread_members m where m.thread_id=tid and m.user_id=party.host_id and m.hidden_at is null) then raise exception 'Only a co-host can take over after the host leaves the chat' using errcode = '42501'; end if;
+      if not (actor = any(party.cohosts)) or (private.wired_can_control_shared_room(tid,party.host_id,party.host_id,party.cohosts) and exists (select 1 from public.thread_members m where m.thread_id=tid and m.user_id=party.host_id and m.hidden_at is null)) then raise exception 'Only a co-host can take over when the host is unavailable' using errcode = '42501'; end if;
       item := actor;
     end if;
     -- Preserve revision and timestamp: host changes must not reset playback.
     update public.wired_watch_parties set host_id=item, cohosts=array_remove(cohosts,item) where thread_id=tid;
     return true;
   end if;
-  operator := party.host_id = actor or actor = any(party.cohosts);
-  if (operation in ('appoint', 'revoke') and party.host_id <> actor) or (operation='end' and party.host_id<>actor and not private.wired_named_room_manager(tid,actor)) then
+  operator := private.wired_can_control_shared_room(tid,actor,party.host_id,party.cohosts);
+  if (operation in ('appoint', 'revoke') and party.host_id <> actor) or (operation='end' and (not operator or (not private.wired_named_room(tid) and party.host_id<>actor))) then
     raise exception 'Only the original host can do that' using errcode = '42501';
   elsif operation not in ('add', 'appoint', 'revoke', 'end') and not operator then
     raise exception 'Host or co-host access required' using errcode = '42501';
@@ -328,6 +352,7 @@ AS $function$
   select to_jsonb(p) || jsonb_build_object(
     'cohosts',private.wired_effective_room_cohosts(tid,p.host_id,p.cohosts),
     'role_managed',private.wired_named_room(tid),
+    'can_control',private.wired_can_control_shared_room(tid,auth.uid(),p.host_id,p.cohosts),
     'queue', coalesce((
       select jsonb_agg(to_jsonb(q) || jsonb_build_object(
         'votes', (select count(*) from private.wired_watch_queue_votes v where v.queue_id=q.id and private.wired_watch_party_access(tid,v.member_id)),
@@ -342,7 +367,7 @@ AS $function$
         (m.user_id = p.host_id or (p.host_id = auth.uid() or m.user_id = any(private.wired_effective_room_cohosts(tid,p.host_id,p.cohosts)))
          and private.wired_watch_party_access(tid, m.user_id))
     ), '[]'::jsonb),
-    'host_active', exists(select 1 from public.thread_members hm where hm.thread_id=tid and hm.user_id=p.host_id and hm.hidden_at is null),
+    'host_active', private.wired_can_control_shared_room(tid,p.host_id,p.host_id,p.cohosts) and exists(select 1 from public.thread_members hm where hm.thread_id=tid and hm.user_id=p.host_id and hm.hidden_at is null),
     'server_time', statement_timestamp()
   )
   from public.wired_watch_parties p
@@ -375,6 +400,7 @@ begin
   end if;
   if action = 'share' then
     if room.host_id is distinct from uid or room.session_id is distinct from provider_id
+       or not private.wired_can_control_shared_room(tid,uid,room.host_id,room.cohosts)
        or room.expires_at <= current_time_at or room.embed_url is null then
       return jsonb_build_object('state', 'forbidden');
     end if;
@@ -407,7 +433,8 @@ begin
   if action in ('navigate', 'navigate_private') then
     if room.setup_private is distinct from (action = 'navigate_private') or room.expires_at <= current_time_at or room.embed_url is null
        or not private.wired_watch_party_continues(tid, room.host_id, room.cohosts)
-       or (room.host_id is distinct from uid and not (uid = any(room.cohosts))) then
+       or not (case when room.setup_private then room.host_id=uid
+         else private.wired_can_control_shared_room(tid,uid,room.host_id,room.cohosts) end) then
       return jsonb_build_object('state', 'unavailable');
     end if;
     return jsonb_build_object('state', 'ready', 'url', room.embed_url, 'admin_token', room.provider_admin_token);
@@ -449,7 +476,11 @@ begin
         and (uid = room.host_id or m.user_id = room.host_id or m.user_id = any(room.cohosts));
     return jsonb_build_object('state', 'ready', 'url', room.embed_url, 'session_id', room.session_id,
       'expires_at', case when isfinite(room.expires_at) then room.expires_at end,
-      'can_manage', uid = room.host_id, 'role_managed',private.wired_named_room(tid), 'setup_private', room.setup_private, 'members', members);
+      'can_manage', uid = room.host_id,
+      'can_control', case when room.setup_private then uid=room.host_id
+        else private.wired_can_control_shared_room(tid,uid,room.host_id,room.cohosts) end,
+      'can_share', uid=room.host_id and private.wired_can_control_shared_room(tid,uid,room.host_id,room.cohosts),
+      'role_managed',private.wired_named_room(tid), 'setup_private', room.setup_private, 'members', members);
   end if;
   if action <> 'start' then return jsonb_build_object('state', 'empty'); end if;
   insert into private.wired_hyperbeam_limits (user_id, next_start)
@@ -476,7 +507,8 @@ begin
  if auth.uid() is null or p_session is null or length(coalesce(p_title,''))>120 then raise exception 'Invalid watch title'; end if;
  update private.wired_hyperbeam_rooms h set public_media_title=nullif(btrim(p_title),''),public_title_session=p_session
  where h.thread_id=p_thread and h.session_id=p_session and h.setup_private is false and h.expires_at>statement_timestamp()
- and (h.host_id=auth.uid() or auth.uid()=any(private.wired_effective_room_cohosts(p_thread,h.host_id,h.cohosts)))
+ and private.wired_can_control_shared_room(p_thread,auth.uid(),h.host_id,h.cohosts)
+ and private.wired_watch_party_access(p_thread,auth.uid())
  and exists(select 1 from public.thread_members m where m.thread_id=p_thread and m.user_id=auth.uid() and m.hidden_at is null)
  and exists(select 1 from public.threads t where t.id=p_thread and t.kind='group' and t.community_id is null and t.room_listed and not coalesce(t.direct_archived,false) and not wired_profile_moderation.public_room_restricted(t.id,'hidden'));
  if not found then raise exception 'Only a current public party host or co-host can set its title' using errcode='42501'; end if;
@@ -492,7 +524,8 @@ begin
  if auth.uid() is null or p_session is null or (p_image is not null and (length(p_image)>48000 or p_image !~ '^data:image/jpeg;base64,/9j/[A-Za-z0-9+/]*={0,2}$')) then raise exception 'Invalid watch preview'; end if;
  update private.wired_hyperbeam_rooms h set public_preview_image=p_image,public_preview_session=p_session
  where h.thread_id=p_thread and h.session_id=p_session and h.setup_private is false and h.expires_at>statement_timestamp()
- and (h.host_id=auth.uid() or auth.uid()=any(private.wired_effective_room_cohosts(p_thread,h.host_id,h.cohosts)))
+ and private.wired_can_control_shared_room(p_thread,auth.uid(),h.host_id,h.cohosts)
+ and private.wired_watch_party_access(p_thread,auth.uid())
  and exists(select 1 from public.thread_members m where m.thread_id=p_thread and m.user_id=auth.uid() and m.hidden_at is null)
  and exists(select 1 from public.threads t where t.id=p_thread and t.kind='group' and t.community_id is null and t.room_listed and not coalesce(t.direct_archived,false) and not wired_profile_moderation.public_room_restricted(t.id,'hidden'));
  if not found then raise exception 'Only a current public party host or co-host can publish its preview' using errcode='42501'; end if;
@@ -519,6 +552,7 @@ begin
  select * into room from wired_profile_moderation.chat_media_rooms where thread_id=p_thread;
  if room.id is not null and (
   room.expires_at<=now() or not wired_profile_moderation.chat_media_access(p_thread,room.host_id)
+  or (room.mode='live' and not private.wired_can_control_shared_room(p_thread,room.host_id,room.host_id,'{}'::uuid[]))
   or not exists(select 1 from wired_profile_moderation.chat_media_members m
    where m.room_id=room.id and m.user_id=room.host_id and m.seen_at>now()-interval '60 seconds')
  ) then
@@ -526,6 +560,9 @@ begin
   room.id:=null;
  end if;
  if p_action='start' then
+  if private.wired_named_room(p_thread) and not private.wired_named_room_manager(p_thread,actor) then
+   raise exception 'Room host or co-host required to start a live room.' using errcode='42501';
+  end if;
   if room.id is not null then raise exception 'This chat already has a live room.'; end if;
   if p_mode is null or p_mode not in ('voice','live') then raise exception 'Choose voice or livestream.'; end if;
   insert into wired_profile_moderation.chat_media_rooms(thread_id,host_id,mode)
@@ -537,12 +574,12 @@ begin
   raise exception 'This room is unavailable.' using errcode='42501';
  end if;
  if p_action='end' then
-  if room.host_id<>actor and not private.wired_named_room_manager(p_thread,actor) then raise exception 'Room host or co-host required' using errcode='42501'; end if;
+  if not private.wired_can_control_shared_room(p_thread,actor,room.host_id,'{}'::uuid[]) then raise exception 'Room host or co-host required' using errcode='42501'; end if;
   delete from wired_profile_moderation.chat_media_rooms where id=room.id;
   return null;
  end if;
  if p_action='status' then
-  return jsonb_build_object('id',room.id,'mode',room.mode,'host',room.host_id,'can_moderate',room.host_id=actor or private.wired_named_room_manager(p_thread,actor));
+  return jsonb_build_object('id',room.id,'mode',room.mode,'host',room.host_id,'can_moderate',private.wired_can_control_shared_room(p_thread,actor,room.host_id,'{}'::uuid[]));
  end if;
  if p_action in ('start','join') then
   if p_action='join' and p_mode is distinct from room.mode then raise exception 'This room changed. Reopen it to join.'; end if;
@@ -559,7 +596,7 @@ begin
   end if;
   insert into wired_profile_moderation.chat_media_members(room_id,user_id) values(room.id,actor)
   returning * into connection;
-  return jsonb_build_object('connection',connection.id,'mode',room.mode,'host',room.host_id,'can_moderate',room.host_id=actor or private.wired_named_room_manager(p_thread,actor));
+  return jsonb_build_object('connection',connection.id,'mode',room.mode,'host',room.host_id,'can_moderate',private.wired_can_control_shared_room(p_thread,actor,room.host_id,'{}'::uuid[]));
  end if;
  select * into connection from wired_profile_moderation.chat_media_members m
  where m.id=p_connection and m.room_id=room.id and m.user_id=actor
@@ -586,7 +623,7 @@ begin
  update wired_profile_moderation.chat_media_members set seen_at=now() where id=connection.id;
  delete from wired_profile_moderation.chat_media_signals where recipient=connection.id and id<=coalesce(p_cursor,0);
  return jsonb_build_object(
-  'can_moderate',room.host_id=actor or private.wired_named_room_manager(p_thread,actor),
+  'can_moderate',private.wired_can_control_shared_room(p_thread,actor,room.host_id,'{}'::uuid[]),
   'peers',(select coalesce(jsonb_agg(jsonb_build_object('id',m.id,'user',m.user_id,'name',p.username)),'[]')
    from wired_profile_moderation.chat_media_members m join public.profiles p on p.id=m.user_id
    where m.room_id=room.id and m.id<>connection.id and m.seen_at>now()-interval '60 seconds'

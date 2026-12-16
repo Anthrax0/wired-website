@@ -1,0 +1,34 @@
+name: Room host and co-host permissions
+on:
+  pull_request:
+    paths:
+      - 'supabase/migrations/20261215154000_room_host_moderation.sql'
+      - 'supabase/functions/wired-hyperbeam/index.ts'
+      - 'tests/room_host_moderation*.sql'
+      - '.github/workflows/room-host-moderation.yml'
+permissions:
+  contents: read
+jobs:
+  permissions:
+    runs-on: ubuntu-24.04
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_PASSWORD: local-fixture
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    steps:
+      - uses: actions/checkout@v4
+      - name: Apply migration and test role changes on disposable PostgreSQL
+        env:
+          TEST_POSTGRES: ${{ job.services.postgres.id }}
+        run: |
+          set -o pipefail
+          cat tests/room_host_moderation_fixture.sql \
+            supabase/migrations/20261215154000_room_host_moderation.sql \
+            tests/room_host_moderation.sql |
+            docker exec -i "$TEST_POSTGRES" psql -X -U postgres -v ON_ERROR_STOP=1
