@@ -1,0 +1,24 @@
+name: Yokai elemental aura browser check
+on:
+  pull_request:
+    paths:
+      - 'wired-yokai-auras.*'
+      - 'index.html'
+      - 'tests/yokai_aura_smoke.py'
+      - '.github/workflows/yokai-elemental-auras.yml'
+jobs:
+  browser:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: pip install playwright
+      - run: python -m playwright install --with-deps chromium webkit
+      - run: python tests/yokai_aura_smoke.py
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: yokai-aura-previews
+          path: aura-previews/
