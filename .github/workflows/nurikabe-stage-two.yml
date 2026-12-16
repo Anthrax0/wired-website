@@ -1,0 +1,32 @@
+name: Nurikabe stage two asset check
+on:
+  pull_request:
+    paths:
+      - 'app.js'
+      - 'assets/yokai/nurikabe*.gif'
+      - 'assets/yokai/nurikabe*.GIF'
+      - '.github/workflows/nurikabe-stage-two.yml'
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Verify approved Stage 2 GIF
+        run: echo '01c5c819ec5edf9f841ddbf7f4f194bb2a6ac630a9d50e9b26d09db92d06b5b0  assets/yokai/nurikabe-stage-2.gif' | sha256sum -c -
+      - name: Verify evolution boundaries and syntax
+        run: |
+          node --check app.js
+          node --input-type=module <<'JS'
+          import fs from 'node:fs';
+          import assert from 'node:assert/strict';
+          const code=fs.readFileSync('app.js','utf8');
+          const start=code.indexOf('function yokaiPortraitUrl(');
+          const end=code.indexOf('function yokaiTestSubjectBadge(',start);
+          assert(start>=0&&end>start);
+          const portrait=new Function(code.slice(start,end)+';return yokaiPortraitUrl;')();
+          for(const level of [1,14,45,89,90,99]) assert.equal(portrait('Nurikabe','nurikabe',level),'./assets/yokai/nurikabe.GIF?v=105');
+          for(const level of [15,16,44]) assert.equal(portrait('Nurikabe','nurikabe',level),'./assets/yokai/nurikabe-stage-2.gif?v=1');
+          JS
