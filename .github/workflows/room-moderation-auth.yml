@@ -1,0 +1,148 @@
+name: Room moderation signed-in isolated Supabase
+on:
+  pull_request:
+    paths:
+      - 'supabase/migrations/20261215154000_room_host_moderation.sql'
+      - 'supabase/functions/wired-hyperbeam/index.ts'
+      - 'tests/room_host_moderation*.sql'
+      - '.github/workflows/room-moderation-auth.yml'
+      - 'app.js'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  signed-in:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: supabase/setup-cli@v3
+        with:
+          version: '2.122.1'
+      - name: Start a disposable local stack (never link to cloud)
+        run: |
+          mkdir -p "$RUNNER_TEMP/wired-auth"
+          cd "$RUNNER_TEMP/wired-auth"
+          supabase init
+          supabase start
+          supabase status -o env > "$RUNNER_TEMP/wired-auth.env"
+      - name: Apply schema fixture, migration and production-shaped RPC wrappers
+        run: |
+          set -euo pipefail
+          source "$RUNNER_TEMP/wired-auth.env"
+          case "$DB_URL" in postgresql://postgres:postgres@127.0.0.1:54322/postgres) ;; *) echo 'Unexpected DB URL; refusing to run'; exit 1;; esac
+          sed -E '/^create role (anon|authenticated);$/d; /^create schema auth;$/d; /^create function auth\.uid\(/d; s/^create schema (private|wired_private|wired_profile_moderation);/create schema if not exists \1;/' tests/room_host_moderation_fixture.sql | psql "$DB_URL" -X -v ON_ERROR_STOP=1
+          psql "$DB_URL" -X -v ON_ERROR_STOP=1 -f supabase/migrations/20261215154000_room_host_moderation.sql
+          psql "$DB_URL" -X -v ON_ERROR_STOP=1 <<'SQL'
+          create function public.wired_member_room_management(p_thread_id uuid,p_action text default 'get',p_target uuid default null,p_guidelines text default null,p_announcement text default null) returns jsonb language sql set search_path='' as $$select wired_private.member_room_management(p_thread_id,p_action,p_target,p_guidelines,p_announcement)$$;
+          create function public.chat_media_room(p_thread uuid,p_action text,p_mode text default null,p_connection uuid default null,p_peer uuid default null,p_kind text default null,p_payload jsonb default null,p_cursor bigint default 0) returns jsonb language sql set search_path='' as $$select wired_profile_moderation.chat_media_room(p_thread,p_action,p_mode,p_connection,p_peer,p_kind,p_payload,p_cursor)$$;
+          create function public.wired_watch_command(tid uuid,operation text,expected uuid default null,item uuid default null,media text default null,label text default null,at_seconds double precision default null,should_play boolean default null,direction integer default null) returns boolean language sql set search_path='' begin atomic select private.wired_watch_command(tid,operation,expected,item,media,label,at_seconds,should_play,direction); end;
+          create function public.wired_watch_snapshot(tid uuid) returns jsonb language sql stable set search_path='' begin atomic select private.wired_watch_snapshot(tid); end;
+          grant usage on schema wired_private,wired_profile_moderation to authenticated;
+          revoke all on function wired_private.member_room_management(uuid,text,uuid,text,text),wired_profile_moderation.chat_media_room(uuid,text,text,uuid,uuid,text,jsonb,bigint),private.wired_watch_command(uuid,text,uuid,uuid,text,text,double precision,boolean,integer),private.wired_watch_snapshot(uuid) from public,anon,authenticated,service_role;
+          grant execute on function wired_private.member_room_management(uuid,text,uuid,text,text),wired_profile_moderation.chat_media_room(uuid,text,text,uuid,uuid,text,jsonb,bigint),private.wired_watch_command(uuid,text,uuid,uuid,text,text,double precision,boolean,integer),private.wired_watch_snapshot(uuid) to authenticated;
+          revoke all on function public.wired_member_room_management(uuid,text,uuid,text,text),public.chat_media_room(uuid,text,text,uuid,uuid,text,jsonb,bigint),public.wired_watch_command(uuid,text,uuid,uuid,text,text,double precision,boolean,integer),public.wired_watch_snapshot(uuid),public.can_manage_chat_room_appearance(uuid),public.join_member_chat_room(uuid) from public,anon,authenticated;
+          grant execute on function public.wired_member_room_management(uuid,text,uuid,text,text),public.chat_media_room(uuid,text,text,uuid,uuid,text,jsonb,bigint),public.wired_watch_command(uuid,text,uuid,uuid,text,text,double precision,boolean,integer),public.wired_watch_snapshot(uuid),public.can_manage_chat_room_appearance(uuid),public.join_member_chat_room(uuid) to authenticated,service_role;
+          revoke all on function public.wired_hyperbeam_room(uuid,uuid,text,uuid,uuid,text) from public,anon,authenticated;
+          grant execute on function public.wired_hyperbeam_room(uuid,uuid,text,uuid,uuid,text) to service_role;
+          revoke all on all tables in schema public from anon,authenticated;
+          notify pgrst, 'reload schema';
+          SQL
+      - name: Verify real signed-in API permissions and role revocation
+        run: |
+          set -euo pipefail
+          set -a
+          source "$RUNNER_TEMP/wired-auth.env"
+          set +a
+          python3 - <<'PY'
+          import json, os, subprocess, time, uuid
+          from urllib.request import Request, urlopen
+          from urllib.error import HTTPError
+          from urllib.parse import urlsplit
+          base = os.environ["API_URL"].rstrip("/")
+          assert urlsplit(base).hostname in ("127.0.0.1", "localhost") and urlsplit(base).port == 54321
+          assert os.environ["DB_URL"] == "postgresql://postgres:postgres@127.0.0.1:54322/postgres"
+          anon, service = os.environ["ANON_KEY"], os.environ["SERVICE_ROLE_KEY"]
+          def request(path, payload, key=anon, token=None):
+              req = Request(base + path, data=json.dumps(payload).encode(), headers={"Content-Type":"application/json", "apikey":key, "Authorization":"Bearer " + (token or key)}, method="POST")
+              try:
+                  with urlopen(req, timeout=20) as res:
+                      return res.status, json.loads(res.read() or "null")
+              except HTTPError as e:
+                  return e.code, json.loads(e.read() or "null")
+          def ok(response):
+              status, result = response
+              assert 200 <= status < 300, (status, result.get("code") if isinstance(result,dict) else None)
+              return result
+          def denied(response):
+              status, result = response
+              assert status in (401,403), (status,result.get("code") if isinstance(result,dict) else None)
+          users = {}
+          for name in ("host","cohost","member"):
+              email = name + "@wired-test.example"
+              password = uuid.uuid4().hex + "Test!1"
+              account = ok(request("/auth/v1/admin/users", {"email":email,"password":password,"email_confirm":True}, key=service))
+              session = ok(request("/auth/v1/token?grant_type=password", {"email":email,"password":password}))
+              users[name] = (str(uuid.UUID(account["id"])),session["access_token"])
+              assert session["user"]["id"] == users[name][0]
+          host,cohost,member = (users[n][0] for n in ("host","cohost","member"))
+          room = str(uuid.uuid4())
+          sql = "insert into public.profiles(id,username) values " + ",".join("('%s','room-test-%s')"%(u[0],n) for n,u in users.items()) + ";"
+          sql += "insert into public.threads(id,kind,room_name,created_by,room_listed,direct_archived) values('%s','group','Isolated permissions','%s',true,false);"%(room,host)
+          sql += "insert into public.thread_members(thread_id,user_id,added_by) values "+",".join("('%s','%s','%s')"%(room,u[0],host) for u in users.values())+";"
+          subprocess.run(["psql",os.environ["DB_URL"],"-X","-v","ON_ERROR_STOP=1","-c",sql],check=True)
+          def rpc(name,fn,**args):
+              return request("/rest/v1/rpc/"+fn,args,token=users[name][1] if name else None)
+          def manage(name,action,target=None):
+              return rpc(name,"wired_member_room_management",p_thread_id=room,p_action=action,p_target=target)
+          def appearance(name):
+              return rpc(name,"can_manage_chat_room_appearance",p_thread_id=room)
+          for attempt in range(20):
+              response = appearance("host")
+              if response[0] == 200: break
+              if response[0] not in (404,503): break
+              time.sleep(1)
+          assert ok(response) is True
+          denied(appearance(None))
+          assert ok(appearance("member")) is False
+          denied(manage("member","appoint",cohost))
+          ok(manage("host","appoint",cohost))
+          assert ok(appearance("cohost")) is True
+          denied(manage("cohost","kick",host))
+          denied(rpc("member","wired_watch_command",tid=room,operation="start",media="abcde123456",label="test",at_seconds=0,should_play=False,direction=0))
+          denied(rpc("member","chat_media_room",p_thread=room,p_action="start",p_mode="voice"))
+          ok(rpc("cohost","wired_watch_command",tid=room,operation="start",media="abcde123456",label="test",at_seconds=0,should_play=False,direction=0))
+          assert ok(rpc("host","wired_watch_snapshot",tid=room))["can_control"] is True
+          assert ok(rpc("cohost","wired_watch_snapshot",tid=room))["can_control"] is True
+          voice = ok(rpc("cohost","chat_media_room",p_thread=room,p_action="start",p_mode="voice"))
+          assert voice["can_moderate"] is True
+          assert ok(rpc("host","chat_media_room",p_thread=room,p_action="status"))["can_moderate"] is True
+          ok(rpc("host","chat_media_room",p_thread=room,p_action="join",p_mode="voice"))
+          ok(manage("host","remove",cohost))
+          assert ok(appearance("cohost")) is False
+          assert ok(rpc("cohost","wired_watch_snapshot",tid=room))["can_control"] is False
+          assert ok(rpc("cohost","chat_media_room",p_thread=room,p_action="poll",p_connection=voice["connection"]))["can_moderate"] is False
+          denied(rpc("cohost","chat_media_room",p_thread=room,p_action="end",p_connection=voice["connection"]))
+          denied(manage("cohost","kick",member))
+          ok(rpc("host","chat_media_room",p_thread=room,p_action="end"))
+          ok(manage("host","appoint",cohost))
+          live = ok(rpc("cohost","chat_media_room",p_thread=room,p_action="start",p_mode="live"))
+          assert live["can_moderate"] is True
+          ok(manage("host","remove",cohost))
+          assert ok(rpc("host","chat_media_room",p_thread=room,p_action="status")) is None
+          ok(manage("host","appoint",cohost))
+          denied(rpc("cohost","wired_hyperbeam_room",tid=room,uid=cohost,action="join"))
+          ok(manage("cohost","kick_permanent",member))
+          denied(rpc("member","join_member_chat_room",p_thread_id=room))
+          denied(manage("cohost","unban",member))
+          ok(manage("host","unban",member))
+          assert ok(rpc("member","join_member_chat_room",p_thread_id=room)) == room
+          print("Signed-in host, co-host, member, anonymous and service-only RPC boundary assertions passed.")
+          PY
+      - name: Stop disposable local stack
+        if: always()
+        run: |
+          if [ -d "$RUNNER_TEMP/wired-auth" ]; then
+            cd "$RUNNER_TEMP/wired-auth"
+            supabase stop --no-backup
+          fi
