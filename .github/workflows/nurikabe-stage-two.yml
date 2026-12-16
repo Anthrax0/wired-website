@@ -18,6 +18,8 @@ jobs:
         run: echo '01c5c819ec5edf9f841ddbf7f4f194bb2a6ac630a9d50e9b26d09db92d06b5b0  assets/yokai/nurikabe-stage-2.gif' | sha256sum -c -
       - name: Verify approved Stage 3 GIF
         run: echo '6fddcaef69376c392fc219837ba8be6d491ac8dde5a73bb7c63d4ba779561041  assets/yokai/nurikabe-stage-3.gif' | sha256sum -c -
+      - name: Verify approved Stage 4 GIF
+        run: echo '1e27c436eae2ddc564466f79130071d5c44d375179a0bc7d5703021e3e17e66e  assets/yokai/nurikabe-stage-4.gif' | sha256sum -c -
       - name: Verify evolution boundaries and syntax
         run: |
           node --check app.js
@@ -29,7 +31,8 @@ jobs:
           const end=code.indexOf('function yokaiTestSubjectBadge(',start);
           assert(start>=0&&end>start);
           const portrait=new Function(code.slice(start,end)+';return yokaiPortraitUrl;')();
-          for(const level of [1,14,90,99]) assert.equal(portrait('Nurikabe','nurikabe',level),'./assets/yokai/nurikabe.GIF?v=105');
+          for(const level of [1,14]) assert.equal(portrait('Nurikabe','nurikabe',level),'./assets/yokai/nurikabe.GIF?v=105');
           for(const level of [15,16,44]) assert.equal(portrait('Nurikabe','nurikabe',level),'./assets/yokai/nurikabe-stage-2.gif?v=1');
           for(const level of [45,46,89]) assert.equal(portrait('Nurikabe','nurikabe',level),'./assets/yokai/nurikabe-stage-3.gif?v=1');
+          for(const level of [90,91,99]) assert.equal(portrait('Nurikabe','nurikabe',level),'./assets/yokai/nurikabe-stage-4.gif?v=1');
           JS
