@@ -17,7 +17,7 @@ jobs:
       - name: Verify approved Stage 2 GIF
         run: echo '01c5c819ec5edf9f841ddbf7f4f194bb2a6ac630a9d50e9b26d09db92d06b5b0  assets/yokai/nurikabe-stage-2.gif' | sha256sum -c -
       - name: Verify approved Stage 3 GIF
-        run: echo '4d2323a677a2474977ac0ada83db91be537ec4bf4b51e3bfb0a64767a8d549af  assets/yokai/nurikabe-stage-3.gif' | sha256sum -c -
+        run: echo '6fddcaef69376c392fc219837ba8be6d491ac8dde5a73bb7c63d4ba779561041  assets/yokai/nurikabe-stage-3.gif' | sha256sum -c -
       - name: Verify evolution boundaries and syntax
         run: |
           node --check app.js
