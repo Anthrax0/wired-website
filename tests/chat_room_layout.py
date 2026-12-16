@@ -9,7 +9,7 @@ os.chdir(root)
 out=root/'test-results'
 out.mkdir(exist_ok=True)
 links=''.join(re.findall(r'<link[^>]+rel="stylesheet"[^>]+>',(root/'index.html').read_text()))
-html='<!doctype html><meta name="viewport" content="width=device-width,initial-scale=1">'+links+'''<div id="view"><section class="chat-window"><header class="chat-window-header"><button class="chat-back">‹</button><div class="chat-window-title"><button id="wiredChatRoomTitle"><span class="chat-window-avatar">W</span><span><strong>A very long chatroom title for narrow phones</strong><small>Public chat · Room info ›</small></span></button></div><div class="chat-window-actions"><details><summary aria-label="Chat Options">⋯</summary><div data-wired-media-menu><button>Room Information</button></div></details></div></header><div class="chat-log" id="chatLog"></div><details class="chat-attachments"><summary>Attachments</summary><button>Photo / GIF</button></details><form class="chat-composer" id="messageForm"><button class="wired-chat-shortcut" data-chat-shortcut="attachments" type="button">+</button><textarea id="messageBody" rows="1"></textarea><button class="wired-chat-send" type="submit">➤</button></form></section></div><script>document.querySelector('#chatLog').innerHTML=Array.from({length:40},(_,i)=>'<article class="message-bubble"><div class="meta">Member</div><p>Message '+i+'</p></article>').join('');</script>'''
+html='<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">'+links+'''<div id="view"><section class="chat-window"><header class="chat-window-header"><button class="chat-back">‹</button><div class="chat-window-title"><button id="wiredChatRoomTitle"><span class="chat-window-avatar">W</span><span><strong>A very long chatroom title for narrow phones</strong><small>Public chat · Room info ›</small></span></button></div><div class="chat-window-actions"><details><summary aria-label="Chat Options">⋯</summary><div data-wired-media-menu><button>Room Information</button></div></details></div></header><div class="chat-log" id="chatLog"></div><details class="chat-attachments"><summary>Attachments</summary><button>Photo / GIF</button></details><form class="chat-composer" id="messageForm"><button class="wired-chat-shortcut" data-chat-shortcut="attachments" type="button">+</button><textarea id="messageBody" rows="1"></textarea><button class="wired-chat-send" type="submit">➤</button></form></section></div><script>document.querySelector('#chatLog').innerHTML=Array.from({length:40},(_,i)=>'<article class="message-bubble"><div class="meta">Member</div><p>Message '+i+'</p></article>').join('');</script>'''
 server=ThreadingHTTPServer(('127.0.0.1',0),SimpleHTTPRequestHandler)
 Thread(target=server.serve_forever,daemon=True).start()
 try:
@@ -18,8 +18,10 @@ try:
    browser=getattr(p,engine).launch()
    for width in (320,390,768,1280):
     page=browser.new_page(viewport={'width':width,'height':844})
-    page.route('**/room-layout-test',lambda route:route.fulfill(body=html,content_type='text/html'))
+    page.route('**/room-layout-test',lambda route:route.fulfill(body=html,content_type='text/html; charset=utf-8'))
     page.goto(f'http://127.0.0.1:{server.server_port}/room-layout-test')
+    assert page.locator('.chat-back').inner_text()=='‹'
+    assert page.locator('.wired-chat-send').inner_text()=='➤'
     for community in (False,True):
      page.evaluate("""c=>{document.body.classList.toggle('wired-community-space',c);document.querySelector('.chat-window').classList.toggle('community-chat-window',c)}""",community)
      m=page.evaluate("""()=>{
