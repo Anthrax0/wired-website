@@ -47,14 +47,15 @@ async function openSite(embed: string, adminToken: string, url: string) {
   return response.ok;
 }
 
-function roomResponse(state: { state: string; url?: string; expires_at?: string | null; session_id?: string; can_manage?: boolean; setup_private?: boolean; members?: unknown }) {
+function roomResponse(state: { state: string; url?: string; expires_at?: string | null; session_id?: string; can_manage?: boolean; can_control?: boolean; can_share?: boolean; role_managed?: boolean; setup_private?: boolean; members?: unknown }) {
   if (state.state !== "ready") return state;
   const noDeadline = state.expires_at === null;
   // Older tabs require a date and pass its delay to setTimeout, which is limited to about 24.8 days.
   const expiresAt = noDeadline ? new Date(Date.now() + 24 * 86400 * 1000).toISOString() : state.expires_at;
   return {
     state: state.state, url: state.url, expires_at: expiresAt, no_deadline: noDeadline,
-    session_id: state.session_id, can_manage: state.can_manage, setup_private: state.setup_private === true, members: state.members,
+    session_id: state.session_id, can_manage: state.can_manage, can_control: state.can_control,
+    can_share: state.can_share, role_managed: state.role_managed, setup_private: state.setup_private === true, members: state.members,
   };
 }
 Deno.serve(async (request) => {
@@ -109,7 +110,7 @@ Deno.serve(async (request) => {
     }
     if (state.state === "forbidden") return json({ error: "This chat’s shared browser is unavailable to you." }, 403);
     if (sharing) {
-      if (state.state !== "ready" || state.session_id !== body.session_id || !state.can_manage) {
+      if (state.state !== "ready" || state.session_id !== body.session_id || !(state.can_share ?? state.can_manage)) {
         return json({ error: "Only the current host can share this browser." }, 403);
       }
       const shared = await room("share", { provider_id: body.session_id });

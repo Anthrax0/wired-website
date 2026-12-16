@@ -14694,7 +14694,7 @@ body > #wiredWatchParty[data-watch-mini] .wired-watch-mini-hit{z-index:14}
  panel.addEventListener('wired-app-audio-change',()=>{updateMovieVolume();applyWatchAudio();});
  let loadedItem=null,playedItem=null,appliedRevision=null,busy=false,reading=null,renderedQueue='',renderedMembers='',recoveryPending=false;
  let snapshotEpoch=0,snapshotFailures=0,nextSnapshotRetry=0,polling=null;
- const canControl=()=>!!row&&(row.host_id===user||row.cohosts.includes(user));
+ const canControl=()=>!!row&&(row.can_control??(row.host_id===user||row.cohosts.includes(user)));
  const titles=new Map(),queueNames=new Map();
  function queueMemberName(id){
   if(!id)return Promise.resolve(null);
@@ -14887,7 +14887,7 @@ body > #wiredWatchParty[data-watch-mini] .wired-watch-mini-hit{z-index:14}
   const playbackState=ready&&joined?player?.getPlayerState?.():null;
   status(row?(row.video_id?(!joined?'Watch Party available':!ready?'Connecting player…':playbackState===3?'Buffering…':row.playing?(playbackState===1?'Watching together':'Ready to resume'):'Paused by host'):'Queue finished. Add or select a video to continue.'):'No active Watch Party');
   q('queue').hidden=!row;
-  q('manage').hidden=!original;
+  q('manage').hidden=!original||row?.role_managed===true;
   q('add').disabled=!row;
   q('search-results').querySelectorAll('[data-watch-result-queue]').forEach(b=>b.disabled=!row);
   q('search-results').querySelectorAll('[data-watch-result-play]').forEach(b=>{b.disabled=!!row&&!operator;b.textContent=row?'Play now':'Start party';});
@@ -14896,7 +14896,7 @@ body > #wiredWatchParty[data-watch-mini] .wired-watch-mini-hit{z-index:14}
   q('join').disabled=!row?.video_id||(joined&&!ready);
   q('join').textContent=joined?(ready?'Resync':'Joining…'):'Join party';
   q('pop').hidden=!row?.video_id&&!joined;
-  q('end').hidden=!original;
+  q('end').hidden=row?.role_managed?!operator:!original;
   q('controls').hidden=!(joined&&operator);
   for(const key of ['play','pause','seek','skip','seconds','restart-track'])q(key).disabled=!row?.video_id||!ready;
   q('shuffle-next').disabled=!row?.queue?.some(item=>item.id!==row.current_item)||!ready;
@@ -14914,7 +14914,7 @@ body > #wiredWatchParty[data-watch-mini] .wired-watch-mini-hit{z-index:14}
      badge.textContent=member.name+' · '+(host?'Host':'Co-host');
      q('roles').append(badge,document.createTextNode(' '));
     }
-    if(!original||host)continue;
+    if(!original||host||row?.role_managed)continue;
     const entry=document.createElement('p');
     entry.append(document.createTextNode(member.name+' '),
      button(cohost?'Remove co-host':'Make co-host',()=>command(cohost?'revoke':'appoint',{item:member.id})),
@@ -15392,7 +15392,7 @@ body > #wiredWatchParty[data-watch-mini] .wired-watch-mini-hit{z-index:14}
   const item=upcoming[Math.floor(Math.random()*upcoming.length)];
   return command('select',{item:item.id},true);
  });
- q('end').onclick=action(()=>command('end'));
+ q('end').onclick=action(async()=>{if(await wiredDialog('End this Watch Party for everyone?',{heading:'End Watch Party',acceptLabel:'End Watch Party'}))return command('end');});
  q('leave').onclick=()=>setWatchPartyOpen(false);
 
  const restoreWatchParty=action(async()=>{
@@ -15637,7 +15637,7 @@ function mountWiredHyperbeam(q,thread,valid){
   setupPrivate=room?.setup_private===true;
   if(setupPrivate&&!wasPrivate)panel.dispatchEvent(new Event('wired-watch-stream-recovery'));
   if(room)q('entry-back').hidden=true;
-  canControlMovie=!!room&&(room.can_manage===true||(room.members||[]).some(m=>m.id===state.user?.id&&['host','cohost'].includes(m.role)));
+  canControlMovie=!!room&&(room.can_control??(room.can_manage===true||(room.members||[]).some(m=>m.id===state.user?.id&&['host','cohost'].includes(m.role))));
   mediaToggle.hidden=!canControlMovie;
   refreshPipControls();
   const editor=q('browser-preview-editor');editor.hidden=!canControlMovie||setupPrivate||!!state.threads.find(t=>t.id===thread)?.community_id;
@@ -15647,12 +15647,13 @@ function mountWiredHyperbeam(q,thread,valid){
   visibility.toggleAttribute('data-private',setupPrivate);
   visibility.textContent=room?(setupPrivate?'Private setup':'Live in chat'):'';
   const share=q('browser-share');
-  share.hidden=setupPrivate&&!room?.can_manage;
+  share.hidden=setupPrivate&&!(room?.can_share??room?.can_manage);
   share.textContent=setupPrivate?'Stream to chat':'Invite this chat';
   share.toggleAttribute('data-stream-ready',setupPrivate);
   q('browser-link').hidden=!room||setupPrivate;
+  start.hidden=!!room&&!setupPrivate&&!canControlMovie;
   start.textContent=!room?'Open private browser':setupPrivate?'Open site privately':'Open site in shared browser';
-  manage.hidden=!room?.can_manage||setupPrivate;
+  manage.hidden=!room?.can_manage||setupPrivate||room?.role_managed===true;
   if(manage.hidden)manage.open=false;
   for(const member of room?.members||[]){
    if(member.role!=='member'){
@@ -15661,7 +15662,7 @@ function mountWiredHyperbeam(q,thread,valid){
     badge.textContent=member.name+' · '+(member.role==='host'?'Host':'Co-host');
     roles.append(badge,document.createTextNode(' '));
    }
-   if(!room.can_manage||member.role==='host')continue;
+   if(!room.can_manage||member.role==='host'||room.role_managed)continue;
    const entry=document.createElement('p');
    const button=document.createElement('button');
    const appointed=member.role==='cohost';
@@ -17311,19 +17312,21 @@ async function mountMemberRoomManagement(windowElement,thread){
  paint();
  const menu=wiredChatMediaMenu();
  if(!menu)return;
- const manage=document.createElement('button');manage.type='button';manage.className='ghost small';manage.textContent='Room Hosts & Guidelines';menu.append(manage);
+ const manage=document.createElement('button');manage.type='button';manage.className='ghost small';manage.textContent='Room Members & Management';menu.append(manage);
  manage.onclick=async()=>{
   if(!current())return;
   manage.disabled=true;
   try{
    const fresh=await request();if(fresh.error)throw fresh.error;if(!current())return;room=fresh.data;paint();
-   const dialog=openProfileReportDialog('Room hosts & guidelines','<div data-room-management-content></div><p role="status"></p>');
+   const dialog=openProfileReportDialog('Room Members & Management','<div data-room-management-content></div><p role="status"></p>');
    const host=dialog.querySelector('[data-room-management-content]'),status=dialog.querySelector('[role="status"]');
    let busy=false;
    function draw(){
     const members=room.members||[];
-    host.innerHTML='<p class="hint">Host controls ownership and roles. Co-hosts can update guidelines and announcements.</p><div style="max-height:35vh;overflow:auto">'+members.map(m=>'<div class="moderation-row"><b>'+escapeHTML(m.name)+'</b><small>'+escapeHTML(m.role)+'</small></div>').join('')+'</div>'+
+    host.innerHTML='<p class="hint">Hosts and co-hosts manage members, guidelines, announcements and room artwork. Only the host manages roles.</p><div style="max-height:35vh;overflow:auto">'+members.map(m=>'<div class="moderation-row"><b>'+escapeHTML(m.name)+'</b><small>'+escapeHTML(m.role)+'</small></div>').join('')+'</div>'+
     ((room.is_host||room.is_cohost)?'<form data-room-rules><label class="field">Guidelines<textarea name="guidelines" maxlength="2000" rows="4">'+escapeHTML(room.guidelines)+'</textarea></label><label class="field">Pinned announcement<textarea name="announcement" maxlength="1000" rows="3">'+escapeHTML(room.announcement)+'</textarea></label><button type="submit" class="primary">Save guidelines & announcement</button></form>':'<p style="white-space:pre-wrap">'+escapeHTML(room.guidelines||'No room guidelines')+'</p>')+
+    ((room.is_host||room.is_cohost)?'<form data-room-kick><label class="field">Remove member<select name="target" required><option value="">Choose member</option>'+members.filter(m=>m.id!==uid&&m.role!=='Host'&&(room.is_host||m.role!=='Co-host')).map(m=>'<option value="'+escapeHTML(m.id)+'">'+escapeHTML(m.name)+'</option>').join('')+'</select></label><button type="button" class="ghost small" data-role-action="kick">Kick</button> <button type="button" class="ghost small" data-role-action="kick_permanent">Kick Permanently</button></form>':'')+
+    (room.is_host&&(room.banned_members||[]).length?'<form data-room-bans><label class="field">Permanently removed members<select name="target" required><option value="">Choose member</option>'+room.banned_members.map(m=>'<option value="'+escapeHTML(m.id)+'">'+escapeHTML(m.name)+'</option>').join('')+'</select></label><button type="button" class="ghost small" data-role-action="unban">Restore Room Access</button></form>':'')+
     (room.is_host?'<form data-room-roles><label class="field">Room member<select name="target" required><option value="">Choose member</option>'+members.filter(m=>m.id!==uid).map(m=>'<option value="'+escapeHTML(m.id)+'">'+escapeHTML(m.name)+' · '+escapeHTML(m.role)+'</option>').join('')+'</select></label><button type="button" class="ghost small" data-role-action="appoint">Appoint co-host</button> <button type="button" class="ghost small" data-role-action="remove">Remove co-host</button> <button type="button" class="ghost small" data-role-action="transfer">Transfer host</button></form>':'');
    }
    async function change(action,target=null,guidelines=null,announcement=null){
@@ -17339,6 +17342,9 @@ async function mountMemberRoomManagement(windowElement,thread){
     const b=event.target.closest('[data-role-action]');if(!b||busy)return;
     const target=b.closest('form').elements.target.value;if(!target){status.textContent='Choose a room member.';return;}
     if(b.dataset.roleAction==='transfer'&&!await wiredDialog('Transfer this room to the selected member? You will lose host permissions.'))return;
+    if(b.dataset.roleAction==='kick'&&!await wiredDialog('Remove this member from the room? They may rejoin.'))return;
+    if(b.dataset.roleAction==='kick_permanent'&&!await wiredDialog('Permanently remove this member? They cannot rejoin or be invited back unless the host restores access.'))return;
+    if(b.dataset.roleAction==='unban'&&!await wiredDialog('Restore this member’s ability to join the room?'))return;
     void change(b.dataset.roleAction,target);
    });
    draw();
@@ -17392,7 +17398,7 @@ async function mountChatRoomAppearance(windowElement,thread){
   button.type='button';button.className='ghost small';button.textContent='Room Appearance';
   button.onclick=()=>openChatRoomAppearanceEditor(thread,appearance,images,current,refresh);
   menu.append(button);
-  if(thread.room_name){
+  if(thread.room_name&&thread.created_by===viewer){
    const manage=document.createElement('button');
    manage.type='button';manage.className='ghost small';manage.textContent='Manage Chat Room';
    manage.onclick=()=>openMemberChatRoomListing(thread,current);
@@ -18871,6 +18877,11 @@ function openWiredGroupMedia(threadId,{watchSlot=null}={}){
   controls.append(control);return control;
  };
  const roomRequest=(action,args={})=>request(action,{p_connection:session.connection,...args});
+ let endSharedRoomButton=null;
+ function updateSharedRoomModeration(allowed){
+  if(!endSharedRoomButton||!endSharedRoomButton.isConnected){endSharedRoomButton=button('End Live Room',async()=>{if(!await wiredDialog('End this live room for everyone?',{heading:'End Live Room',acceptLabel:'End Room'})||!alive())return;try{await request('end');dialog.close();cleanup();}catch(e){if(alive())status.textContent=errorText(e);}});}
+  endSharedRoomButton.hidden=!allowed;
+ }
  function dropPeer(id){
   const peer=peers.get(id);
   if(!peer)return;
@@ -18969,6 +18980,8 @@ function openWiredGroupMedia(threadId,{watchSlot=null}={}){
    if(!alive())return;
    if(!update){toast('This live room has ended.');dialog.close();cleanup();return;}
    roomFailures=0;
+   exit.textContent=session.host===uid&&update.can_moderate!==false?'End room':'Leave room';
+   updateSharedRoomModeration(update.can_moderate===true&&session.host!==uid);
    const visible=update.peers;
    const participants=session.mode==='voice'||session.host===uid?visible:visible.filter(person=>person.user===session.host);
    const ids=new Set(participants.map(person=>person.id));
@@ -19034,7 +19047,8 @@ function openWiredGroupMedia(threadId,{watchSlot=null}={}){
    }
    if(!session)throw new Error('This room has ended. Reopen the menu to start another.');
    controls.replaceChildren();
-   exit.textContent=session.host===uid?'End room':'Leave room';
+   exit.textContent=session.host===uid&&session.can_moderate!==false?'End room':'Leave room';
+   updateSharedRoomModeration(session.can_moderate===true&&session.host!==uid);
    if(!watchSlot)button('Minimize',minimize);
    if(watchSlot)button('Reconnect voice',()=>{lastRecovery=-Infinity;recoverRoom();if(voiceContext?.state==='suspended')void voiceContext.resume().catch(()=>{});for(const entry of tiles.values())if(entry.player&&!entry.self)void entry.player.play().catch(()=>{});});
    if(stream){
@@ -19130,6 +19144,7 @@ function openWiredGroupMedia(threadId,{watchSlot=null}={}){
   if(room){
    if(watchSlot&&room.mode!=='voice'){status.textContent='A livestream is already active in this chat. Voice chat is unavailable until it ends.';return;}
    status.textContent=room.mode==='live'?'A livestream is running.':'A group voice chat is open.';
+   updateSharedRoomModeration(room.can_moderate===true);
    button(room.mode==='voice'?'Join voice chat':room.host===uid?'Resume livestream':'Watch livestream',()=>void enter('join',room.mode,room.host));
   }else{
    status.textContent='Start voice chat or go live in this chat.';
