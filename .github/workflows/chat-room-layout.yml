@@ -1,0 +1,21 @@
+name: Chat room layout browser checks
+on:
+  pull_request:
+    paths:
+      - 'wired-layout.css'
+      - 'app.js'
+      - 'tests/chat_room_layout.py'
+      - '.github/workflows/chat-room-layout.yml'
+jobs:
+  layout:
+    runs-on: ubuntu-24.04
+    container: mcr.microsoft.com/playwright/python:v1.51.0-noble
+    steps:
+      - uses: actions/checkout@v4
+      - run: pip install playwright==1.51.0
+      - run: python tests/chat_room_layout.py
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: chat-room-layout-screenshots
+          path: test-results/
