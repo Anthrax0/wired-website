@@ -5783,6 +5783,7 @@ function yokaiPortraitUrl(name,slug,level=1){
   if(keys.includes("nekomata") && level>=45 && level<90) return "./assets/nekomata-stage-3-stable-fire.gif?v=1";
   if(keys.includes("nekomata") && level>=90) return "./assets/nekomata-stage-4.gif?v=1";
   if(keys.includes("nurikabe") && level>=15 && level<45) return base+"nurikabe-stage-2.gif?v=1";
+  if(keys.includes("nurikabe") && level>=45 && level<90) return base+"nurikabe-stage-3.gif?v=1";
   if((keys.includes("kodama") || keys.includes("mossling")) && !(level>=15)) return base+"kodama-stage-1.webp?v=1";
   if((keys.includes("kodama") || keys.includes("mossling")) && level>=15 && level<45) return base+"Kodama_expanded_motion.gif?v=1";
   if((keys.includes("kodama") || keys.includes("mossling")) && level>=45 && level<90) return base+"kodama-stage-3.gif?v=1";
