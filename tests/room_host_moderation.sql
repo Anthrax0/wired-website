@@ -56,6 +56,7 @@ begin
  perform set_config('request.jwt.claim.sub',host::text,true);
  assert (private.wired_watch_snapshot(room)->>'can_control')::boolean, 'Room host was denied inherited Watch Party control';
  assert (wired_profile_moderation.chat_media_room(room,'status',null,null,null,null,null,0)->>'can_moderate')::boolean, 'Room host was denied inherited voice moderation';
+ perform wired_profile_moderation.chat_media_room(room,'join','voice',null,null,null,null,0);
  perform wired_private.member_room_management(room,'remove',cohost,null,null);
 
  perform set_config('request.jwt.claim.sub',cohost::text,true);
@@ -75,7 +76,10 @@ begin
  exception when insufficient_privilege then null;
  end;
 
+ perform wired_profile_moderation.chat_media_room(room,'leave',null,voice,null,null,null,0);
  perform set_config('request.jwt.claim.sub',host::text,true);
+ assert wired_profile_moderation.chat_media_room(room,'status',null,null,null,null,null,0) is not null,
+  'Demoted member leaving terminated voice for remaining participants';
  perform private.wired_watch_command(room,'claim_host',null,null,null,null,0,false,0);
  perform wired_profile_moderation.chat_media_room(room,'end',null,null,null,null,null,0);
  perform wired_private.member_room_management(room,'appoint',cohost,null,null);

@@ -18980,6 +18980,7 @@ function openWiredGroupMedia(threadId,{watchSlot=null}={}){
    if(!alive())return;
    if(!update){toast('This live room has ended.');dialog.close();cleanup();return;}
    roomFailures=0;
+   exit.textContent=session.host===uid&&update.can_moderate!==false?'End room':'Leave room';
    updateSharedRoomModeration(update.can_moderate===true&&session.host!==uid);
    const visible=update.peers;
    const participants=session.mode==='voice'||session.host===uid?visible:visible.filter(person=>person.user===session.host);
@@ -19046,7 +19047,7 @@ function openWiredGroupMedia(threadId,{watchSlot=null}={}){
    }
    if(!session)throw new Error('This room has ended. Reopen the menu to start another.');
    controls.replaceChildren();
-   exit.textContent=session.host===uid?'End room':'Leave room';
+   exit.textContent=session.host===uid&&session.can_moderate!==false?'End room':'Leave room';
    updateSharedRoomModeration(session.can_moderate===true&&session.host!==uid);
    if(!watchSlot)button('Minimize',minimize);
    if(watchSlot)button('Reconnect voice',()=>{lastRecovery=-Infinity;recoverRoom();if(voiceContext?.state==='suspended')void voiceContext.resume().catch(()=>{});for(const entry of tiles.values())if(entry.player&&!entry.self)void entry.player.play().catch(()=>{});});

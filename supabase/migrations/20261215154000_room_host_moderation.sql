@@ -603,8 +603,26 @@ begin
    and m.seen_at>now()-interval '60 seconds';
  if not found then return null; end if;
  if p_action='leave' then
-  if room.host_id=actor then delete from wired_profile_moderation.chat_media_rooms where id=room.id;
-  else delete from wired_profile_moderation.chat_media_members where id=connection.id;
+  if room.host_id=actor then
+   if room.mode='voice' and private.wired_named_room(p_thread)
+      and not private.wired_named_room_manager(p_thread,actor) then
+    -- Voice is a peer mesh. A demoted session starter can leave without ending it for other members.
+    update wired_profile_moderation.chat_media_rooms r set host_id=next_member.user_id
+    from (
+     select m.user_id from wired_profile_moderation.chat_media_members m
+     where m.room_id=room.id and m.user_id<>actor and m.seen_at>now()-interval '60 seconds'
+       and wired_profile_moderation.chat_media_access(p_thread,m.user_id)
+     order by private.wired_named_room_manager(p_thread,m.user_id) desc,m.seen_at desc,m.user_id
+     limit 1
+    ) next_member where r.id=room.id;
+    if found then
+     delete from wired_profile_moderation.chat_media_members where id=connection.id;
+     return null;
+    end if;
+   end if;
+   delete from wired_profile_moderation.chat_media_rooms where id=room.id;
+  else
+   delete from wired_profile_moderation.chat_media_members where id=connection.id;
   end if;
   return null;
  end if;
