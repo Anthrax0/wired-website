@@ -1,5 +1,7 @@
 """Check the real aura assets on representative live-rendered card markup."""
 from pathlib import Path
+from io import BytesIO
+from PIL import Image
 from playwright.sync_api import sync_playwright
 
 root = Path(__file__).resolve().parents[1]
@@ -9,7 +11,7 @@ css = (root / "styles.css").read_text()
 aura_css = (root / "wired-yokai-auras.css").read_text()
 js = (root / "wired-yokai-auras.js").read_text()
 index = (root / "index.html").read_text()
-assert "wired-yokai-auras.css?v=3" in index
+assert "wired-yokai-auras.css?v=4" in index
 assert "wired-yokai-auras.js?v=1" in index
 paths = {
     ("nekomata", 1): "assets/yokai/nekomata-stage-1.gif",
@@ -50,12 +52,20 @@ with sync_playwright() as p:
             assert art.evaluate("(el)=>getComputedStyle(el,'::before').animationName !== getComputedStyle(el,'::after').animationName")
             assert art.evaluate("(el)=>getComputedStyle(el,'::before').pointerEvents")=="none"
             assert art.evaluate("(el)=>getComputedStyle(el.querySelector('img')).zIndex")=="1"
-            assert art.evaluate("(el)=>getComputedStyle(el,'::after').zIndex")=="0"
+            assert art.evaluate("(el)=>getComputedStyle(el,'::after').zIndex")=="2"
+            assert art.evaluate("(el)=>getComputedStyle(el,'::before').zIndex")=="0"
             assert art.evaluate("(el)=>el.querySelector('img').getAttribute('src')")==portrait(slug,level)
         page.wait_for_function("Array.from(document.images).every(img => img.complete && img.naturalWidth > 0)")
         page.screenshot(path=str(out / f"{engine}-mobile.png"), full_page=True, animations="allow")
-        page.evaluate("""document.body.style.background='linear-gradient(135deg,#294054,#151923 48%,#4b333b)'""")
+        page.evaluate("""document.querySelectorAll('[data-wired-aura]').forEach((el,i)=>{el.style.backgroundImage=i%2?'linear-gradient(135deg,#294054,#151923 48%,#4b333b)':'linear-gradient(135deg,#4a394c,#222b34 60%,#2f4944)';el.style.backgroundSize='cover'})""")
         page.screenshot(path=str(out / f"{engine}-background-blend.png"), full_page=True, animations="allow")
+        if engine == "chromium":
+            frames = []
+            for _ in range(24):
+                frames.append(Image.open(BytesIO(page.screenshot(full_page=True, animations="allow"))).convert("RGB"))
+                page.wait_for_timeout(200)
+            frames[0].save(out / "chromium-animated-preview.gif", save_all=True, append_images=frames[1:], duration=260, loop=0, disposal=2)
+
         page.evaluate("document.querySelector('.pet-level').textContent='LVL 99'")
         page.wait_for_function("document.querySelector('[data-wired-aura]').dataset.wiredAuraStage === '4'")
         page.evaluate("""document.querySelector('#view').insertAdjacentHTML('beforeend','<section class="profile-yokai-card yokai-motion yokai-nekomata"><div class="profile-yokai-art"><img class="yokai-portrait-image"></div><div class="profile-yokai-info"><p>Nekomata · Level 45</p></div></section>')""")
