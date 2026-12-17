@@ -9,7 +9,7 @@ css = (root / "styles.css").read_text()
 aura_css = (root / "wired-yokai-auras.css").read_text()
 js = (root / "wired-yokai-auras.js").read_text()
 index = (root / "index.html").read_text()
-assert "wired-yokai-auras.css?v=1" in index
+assert "wired-yokai-auras.css?v=2" in index
 assert "wired-yokai-auras.js?v=1" in index
 paths = {
     ("nekomata", 1): "assets/yokai/nekomata-stage-1.gif",
@@ -46,6 +46,9 @@ with sync_playwright() as p:
             assert art.get_attribute("data-wired-aura-stage")==str(4 if level>=90 else 3 if level>=45 else 2 if level>=15 else 1)
             assert art.evaluate("(el)=>getComputedStyle(el,'::after').backgroundImage.includes('data:image/svg+xml')")
             assert art.evaluate("(el)=>getComputedStyle(el,'::after').pointerEvents")=="none"
+            assert art.evaluate("(el)=>getComputedStyle(el,'::before').backgroundImage.includes('data:image/svg+xml')")
+            assert art.evaluate("(el)=>getComputedStyle(el,'::before').animationName !== getComputedStyle(el,'::after').animationName")
+            assert art.evaluate("(el)=>getComputedStyle(el,'::before').pointerEvents")=="none"
             assert art.evaluate("(el)=>getComputedStyle(el.querySelector('img')).zIndex")=="1"
             assert art.evaluate("(el)=>getComputedStyle(el,'::after').zIndex")=="0"
             assert art.evaluate("(el)=>el.querySelector('img').getAttribute('src')")==portrait(slug,level)
@@ -59,4 +62,5 @@ with sync_playwright() as p:
         page.wait_for_function("document.querySelector('.pet-adopt-art').dataset.wiredAura === 'water'")
         page.emulate_media(reduced_motion="reduce")
         assert page.locator("[data-wired-aura]").first.evaluate("(el)=>getComputedStyle(el,'::after').animationName")=="none"
+        assert page.locator("[data-wired-aura]").first.evaluate("(el)=>getComputedStyle(el,'::before').animationName")=="none"
         browser.close()
