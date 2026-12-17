@@ -1,6 +1,8 @@
 """Check the real aura assets on representative live-rendered card markup."""
 from pathlib import Path
 from io import BytesIO
+from urllib.parse import unquote
+import re
 from PIL import Image
 from playwright.sync_api import sync_playwright
 
@@ -11,8 +13,14 @@ css = (root / "styles.css").read_text()
 aura_css = (root / "wired-yokai-auras.css").read_text()
 js = (root / "wired-yokai-auras.js").read_text()
 index = (root / "index.html").read_text()
-assert "wired-yokai-auras.css?v=4" in index
+assert "wired-yokai-auras.css?v=5" in index
 assert "wired-yokai-auras.js?v=1" in index
+# Verify distinct elemental layers and guard against the previous full-width ribbon paths.
+svg_layers = [unquote(s) for s in re.findall(r'url\("data:image/svg\+xml,([^"]+)"\)', aura_css)]
+assert len(svg_layers) == 14 and len(set(svg_layers)) == 14
+assert all("M-9 148 C35 118" not in s and "M-15 145 C37 120" not in s and "M-10 146 Q45 117" not in s for s in svg_layers)
+assert all('filter="url(#smoke)"' in s for s in svg_layers)
+assert "drop-shadow(0 0 3px" in aura_css
 paths = {
     ("nekomata", 1): "assets/yokai/nekomata-stage-1.gif",
     ("nekomata", 15): "assets/nekomata-stage-2-clean-animation.gif",
