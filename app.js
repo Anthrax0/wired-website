@@ -10646,6 +10646,30 @@ function communityPostImages(post){
  return Array.isArray(metadata?.media_urls)?metadata.media_urls:metadata?.media_url?[metadata.media_url]:[];
 }
 
+function bindProfileFeedCard(card,post,cid,refresh){
+ const each=(selector,fn)=>card.querySelectorAll(selector).forEach(el=>el.addEventListener('click',()=>fn(el)));
+ each('[data-react-post]',b=>void togglePostReaction(post.id,b.dataset.reaction,b,refresh));
+ each('[data-vote-post]',b=>void voteOnPost(post.id,Number(b.dataset.voteOption),b,refresh,post));
+ card.querySelectorAll('[data-multi-poll]').forEach(form=>form.addEventListener('submit',event=>{
+  event.preventDefault();
+  const choices=[...form.querySelectorAll('input[name="poll-choice"]:checked')].map(input=>Number(input.value));
+  if(!choices.length)return toast('Choose at least one answer.');
+  const button=form.querySelector('button[type="submit"]');
+  if(button)void voteOnPost(post.id,choices,button,refresh,post);
+ }));
+ card.querySelectorAll('[data-quiz-submit]').forEach(form=>bindQuizPlay(form,refresh,post));
+ each('[data-quiz-rankings]',()=>void openQuizRankings(post.id));
+ each('[data-quiz-retake]',()=>{delete state.quizResults[post.id];void refresh();});
+ each('[data-flag-post]',()=>openCommunityPostFlag(post));
+ each('[data-own-post-action]',b=>openOwnCommunityPostAction(post,b.dataset.ownPostAction,()=>void refresh()));
+ each('[data-share-community-post]',()=>void shareCommunityPost(cid,post,'post').catch(error=>toast(errorText(error))));
+ each('[data-repost-community-post]',()=>void openCommunityRepost(cid,post).catch(error=>toast(errorText(error))));
+ each('[data-repost-source]',b=>void revealCommunityPost(b.dataset.repostCommunity,b.dataset.repostSource,b.dataset.repostSection,state.user.id).catch(error=>toast(errorText(error))));
+ each('[data-post-collection]',async b=>{await toggleCommunityPostCollection(b);if(b.dataset.postCollection==='saved')await refresh();});
+ each('[data-profile-id]',b=>{if(b.dataset.profileId!==post.author_id||!card.closest('[data-profile-feed-owner="'+CSS.escape(post.author_id)+'"]'))void openCommunityMemberProfile(b.dataset.profileId,cid);});
+ bindCommunityPostComments(card.querySelector('.profile-comments'),post,refresh);
+}
+
 function renderPostCard(p){
  const options=Array.isArray(p.metadata?.options)?p.metadata.options:[],votes=(p.vote_counts||[]),total=votes.reduce((a,n)=>a+n,0);
  const wiki=isCommunityWiki(p);
@@ -12284,7 +12308,7 @@ async function createPost(e){
 }
 
 const pendingPostVotes=new Set();
-async function voteOnPost(id,optionIndex,button){
+async function voteOnPost(id,optionIndex,button,onRefresh,profilePost){
  const userId=state.user?.id;
  const community=state.activeCommunity;
  if(!userId||!community)return;
@@ -12293,13 +12317,13 @@ async function voteOnPost(id,optionIndex,button){
  pendingPostVotes.add(key);
  const options=Array.from(button.closest('.poll-options')?.querySelectorAll('button:enabled,input:enabled')||[]);
  for(const option of options)option.disabled=true;
- const post=state.posts.find(p=>p.id===id);
+ const post=profilePost||state.posts.find(p=>p.id===id);
  try{
   const result=await api('/posts/'+encodeURIComponent(id)+'/vote','POST',Array.isArray(optionIndex)?{option_indices:optionIndex}:{option_index:optionIndex});
   const isQuiz=post?.kind==='quiz';
   if(isQuiz)toast(result.correct?'Correct answer!':'Not quite — try another answer.');
   if(state.user?.id===userId&&state.page==='community'&&state.activeCommunity===community){
-   try{await refreshCommunityPosts();}
+   try{await refreshCommunityPosts();await onRefresh?.();}
    catch(error){toast((isQuiz?'Answer submitted.':'Vote recorded.')+' Could not refresh the community feed: '+errorText(error));}
   }
  }catch(error){toast(errorText(error));}
@@ -12309,7 +12333,7 @@ async function voteOnPost(id,optionIndex,button){
  }
 }
 const pendingQuizAttempts=new Set();
-function bindQuizPlay(form){
+function bindQuizPlay(form,onRefresh,profilePost){
  const steps=Array.from(form.querySelectorAll('.quiz-run-question'));
  const setup=form.querySelector('[data-quiz-setup]');
  const start=form.querySelector('[data-quiz-start]');
@@ -12396,7 +12420,7 @@ function bindQuizPlay(form){
   if(play.hidden||index!==steps.length-1||!checkDeadline())return;
   stopTimer();
   clock.hidden=true;
-  void submitQuiz(event,form.dataset.quizSubmit);
+  void submitQuiz(event,form.dataset.quizSubmit,onRefresh,profilePost);
  });
 }
 
@@ -12421,13 +12445,13 @@ async function openQuizRankings(id){
  }
 }
 
-async function submitQuiz(event,id){
+async function submitQuiz(event,id,onRefresh,profilePost){
  event.preventDefault();
  const form=event.currentTarget;
  const userId=state.user?.id;
  const community=state.activeCommunity;
  const section=state.communityTab;
- const post=state.posts.find(p=>p.id===id);
+ const post=profilePost||state.posts.find(p=>p.id===id);
  const questions=post?.metadata?.questions||[];
  if(!userId||!community||!questions.length)return;
  const key=userId+':'+id;
@@ -12445,7 +12469,8 @@ async function submitQuiz(event,id){
   const result=await api('/posts/'+encodeURIComponent(id)+'/quiz-submit','POST',{answers});
   if(state.user?.id!==userId||state.page!=='community'||state.activeCommunity!==community)return;
   state.quizResults[id]=result;
-  if(state.communityTab===section&&!state.managerOpen&&!$('closeLocalProfile')&&!$('backChats'))renderCommunity();
+  if(onRefresh)await onRefresh();
+  else if(state.communityTab===section&&!state.managerOpen&&!$('closeLocalProfile')&&!$('backChats'))renderCommunity();
  }catch(error){
   if(state.user?.id===userId)toast(errorText(error));
  }finally{
@@ -13054,7 +13079,10 @@ async function openCommunityMemberProfile(userId,cid=state.activeCommunity?.id,s
   const wall=panel.querySelector('#communityProfileComments');
   const tabs=[...panel.querySelectorAll('[data-community-profile-pane]')];
   let profileWikiEntries=[];
-  const renderPane=async pane=>{
+  let currentPane=null,profilePostLimit=10;
+  const renderPane=async (pane,keepLimit=false)=>{
+   if(!keepLimit||currentPane!==pane)profilePostLimit=10;
+   currentPane=pane;
    const request=++contentRequest;
    if(!preview){
     state.communityProfilePane={cid,userId,pane};
@@ -13073,11 +13101,14 @@ async function openCommunityMemberProfile(userId,cid=state.activeCommunity?.id,s
    postsPanel.innerHTML='<p class="hint" role="status">Loading posts…</p>';
    try{
     const posts=await loadCommunityFeed(cid);
-    const collection=pane==='saved'?await loadCommunityPostCollections(cid):null;
+    const loadedCollections=await loadCommunityPostCollections(cid);
+    const collection=pane==='saved'?loadedCollections:null;
     const pins=pane==='posts'?await sb.rpc('wired_community_wiki_pins',{p_community_id:cid,p_action:'list',p_profile_id:userId}):null;
     if(request!==contentRequest||!panel.isConnected)return;
+    if(!preview&&!loadedCollections.error)state.communityPostCollections=loadedCollections;
+    if(collection?.error)throw collection.error;
     const visible=collection?communityFeedPosts('saved',posts,collection):posts.filter(post=>post.author_id===userId);
-    const row=post=>`<button type="button" class="wired-local-profile-post" data-profile-post-id="${escapeHTML(post.id)}" data-profile-post-section="${pane==='saved'?'saved':post.kind==='wiki'?'wiki':'latest'}"><span>${escapeHTML(post.title||'Post')}</span><span aria-hidden="true">›</span></button>`;
+    const row=post=>renderPostCard(post);
     const postsOnly=visible.filter(post=>!isCommunityWiki(post));
     const authoredWikis=visible.filter(isCommunityWiki);
     const pinnedWikis=(pins?.data||[]).map(pin=>posts.find(post=>post.id===pin.id&&isCommunityWiki(post))).filter(Boolean);
@@ -13085,10 +13116,18 @@ async function openCommunityMemberProfile(userId,cid=state.activeCommunity?.id,s
     const pinnedShelf=pins?.error?'<p class="hint">Pinned wikis could not load.</p>':pinnedWikis.length?'<section class="wiki-profile-shelf"><h3>Pinned Wiki Entries <span>'+pinnedWikis.length+'</span></h3><div class="wiki-shelf">'+pinnedWikis.map(wikiTileMarkup).join('')+'</div></section>':'';
     const wikiShelf=authoredWikis.length?'<section class="wiki-profile-shelf"><h3>Wiki Entries <span>'+profileWikiEntries.length+'</span></h3>'+
      '<div class="wiki-shelf">'+authoredWikis.map(wikiTileMarkup).join('')+'</div></section>':'';
+    const displayed=postsOnly.slice(0,profilePostLimit);
+    const feed='<div class="wired-profile-post-feed" data-profile-feed-owner="'+escapeHTML(userId)+'">'+displayed.map(row).join('')+'</div>'+(postsOnly.length>profilePostLimit?'<button type="button" class="ghost" data-profile-more-posts>Load more posts</button>':'');
     postsPanel.innerHTML=(own&&pane==='posts'?'<button type="button" class="primary small" data-community-destination="compose">＋ Create a new post</button>':'')+
-     (pane==='saved'?(visible.map(post=>isCommunityWiki(post)?wikiTileMarkup(post):row(post)).join('')||'<p class="hint">No saved posts in this community.</p>'):
-      pinnedShelf+wikiShelf+'<h3>Posts</h3>'+(postsOnly.map(row).join('')||'<p class="hint">No posts yet.</p>'));
-    if(preview)postsPanel.querySelectorAll('button').forEach(button=>button.disabled=true);
+     (pane==='saved'?(authoredWikis.length?wikiShelf:'')+'<h3>Saved Posts</h3>'+(postsOnly.length?feed:authoredWikis.length?'':'<p class="hint">No saved posts in this community.</p>'):
+      pinnedShelf+wikiShelf+'<h3>Posts</h3>'+(postsOnly.length?feed:'<p class="hint">No posts yet.</p>'));
+    const refresh=async()=>{if(panel.isConnected&&currentPane===pane)await renderPane(pane,true);};
+    if(!preview)for(const card of postsPanel.querySelectorAll('[data-community-post]')){
+      const post=displayed.find(p=>String(p.id)===card.dataset.communityPost);
+      if(post)bindProfileFeedCard(card,post,cid,refresh);
+    }
+    postsPanel.querySelector('[data-profile-more-posts]')?.addEventListener('click',()=>{profilePostLimit+=10;void renderPane(pane,true);});
+    if(preview)postsPanel.querySelectorAll('button,input,textarea,select').forEach(el=>el.disabled=!el.hasAttribute('data-profile-more-posts'));
    }catch(error){
     if(request===contentRequest&&panel.isConnected)postsPanel.textContent=errorText(error);
    }
@@ -13096,10 +13135,7 @@ async function openCommunityMemberProfile(userId,cid=state.activeCommunity?.id,s
   postsPanel.addEventListener('click',async event=>{
    const wiki=event.target.closest('[data-open-wiki]');
    if(wiki){openCommunityWiki(profileWikiEntries,wiki.dataset.openWiki,()=>void renderPane(state.communityProfilePane?.pane||'posts'));return;}
-   const button=event.target.closest('[data-profile-post-id]');
-   if(!button)return;
-   await openCommunitySection(button.dataset.profilePostSection);
-   document.querySelector('[data-community-post="'+CSS.escape(button.dataset.profilePostId)+'"]')?.scrollIntoView({block:'start'});
+   // Feed cards have their own controls and stay on the member profile.
   });
   for(const tab of tabs)tab.addEventListener('click',()=>void renderPane(tab.dataset.communityProfilePane));
   const previousPane=state.communityProfilePane;
@@ -13279,7 +13315,7 @@ async function loadCommunityLocalProfile(){
  }catch(e){el.textContent='Community profile unavailable: '+errorText(e);}
 }
 const pendingPostReactions=new Set();
-async function togglePostReaction(id,reaction,button){
+async function togglePostReaction(id,reaction,button,onRefresh){
  const userId=state.user?.id;
  const community=state.activeCommunity;
  if(!userId||!community)return;
@@ -13298,7 +13334,7 @@ async function togglePostReaction(id,reaction,button){
    post.reaction_counts={...(post.reaction_counts||{})};
    if(active!==oldActive)post.reaction_counts[reaction]=Math.max(0,Number(post.reaction_counts[reaction]||0)+(active?1:-1));
   }
-  try{await refreshCommunityPosts();}
+  try{await refreshCommunityPosts();await onRefresh?.();}
   catch(error){toast('Reaction saved. Could not refresh the community feed: '+errorText(error));}
  }catch(e){toast('Could not save reaction: '+errorText(e));}
  finally{pendingPostReactions.delete(key);button.disabled=false;}
