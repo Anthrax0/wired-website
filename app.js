@@ -12614,21 +12614,48 @@ async function strikeCommunityMember(community,userId){
  try{const {error}=await sb.rpc('issue_timed_community_strike',{p_community_id:community.id,p_user_id:userId,p_reason:choice.reason,p_hours:choice.hours});if(error)throw error;toast('Strike issued. Read-only restriction activated.');}catch(error){toast(errorText(error));}
 }
 
+const communityTitleFonts=Object.freeze({
+ default:['Theme default','inherit','normal','inherit'],
+ bold:['Bold','system-ui, sans-serif','normal','800'],
+ serif:['Classic serif','Georgia, serif','normal','600'],
+ italic:['Elegant italic','Georgia, serif','italic','600'],
+ mono:['Typewriter','Courier New, monospace','normal','600'],
+ script:['Script','Snell Roundhand, Brush Script MT, cursive','normal','600'],
+ rounded:['Rounded','Arial Rounded MT Bold, Trebuchet MS, sans-serif','normal','700'],
+ condensed:['Industrial','Impact, Haettenschweiler, Arial Narrow, sans-serif','normal','500']
+});
+function communityTitleStyle(row){
+ const color=/^#[0-9a-f]{6}$/i.test(row?.title_color||'')?row.title_color:null;
+ const font=Object.hasOwn(communityTitleFonts,row?.title_font)?communityTitleFonts[row.title_font]:communityTitleFonts.default;
+ let css='';
+ if(color){
+  const rgb=color.slice(1).match(/../g).map(x=>parseInt(x,16)/255).map(x=>x<=.04045?x/12.92:((x+.055)/1.055)**2.4);
+  const luminance=.2126*rgb[0]+.7152*rgb[1]+.0722*rgb[2];
+  css+='color:'+color+'!important;border-color:'+color+'!important;background:'+(luminance>.179?'#000':'#fff')+'!important;';
+ }
+ if(font!==communityTitleFonts.default)css+='font-family:'+font[1]+'!important;font-style:'+font[2]+'!important;font-weight:'+font[3]+'!important;';
+ return css?' style="'+css+'"':'';
+}
+function communityTitleBadge(row,tag='li'){
+ return '<'+tag+communityTitleStyle(row)+'>'+escapeHTML(row.title)+'</'+tag+'>';
+}
 function manageCommunityProfileTitles(badges,cid,userId,name,titles,canAssign=true) {
  const own=userId===state.user?.id;
- const dialog=openProfileReportDialog('Manage Titles',`<p>${escapeHTML(name)}</p><ul class="community-title-editor-list"></ul>${canAssign?'<form><label>New title <input name="title" maxlength="40" required></label><button type="submit" class="primary small">Add Title</button></form>':''}<p class="hint" role="status"></p>`);
- const list=dialog.querySelector('ul'),form=dialog.querySelector('form'),status=dialog.querySelector('[role="status"]');
+ const dialog=openProfileReportDialog('Manage Titles',`<p>${escapeHTML(name)}</p><ul class="community-title-editor-list"></ul>${canAssign?'<form><label>New title <input name="title" maxlength="40" required></label><div class="community-title-style-controls" style="display:grid;gap:10px;margin:10px 0"><label>Color <input name="title_color" type="color" value="#bfa3ff" style="width:100%;min-height:44px"></label><label><input type="checkbox" name="theme_color" checked> Use theme color</label><label>Font <select name="title_font">'+Object.entries(communityTitleFonts).map(([key,font])=>'<option value="'+key+'">'+font[0]+'</option>').join('')+'</select></label><div>Preview <ul class="community-profile-titles" data-title-preview aria-live="polite"></ul></div></div><button type="submit" class="primary small">Add Title</button></form>':''}<p class="hint" role="status"></p>`);
+ const list=dialog.querySelector('.community-title-editor-list'),form=dialog.querySelector('form'),status=dialog.querySelector('[role="status"]');
  let busy=false;
  const table=()=>sb.from('community_profile_titles');
  const render=()=>{
-  badges.innerHTML=titles.map(title=>`<li>${escapeHTML(title)}</li>`).join('');
+  badges.innerHTML=titles.map(title=>communityTitleBadge(title)).join('');
   badges.hidden=!titles.length;
-  list.innerHTML=titles.map((title,index)=>`<li><span>${escapeHTML(title)}</span>${own?`<button type="button" data-move="-1" data-index="${index}" aria-label="Move title up" ${index===0?'disabled':''}>↑</button><button type="button" data-move="1" data-index="${index}" aria-label="Move title down" ${index===titles.length-1?'disabled':''}>↓</button>`:''}<button type="button" data-remove-title="${index}">Remove</button></li>`).join('');
+  list.innerHTML=titles.map((title,index)=>`<li>${communityTitleBadge(title,'span')}${own?`<button type="button" data-move="-1" data-index="${index}" aria-label="Move title up" ${index===0?'disabled':''}>↑</button><button type="button" data-move="1" data-index="${index}" aria-label="Move title down" ${index===titles.length-1?'disabled':''}>↓</button>`:''}<button type="button" data-remove-title="${index}">Remove</button></li>`).join('');
  };
- const reload=async()=>{const {data,error}=await table().select('title').eq('community_id',cid).eq('user_id',userId).order('display_order').order('created_at').order('title');if(error)throw error;titles.splice(0,titles.length,...data.map(row=>row.title));};
- const run=async action=>{if(busy)return;busy=true;dialog.querySelectorAll('button,input').forEach(el=>el.disabled=true);try{await action();await reload();status.textContent='Titles updated.';}catch(error){status.textContent=errorText(error);try{await reload();}catch{}}finally{busy=false;dialog.querySelectorAll('button,input').forEach(el=>el.disabled=false);render();}};
- if(form)form.onsubmit=event=>{event.preventDefault();const title=form.elements.title.value.trim();if(title)void run(async()=>{const {error}=await table().insert({community_id:cid,user_id:userId,title});if(error)throw error;form.reset();});};
- list.onclick=event=>{const b=event.target.closest('button');if(!b||busy)return;if(b.hasAttribute('data-remove-title')){const title=titles[Number(b.dataset.removeTitle)];void run(async()=>{const {error}=await table().delete().eq('community_id',cid).eq('user_id',userId).eq('title',title).select('title').single();if(error)throw error;});}else if(own&&b.hasAttribute('data-move')){const from=Number(b.dataset.index),to=from+Number(b.dataset.move);if(to<0||to>=titles.length)return;const next=[...titles];[next[from],next[to]]=[next[to],next[from]];void run(async()=>{for(let index=0;index<next.length;index++){const {error}=await table().update({display_order:index}).eq('community_id',cid).eq('user_id',userId).eq('title',next[index]).select('title').single();if(error)throw error;}});}};
+ const reload=async()=>{const {data,error}=await table().select('title,title_color,title_font').eq('community_id',cid).eq('user_id',userId).order('display_order').order('created_at').order('title');if(error)throw error;titles.splice(0,titles.length,...data);};
+ const run=async action=>{if(busy)return;busy=true;dialog.querySelectorAll('button,input,select').forEach(el=>el.disabled=true);try{await action();await reload();status.textContent='Titles updated.';}catch(error){status.textContent=errorText(error);try{await reload();}catch{}}finally{busy=false;dialog.querySelectorAll('button,input,select').forEach(el=>el.disabled=false);render();preview();}};
+ const preview=()=>{if(!form)return;const fields=form.elements;fields.title_color.disabled=busy||fields.theme_color.checked;form.querySelector('[data-title-preview]').innerHTML=communityTitleBadge({title:fields.title.value.trim()||'Your title',title_color:fields.theme_color.checked?null:fields.title_color.value,title_font:fields.title_font.value});};
+ if(form){form.addEventListener('input',preview);form.addEventListener('change',preview);preview();}
+ if(form)form.onsubmit=event=>{event.preventDefault();const title=form.elements.title.value.trim();if(title)void run(async()=>{const {error}=await table().insert({community_id:cid,user_id:userId,title,title_color:form.elements.theme_color.checked?null:form.elements.title_color.value,title_font:form.elements.title_font.value});if(error)throw error;form.reset();});};
+ list.onclick=event=>{const b=event.target.closest('button');if(!b||busy)return;if(b.hasAttribute('data-remove-title')){const title=titles[Number(b.dataset.removeTitle)];void run(async()=>{const {error}=await table().delete().eq('community_id',cid).eq('user_id',userId).eq('title',title.title).select('title').single();if(error)throw error;});}else if(own&&b.hasAttribute('data-move')){const from=Number(b.dataset.index),to=from+Number(b.dataset.move);if(to<0||to>=titles.length)return;const next=[...titles];[next[from],next[to]]=[next[to],next[from]];void run(async()=>{for(let index=0;index<next.length;index++){const {error}=await table().update({display_order:index}).eq('community_id',cid).eq('user_id',userId).eq('title',next[index].title).select('title').single();if(error)throw error;}});}};
  dialog.addEventListener('cancel',event=>{if(busy)event.preventDefault();});
  dialog.querySelector('[data-profile-report-close]').onclick=()=>{if(!busy)dialog.close();};
  render();
@@ -12957,7 +12984,7 @@ async function openCommunityMemberProfile(userId,cid=state.activeCommunity?.id,s
    sb.from('profiles').select('username,avatar_url,equipped_frame_item_id,is_test_bot').eq('id',userId).maybeSingle(),
    sb.from('community_profile_follows').select('follower_id,following_id').eq('community_id',cid),
    sb.from('community_relationships').select('id,requester_id,recipient_id,status,ended_by').eq('community_id',cid).in('status',['pending','accepted']).or('and(requester_id.eq.'+uid+',recipient_id.eq.'+userId+'),and(requester_id.eq.'+userId+',recipient_id.eq.'+uid+')').limit(1),
-   sb.from('community_profile_titles').select('title').eq('community_id',cid).eq('user_id',userId).order('display_order').order('created_at').order('title'),
+   sb.from('community_profile_titles').select('title,title_color,title_font').eq('community_id',cid).eq('user_id',userId).order('display_order').order('created_at').order('title'),
    staff ? sb.from('community_members').select('banned,banned_until').eq('community_id',cid).eq('user_id',userId).maybeSingle() : {data:null}
   ]);
   if(!isCurrent())return;
@@ -13008,7 +13035,7 @@ async function openCommunityMemberProfile(userId,cid=state.activeCommunity?.id,s
   const canModerate=!preview&&!own&&(['owner','mod'].includes(state.activeCommunityRole)||curatorProfileStaff);
   const target=membership.data;
   const canManageTitles=staff&&!titleRows.error&&!!target&&!target.banned&&(!target.banned_until||Date.parse(target.banned_until)<=Date.now());
-  const titles=(titleRows.data||[]).map(row=>row.title);
+  const titles=titleRows.data||[];
   const relationLabel=preview?'Become mutual community friends to request a relationship':relationship?.status==='accepted'?'In a community relationship':relationship?.status==='pending'?'Relationship request pending':myActive?'Already in a community relationship':friends?'Request relationship':'Become mutual community friends to request a relationship';
   const avatar=local?.avatar_url||global?.avatar_url;
   const cover=draft?draft.cover:local?.cover_url;
@@ -13025,7 +13052,7 @@ async function openCommunityMemberProfile(userId,cid=state.activeCommunity?.id,s
      display_name:name,is_test_bot:global?.is_test_bot,equipped_nameplate_item_id:cosmetics.nameplate,equipped_theme_item_id:cosmetics.theme
     })}
     ${communityLevelBadge({communityPoints:profileCommunityPoints})}
-    <ul class="community-profile-titles" aria-label="Community titles" ${titles.length?'':'hidden'}>${titles.map(title=>`<li>${escapeHTML(title)}</li>`).join('')}</ul>
+    <ul class="community-profile-titles" aria-label="Community titles" ${titles.length?'':'hidden'}>${titles.map(title=>communityTitleBadge(title)).join('')}</ul>
     ${titleRows.error?'<small>Community titles could not load.</small>':''}
     </div>
    </div>
