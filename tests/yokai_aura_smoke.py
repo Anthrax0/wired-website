@@ -9,7 +9,7 @@ css = (root / "styles.css").read_text()
 aura_css = (root / "wired-yokai-auras.css").read_text()
 js = (root / "wired-yokai-auras.js").read_text()
 index = (root / "index.html").read_text()
-assert "wired-yokai-auras.css?v=2" in index
+assert "wired-yokai-auras.css?v=3" in index
 assert "wired-yokai-auras.js?v=1" in index
 paths = {
     ("nekomata", 1): "assets/yokai/nekomata-stage-1.gif",
@@ -54,6 +54,8 @@ with sync_playwright() as p:
             assert art.evaluate("(el)=>el.querySelector('img').getAttribute('src')")==portrait(slug,level)
         page.wait_for_function("Array.from(document.images).every(img => img.complete && img.naturalWidth > 0)")
         page.screenshot(path=str(out / f"{engine}-mobile.png"), full_page=True, animations="allow")
+        page.evaluate("""document.body.style.background='linear-gradient(135deg,#294054,#151923 48%,#4b333b)'""")
+        page.screenshot(path=str(out / f"{engine}-background-blend.png"), full_page=True, animations="allow")
         page.evaluate("document.querySelector('.pet-level').textContent='LVL 99'")
         page.wait_for_function("document.querySelector('[data-wired-aura]').dataset.wiredAuraStage === '4'")
         page.evaluate("""document.querySelector('#view').insertAdjacentHTML('beforeend','<section class="profile-yokai-card yokai-motion yokai-nekomata"><div class="profile-yokai-art"><img class="yokai-portrait-image"></div><div class="profile-yokai-info"><p>Nekomata · Level 45</p></div></section>')""")
