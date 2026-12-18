@@ -103,6 +103,97 @@
     edge.addColorStop(0,"#fff");edge.addColorStop(.68,"#fff");edge.addColorStop(1,"rgba(255,255,255,0)");
     ctx.fillStyle=edge;ctx.fillRect(0,0,W,H);ctx.globalCompositeOperation="source-over";
   }
+  // Read the portrait's alpha silhouette, including gaps between tails and legs.
+  // Cache contours per displayed source/size; never change the underlying portrait.
+  function buildContour(img,w,h){
+    const c=document.createElement("canvas");c.width=w;c.height=h;
+    const ctx=c.getContext("2d",{willReadFrequently:true});if(!ctx)return [];
+    const scale=Math.min((w*.86)/img.naturalWidth,(h*.86)/img.naturalHeight);
+    const iw=img.naturalWidth*scale,ih=img.naturalHeight*scale;
+    ctx.drawImage(img,(w-iw)/2,(h-ih)/2,iw,ih);
+    const data=ctx.getImageData(0,0,w,h).data;
+    const solid=(x,y)=>x>=0&&y>=0&&x<w&&y<h&&data[(y*w+x)*4+3]>110;
+    let count=0;
+    const edges=new Map(),stride=w+1;
+    const add=(x,y,xx,yy)=>{
+      const a=y*stride+x,b=yy*stride+xx;
+      if(!edges.has(a))edges.set(a,[]);
+      edges.get(a).push(b);
+    };
+    for(let y=1;y<h-1;y++)for(let x=1;x<w-1;x++)if(solid(x,y)){
+      count++;
+      if(!solid(x,y-1))add(x,y,x+1,y);
+      if(!solid(x+1,y))add(x+1,y,x+1,y+1);
+      if(!solid(x,y+1))add(x+1,y+1,x,y+1);
+      if(!solid(x-1,y))add(x,y+1,x,y);
+    }
+    // Skip nontransparent rectangular images and tiny fragments.
+    if(count>w*h*.86*.86*.96)return [];
+    const loops=[];
+    while(edges.size){
+      const start=edges.keys().next().value;let at=start;const loop=[];
+      for(let i=0;i<w*h*4;i++){
+        loop.push([at%stride,Math.floor(at/stride)]);
+        const next=edges.get(at);if(!next?.length)break;
+        const to=next.pop();if(!next.length)edges.delete(at);
+        at=to;if(at===start)break;
+      }
+      // Ignore isolated animated particles. Smooth pixel stair steps without
+      // erasing the character's distinct limbs and tail contours.
+      if(at===start&&loop.length>=28){
+        const n=loop.length;
+        loops.push(loop.map((p,i)=>{
+          let x=0,y=0;for(let k=-3;k<=3;k++){const a=loop[(i+k+n)%n];x+=a[0];y+=a[1]}
+          return [x/7,y/7];
+        }));
+      }else if(edges.has(at)&&!edges.get(at).length)edges.delete(at);
+    }
+    return loops.sort((a,b)=>b.length-a.length).slice(0,12);
+  }
+  function frontLayer(el,entry,t,mode){
+    const img=el.querySelector(":scope > .yokai-portrait-image"),c=entry.front;
+    if(!img?.complete||!img.naturalWidth||!img.naturalHeight){c.style.visibility="hidden";return}
+    const ir=img.getBoundingClientRect(),ar=el.getBoundingClientRect();
+    if(!ir.width||!ir.height||!ar.width||!ar.height){c.style.visibility="hidden";return}
+    // Canvas is aligned to the displayed image, not to the full card background.
+    const pad=1/.86,w=192,h=Math.max(48,Math.min(384,Math.round(w*ir.height/ir.width)));
+    const sx=el.offsetWidth/ar.width||1,sy=el.offsetHeight/ar.height||1;
+    Object.assign(c.style,{left:((ir.left-ar.left-ir.width*(pad-1)/2)*sx)+"px",top:((ir.top-ar.top-ir.height*(pad-1)/2)*sy)+"px",width:ir.width*pad*sx+"px",height:ir.height*pad*sy+"px"});
+    const key=(img.currentSrc||img.src)+"|"+w+"x"+h;
+    if(entry.maskKey!==key){
+      entry.maskKey=key;c.width=w;c.height=h;
+      try{entry.loops=buildContour(img,w,h)}catch(_){entry.loops=[]}
+    }
+    const ctx=entry.frontCtx;ctx.clearRect(0,0,w,h);
+    if(!entry.loops?.length){c.style.visibility="hidden";el.dataset.wiredContour="unavailable";return}
+    c.style.visibility="visible";el.dataset.wiredContour="active";
+    const stage=Number(el.dataset.wiredAuraStage)||1, time=t*mode.speed;
+    ctx.lineCap="round";ctx.lineJoin="round";
+    ctx.globalCompositeOperation="lighter";
+    for(let k=0;k<entry.loops.length;k++){
+      const loop=entry.loops[k],n=loop.length;
+      const pieces=Math.max(1,Math.min(10,Math.round(n/85*(.8+stage*.17))));
+      for(let i=0;i<pieces;i++){
+        const phase=(i+1)*2.399+k*1.41+mode.seed;
+        const start=Math.floor((i/pieces*n+time*(4+stage)*mode.spin+Math.sin(time*.48+phase)*9)%n+n)%n;
+        const length=Math.min(Math.floor(n*.29),Math.round(28+stage*6+10*Math.sin(phase)));
+        const pts=[];
+        for(let j=0;j<=length;j+=2){
+          const p=loop[(start+j)%n],a=loop[(start+j+n-3)%n],b=loop[(start+j+3)%n];
+          const dx=b[0]-a[0],dy=b[1]-a[1],d=Math.hypot(dx,dy)||1,u=j/length;
+          // Offset along the normal, crossing the edge organically instead of
+          // painting a solid outline. Flame tongues curl away from the body.
+          const offset=1.3+5.3*Math.sin(u*TAU+phase-time*.9)+2.5*Math.sin(u*TAU*2+phase+time*.6);
+          pts.push([p[0]+dy/d*offset,p[1]-dx/d*offset]);
+        }
+        const pulse=(.66+.34*Math.sin(time*1.3+phase))*(.58+stage*.105);
+        stroke(ctx,pts,8,mode.rgb,.065*pulse);
+        stroke(ctx,pts,3.5,mode.rgb,.35*pulse);
+        stroke(ctx,pts,1.35,mode.hot,.86*pulse);
+      }
+    }
+    ctx.globalCompositeOperation="source-over";
+  }
   function paint(el,entry,elapsed,rendered){
     const name=el.dataset.wiredAura;
     if(!modes[name])return;
@@ -110,7 +201,10 @@
     if(!field){field=makeField(name);if(!field)return;fields.set(name,field)}
     if(!rendered.has(name)){render(field,elapsed);rendered.add(name)}
     entry.ctx.clearRect(0,0,W,H);
+    entry.ctx.globalAlpha=.62;
     entry.ctx.drawImage(field.surface,0,0);
+    entry.ctx.globalAlpha=1;
+    frontLayer(el,entry,elapsed,modes[name]);
     el.dataset.wiredFlow="active";
   }
   function attachFlow(el){
@@ -122,7 +216,10 @@
     canvas.style.objectPosition="center";
     const ctx=canvas.getContext("2d",{alpha:true});
     if(!ctx)return;
-    el.prepend(canvas);active.set(el,{canvas,ctx});
+    const front=document.createElement("canvas");front.className="wired-aura-contour";front.setAttribute("aria-hidden","true");
+    Object.assign(front.style,{position:"absolute",pointerEvents:"none",zIndex:"2",visibility:"hidden",display:"block"});
+    const frontCtx=front.getContext("2d",{alpha:true});if(!frontCtx)return;
+    el.prepend(canvas);el.append(front);active.set(el,{canvas,ctx,front,frontCtx,maskKey:null,loops:[]});
   }
   function drawFrame(now,all=false){
     const elapsed=motion.matches?0:(now-phaseOrigin)/1000;
@@ -168,6 +265,8 @@
   }
   function start() {
     scan();
+    document.body.addEventListener('load',e=>{if(e.target?.matches?.('.yokai-portrait-image'))schedule()},true);
+    window.addEventListener('resize',schedule,{passive:true});
     new MutationObserver(records => {
       if (records.some(r => {
         const target = r.target.nodeType === 1 ? r.target : r.target.parentElement;
