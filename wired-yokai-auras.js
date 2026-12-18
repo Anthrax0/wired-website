@@ -14,79 +14,94 @@
 
   // Shared, bounded-resolution renderer: animate the actual light field, not its card.
   // One frame per visible affinity is reused across all cards. PNG/CSS remains the fallback.
-  const W=120,H=132, N=128, TAU=Math.PI*2;
+  const W=360,H=320, TAU=Math.PI*2;
   const modes={
-    spirit:{rgb:[131,56,255],hot:[252,233,255],seed:17,spin:.72,rise:.19,speed:.85},
-    fire:{rgb:[255,78,22],hot:[255,245,207],seed:29,spin:1.24,rise:.32,speed:1.17},
-    earth:{rgb:[174,133,63],hot:[255,239,191],seed:41,spin:.47,rise:.12,speed:.67},
-    lightning:{rgb:[42,143,255],hot:[240,255,255],seed:53,spin:1.05,rise:.24,speed:1.29},
-    shadow:{rgb:[104,52,177],hot:[231,204,255],seed:67,spin:-.65,rise:.16,speed:.64},
-    ice:{rgb:[75,182,231],hot:[244,255,255],seed:79,spin:.87,rise:.18,speed:.76},
-    water:{rgb:[34,173,181],hot:[232,255,248],seed:97,spin:-1.12,rise:.08,speed:.82}
+    spirit:{rgb:[148,62,255],hot:[247,213,255],seed:17,spin:1,rise:.82,speed:.88},
+    fire:{rgb:[255,91,25],hot:[255,231,167],seed:29,spin:1.2,rise:1.12,speed:1.1},
+    earth:{rgb:[194,147,65],hot:[255,241,187],seed:41,spin:.65,rise:.54,speed:.63},
+    lightning:{rgb:[45,155,255],hot:[235,252,255],seed:53,spin:1.16,rise:.95,speed:1.27},
+    shadow:{rgb:[108,52,182],hot:[216,180,255],seed:67,spin:-.85,rise:.72,speed:.67},
+    ice:{rgb:[68,193,233],hot:[229,255,255],seed:79,spin:1.04,rise:.73,speed:.77},
+    water:{rgb:[48,188,175],hot:[223,255,242],seed:97,spin:-1.05,rise:.54,speed:.84}
   };
   const clamp=x=>Math.max(0,Math.min(1,x));
-  const smooth=x=>{x=clamp(x);return x*x*(3-2*x)};
-  const lerp=(a,b,t)=>a+(b-a)*t;
-  const noise=new Float32Array(N*N);
-  let seed=72917;
-  for(let i=0;i<noise.length;i++){seed=(Math.imul(seed,1664525)+1013904223)>>>0;noise[i]=seed/4294967296}
-  function sample(x,y){
-    const ix=Math.floor(x),iy=Math.floor(y),u=smooth(x-ix),v=smooth(y-iy);
-    const a=iy&(N-1),b=(iy+1)&(N-1),c=ix&(N-1),d=(ix+1)&(N-1);
-    return lerp(lerp(noise[a*N+c],noise[a*N+d],u),lerp(noise[b*N+c],noise[b*N+d],u),v);
-  }
-  const coords=new Float32Array(W*H*5);
-  for(let j=0;j<H;j++)for(let i=0;i<W;i++){
-    const k=(j*W+i)*5,x=(i+.5-W/2)/(W/2),y=(j+.5-H/2)/(H/2);
-    const r=Math.hypot(x,y),feather=smooth((1.10-r)/.31)*smooth((1-Math.abs(x))/.18)*smooth((1-Math.abs(y))/.18);
-    const shoulder=Math.exp(-((Math.abs(x)-.59)**2/.10+(y+.06)**2/.51));
-    const crown=Math.exp(-((x+.06)**2/.27+(y+.62)**2/.11));
-    const orbit=Math.exp(-((r-.67)**2/.14));
-    coords.set([x,y,feather,Math.max(shoulder,crown*.97,orbit*.77),r],k);
-  }
-  const active=new Map(), fields=new Map();
+  const rgba=(rgb,a)=>"rgba("+rgb.join(",")+","+clamp(a)+")";
+  const rand=(seed)=>{let s=seed>>>0;return()=>{s=(Math.imul(s,1664525)+1013904223)>>>0;return s/4294967296}};
+  const active=new Map(),fields=new Map();
   const motion=window.matchMedia("(prefers-reduced-motion: reduce)");
   let raf=0,last=-Infinity,phaseOrigin=performance.now();
   function makeField(name){
     const surface=document.createElement("canvas");surface.width=W;surface.height=H;
     const ctx=surface.getContext("2d",{alpha:true});
     if(!ctx)return null;
-    return {surface,ctx,pixels:ctx.createImageData(W,H),mode:modes[name]};
+    const mode=modes[name],random=rand(mode.seed);
+    // Adjacent filaments share a curved current, with individual turbulent offsets.
+    const streams=Array.from({length:8},(_,i)=>({
+      theta:i*TAU/8+(random()-.5)*.65,
+      twist:(.78+random()*1.9)*mode.spin,
+      radius:.57+random()*.29,
+      drift:(random()-.5)*.9,
+      lift:.22+random()*.3,
+      phase:random()*TAU,
+      fibers:Array.from({length:16},()=>({offset:(random()-.5)*.26,phase:random()*TAU,width:.35+random()*1.15,energy:.35+random()*.65,shorten:random()*.24}))
+    }));
+    const sparks=Array.from({length:35},()=>({angle:random()*TAU,radius:.35+random()*.55,phase:random()*TAU,size:.35+random()*.85}));
+    return {surface,ctx,mode,streams,sparks};
+  }
+  function trace(ctx,stream,fiber,t,mode){
+    const pts=[],q=stream.phase,off=fiber.offset,turn=stream.twist;
+    const shimmer=Math.sin(t*.8+q), drift=Math.cos(t*.43+q);
+    const steps=46;
+    for(let j=0;j<=steps;j++){
+      const u=j/steps*(1-fiber.shorten),v=u+.028*Math.sin(t*.65+q);
+      // Spiral outward, with a predominantly upward current and a turbulent
+      // envelope. Never distort the whole texture to the card aspect ratio.
+      const angle=stream.theta+turn*(v-.26)+.28*shimmer+.20*Math.sin(v*7+q+t*.82)+off*.62;
+      const r=(.33+stream.radius*.70*v+off)*(.94+.10*Math.sin(v*5+q-t*.62));
+      const ripple=.027*Math.sin(v*22+fiber.phase-t*1.4)+.016*Math.sin(v*39+q+t*.75);
+      const x=Math.cos(angle)*(r+ripple)+stream.drift*.14*v+.04*Math.sin(v*12+t+q);
+      const y=Math.sin(angle)*(r+ripple)*.80-stream.lift*v*mode.rise+.10*Math.sin(v*5+q);
+      pts.push([W/2+x*W*.45,H*.56+y*H*.47]);
+    }
+    return pts;
+  }
+  function stroke(ctx,pts,width,color,alpha){
+    const a=pts[0],b=pts[pts.length-1];
+    if(Math.hypot(b[0]-a[0],b[1]-a[1])<.1)return;
+    const g=ctx.createLinearGradient(a[0],a[1],b[0],b[1]);
+    for(const [at,opacity] of [[0,0],[.14,.48],[.38,1],[.68,.73],[.88,.28],[1,0]])g.addColorStop(at,rgba(color,alpha*opacity));
+    ctx.strokeStyle=g;ctx.lineWidth=width;ctx.beginPath();ctx.moveTo(a[0],a[1]);
+    for(let j=1;j<pts.length;j++)ctx.lineTo(pts[j][0],pts[j][1]);
+    ctx.stroke();
   }
   function render(field,elapsed){
-    const m=field.mode,t=elapsed*m.speed, data=field.pixels.data;
-    // Backtrace a curling current. The envelope remains fixed while the internal
-    // folds flow upward or circulate around the portrait and continuously deform.
-    const offset=m.seed, sinT=Math.sin(t*.62),cosT=Math.cos(t*.47);
-    for(let i=0;i<W*H;i++){
-      const k=i*5,p=i*4,x=coords[k],y=coords[k+1],edge=coords[k+2],focus=coords[k+3],r=coords[k+4];
-      if(edge<.002){data[p+3]=0;continue}
-      const angle=m.spin*(1.6*r+.32*t)+.27*Math.sin(y*4+t*.63);
-      const ca=Math.cos(angle),sa=Math.sin(angle);
-      let u=x*ca-y*sa,v=x*sa+y*ca+t*m.rise;
-      const q=sample(u*2.9+offset,v*3.1+11+t*.09);
-      const q2=sample(u*3.6+19,v*2.8+offset-t*.11);
-      u+=(q-.5)*.66+.09*sinT;v+=(q2-.5)*.48+.06*cosT;
-      // Directionally stretched, overlapping luminous sheets, with fine creases
-      // inside the brighter body of the current, rather than detached outlines.
-      const foldA=sample(u*7.2+offset,v*2.0+7);
-      const foldB=sample(u*4.4-v*1.4+19,v*2.7+offset);
-      const foldC=sample(u*12.8+offset,v*4.0+21);
-      const density=.57*foldA+.29*foldB+.14*foldC;
-      const body=smooth((density-.16)/.63);
-      const sheet=smooth((.24-Math.abs(foldA-.55))/.24);
-      const filament=Math.pow(clamp(1-Math.abs(foldA-.52)/.17),3);
-      const hot=smooth((density+.18*foldB-.44)/.42);
-      const luminous=focus*(.35*body+.36*sheet+.22*hot+.12*filament);
-      const halo=.16*Math.exp(-(x*x+y*y)/.66);
-      const alpha=clamp(edge*(luminous+halo)*1.31);
-      const white=smooth((luminous-.34)/.50);
-      data[p]=Math.round(lerp(m.rgb[0],m.hot[0],white));
-      data[p+1]=Math.round(lerp(m.rgb[1],m.hot[1],white));
-      data[p+2]=Math.round(lerp(m.rgb[2],m.hot[2],white));
-      data[p+3]=Math.round(255*Math.pow(alpha,.83));
+    const {ctx,mode:m,streams,sparks}=field,t=elapsed*m.speed;
+    ctx.clearRect(0,0,W,H);ctx.globalCompositeOperation="source-over";ctx.lineCap="round";ctx.lineJoin="round";
+    // Subtle volumetric light underneath; the bright, fine currents do the work.
+    const glow=ctx.createRadialGradient(W*.5,H*.56,12,W*.5,H*.53,H*.49);
+    glow.addColorStop(0,rgba(m.rgb,.12));glow.addColorStop(.51,rgba(m.rgb,.085));glow.addColorStop(1,rgba(m.rgb,0));
+    ctx.fillStyle=glow;ctx.fillRect(0,0,W,H);
+    ctx.globalCompositeOperation="lighter";
+    for(const stream of streams){
+      const spine=trace(ctx,stream,{offset:0,phase:stream.phase,width:1,shorten:0},t,m);
+      stroke(ctx,spine,19,m.rgb,.025);stroke(ctx,spine,9,m.rgb,.075);stroke(ctx,spine,3.6,m.rgb,.18);
+      for(const f of stream.fibers){
+        const p=trace(ctx,stream,f,t,m);
+        const pulse=.72+.28*Math.sin(t*1.1+f.phase);
+        stroke(ctx,p,f.width*3.0,m.rgb,.045*f.energy*pulse);
+        stroke(ctx,p,f.width,m.hot,.30*f.energy*pulse);
+      }
     }
-    field.ctx.putImageData(field.pixels,0,0);
+    for(const s of sparks){
+      const a=s.angle+m.spin*t*.08,r=s.radius+.025*Math.sin(t+s.phase);
+      const x=W*.5+Math.cos(a)*r*W*.43,y=H*.54+Math.sin(a)*r*H*.42;
+      const alpha=.23*Math.pow(.5+.5*Math.sin(t*1.4+s.phase),2);
+      ctx.fillStyle=rgba(m.hot,alpha);ctx.beginPath();ctx.arc(x,y,s.size,0,TAU);ctx.fill();
+    }
+    ctx.globalCompositeOperation="destination-in";
+    const edge=ctx.createRadialGradient(W*.5,H*.50,H*.23,W*.5,H*.50,H*.49);
+    edge.addColorStop(0,"#fff");edge.addColorStop(.68,"#fff");edge.addColorStop(1,"rgba(255,255,255,0)");
+    ctx.fillStyle=edge;ctx.fillRect(0,0,W,H);ctx.globalCompositeOperation="source-over";
   }
   function paint(el,entry,elapsed,rendered){
     const name=el.dataset.wiredAura;
@@ -103,6 +118,8 @@
     const canvas=document.createElement("canvas");
     canvas.width=W;canvas.height=H;canvas.className="wired-aura-fluid";
     canvas.setAttribute("aria-hidden","true");
+    canvas.style.objectFit="contain";
+    canvas.style.objectPosition="center";
     const ctx=canvas.getContext("2d",{alpha:true});
     if(!ctx)return;
     el.prepend(canvas);active.set(el,{canvas,ctx});
