@@ -14,7 +14,7 @@ aura_css = (root / "wired-yokai-auras.css").read_text()
 js = (root / "wired-yokai-auras.js").read_text()
 index = (root / "index.html").read_text()
 assert "wired-yokai-auras.css?v=12" in index
-assert "wired-yokai-auras.js?v=2" in index
+assert "wired-yokai-auras.js?v=3" in index
 # Verify genuine transparent raster energy fields; no opaque backdrop.
 layers = re.findall(r'url\("data:image/png;base64,([^"]+)"\)', aura_css)
 assert len(layers) == 14 and len(set(layers)) == 14
@@ -64,7 +64,7 @@ with sync_playwright() as p:
             assert art.evaluate("(el)=>getComputedStyle(el,'::after').pointerEvents")=="none"
             assert art.evaluate("(el)=>getComputedStyle(el,'::before').backgroundImage.includes('data:image/png')")
             assert art.evaluate("(el)=>getComputedStyle(el,'::before').visibility === 'hidden' && getComputedStyle(el,'::after').visibility === 'hidden'")
-            assert art.evaluate("(el)=>{const c=el.querySelector('.wired-aura-fluid');return c && getComputedStyle(c).zIndex === '0' && getComputedStyle(c).pointerEvents === 'none' && c.width === 120 && c.height === 132}")
+            assert art.evaluate("(el)=>{const c=el.querySelector('.wired-aura-fluid');return c && getComputedStyle(c).zIndex === '0' && getComputedStyle(c).pointerEvents === 'none' && c.width === 360 && c.height === 320 && getComputedStyle(c).objectFit === 'contain'}")
             assert art.evaluate("(el)=>getComputedStyle(el,'::before').pointerEvents")=="none"
             assert art.evaluate("(el)=>getComputedStyle(el.querySelector('img')).zIndex")=="1"
             assert art.evaluate("(el)=>getComputedStyle(el,'::after').zIndex")=="0"
