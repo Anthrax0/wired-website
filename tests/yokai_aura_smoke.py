@@ -13,13 +13,13 @@ css = (root / "styles.css").read_text()
 aura_css = (root / "wired-yokai-auras.css").read_text()
 js = (root / "wired-yokai-auras.js").read_text()
 index = (root / "index.html").read_text()
-assert "wired-yokai-auras.css?v=8" in index
+assert "wired-yokai-auras.css?v=9" in index
 assert "wired-yokai-auras.js?v=1" in index
-# Verify distinct spectral silk layers with translucent, warped filaments.
+# Verify distinct translucent flowing textures, softly feathered edges and rear-only layering.
 svg_layers = [unquote(s) for s in re.findall(r'url\("data:image/svg\+xml,([^"]+)"\)', aura_css)]
 assert len(svg_layers) == 14 and len(set(svg_layers)) == 14
 assert all("M-9 148 C35 118" not in s and "M-15 145 C37 120" not in s and "M-10 146 Q45 117" not in s for s in svg_layers)
-assert all('filter="url(#silk)"' in s and 'feDisplacementMap' in s and s.count('<path') >= 24 and 'stop-opacity="0"' in s for s in svg_layers)
+assert all('filter="url(#flow)"' in s and 'mask="url(#feather)"' in s and 'feDisplacementMap' in s and s.count('<path') >= 24 and 'stop-opacity="0"' in s for s in svg_layers)
 assert "drop-shadow(0 0 3px" in aura_css
 paths = {
     ("nekomata", 1): "assets/yokai/nekomata-stage-1.gif",
