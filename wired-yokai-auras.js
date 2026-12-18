@@ -272,7 +272,17 @@
     for(const [el,entry] of active){
       if(!el.isConnected){active.delete(el);continue}
       const rect=el.getBoundingClientRect();
-      if(all||(rect.width&&rect.height&&rect.bottom>=-150&&rect.top<=window.innerHeight+150))paint(el,entry,elapsed,rendered);
+      if(all||(rect.width&&rect.height&&rect.bottom>=-150&&rect.top<=window.innerHeight+150)){
+        const image=el.querySelector(":scope > .yokai-portrait-image");
+        const ir=image?.getBoundingClientRect();
+        const key=[el.dataset.wiredAura,el.dataset.wiredAuraStage,el.dataset.wiredArtTrial,artworkReady(),image?.currentSrc,image?.complete,image?.naturalWidth,ir?.width,ir?.height,rect.width,rect.height].join("|");
+        // A static frame must stay untouched after the motion preference settles.
+        // Repaint only for real content/layout changes, not duplicate observer scans.
+        if(motion.matches&&entry.staticKey===key)continue;
+        paint(el,entry,elapsed,rendered);
+        entry.staticKey=motion.matches?key:null;
+        el.dataset.wiredMotion=motion.matches?"still":"animated";
+      }
     }
   }
   function tick(now){
@@ -286,7 +296,7 @@
     for(const [el] of active)if(!el.isConnected)active.delete(el);
     drawFrame(performance.now(),true);wake();
   }
-  motion.addEventListener("change",()=>{if(raf){cancelAnimationFrame(raf);raf=0}refreshFlow()});
+  motion.addEventListener("change",()=>{if(raf){cancelAnimationFrame(raf);raf=0}for(const entry of active.values())entry.staticKey=null;refreshFlow()});
   document.addEventListener("visibilitychange",()=>{if(document.hidden&&raf){cancelAnimationFrame(raf);raf=0}else wake()});
 
   const affinities = new Map();
