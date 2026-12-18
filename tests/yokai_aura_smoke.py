@@ -13,8 +13,8 @@ css = (root / "styles.css").read_text()
 aura_css = (root / "wired-yokai-auras.css").read_text()
 js = (root / "wired-yokai-auras.js").read_text()
 index = (root / "index.html").read_text()
-assert "wired-yokai-auras.css?v=11" in index
-assert "wired-yokai-auras.js?v=1" in index
+assert "wired-yokai-auras.css?v=12" in index
+assert "wired-yokai-auras.js?v=2" in index
 # Verify genuine transparent raster energy fields; no opaque backdrop.
 layers = re.findall(r'url\("data:image/png;base64,([^"]+)"\)', aura_css)
 assert len(layers) == 14 and len(set(layers)) == 14
@@ -55,7 +55,7 @@ with sync_playwright() as p:
         page.add_style_tag(content=css)
         page.add_style_tag(content=aura_css)
         page.add_script_tag(content=js)
-        page.wait_for_function("document.querySelectorAll('[data-wired-aura]').length === 10")
+        page.wait_for_function("document.querySelectorAll('[data-wired-aura][data-wired-flow=active]').length === 10")
         for i,(slug,level,expected) in enumerate(samples):
             art=page.locator("[data-wired-aura]").nth(i)
             assert art.get_attribute("data-wired-aura")==expected
@@ -63,7 +63,8 @@ with sync_playwright() as p:
             assert art.evaluate("(el)=>getComputedStyle(el,'::after').backgroundImage.includes('data:image/png')")
             assert art.evaluate("(el)=>getComputedStyle(el,'::after').pointerEvents")=="none"
             assert art.evaluate("(el)=>getComputedStyle(el,'::before').backgroundImage.includes('data:image/png')")
-            assert art.evaluate("(el)=>getComputedStyle(el,'::before').animationName !== getComputedStyle(el,'::after').animationName")
+            assert art.evaluate("(el)=>getComputedStyle(el,'::before').visibility === 'hidden' && getComputedStyle(el,'::after').visibility === 'hidden'")
+            assert art.evaluate("(el)=>{const c=el.querySelector('.wired-aura-fluid');return c && getComputedStyle(c).zIndex === '0' && getComputedStyle(c).pointerEvents === 'none' && c.width === 120 && c.height === 132}")
             assert art.evaluate("(el)=>getComputedStyle(el,'::before').pointerEvents")=="none"
             assert art.evaluate("(el)=>getComputedStyle(el.querySelector('img')).zIndex")=="1"
             assert art.evaluate("(el)=>getComputedStyle(el,'::after').zIndex")=="0"
@@ -71,12 +72,16 @@ with sync_playwright() as p:
             assert art.evaluate("(el)=>getComputedStyle(el,'::before').zIndex")=="0"
             assert art.evaluate("(el)=>el.querySelector('img').getAttribute('src')")==portrait(slug,level)
         page.wait_for_function("Array.from(document.images).every(img => img.complete && img.naturalWidth > 0)")
+        # The active canvas must visibly change internally, not just move as a CSS layer.
+        flow = page.locator(".wired-aura-fluid").first
+        first_pixels = flow.evaluate("(el)=>el.toDataURL()")
+        page.wait_for_function("(start)=>document.querySelector('.wired-aura-fluid').toDataURL() !== start", arg=first_pixels)
         # Test that the generated textures actually render, rather than only checking CSS declarations.
         page.emulate_media(reduced_motion="reduce")
         probe = page.locator("[data-wired-aura]").nth(3)
         probe_style = page.add_style_tag(content="[data-wired-aura] > img {visibility:hidden!important}")
         illuminated = Image.open(BytesIO(probe.screenshot())).convert("RGB")
-        off_style = page.add_style_tag(content="[data-wired-aura]::before,[data-wired-aura]::after{visibility:hidden!important}")
+        off_style = page.add_style_tag(content="[data-wired-aura]::before,[data-wired-aura]::after,[data-wired-aura] > .wired-aura-fluid{visibility:hidden!important}")
         unlit = Image.open(BytesIO(probe.screenshot())).convert("RGB")
         from PIL import ImageChops
         changed = ImageChops.difference(illuminated, unlit).convert("L")
@@ -103,4 +108,8 @@ with sync_playwright() as p:
         page.emulate_media(reduced_motion="reduce")
         assert page.locator("[data-wired-aura]").first.evaluate("(el)=>getComputedStyle(el,'::after').animationName")=="none"
         assert page.locator("[data-wired-aura]").first.evaluate("(el)=>getComputedStyle(el,'::before').animationName")=="none"
+        page.wait_for_timeout(150)
+        still = flow.evaluate("(el)=>el.toDataURL()")
+        page.wait_for_timeout(250)
+        assert flow.evaluate("(el)=>el.toDataURL()") == still, "Reduced motion must freeze internal flow"
         browser.close()
