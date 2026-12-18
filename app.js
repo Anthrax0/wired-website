@@ -5779,6 +5779,7 @@ function yokaiPortraitUrl(name,slug,level=1){
   const keys=[slug,name].filter(Boolean).map(value=>String(value).toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g,"").replace(/[^a-z0-9]/g,""));
   const base="./assets/yokai/";
   if(keys.includes("keukegen") && !(level>=15)) return base+"keukegen-stage-1.gif?v=1";
+  if(keys.includes("keukegen") && level>=15 && level<45) return base+"keukegen-stage-2.gif?v=1";
   if(keys.includes("keukegen") && level>=45 && level<90) return base+"keukegen-stage-3.gif?v=1";
   if(keys.includes("nekomata") && !(level>=15)) return base+"nekomata-stage-1.gif?v=1";
   if(keys.includes("nekomata") && level>=15 && level<45) return "./assets/nekomata-stage-2-clean-animation.gif?v=1";
@@ -5988,7 +5989,7 @@ function yokaiEvolutionForm(species, index) {
 function yokaiEvolutionStill(species, level) {
   const url = yokaiPortraitUrl(species.name, species.slug, level);
   const filename = decodeURIComponent(url.split('?')[0].split('/').pop());
-  if (filename === "keukegen-stage-1.gif" || filename === "keukegen-stage-3.gif") return `<img class="yokai-evolution-animated-portrait" src="${escapeHTML(url)}" alt="">`;
+  if (filename === "keukegen-stage-1.gif" || filename === "keukegen-stage-2.gif" || filename === "keukegen-stage-3.gif") return `<img class="yokai-evolution-animated-portrait" src="${escapeHTML(url)}" alt="">`;
   if (filename === "kodama-stage-1.webp" || filename === "Kodama_expanded_motion.gif" || filename === "kodama-stage-3.gif" || filename === "Kodama_Stage4_Head_Shake_and_Leaves.gif") return `<img class="yokai-evolution-animated-portrait" src="${escapeHTML(url)}" alt="">`;
   if (/^(?:aka-manto-[234]|nuppeppo-[134]|yanari-[234]|kappa-stage-(?:1|2-snarl|3-transparent|4-fixed-tongue))\.gif$/.test(filename)) {
     const stillUrl = url.replace(/\.gif(?=\?|$)/, '.webp');

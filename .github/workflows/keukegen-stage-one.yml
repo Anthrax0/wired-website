@@ -5,6 +5,7 @@ on:
       - 'app.js'
       - 'index.html'
       - 'assets/yokai/keukegen-stage-1.gif'
+      - 'assets/yokai/keukegen-stage-2.gif'
       - 'assets/yokai/keukegen-stage-3.gif'
       - '.github/workflows/keukegen-stage-one.yml'
 jobs:
@@ -18,6 +19,7 @@ jobs:
       - name: Verify exact approved animation
         run: |
           echo '00067d83efcd948a8bdff7db80e41fb9aa91d47dc4e57f5ef5a3873a63072558  assets/yokai/keukegen-stage-1.gif' | sha256sum -c -
+          echo '3a9a2cfba67d304445d88e1dc01de861ca154f73ef166e91930479d50e2b4803  assets/yokai/keukegen-stage-2.gif' | sha256sum -c -
           echo '4eca9414f7c6adb0eee167fdc8d81b2b9890b73d5540e8f736b68b7b7e5291c3  assets/yokai/keukegen-stage-3.gif' | sha256sum -c -
       - name: Verify stage boundaries and evolution artwork
         run: |
@@ -30,13 +32,14 @@ jobs:
           assert(start>=0&&end>start);
           const portrait=new Function(code.slice(start,end)+';return yokaiPortraitUrl;')();
           for(const level of [1,2,14]) assert.equal(portrait('Keukegen','keukegen',level),'./assets/yokai/keukegen-stage-1.gif?v=1');
-          for(const level of [15,44,90,99]) assert.equal(portrait('Keukegen','keukegen',level),'./assets/yokai/keukegen.GIF?v=105');
+          for(const level of [15,16,44]) assert.equal(portrait('Keukegen','keukegen',level),'./assets/yokai/keukegen-stage-2.gif?v=1');
+          for(const level of [90,99]) assert.equal(portrait('Keukegen','keukegen',level),'./assets/yokai/keukegen.GIF?v=105');
           for(const level of [45,46,89]) assert.equal(portrait('Keukegen','keukegen',level),'./assets/yokai/keukegen-stage-3.gif?v=1');
           assert.equal(portrait('Keukegen',null),'./assets/yokai/keukegen-stage-1.gif?v=1');
           assert.equal(portrait('Nekomata','nekomata',1),'./assets/yokai/nekomata-stage-1.gif?v=1');
           assert(fs.existsSync('assets/yokai/keukegen.GIF'));
-          assert(code.includes('filename === "keukegen-stage-1.gif" || filename === "keukegen-stage-3.gif"'));
-          assert(fs.readFileSync('index.html','utf8').includes('app.js?v=keukegen-stage-3'));
+          assert(code.includes('filename === "keukegen-stage-1.gif" || filename === "keukegen-stage-2.gif" || filename === "keukegen-stage-3.gif"'));
+          assert(fs.readFileSync('index.html','utf8').includes('app.js?v=keukegen-stages-1-3'));
           JS
       - uses: actions/setup-python@v5
         with:
@@ -49,14 +52,16 @@ jobs:
           from PIL import Image
           from pathlib import Path
           from playwright.sync_api import sync_playwright
-          assets=[(Path('assets/yokai/keukegen-stage-1.gif').resolve(),16),(Path('assets/yokai/keukegen-stage-3.gif').resolve(),32)]
+          assets=[(Path('assets/yokai/keukegen-stage-1.gif').resolve(),16),(Path('assets/yokai/keukegen-stage-2.gif').resolve(),8),(Path('assets/yokai/keukegen-stage-3.gif').resolve(),32)]
           for asset, frames in assets:
               with Image.open(asset) as im:
                   assert im.format=='GIF' and im.n_frames==frames and im.info['loop']==0
+                  if frames==8: assert im.size==(443,443)
                   if frames==32: assert im.size==(800,800)
                   for i in range(im.n_frames):
                       im.seek(i)
                       assert im.convert('RGBA').getchannel('A').getextrema()==(0,255)
+                      if frames==8: assert im.info['duration']==110
                       if frames==32: assert im.info['duration']==70
           with sync_playwright() as p:
               for engine in ('chromium','webkit'):
