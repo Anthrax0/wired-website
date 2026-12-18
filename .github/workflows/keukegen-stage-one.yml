@@ -68,10 +68,18 @@ jobs:
                   browser=getattr(p,engine).launch()
                   page=browser.new_page(viewport={'width':390,'height':844})
                   for asset, frames in assets:
-                      page.goto(asset.as_uri())
+                      # Test the GIF embedded in an ordinary HTML page at the mobile portrait size.
+                      url=f"http://keukegen.test/{asset.name}"
+                      page.route(url, lambda route: route.fulfill(path=str(asset), content_type="image/gif"))
+                      page.set_content(f'<body style="margin:0;background:#272727"><img style="display:block;width:320px;height:320px;object-fit:contain" src="{url}"></body>')
                       page.wait_for_function("document.images[0].complete && document.images[0].naturalWidth>0")
-                      first=page.locator('img').screenshot()
-                      page.wait_for_timeout(450)
-                      assert page.locator('img').screenshot()!=first, 'Animation must move'
+                      page.bring_to_front()
+                      samples=set()
+                      for delay in (0,137,211,283,173,319,229,157,263,193,271,181):
+                          page.wait_for_timeout(delay)
+                          samples.add(page.screenshot(clip={"x":0,"y":0,"width":320,"height":320},animations="allow"))
+                      assert len(samples)>1, f"{engine}: {asset.name} did not animate across 12 samples"
+                      print(f"{engine}: {asset.name}: {len(samples)} distinct displayed frames", flush=True)
+                      page.unroute(url)
                   browser.close()
           PY
