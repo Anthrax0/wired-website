@@ -15,6 +15,25 @@
   // Shared, bounded-resolution renderer: animate the actual light field, not its card.
   // One frame per visible affinity is reused across all cards. PNG/CSS remains the fallback.
   const W=360,H=320, TAU=Math.PI*2;
+  // Generated artwork trial: nine genuine alpha-blended plasma frames.
+  // Preserve all original companion assets and game affinities.
+  const artwork=new Image();
+  artwork.addEventListener("load",()=>refreshFlow());
+  if(window.WIRED_FIRE_AURA_ATLAS)artwork.src=window.WIRED_FIRE_AURA_ATLAS;
+  const artworkReady=()=>artwork.complete&&artwork.naturalWidth===768&&artwork.naturalHeight===513;
+  function drawArtwork(ctx,elapsed,w,h,opacity=1,scale=1,cy=.5){
+    const t=elapsed/.14,frame=Math.floor(t)%9,next=(frame+1)%9,mix=t-Math.floor(t);
+    const dw=Math.min(w,h*256/171)*scale,dh=dw*171/256;
+    ctx.save();
+    ctx.imageSmoothingEnabled=true;
+    ctx.imageSmoothingQuality="high";
+    const draw=(i,a)=>{
+      ctx.globalAlpha=opacity*a;
+      ctx.drawImage(artwork,(i%3)*256,Math.floor(i/3)*171,256,171,(w-dw)/2,h*cy-dh/2,dw,dh);
+    };
+    draw(frame,1-mix);if(mix>0)draw(next,mix);
+    ctx.restore();
+  }
   const modes={
     spirit:{rgb:[148,62,255],hot:[247,213,255],seed:17,spin:1,rise:.82,speed:.88},
     fire:{rgb:[255,91,25],hot:[255,231,167],seed:29,spin:1.2,rise:1.12,speed:1.1},
@@ -159,6 +178,21 @@
     const pad=1/.86,w=192,h=Math.max(48,Math.min(384,Math.round(w*ir.height/ir.width)));
     const sx=el.offsetWidth/ar.width||1,sy=el.offsetHeight/ar.height||1;
     Object.assign(c.style,{left:((ir.left-ar.left-ir.width*(pad-1)/2)*sx)+"px",top:((ir.top-ar.top-ir.height*(pad-1)/2)*sy)+"px",width:ir.width*pad*sx+"px",height:ir.height*pad*sy+"px"});
+    if(el.dataset.wiredArtTrial==="fire"){
+      if(!artworkReady()){c.style.visibility="hidden";return}
+      if(c.width!==w||c.height!==h){c.width=w;c.height=h;entry.maskKey=null}
+      const ctx=entry.frontCtx;ctx.clearRect(0,0,w,h);
+      const stage=Number(el.dataset.wiredAuraStage)||1;
+      drawArtwork(ctx,t,w,h,.12+stage*.045,1.05,.65);
+      // Fade the central area so the portrait remains dominant; use actual
+      // artwork at the edges rather than painting lines over the fur.
+      ctx.save();ctx.globalCompositeOperation="destination-out";
+      const center=ctx.createRadialGradient(w*.52,h*.48,0,w*.52,h*.48,Math.min(w,h)*.48);
+      center.addColorStop(0,"rgba(0,0,0,1)");center.addColorStop(.53,"rgba(0,0,0,.9)");center.addColorStop(1,"rgba(0,0,0,0)");
+      ctx.fillStyle=center;ctx.fillRect(0,0,w,h);ctx.restore();
+      c.style.visibility="visible";el.dataset.wiredContour="artwork";
+      return;
+    }
     const key=(img.currentSrc||img.src)+"|"+w+"x"+h;
     if(entry.maskKey!==key){
       entry.maskKey=key;c.width=w;c.height=h;
@@ -197,6 +231,17 @@
   function paint(el,entry,elapsed,rendered){
     const name=el.dataset.wiredAura;
     if(!modes[name])return;
+    if(el.dataset.wiredArtTrial==="fire"){
+      if(!artworkReady()){delete el.dataset.wiredArtReady;return}
+      entry.ctx.clearRect(0,0,W,H);
+      const stage=Number(el.dataset.wiredAuraStage)||1;
+      drawArtwork(entry.ctx,elapsed,W,H,.57+stage*.105,1.08,.52);
+      frontLayer(el,entry,elapsed,modes.fire);
+      el.dataset.wiredFlow="active";
+      el.dataset.wiredArtReady="true";
+      return;
+    }
+    delete el.dataset.wiredArtReady;
     let field=fields.get(name);
     if(!field){field=makeField(name);if(!field)return;fields.set(name,field)}
     if(!rendered.has(name)){render(field,elapsed);rendered.add(name)}
@@ -256,6 +301,10 @@
     const level = Number(levelText.match(/(?:LVL|Level)\s+(\d+)/i)?.[1] || 1);
     art.dataset.wiredAura = affinities.get(species) || "spirit";
     art.dataset.wiredAuraStage = String(level >= 90 ? 4 : level >= 45 ? 3 : level >= 15 ? 2 : 1);
+    // Test the orange-gold artwork on fire companions and awakened Nekomata.
+    // Do not recolor the other families until the artwork trial is approved.
+    if(art.dataset.wiredAura==="fire"||(species==="nekomata"&&level>=45))art.dataset.wiredArtTrial="fire";
+    else delete art.dataset.wiredArtTrial;
     attachFlow(art);
   }
   let scheduled = false;
