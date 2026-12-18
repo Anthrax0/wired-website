@@ -14,7 +14,7 @@ aura_css = (root / "wired-yokai-auras.css").read_text()
 js = (root / "wired-yokai-auras.js").read_text()
 index = (root / "index.html").read_text()
 assert "wired-yokai-auras.css?v=12" in index
-assert "wired-yokai-auras.js?v=3" in index
+assert "wired-yokai-auras.js?v=4" in index
 # Verify genuine transparent raster energy fields; no opaque backdrop.
 layers = re.findall(r'url\("data:image/png;base64,([^"]+)"\)', aura_css)
 assert len(layers) == 14 and len(set(layers)) == 14
@@ -79,7 +79,7 @@ with sync_playwright() as p:
         # Test that the generated textures actually render, rather than only checking CSS declarations.
         page.emulate_media(reduced_motion="reduce")
         probe = page.locator("[data-wired-aura]").nth(3)
-        probe_style = page.add_style_tag(content="[data-wired-aura] > img {visibility:hidden!important}")
+        probe_style = page.add_style_tag(content="[data-wired-aura] > img,[data-wired-aura] > .wired-aura-contour {visibility:hidden!important}")
         illuminated = Image.open(BytesIO(probe.screenshot())).convert("RGB")
         off_style = page.add_style_tag(content="[data-wired-aura]::before,[data-wired-aura]::after,[data-wired-aura] > .wired-aura-fluid{visibility:hidden!important}")
         unlit = Image.open(BytesIO(probe.screenshot())).convert("RGB")
@@ -105,7 +105,29 @@ with sync_playwright() as p:
         page.wait_for_function("document.querySelector('.profile-yokai-art').dataset.wiredAuraStage === '3'")
         page.evaluate("""document.querySelector('#view').insertAdjacentHTML('beforeend','<div class="pet-adopt-art yokai-motion yokai-kappa"><img class="yokai-portrait-image"></div>')""")
         page.wait_for_function("document.querySelector('.pet-adopt-art').dataset.wiredAura === 'water'")
+        # A same-origin alpha fixture verifies the contour path independently of
+        # file:// browser canvas restrictions for externally loaded GIF fixtures.
+        page.evaluate("""() => {
+            const mask=document.createElement('canvas');mask.width=120;mask.height=120;
+            const c=mask.getContext('2d');c.fillStyle='#ddd';
+            c.fillRect(26,32,68,45);c.fillRect(30,70,14,35);c.fillRect(76,70,14,35);
+            c.beginPath();c.arc(87,29,17,0,Math.PI*2);c.fill();
+            const art=document.createElement('div');
+            art.className='pet-adopt-art yokai-motion yokai-nekomata';art.id='contour-fixture';
+            const img=document.createElement('img');img.className='yokai-portrait-image';img.src=mask.toDataURL();
+            art.append(img);document.querySelector('#view').append(art);art.scrollIntoView();
+        }""")
+        page.wait_for_function("document.querySelector('#contour-fixture').dataset.wiredContour === 'active'")
+        contour=page.locator("#contour-fixture .wired-aura-contour")
+        assert contour.evaluate("(c)=>getComputedStyle(c).zIndex==='2' && getComputedStyle(c).pointerEvents==='none'")
+        assert contour.evaluate("(c)=>{const p=c.getContext('2d').getImageData(0,0,c.width,c.height).data;let lit=0,clear=0;for(let i=3;i<p.length;i+=4){if(p[i]>20)lit++;if(p[i]===0)clear++}return lit>30 && clear>c.width*c.height*.65}")
+        first_contour=contour.evaluate("(c)=>c.toDataURL()")
+        page.wait_for_function("(before)=>document.querySelector('#contour-fixture canvas.wired-aura-contour').toDataURL()!==before",arg=first_contour)
         page.emulate_media(reduced_motion="reduce")
+        page.wait_for_timeout(150)
+        still_contour=contour.evaluate("(c)=>c.toDataURL()")
+        page.wait_for_timeout(250)
+        assert contour.evaluate("(c)=>c.toDataURL()")==still_contour
         assert page.locator("[data-wired-aura]").first.evaluate("(el)=>getComputedStyle(el,'::after').animationName")=="none"
         assert page.locator("[data-wired-aura]").first.evaluate("(el)=>getComputedStyle(el,'::before').animationName")=="none"
         page.wait_for_timeout(150)
