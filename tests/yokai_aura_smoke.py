@@ -1,7 +1,7 @@
 """Check the real aura assets on representative live-rendered card markup."""
 from pathlib import Path
 from io import BytesIO
-from urllib.parse import unquote
+from base64 import b64decode
 import re
 from PIL import Image
 from playwright.sync_api import sync_playwright
@@ -13,14 +13,18 @@ css = (root / "styles.css").read_text()
 aura_css = (root / "wired-yokai-auras.css").read_text()
 js = (root / "wired-yokai-auras.js").read_text()
 index = (root / "index.html").read_text()
-assert "wired-yokai-auras.css?v=9" in index
+assert "wired-yokai-auras.css?v=10" in index
 assert "wired-yokai-auras.js?v=1" in index
-# Verify distinct translucent flowing textures, softly feathered edges and rear-only layering.
-svg_layers = [unquote(s) for s in re.findall(r'url\("data:image/svg\+xml,([^"]+)"\)', aura_css)]
-assert len(svg_layers) == 14 and len(set(svg_layers)) == 14
-assert all("M-9 148 C35 118" not in s and "M-15 145 C37 120" not in s and "M-10 146 Q45 117" not in s for s in svg_layers)
-assert all('filter="url(#flow)"' in s and 'mask="url(#feather)"' in s and 'feDisplacementMap' in s and s.count('<path') >= 24 and 'stop-opacity="0"' in s for s in svg_layers)
-assert "drop-shadow(0 0 3px" in aura_css
+# Verify genuine transparent raster energy fields; no opaque backdrop.
+layers = re.findall(r'url\("data:image/png;base64,([^"]+)"\)', aura_css)
+assert len(layers) == 14 and len(set(layers)) == 14
+for encoded in layers:
+    im = Image.open(BytesIO(b64decode(encoded))).convert("RGBA")
+    alpha = im.getchannel("A")
+    assert alpha.getextrema()[0] == 0
+    assert alpha.getextrema()[1] >= 125
+    assert sum(alpha.histogram()[1:255]) > 1000
+assert "drop-shadow(0 0 2px" in aura_css
 paths = {
     ("nekomata", 1): "assets/yokai/nekomata-stage-1.gif",
     ("nekomata", 15): "assets/nekomata-stage-2-clean-animation.gif",
@@ -54,9 +58,9 @@ with sync_playwright() as p:
             art=page.locator("[data-wired-aura]").nth(i)
             assert art.get_attribute("data-wired-aura")==expected
             assert art.get_attribute("data-wired-aura-stage")==str(4 if level>=90 else 3 if level>=45 else 2 if level>=15 else 1)
-            assert art.evaluate("(el)=>getComputedStyle(el,'::after').backgroundImage.includes('data:image/svg+xml')")
+            assert art.evaluate("(el)=>getComputedStyle(el,'::after').backgroundImage.includes('data:image/png')")
             assert art.evaluate("(el)=>getComputedStyle(el,'::after').pointerEvents")=="none"
-            assert art.evaluate("(el)=>getComputedStyle(el,'::before').backgroundImage.includes('data:image/svg+xml')")
+            assert art.evaluate("(el)=>getComputedStyle(el,'::before').backgroundImage.includes('data:image/png')")
             assert art.evaluate("(el)=>getComputedStyle(el,'::before').animationName !== getComputedStyle(el,'::after').animationName")
             assert art.evaluate("(el)=>getComputedStyle(el,'::before').pointerEvents")=="none"
             assert art.evaluate("(el)=>getComputedStyle(el.querySelector('img')).zIndex")=="1"
