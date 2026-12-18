@@ -13,13 +13,13 @@ css = (root / "styles.css").read_text()
 aura_css = (root / "wired-yokai-auras.css").read_text()
 js = (root / "wired-yokai-auras.js").read_text()
 index = (root / "index.html").read_text()
-assert "wired-yokai-auras.css?v=6" in index
+assert "wired-yokai-auras.css?v=7" in index
 assert "wired-yokai-auras.js?v=1" in index
-# Verify distinct elemental layers and guard against the previous full-width ribbon paths.
+# Verify distinct, procedural light fields rather than illustrated shapes.
 svg_layers = [unquote(s) for s in re.findall(r'url\("data:image/svg\+xml,([^"]+)"\)', aura_css)]
 assert len(svg_layers) == 14 and len(set(svg_layers)) == 14
 assert all("M-9 148 C35 118" not in s and "M-15 145 C37 120" not in s and "M-10 146 Q45 117" not in s for s in svg_layers)
-assert all('filter="url(#glow)"' in s and 'feTurbulence' not in s for s in svg_layers)
+assert all('filter="url(#flow)"' in s and 'feDisplacementMap' in s and '<path' not in s for s in svg_layers)
 assert "drop-shadow(0 0 3px" in aura_css
 paths = {
     ("nekomata", 1): "assets/yokai/nekomata-stage-1.gif",
@@ -65,6 +65,19 @@ with sync_playwright() as p:
             assert art.evaluate("(el)=>getComputedStyle(el,'::before').zIndex")=="0"
             assert art.evaluate("(el)=>el.querySelector('img').getAttribute('src')")==portrait(slug,level)
         page.wait_for_function("Array.from(document.images).every(img => img.complete && img.naturalWidth > 0)")
+        # Test that the generated textures actually render, rather than only checking CSS declarations.
+        page.emulate_media(reduced_motion="reduce")
+        probe = page.locator("[data-wired-aura]").nth(3)
+        probe_style = page.add_style_tag(content="[data-wired-aura] > img {visibility:hidden!important}")
+        illuminated = Image.open(BytesIO(probe.screenshot())).convert("RGB")
+        off_style = page.add_style_tag(content="[data-wired-aura]::before,[data-wired-aura]::after{visibility:hidden!important}")
+        unlit = Image.open(BytesIO(probe.screenshot())).convert("RGB")
+        from PIL import ImageChops
+        changed = ImageChops.difference(illuminated, unlit).convert("L")
+        assert sum(changed.histogram()[6:]) > 50, "Rear glow must visibly render"
+        off_style.evaluate("(el)=>el.remove()")
+        probe_style.evaluate("(el)=>el.remove()")
+        page.emulate_media(reduced_motion="no-preference")
         page.screenshot(path=str(out / f"{engine}-mobile.png"), full_page=True, animations="allow")
         page.evaluate("""document.querySelectorAll('[data-wired-aura]').forEach((el,i)=>{el.style.backgroundImage=i%2?'linear-gradient(135deg,#294054,#151923 48%,#4b333b)':'linear-gradient(135deg,#4a394c,#222b34 60%,#2f4944)';el.style.backgroundSize='cover'})""")
         page.screenshot(path=str(out / f"{engine}-background-blend.png"), full_page=True, animations="allow")
