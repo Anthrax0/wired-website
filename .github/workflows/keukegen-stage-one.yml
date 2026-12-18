@@ -1,10 +1,11 @@
-name: Keukegen stage one asset check
+name: Keukegen evolution asset check
 on:
   pull_request:
     paths:
       - 'app.js'
       - 'index.html'
       - 'assets/yokai/keukegen-stage-1.gif'
+      - 'assets/yokai/keukegen-stage-3.gif'
       - '.github/workflows/keukegen-stage-one.yml'
 jobs:
   verify:
@@ -15,7 +16,9 @@ jobs:
         with:
           node-version: '22'
       - name: Verify exact approved animation
-        run: echo '00067d83efcd948a8bdff7db80e41fb9aa91d47dc4e57f5ef5a3873a63072558  assets/yokai/keukegen-stage-1.gif' | sha256sum -c -
+        run: |
+          echo '00067d83efcd948a8bdff7db80e41fb9aa91d47dc4e57f5ef5a3873a63072558  assets/yokai/keukegen-stage-1.gif' | sha256sum -c -
+          echo '4eca9414f7c6adb0eee167fdc8d81b2b9890b73d5540e8f736b68b7b7e5291c3  assets/yokai/keukegen-stage-3.gif' | sha256sum -c -
       - name: Verify stage boundaries and evolution artwork
         run: |
           node --input-type=module <<'JS'
@@ -27,12 +30,13 @@ jobs:
           assert(start>=0&&end>start);
           const portrait=new Function(code.slice(start,end)+';return yokaiPortraitUrl;')();
           for(const level of [1,2,14]) assert.equal(portrait('Keukegen','keukegen',level),'./assets/yokai/keukegen-stage-1.gif?v=1');
-          for(const level of [15,44,45,89,90,99]) assert.equal(portrait('Keukegen','keukegen',level),'./assets/yokai/keukegen.GIF?v=105');
+          for(const level of [15,44,90,99]) assert.equal(portrait('Keukegen','keukegen',level),'./assets/yokai/keukegen.GIF?v=105');
+          for(const level of [45,46,89]) assert.equal(portrait('Keukegen','keukegen',level),'./assets/yokai/keukegen-stage-3.gif?v=1');
           assert.equal(portrait('Keukegen',null),'./assets/yokai/keukegen-stage-1.gif?v=1');
           assert.equal(portrait('Nekomata','nekomata',1),'./assets/yokai/nekomata-stage-1.gif?v=1');
           assert(fs.existsSync('assets/yokai/keukegen.GIF'));
-          assert(code.includes('filename === "keukegen-stage-1.gif"'));
-          assert(fs.readFileSync('index.html','utf8').includes('app.js?v=keukegen-stage-1'));
+          assert(code.includes('filename === "keukegen-stage-1.gif" || filename === "keukegen-stage-3.gif"'));
+          assert(fs.readFileSync('index.html','utf8').includes('app.js?v=keukegen-stage-3'));
           JS
       - uses: actions/setup-python@v5
         with:
@@ -45,20 +49,24 @@ jobs:
           from PIL import Image
           from pathlib import Path
           from playwright.sync_api import sync_playwright
-          asset=Path('assets/yokai/keukegen-stage-1.gif').resolve()
-          im=Image.open(asset)
-          assert im.format=='GIF' and im.n_frames==16 and im.info['loop']==0
-          for i in range(im.n_frames):
-              im.seek(i)
-              assert im.convert('RGBA').getchannel('A').getextrema()==(0,255)
+          assets=[(Path('assets/yokai/keukegen-stage-1.gif').resolve(),16),(Path('assets/yokai/keukegen-stage-3.gif').resolve(),32)]
+          for asset, frames in assets:
+              with Image.open(asset) as im:
+                  assert im.format=='GIF' and im.n_frames==frames and im.info['loop']==0
+                  if frames==32: assert im.size==(800,800)
+                  for i in range(im.n_frames):
+                      im.seek(i)
+                      assert im.convert('RGBA').getchannel('A').getextrema()==(0,255)
+                      if frames==32: assert im.info['duration']==70
           with sync_playwright() as p:
               for engine in ('chromium','webkit'):
                   browser=getattr(p,engine).launch()
                   page=browser.new_page(viewport={'width':390,'height':844})
-                  page.goto(asset.as_uri())
-                  page.wait_for_function("document.images[0].complete && document.images[0].naturalWidth>0")
-                  first=page.locator('img').screenshot()
-                  page.wait_for_timeout(450)
-                  assert page.locator('img').screenshot()!=first, 'Animation must move'
+                  for asset, frames in assets:
+                      page.goto(asset.as_uri())
+                      page.wait_for_function("document.images[0].complete && document.images[0].naturalWidth>0")
+                      first=page.locator('img').screenshot()
+                      page.wait_for_timeout(450)
+                      assert page.locator('img').screenshot()!=first, 'Animation must move'
                   browser.close()
           PY
