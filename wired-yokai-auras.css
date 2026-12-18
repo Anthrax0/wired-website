@@ -20,3 +20,8 @@
 @keyframes wired-aura-flow{0%,100%{transform:translate(-2%,5%) scale(var(--aura-size));opacity:calc(var(--aura-strength) * .76)}38%{transform:translate(2%,-5%) scale(calc(var(--aura-size) * 1.07));opacity:var(--aura-strength)}72%{transform:translate(-1%,-2%) scale(calc(var(--aura-size) * 1.03));opacity:calc(var(--aura-strength) * .88)}}
 @keyframes wired-aura-vortex{0%,100%{transform:rotate(-8deg) scale(var(--aura-size));opacity:calc(var(--aura-strength) * .82)}48%{transform:rotate(8deg) scale(calc(var(--aura-size) * 1.07));opacity:var(--aura-strength)}76%{transform:rotate(2deg) scale(calc(var(--aura-size) * 1.03));opacity:calc(var(--aura-strength) * .92)}}
 @media(prefers-reduced-motion:reduce){:root body [data-wired-aura]::before,:root body [data-wired-aura]::after{animation:none!important;opacity:var(--aura-strength);transform:scale(var(--aura-size))}}
+
+/* The moving energy is rendered behind the portrait. Keep PNG layers as a safe fallback. */
+:root body [data-wired-aura] > .wired-aura-fluid{display:block;position:absolute;inset:0;width:100%;height:100%;pointer-events:none;z-index:0;opacity:var(--aura-strength);object-fit:fill;transform:scale(var(--aura-size));}
+:root body .pet-creature[data-wired-aura] > .wired-aura-fluid{inset:-6% -7%;width:114%;height:112%;}
+:root body [data-wired-aura][data-wired-flow="active"]::before,:root body [data-wired-aura][data-wired-flow="active"]::after{visibility:hidden;animation:none;}
