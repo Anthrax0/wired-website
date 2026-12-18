@@ -12,9 +12,19 @@ out.mkdir(exist_ok=True)
 css = (root / "styles.css").read_text()
 aura_css = (root / "wired-yokai-auras.css").read_text()
 js = (root / "wired-yokai-auras.js").read_text()
+art_js = (root / "wired-fire-aura-art.js").read_text()
+atlas = Image.open(BytesIO(b64decode(re.search(r'data:image/webp;base64,([A-Za-z0-9+/=]+)', art_js).group(1)))).convert("RGBA")
+assert atlas.size == (768, 513)
+for i in range(9):
+    alpha = atlas.crop((i%3*256,i//3*171,i%3*256+256,i//3*171+171)).getchannel("A")
+    assert alpha.getextrema()[0] == 0
+    assert sum(alpha.histogram()[80:]) > 100
+    assert alpha.histogram()[0] > 100
+    assert sum(alpha.histogram()[1:255]) > 100
 index = (root / "index.html").read_text()
 assert "wired-yokai-auras.css?v=12" in index
-assert "wired-yokai-auras.js?v=4" in index
+assert "wired-yokai-auras.js?v=5" in index
+assert "wired-fire-aura-art.js?v=1" in index
 # Verify genuine transparent raster energy fields; no opaque backdrop.
 layers = re.findall(r'url\("data:image/png;base64,([^"]+)"\)', aura_css)
 assert len(layers) == 14 and len(set(layers)) == 14
@@ -54,8 +64,10 @@ with sync_playwright() as p:
         page.set_content('<body style="background:#111;color:white"><main id="view" style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px">' + ''.join(card(i,s,l) for i,(s,l,_) in enumerate(samples)) + '</main></body>')
         page.add_style_tag(content=css)
         page.add_style_tag(content=aura_css)
+        page.add_script_tag(content=art_js)
         page.add_script_tag(content=js)
         page.wait_for_function("document.querySelectorAll('[data-wired-aura][data-wired-flow=active]').length === 10")
+        page.wait_for_function("document.querySelectorAll('[data-wired-art-ready=true]').length === 3")
         for i,(slug,level,expected) in enumerate(samples):
             art=page.locator("[data-wired-aura]").nth(i)
             assert art.get_attribute("data-wired-aura")==expected
@@ -72,6 +84,12 @@ with sync_playwright() as p:
             assert art.evaluate("(el)=>getComputedStyle(el,'::before').zIndex")=="0"
             assert art.evaluate("(el)=>el.querySelector('img').getAttribute('src')")==portrait(slug,level)
         page.wait_for_function("Array.from(document.images).every(img => img.complete && img.naturalWidth > 0)")
+        trial = page.locator("[data-wired-art-ready=true] .wired-aura-fluid").first
+        trial.scroll_into_view_if_needed()
+        assert trial.evaluate("(c)=>{const p=c.getContext('2d').getImageData(0,0,c.width,c.height).data;let bright=0,clear=0;for(let i=0;i<p.length;i+=4){if(p[i]>140&&p[i+3]>60)bright++;if(p[i+3]===0)clear++}return bright>100&&clear>100}")
+        initial_art = trial.evaluate("(c)=>c.toDataURL()")
+        page.wait_for_function("(before)=>document.querySelector('[data-wired-art-ready=true] .wired-aura-fluid').toDataURL()!==before",arg=initial_art)
+        page.locator(".wired-aura-fluid").first.scroll_into_view_if_needed()
         # The active canvas must visibly change internally, not just move as a CSS layer.
         flow = page.locator(".wired-aura-fluid").first
         first_pixels = flow.evaluate("(el)=>el.toDataURL()")
@@ -126,8 +144,10 @@ with sync_playwright() as p:
         page.emulate_media(reduced_motion="reduce")
         page.wait_for_timeout(150)
         still_contour=contour.evaluate("(c)=>c.toDataURL()")
+        still_art=trial.evaluate("(c)=>c.toDataURL()")
         page.wait_for_timeout(250)
         assert contour.evaluate("(c)=>c.toDataURL()")==still_contour
+        assert trial.evaluate("(c)=>c.toDataURL()")==still_art
         assert page.locator("[data-wired-aura]").first.evaluate("(el)=>getComputedStyle(el,'::after').animationName")=="none"
         assert page.locator("[data-wired-aura]").first.evaluate("(el)=>getComputedStyle(el,'::before').animationName")=="none"
         page.wait_for_timeout(150)
