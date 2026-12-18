@@ -1,0 +1,85 @@
+name: Keukegen evolution asset check
+on:
+  pull_request:
+    paths:
+      - 'app.js'
+      - 'index.html'
+      - 'assets/yokai/keukegen-stage-1.gif'
+      - 'assets/yokai/keukegen-stage-2.gif'
+      - 'assets/yokai/keukegen-stage-3.gif'
+      - '.github/workflows/keukegen-stage-one.yml'
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Verify exact approved animation
+        run: |
+          echo '00067d83efcd948a8bdff7db80e41fb9aa91d47dc4e57f5ef5a3873a63072558  assets/yokai/keukegen-stage-1.gif' | sha256sum -c -
+          echo '3a9a2cfba67d304445d88e1dc01de861ca154f73ef166e91930479d50e2b4803  assets/yokai/keukegen-stage-2.gif' | sha256sum -c -
+          echo '4eca9414f7c6adb0eee167fdc8d81b2b9890b73d5540e8f736b68b7b7e5291c3  assets/yokai/keukegen-stage-3.gif' | sha256sum -c -
+      - name: Verify stage boundaries and evolution artwork
+        run: |
+          node --input-type=module <<'JS'
+          import fs from 'node:fs';
+          import assert from 'node:assert/strict';
+          const code=fs.readFileSync('app.js','utf8');
+          const start=code.indexOf('function yokaiPortraitUrl(');
+          const end=code.indexOf('function yokaiTestSubjectBadge(',start);
+          assert(start>=0&&end>start);
+          const portrait=new Function(code.slice(start,end)+';return yokaiPortraitUrl;')();
+          for(const level of [1,2,14]) assert.equal(portrait('Keukegen','keukegen',level),'./assets/yokai/keukegen-stage-1.gif?v=1');
+          for(const level of [15,16,44]) assert.equal(portrait('Keukegen','keukegen',level),'./assets/yokai/keukegen-stage-2.gif?v=1');
+          for(const level of [90,99]) assert.equal(portrait('Keukegen','keukegen',level),'./assets/yokai/keukegen.GIF?v=105');
+          for(const level of [45,46,89]) assert.equal(portrait('Keukegen','keukegen',level),'./assets/yokai/keukegen-stage-3.gif?v=1');
+          assert.equal(portrait('Keukegen',null),'./assets/yokai/keukegen-stage-1.gif?v=1');
+          assert.equal(portrait('Nekomata','nekomata',1),'./assets/yokai/nekomata-stage-1.gif?v=1');
+          assert(fs.existsSync('assets/yokai/keukegen.GIF'));
+          assert(code.includes('filename === "keukegen-stage-1.gif" || filename === "keukegen-stage-2.gif" || filename === "keukegen-stage-3.gif"'));
+          assert(fs.readFileSync('index.html','utf8').includes('app.js?v=keukegen-stages-1-3'));
+          JS
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: pip install pillow playwright
+      - run: python -m playwright install --with-deps chromium webkit
+      - name: Verify transparency and browser playback
+        run: |
+          python - <<'PY'
+          from PIL import Image
+          from pathlib import Path
+          from playwright.sync_api import sync_playwright
+          assets=[(Path('assets/yokai/keukegen-stage-1.gif').resolve(),16),(Path('assets/yokai/keukegen-stage-2.gif').resolve(),8),(Path('assets/yokai/keukegen-stage-3.gif').resolve(),32)]
+          for asset, frames in assets:
+              with Image.open(asset) as im:
+                  assert im.format=='GIF' and im.n_frames==frames and im.info['loop']==0
+                  if frames==8: assert im.size==(443,443)
+                  if frames==32: assert im.size==(800,800)
+                  for i in range(im.n_frames):
+                      im.seek(i)
+                      assert im.convert('RGBA').getchannel('A').getextrema()==(0,255)
+                      if frames==8: assert im.info['duration']==110
+                      if frames==32: assert im.info['duration']==70
+          with sync_playwright() as p:
+              for engine in ('chromium','webkit'):
+                  browser=getattr(p,engine).launch()
+                  page=browser.new_page(viewport={'width':390,'height':844})
+                  for asset, frames in assets:
+                      # Test the GIF embedded in an ordinary HTML page at the mobile portrait size.
+                      url=f"http://keukegen.test/{asset.name}"
+                      page.route(url, lambda route: route.fulfill(path=str(asset), content_type="image/gif"))
+                      page.set_content(f'<body style="margin:0;background:#272727"><img style="display:block;width:320px;height:320px;object-fit:contain" src="{url}"></body>')
+                      page.wait_for_function("document.images[0].complete && document.images[0].naturalWidth>0")
+                      page.bring_to_front()
+                      samples=set()
+                      for delay in (0,137,211,283,173,319,229,157,263,193,271,181):
+                          page.wait_for_timeout(delay)
+                          samples.add(page.screenshot(clip={"x":0,"y":0,"width":320,"height":320},animations="allow"))
+                      assert len(samples)>1, f"{engine}: {asset.name} did not animate across 12 samples"
+                      print(f"{engine}: {asset.name}: {len(samples)} distinct displayed frames", flush=True)
+                      page.unroute(url)
+                  browser.close()
+          PY
