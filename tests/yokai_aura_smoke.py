@@ -13,13 +13,13 @@ css = (root / "styles.css").read_text()
 aura_css = (root / "wired-yokai-auras.css").read_text()
 js = (root / "wired-yokai-auras.js").read_text()
 index = (root / "index.html").read_text()
-assert "wired-yokai-auras.css?v=5" in index
+assert "wired-yokai-auras.css?v=6" in index
 assert "wired-yokai-auras.js?v=1" in index
 # Verify distinct elemental layers and guard against the previous full-width ribbon paths.
 svg_layers = [unquote(s) for s in re.findall(r'url\("data:image/svg\+xml,([^"]+)"\)', aura_css)]
 assert len(svg_layers) == 14 and len(set(svg_layers)) == 14
 assert all("M-9 148 C35 118" not in s and "M-15 145 C37 120" not in s and "M-10 146 Q45 117" not in s for s in svg_layers)
-assert all('filter="url(#smoke)"' in s for s in svg_layers)
+assert all('filter="url(#glow)"' in s and 'feTurbulence' not in s for s in svg_layers)
 assert "drop-shadow(0 0 3px" in aura_css
 paths = {
     ("nekomata", 1): "assets/yokai/nekomata-stage-1.gif",
@@ -60,7 +60,8 @@ with sync_playwright() as p:
             assert art.evaluate("(el)=>getComputedStyle(el,'::before').animationName !== getComputedStyle(el,'::after').animationName")
             assert art.evaluate("(el)=>getComputedStyle(el,'::before').pointerEvents")=="none"
             assert art.evaluate("(el)=>getComputedStyle(el.querySelector('img')).zIndex")=="1"
-            assert art.evaluate("(el)=>getComputedStyle(el,'::after').zIndex")=="2"
+            assert art.evaluate("(el)=>getComputedStyle(el,'::after').zIndex")=="0"
+            assert art.evaluate("(el)=>Number(getComputedStyle(el.querySelector('img')).zIndex)>Math.max(Number(getComputedStyle(el,'::before').zIndex),Number(getComputedStyle(el,'::after').zIndex))")
             assert art.evaluate("(el)=>getComputedStyle(el,'::before').zIndex")=="0"
             assert art.evaluate("(el)=>el.querySelector('img').getAttribute('src')")==portrait(slug,level)
         page.wait_for_function("Array.from(document.images).every(img => img.complete && img.naturalWidth > 0)")
