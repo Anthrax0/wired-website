@@ -23,7 +23,7 @@ for i in range(9):
     assert sum(alpha.histogram()[1:255]) > 100
 index = (root / "index.html").read_text()
 assert "wired-yokai-auras.css?v=12" in index
-assert "wired-yokai-auras.js?v=5" in index
+assert "wired-yokai-auras.js?v=6" in index
 assert "wired-fire-aura-art.js?v=1" in index
 # Verify genuine transparent raster energy fields; no opaque backdrop.
 layers = re.findall(r'url\("data:image/png;base64,([^"]+)"\)', aura_css)
@@ -142,7 +142,7 @@ with sync_playwright() as p:
         first_contour=contour.evaluate("(c)=>c.toDataURL()")
         page.wait_for_function("(before)=>document.querySelector('#contour-fixture canvas.wired-aura-contour').toDataURL()!==before",arg=first_contour)
         page.emulate_media(reduced_motion="reduce")
-        page.wait_for_timeout(150)
+        page.wait_for_function("matchMedia('(prefers-reduced-motion: reduce)').matches && Array.from(document.querySelectorAll('[data-wired-aura]')).every(el=>el.dataset.wiredMotion==='still')")
         still_contour=contour.evaluate("(c)=>c.toDataURL()")
         still_art=trial.evaluate("(c)=>c.toDataURL()")
         page.wait_for_timeout(250)
