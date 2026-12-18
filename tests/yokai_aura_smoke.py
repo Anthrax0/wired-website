@@ -13,7 +13,7 @@ css = (root / "styles.css").read_text()
 aura_css = (root / "wired-yokai-auras.css").read_text()
 js = (root / "wired-yokai-auras.js").read_text()
 index = (root / "index.html").read_text()
-assert "wired-yokai-auras.css?v=10" in index
+assert "wired-yokai-auras.css?v=11" in index
 assert "wired-yokai-auras.js?v=1" in index
 # Verify genuine transparent raster energy fields; no opaque backdrop.
 layers = re.findall(r'url\("data:image/png;base64,([^"]+)"\)', aura_css)
@@ -22,6 +22,8 @@ for encoded in layers:
     im = Image.open(BytesIO(b64decode(encoded))).convert("RGBA")
     alpha = im.getchannel("A")
     assert alpha.getextrema()[0] == 0
+    assert all(alpha.getpixel(p) == 0 for p in [(0,0),(im.width-1,0),(0,im.height-1),(im.width-1,im.height-1)])
+    assert sum(alpha.histogram()[150:]) > 100, "Energy needs substantial luminous regions, not isolated lines"
     assert alpha.getextrema()[1] >= 125
     assert sum(alpha.histogram()[1:255]) > 1000
 assert "drop-shadow(0 0 2px" in aura_css
