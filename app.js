@@ -14333,6 +14333,7 @@ function mountWiredWatchParty(){
   <form data-watch-search-form style="display:flex;gap:6px;flex-wrap:wrap;margin:8px 0"><input type="search" data-watch-search-input required minlength="2" maxlength="100" placeholder="Search YouTube" aria-label="Search YouTube" style="flex:1;min-width:100px"><button type="submit" class="primary small">Search</button></form>
   <p class="hint" data-watch-search-status role="status"></p><div data-watch-search-results></div><a data-watch-search-external href="https://www.youtube.com/" target="_blank" rel="noopener noreferrer">Open YouTube in a new tab</a></details>
   <div class="watch-party-field"><input type="url" placeholder="YouTube link" aria-label="YouTube link" data-watch-url>
+  <div class="meta" data-watch-add-status role="status"></div>
   </div>
   <div class="watch-party-actions">
   <button type="button" data-watch-add disabled>Add to Up Next</button>
@@ -15438,7 +15439,29 @@ body > #wiredWatchParty[data-watch-mini] .wired-watch-mini-hit{z-index:14}
   finally{searching=false;submitButton.disabled=false;}
  };
  q('start').onclick=action(()=>submit(row?'replace':'start'));
- q('add').onclick=action(()=>submit('add'));
+ let addingFromLink=false;
+ q('add').onclick=async()=>{
+  if(addingFromLink||!row||!youtubeVisible())return;
+  const input=q('url'),feedback=q('add-status'),link=input.value;
+  const id=wiredYouTubeId(link);
+  if(!id){
+   feedback.textContent='Enter a valid YouTube link.';
+   input.focus();
+   return;
+  }
+  addingFromLink=true;
+  feedback.textContent='Adding to Up Next…';
+  try{
+   const label=await videoTitle(id);
+   if(!youtubeVisible())return;
+   const added=await command('add',{media:id,label});
+   if(!youtubeVisible())return;
+   if(added&&input.value===link)input.value='';
+   feedback.textContent=added?'Added to Up Next.':'Could not confirm the add. Check Up Next before trying again.';
+  }catch(error){
+   if(youtubeVisible())feedback.textContent=errorText(error);
+  }finally{addingFromLink=false;}
+ };
  q('pop').onclick=action(async()=>{
   const opening=!shell.classList.contains('wired-watch-floating');
   setPop(opening);
