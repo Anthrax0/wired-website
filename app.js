@@ -14770,6 +14770,7 @@ body > #wiredWatchParty[data-watch-mini] .wired-watch-mini-hit{z-index:14}
  panel.addEventListener('wired-app-audio-change',()=>{updateMovieVolume();applyWatchAudio();});
  let loadedItem=null,playedItem=null,appliedRevision=null,busy=false,reading=null,renderedQueue='',renderedMembers='',recoveryPending=false;
  let snapshotEpoch=0,snapshotFailures=0,nextSnapshotRetry=0,polling=null;
+ let pendingLinkAdd=null;
  const canControl=()=>!!row&&(row.host_id===user||row.cohosts.includes(user));
  const titles=new Map(),queueNames=new Map();
  function queueMemberName(id){
@@ -14831,6 +14832,8 @@ body > #wiredWatchParty[data-watch-mini] .wired-watch-mini-hit{z-index:14}
  function stop(){
   // Invalidate outstanding reads on provider changes, close and disposal.
   snapshotEpoch++;reading=null;polling=null;row=null;recoveryPending=false;
+  pendingLinkAdd=null;
+  q('add-status').textContent='';
   snapshotFailures=0;nextSnapshotRetry=0;
   closeWatchSheet();
   autoFoldedOptions=false;
@@ -14964,7 +14967,7 @@ body > #wiredWatchParty[data-watch-mini] .wired-watch-mini-hit{z-index:14}
   status(row?(row.video_id?(!joined?'Watch Party available':!ready?'Connecting player…':playbackState===3?'Buffering…':row.playing?(playbackState===1?'Watching together':'Ready to resume'):'Paused by host'):'Queue finished. Add or select a video to continue.'):'No active Watch Party');
   q('queue').hidden=!row;
   q('manage').hidden=!original;
-  q('add').disabled=!row;
+  q('add').disabled=!row||!!pendingLinkAdd;
   q('search-results').querySelectorAll('[data-watch-result-queue]').forEach(b=>b.disabled=!row);
   q('search-results').querySelectorAll('[data-watch-result-play]').forEach(b=>{b.disabled=!!row&&!operator;b.textContent=row?'Play now':'Start party';});
   q('start').disabled=!!row&&!operator;
@@ -15126,6 +15129,10 @@ body > #wiredWatchParty[data-watch-mini] .wired-watch-mini-hit{z-index:14}
    if(epoch!==snapshotEpoch||!youtubeVisible())return;
    if(!navigator.onLine)throw new Error('Offline');
    if(error)throw error;
+   if(row&&!data){
+    pendingLinkAdd=null;
+    q('add-status').textContent='';
+   }
    row=data;
    if(row){
     const received=performance.now();
@@ -15439,28 +15446,44 @@ body > #wiredWatchParty[data-watch-mini] .wired-watch-mini-hit{z-index:14}
   finally{searching=false;submitButton.disabled=false;}
  };
  q('start').onclick=action(()=>submit(row?'replace':'start'));
- let addingFromLink=false;
- q('add').onclick=async()=>{
-  if(addingFromLink||!row||!youtubeVisible())return;
-  const input=q('url'),feedback=q('add-status'),link=input.value;
+ const linkInput=q('url'),addFeedback=q('add-status'),addLinkButton=q('add');
+ linkInput.addEventListener('input',()=>{
+  if(!pendingLinkAdd)addFeedback.textContent='';
+ });
+ linkInput.addEventListener('keydown',event=>{
+  if(event.key!=='Enter'||event.isComposing||event.repeat||!row)return;
+  event.preventDefault();
+  addLinkButton.click();
+ });
+ addLinkButton.onclick=async()=>{
+  if(pendingLinkAdd||busy||!row||!youtubeVisible())return;
+  const link=linkInput.value;
   const id=wiredYouTubeId(link);
   if(!id){
-   feedback.textContent='Enter a valid YouTube link.';
-   input.focus();
+   addFeedback.textContent='Enter a valid YouTube link.';
+   linkInput.focus();
    return;
   }
-  addingFromLink=true;
-  feedback.textContent='Adding to Up Next…';
+  const attempt={};
+  const isCurrent=()=>pendingLinkAdd===attempt&&youtubeVisible();
+  pendingLinkAdd=attempt;
+  addLinkButton.disabled=true;
+  addFeedback.textContent='Adding to Up Next…';
   try{
    const label=await videoTitle(id);
-   if(!youtubeVisible())return;
+   if(!isCurrent())return;
    const added=await command('add',{media:id,label});
-   if(!youtubeVisible())return;
-   if(added&&input.value===link)input.value='';
-   feedback.textContent=added?'Added to Up Next.':'Could not confirm the add. Check Up Next before trying again.';
+   if(!isCurrent())return;
+   if(added&&linkInput.value===link)linkInput.value='';
+   addFeedback.textContent=added?'Added to Up Next.':'Could not confirm the add. Check Up Next before trying again.';
   }catch(error){
-   if(youtubeVisible())feedback.textContent=errorText(error);
-  }finally{addingFromLink=false;}
+   if(isCurrent())addFeedback.textContent=errorText(error);
+  }finally{
+   if(pendingLinkAdd===attempt){
+    pendingLinkAdd=null;
+    addLinkButton.disabled=!row;
+   }
+  }
  };
  q('pop').onclick=action(async()=>{
   const opening=!shell.classList.contains('wired-watch-floating');
