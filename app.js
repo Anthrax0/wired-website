@@ -14333,6 +14333,7 @@ function mountWiredWatchParty(){
   <form data-watch-search-form style="display:flex;gap:6px;flex-wrap:wrap;margin:8px 0"><input type="search" data-watch-search-input required minlength="2" maxlength="100" placeholder="Search YouTube" aria-label="Search YouTube" style="flex:1;min-width:100px"><button type="submit" class="primary small">Search</button></form>
   <p class="hint" data-watch-search-status role="status"></p><div data-watch-search-results></div><a data-watch-search-external href="https://www.youtube.com/" target="_blank" rel="noopener noreferrer">Open YouTube in a new tab</a></details>
   <div class="watch-party-field"><input type="url" placeholder="YouTube link" aria-label="YouTube link" data-watch-url>
+  <div class="meta" data-watch-add-status role="status"></div>
   </div>
   <div class="watch-party-actions">
   <button type="button" data-watch-add disabled>Add to Up Next</button>
@@ -14436,8 +14437,11 @@ body > #wiredWatchParty[data-watch-mini] .wired-watch-mini-hit{z-index:14}
    const wasOpen=node.open;node.before(marker);sheetItems.push({node,marker,wasOpen});sheetContent.append(node);
    if(node.tagName==='DETAILS')node.open=true;
   };
-  if(section==='queue')take(q('queue'));
-  else if(section==='search'){
+  if(section==='queue'){
+   take(q('url').closest('.watch-party-field'));
+   take(q('add'));
+   take(q('queue'));
+  }else if(section==='search'){
    take(q('search-box'));take(q('url').closest('.watch-party-field'));take(q('add').closest('.watch-party-actions'));
   }else if(section==='people'){
    if(youtube){take(q('roles'));take(q('manage'));take(q('share'));take(q('link'));}
@@ -14766,6 +14770,7 @@ body > #wiredWatchParty[data-watch-mini] .wired-watch-mini-hit{z-index:14}
  panel.addEventListener('wired-app-audio-change',()=>{updateMovieVolume();applyWatchAudio();});
  let loadedItem=null,playedItem=null,appliedRevision=null,busy=false,reading=null,renderedQueue='',renderedMembers='',recoveryPending=false;
  let snapshotEpoch=0,snapshotFailures=0,nextSnapshotRetry=0,polling=null;
+ let pendingLinkAdd=null;
  const canControl=()=>!!row&&(row.host_id===user||row.cohosts.includes(user));
  const titles=new Map(),queueNames=new Map();
  function queueMemberName(id){
@@ -14827,6 +14832,8 @@ body > #wiredWatchParty[data-watch-mini] .wired-watch-mini-hit{z-index:14}
  function stop(){
   // Invalidate outstanding reads on provider changes, close and disposal.
   snapshotEpoch++;reading=null;polling=null;row=null;recoveryPending=false;
+  pendingLinkAdd=null;
+  q('add-status').textContent='';
   snapshotFailures=0;nextSnapshotRetry=0;
   closeWatchSheet();
   autoFoldedOptions=false;
@@ -14960,7 +14967,7 @@ body > #wiredWatchParty[data-watch-mini] .wired-watch-mini-hit{z-index:14}
   status(row?(row.video_id?(!joined?'Watch Party available':!ready?'Connecting player…':playbackState===3?'Buffering…':row.playing?(playbackState===1?'Watching together':'Ready to resume'):'Paused by host'):'Queue finished. Add or select a video to continue.'):'No active Watch Party');
   q('queue').hidden=!row;
   q('manage').hidden=!original;
-  q('add').disabled=!row;
+  q('add').disabled=!row||!!pendingLinkAdd;
   q('search-results').querySelectorAll('[data-watch-result-queue]').forEach(b=>b.disabled=!row);
   q('search-results').querySelectorAll('[data-watch-result-play]').forEach(b=>{b.disabled=!!row&&!operator;b.textContent=row?'Play now':'Start party';});
   q('start').disabled=!!row&&!operator;
@@ -15122,6 +15129,10 @@ body > #wiredWatchParty[data-watch-mini] .wired-watch-mini-hit{z-index:14}
    if(epoch!==snapshotEpoch||!youtubeVisible())return;
    if(!navigator.onLine)throw new Error('Offline');
    if(error)throw error;
+   if(row&&!data){
+    pendingLinkAdd=null;
+    q('add-status').textContent='';
+   }
    row=data;
    if(row){
     const received=performance.now();
@@ -15435,7 +15446,45 @@ body > #wiredWatchParty[data-watch-mini] .wired-watch-mini-hit{z-index:14}
   finally{searching=false;submitButton.disabled=false;}
  };
  q('start').onclick=action(()=>submit(row?'replace':'start'));
- q('add').onclick=action(()=>submit('add'));
+ const linkInput=q('url'),addFeedback=q('add-status'),addLinkButton=q('add');
+ linkInput.addEventListener('input',()=>{
+  if(!pendingLinkAdd)addFeedback.textContent='';
+ });
+ linkInput.addEventListener('keydown',event=>{
+  if(event.key!=='Enter'||event.isComposing||event.repeat||!row)return;
+  event.preventDefault();
+  addLinkButton.click();
+ });
+ addLinkButton.onclick=async()=>{
+  if(pendingLinkAdd||busy||!row||!youtubeVisible())return;
+  const link=linkInput.value;
+  const id=wiredYouTubeId(link);
+  if(!id){
+   addFeedback.textContent='Enter a valid YouTube link.';
+   linkInput.focus();
+   return;
+  }
+  const attempt={};
+  const isCurrent=()=>pendingLinkAdd===attempt&&youtubeVisible();
+  pendingLinkAdd=attempt;
+  addLinkButton.disabled=true;
+  addFeedback.textContent='Adding to Up Next…';
+  try{
+   const label=await videoTitle(id);
+   if(!isCurrent())return;
+   const added=await command('add',{media:id,label});
+   if(!isCurrent())return;
+   if(added&&linkInput.value===link)linkInput.value='';
+   addFeedback.textContent=added?'Added to Up Next.':'Could not confirm the add. Check Up Next before trying again.';
+  }catch(error){
+   if(isCurrent())addFeedback.textContent=errorText(error);
+  }finally{
+   if(pendingLinkAdd===attempt){
+    pendingLinkAdd=null;
+    addLinkButton.disabled=!row;
+   }
+  }
+ };
  q('pop').onclick=action(async()=>{
   const opening=!shell.classList.contains('wired-watch-floating');
   setPop(opening);
