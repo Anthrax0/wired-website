@@ -14321,6 +14321,7 @@ function mountWiredWatchParty(){
   </div>
   <div data-watch-timeline hidden style="display:flex;align-items:center;gap:8px;padding:4px 0"><span class="meta" data-watch-clock>0:00 / 0:00</span><input type="range" data-watch-scrub min="0" max="1" step="1" value="0" aria-label="Playback position" style="flex:1;min-width:0"></div>
   <button type="button" class="ghost small" data-watch-resume hidden>Tap to resume playback</button>
+  <button type="button" class="ghost small" data-watch-retry hidden>Retry playback</button>
   </div>
   <p role="status" data-watch-status></p>
   <p data-watch-roles></p>
@@ -14771,6 +14772,7 @@ body > #wiredWatchParty[data-watch-mini] .wired-watch-mini-hit{z-index:14}
  let loadedItem=null,playedItem=null,appliedRevision=null,busy=false,reading=null,renderedQueue='',renderedMembers='',recoveryPending=false;
  let snapshotEpoch=0,snapshotFailures=0,nextSnapshotRetry=0,polling=null;
  let pendingLinkAdd=null;
+ let playbackProgress=null, playbackError=null;
  const canControl=()=>!!row&&(row.host_id===user||row.cohosts.includes(user));
  const titles=new Map(),queueNames=new Map();
  function queueMemberName(id){
@@ -14823,7 +14825,8 @@ body > #wiredWatchParty[data-watch-mini] .wired-watch-mini-hit{z-index:14}
   generation++;
   joined=ready=false;
   loadedItem=playedItem=appliedRevision=null;
-  for(const key of ['pop','controls','resume'])q(key).hidden=true;
+  playbackProgress=playbackError=null;
+  for(const key of ['pop','controls','resume','retry'])q(key).hidden=true;
   try{player?.destroy();}catch{}
   player=null;
   q('video').replaceChildren();
@@ -14957,6 +14960,18 @@ body > #wiredWatchParty[data-watch-mini] .wired-watch-mini-hit{z-index:14}
  scrub.onchange=()=>{const at_seconds=Number(scrub.value);scrubbing=false;if(canControl()&&ready&&row?.video_id)void action(()=>command('playback',{should_play:row.playing,at_seconds}))();};
  scrub.onpointercancel=()=>{scrubbing=false;};scrub.onblur=()=>{scrubbing=false;};
  const timelineTimer=setInterval(updateTimeline,500);
+ function playbackStalled(stateCode){
+  if(!ready||!joined||!row?.playing||!row.video_id||(stateCode!==1&&stateCode!==3)){
+   playbackProgress=null;
+   return false;
+  }
+  const seconds=player.getCurrentTime();
+  const now=performance.now();
+  if(!playbackProgress||Math.abs(seconds-playbackProgress.seconds)>=.1){
+   playbackProgress={seconds,since:now};
+  }
+  return now-playbackProgress.since>=12000;
+ }
  function render(){
   updateTimeline();
   panel.toggleAttribute('data-watch-playing',!!row?.playing);
@@ -14964,7 +14979,10 @@ body > #wiredWatchParty[data-watch-mini] .wired-watch-mini-hit{z-index:14}
   q('link').hidden=!row?.video_id;
   const original=row?.host_id===user,operator=canControl();
   const playbackState=ready&&joined?player?.getPlayerState?.():null;
-  status(row?(row.video_id?(!joined?'Watch Party available':!ready?'Connecting player…':playbackState===3?'Buffering…':row.playing?(playbackState===1?'Watching together':'Ready to resume'):'Paused by host'):'Queue finished. Add or select a video to continue.'):'No active Watch Party');
+  const stalled=playbackStalled(playbackState);
+  q('retry').hidden=!ready||!row?.playing||(!stalled&&!playbackError);
+  if(stalled||playbackError)q('resume').hidden=true;
+  status(playbackError||(stalled?'Playback is stalled. Retry playback to rejoin at the party’s current position.':row?(row.video_id?(!joined?'Watch Party available':!ready?'Connecting player…':!row.playing?'Paused by host':playbackState===3?'Buffering…':playbackState===1?'Watching together':'Ready to resume'):'Queue finished. Add or select a video to continue.'):'No active Watch Party'));
   q('queue').hidden=!row;
   q('manage').hidden=!original;
   q('add').disabled=!row||!!pendingLinkAdd;
@@ -15081,6 +15099,7 @@ body > #wiredWatchParty[data-watch-mini] .wired-watch-mini-hit{z-index:14}
    setSyncRate(1);
    if(loadedItem)player.stopVideo();
    loadedItem=playedItem=appliedRevision=null;
+   playbackProgress=playbackError=null;
    q('resume').hidden=true;
    return;
   }
@@ -15088,6 +15107,7 @@ body > #wiredWatchParty[data-watch-mini] .wired-watch-mini-hit{z-index:14}
   if(loadedItem!==row.current_item){
    setSyncRate(1);
    loadedItem=row.current_item;
+   playbackProgress=playbackError=null;
    playedItem=null;
    appliedRevision=row.revision;
    q('resume').hidden=true;
@@ -15205,6 +15225,7 @@ body > #wiredWatchParty[data-watch-mini] .wired-watch-mini-hit{z-index:14}
      if(!valid()||!ready||token!==generation)return;
      if(event.data===0)void advance();
      if(event.data===1){
+      playbackError=null;
       if(row?.playing&&player.getVideoData?.()?.video_id===row.video_id){playedItem=loadedItem;autoFoldWatchOptions();}
       q('resume').hidden=true;
       if(!row?.playing)player.pauseVideo();
@@ -15214,8 +15235,12 @@ body > #wiredWatchParty[data-watch-mini] .wired-watch-mini-hit{z-index:14}
     onAutoplayBlocked:()=>{
      if(valid()&&token===generation&&row?.playing)q('resume').hidden=false;
     },
-    onError:()=>{
-     if(valid()&&token===generation){autoFoldedOptions=false;setOptionsCollapsed(false);status('Video unavailable for embedded playback. Choose another video or skip it.');}
+    onError:event=>{
+     if(!valid()||token!==generation||!row?.video_id)return;
+     playbackError='YouTube playback failed (error '+event.data+'). Retry playback or choose another video.';
+     autoFoldedOptions=false;
+     setOptionsCollapsed(false);
+     render();
     }
    }});
   }catch(error){if(token===generation)close();throw error;}
@@ -15497,6 +15522,14 @@ body > #wiredWatchParty[data-watch-mini] .wired-watch-mini-hit{z-index:14}
   await join();
  });
  q('resume').onclick=action(join);
+ q('retry').onclick=action(()=>{
+  if(!youtubeVisible()||!joined||!ready||!row?.playing||!row.video_id)return;
+  playbackProgress=playbackError=null;
+  playedItem=null;
+  setSyncRate(1);
+  player.loadVideoById({videoId:row.video_id,startSeconds:position(row)});
+  render();
+ });
  q('play').onclick=action(()=>{
   const at_seconds=player.getCurrentTime();
   if(row.playing)player.playVideo();
