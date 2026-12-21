@@ -14436,8 +14436,11 @@ body > #wiredWatchParty[data-watch-mini] .wired-watch-mini-hit{z-index:14}
    const wasOpen=node.open;node.before(marker);sheetItems.push({node,marker,wasOpen});sheetContent.append(node);
    if(node.tagName==='DETAILS')node.open=true;
   };
-  if(section==='queue')take(q('queue'));
-  else if(section==='search'){
+  if(section==='queue'){
+   take(q('url').closest('.watch-party-field'));
+   take(q('add'));
+   take(q('queue'));
+  }else if(section==='search'){
    take(q('search-box'));take(q('url').closest('.watch-party-field'));take(q('add').closest('.watch-party-actions'));
   }else if(section==='people'){
    if(youtube){take(q('roles'));take(q('manage'));take(q('share'));take(q('link'));}
