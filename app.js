@@ -16466,6 +16466,7 @@ function bindChatStickerPicker(form){
   try{
    if(await sendChatBody('[WIRED sticker: '+id+']',submit)){
     picker.open=false;
+    const attachments=picker.closest('.chat-attachments');if(attachments)attachments.open=false;
     if(input.isConnected)input.focus();
    }
   }finally{button.disabled=false;}
@@ -16555,6 +16556,7 @@ function bindCustomChatStickers(picker,submit,input){
    chatSlowModeMessageSent(thread);
    renderThreadMessages();
    picker.open=false;
+   const attachments=picker.closest('.chat-attachments');if(attachments)attachments.open=false;
    input.focus();
   }catch(error){if(current())status.textContent=errorText(error);}
   finally{submit.disabled=send.disabled=remove.disabled=false;void refreshChatSlowMode(thread);}
@@ -17191,6 +17193,7 @@ function attachVoiceRecorder(panel,log,thread){
     clearDraft();
     renderThreadMessages();
     status.textContent='Voice clip sent.';
+    const attachments=panel.closest('.chat-attachments');if(attachments)attachments.open=false;
     record.disabled=false;
    }
   }catch(error){
@@ -17343,6 +17346,7 @@ function attachChatImages(panel,log,thread){
     clearDraft();
     renderThreadMessages();
     status.textContent=label==='GIF'?'GIF sent.':'Photo sent.';
+    const attachments=panel.closest('.chat-attachments');if(attachments)attachments.open=false;
     pick.disabled=false;
     pick.focus();
    }
@@ -17838,9 +17842,9 @@ function mountChatComposerShortcuts(view){
  send.classList.add('wired-chat-send');send.innerHTML=svg('send');send.title='Send message';
  form.prepend(add);
  attachments.style.cssText='flex:none;max-height:min(36dvh,280px);overflow-y:auto;overscroll-behavior:contain;padding:4px 8px';
- const summary=attachments.querySelector('summary');summary.textContent='Attachments · close';
+ const summary=attachments.querySelector('summary');summary.textContent='Close attachments';summary.style.cssText='font-size:12px;padding:4px 0;text-align:right';
  const tools=document.createElement('div');tools.setAttribute('role','group');tools.setAttribute('aria-label','Attachment type');
- tools.style.cssText='display:flex;gap:6px;flex-wrap:wrap;padding:6px 0';
+ tools.style.cssText='display:flex;gap:4px;padding:2px 0;align-items:center';
  const panes={photos,stickers,voice:voicePanel};
  let selected='photos';
  const choices=[['photos','Photo / GIF'],['stickers','Stickers'],['voice','Voice clip']];
@@ -17848,7 +17852,7 @@ function mountChatComposerShortcuts(view){
   // Reuse the original upload button so Photo / GIF opens the picker directly.
   const control=key==='photos'?photos.querySelector('[data-pick-chat-image]'):document.createElement('button');
   control.type='button';control.className='ghost small';
-  control.dataset.attachmentType=key;control.textContent=label;control.style.cssText='flex:1;min-height:40px;white-space:nowrap';
+  control.dataset.attachmentType=key;control.textContent=label;control.style.cssText='flex:1;min-width:0;min-height:44px;white-space:normal;border:0;box-shadow:none;font-size:13px';
   control.setAttribute('aria-controls',panes[key].id);tools.append(control);
   control.addEventListener('click',event=>{
    if(recording()&&key!=='voice'){event.preventDefault();event.stopImmediatePropagation();toast('Stop recording before switching attachments.');return;}
