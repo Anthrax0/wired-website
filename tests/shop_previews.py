@@ -89,6 +89,63 @@ try:
      assert grid.locator('.wired-theme-set-piece').count()==5
      assert grid.evaluate("e=>e.getBoundingClientRect().height")>=160
     page.screenshot(path=str(out/f'shop-livewire-{engine}-{width}.png'),full_page=True)
+    # Use the production renderer for the same frames that appeared at different sizes.
+    page.evaluate("""() => {
+      const track=document.createElement('div');
+      track.className='wired-shop-shelf-track';
+      const frames=['glitched','emo-kitty','citrus','thorn-garden','red-tech'];
+      track.innerHTML=frames.map(f=>'<button class="wired-shop-shelf-item" data-shop-kind="frame"><div class="store-item-art">'+storeItemArt(item(f+'-profile-frame'))+'</div></button>').join('');
+      document.querySelector('.wired-shop-home').append(track);
+      const bubbleTrack=document.createElement('div');
+      bubbleTrack.className='wired-shop-shelf-track';
+      bubbleTrack.innerHTML=['thorn-garden','glitched','emo-kitty','orange-cat','banana'].map(f=>'<button class="wired-shop-shelf-item" data-shop-kind="chat-bubble"><div class="store-item-art">'+storeItemArt(item(f+'-chat-bubble'))+'</div></button>').join('');
+      document.querySelector('.wired-shop-home').append(bubbleTrack);
+      const sets=document.createElement('div');
+      sets.className='wired-shop-shelf-track';
+      sets.innerHTML=['emo-kitty','glitched','citrus'].map(f=>'<button class="wired-shop-shelf-item" data-shop-kind="theme-set"><div class="store-item-art">'+storeItemArt({theme_set:true,pieces:['profile-frame','nameplate','profile-banner','profile-background','chat-bubble'].map(x=>item(f+'-'+x))})+'</div></button>').join('');
+      document.querySelector('.wired-shop-home').append(sets);
+    }""")
+    frames=page.locator('.wired-shop-shelf-item[data-shop-kind="frame"] .store-item-art > img')
+    assert frames.count()==5
+    # Re-measure the image alpha independently from the production fitter.
+    # Element boxes alone cannot detect unequal transparent source margins.
+    painted = """e=>{
+      const c=document.createElement('canvas'); c.width=256; c.height=256;
+      const x=c.getContext('2d'); x.drawImage(e,0,0,256,256);
+      const a=x.getImageData(0,0,256,256).data;
+      let l=256,t=256,r=-1,b=-1;
+      for(let y=0;y<256;y++)for(let i=0;i<256;i++)if(a[(y*256+i)*4+3]>=16){
+        l=Math.min(l,i);r=Math.max(r,i);t=Math.min(t,y);b=Math.max(b,y);
+      }
+      const box=e.getBoundingClientRect(), p=e.parentElement.getBoundingClientRect();
+      const w=e.clientWidth,h=e.clientHeight,k=Math.min(w/e.naturalWidth,h/e.naturalHeight);
+      const m=new DOMMatrix(getComputedStyle(e).transform),iw=e.naturalWidth*k*m.a,ih=e.naturalHeight*k*m.d;
+      const left=box.left+(box.width-iw)/2+iw*l/256,top=box.top+(box.height-ih)/2+ih*t/256;
+      const aw=iw*(r+1-l)/256,ah=ih*(b+1-t)/256;
+      return {w:aw,h:ah,extent:Math.max(aw,ah),target:Math.min(w,h),center:Math.abs(left+aw/2-p.left-p.width/2)<2.5&&Math.abs(top+ah/2-p.top-p.height/2)<2.5,uniform:Math.abs(m.a-m.d)<.001};
+    }"""
+    def check_frame(frame):
+     frame.evaluate("async e=>{await e.decode()}")
+     frame.wait_for(state='attached')
+     page.wait_for_function("e=>e.dataset.shopOptical==='image'",arg=frame.element_handle())
+     m=frame.evaluate(painted)
+     assert m['center'] and m['uniform'] and abs(m['extent']-m['target'])<3,m
+     return m['extent']
+    sizes=[check_frame(frame) for frame in frames.all()]
+    assert min(sizes)>84 and max(sizes)-min(sizes)<3,sizes
+    setframes=page.locator('[data-shop-kind="theme-set"] .piece-0 img')
+    assert setframes.count()==4
+    for frame in setframes.all():
+     check_frame(frame)
+    shelfsets=page.locator('.wired-shop-shelf-item[data-shop-kind="theme-set"] .piece-0 img')
+    sizes=[check_frame(frame) for frame in shelfsets.all()]
+    assert max(sizes)-min(sizes)<3,sizes
+    for sample in page.locator('.wired-shop-shelf-item[data-shop-kind="chat-bubble"] .wired-bubble-sample').all():
+     page.wait_for_function("e=>e.dataset.shopOptical==='bubble'",arg=sample.element_handle())
+     m=sample.evaluate("""e=>{const r=e.getBoundingClientRect(),p=e.parentElement.getBoundingClientRect(),m=new DOMMatrix(getComputedStyle(e).transform);return {text:e.textContent,h:r.height,fit:r.left>=p.left-1&&r.right<=p.right+1&&r.top>=p.top-1&&r.bottom<=p.bottom+1,uniform:Math.abs(m.a-m.d)<.001}}""")
+     assert m['text']=='Hi!' and 42<=m['h']<=47 and m['fit'] and m['uniform'],m
+    page.screenshot(path=str(out/f'shop-normalized-{engine}-{width}.png'),full_page=True)
+
 
     page.close()
    browser.close()

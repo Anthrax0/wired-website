@@ -3928,3 +3928,53 @@ body .wired-staff-anarchy-nameplate::before,body .wired-staff-anarchy-nameplate:
  :root body #view .wired-shop-shelf-track:has(.wired-theme-set-art){grid-auto-columns:minmax(min(260px,100%),78%);}
  :root body #view .wired-shop-shelf-track:not(:has(.wired-theme-set-art)){grid-auto-columns:minmax(120px,38%);}
 }
+
+/* Store-only preview normalization. Preserve image proportions, real nine-slice
+   chat bubbles and the larger five-piece theme-set stage. */
+:root body #view .wired-shop-content :is(.wired-shop-shelf-item,.wired-compact-cosmetic)[data-shop-kind]:not([data-shop-kind="theme-set"]) .store-item-art {
+ box-sizing:border-box;width:100%;height:112px!important;min-height:112px!important;
+ padding:10px!important;display:flex;align-items:center;justify-content:center;
+}
+:root body #view .wired-shop-content :is(.wired-shop-shelf-item,.wired-compact-cosmetic)[data-shop-kind="frame"] .store-item-art > :is(img.store-cosmetic-image,.store-preview-avatar) {
+ box-sizing:border-box;display:block;flex:none;width:88px!important;height:88px!important;
+ max-width:100%!important;max-height:100%!important;aspect-ratio:1;
+ object-fit:contain;transform:none!important;margin:0!important;
+}
+:root body #view .wired-shop-content :is(.wired-shop-shelf-item,.wired-compact-cosmetic)[data-shop-kind="nameplate"] .store-item-art > :is(.wired-nameplate-sample,.store-preview-nameplate,img.store-cosmetic-image) {
+ box-sizing:border-box;flex:none;width:min(100%,130px)!important;max-width:100%!important;
+ max-height:68px;object-fit:contain;transform:none!important;margin:0!important;
+}
+:root body #view .wired-shop-content :is(.wired-shop-shelf-item,.wired-compact-cosmetic)[data-shop-kind="nameplate"] .store-item-art > .wired-nameplate-sample > img {
+ max-height:68px!important;object-fit:contain;
+}
+:root body #view .wired-shop-content :is(.wired-shop-shelf-item,.wired-compact-cosmetic)[data-shop-kind="chat-bubble"] .store-item-art > .wired-bubble-sample.profile-chat-text {
+ box-sizing:border-box;
+ max-width:100%!important;width:fit-content!important;height:auto!important;
+ margin:0!important;font-size:14px!important;line-height:20px!important;
+ white-space:nowrap!important;overflow-wrap:normal!important;transform:none!important;
+}
+:root body #view .wired-shop-content :is(.wired-shop-shelf-item,.wired-compact-cosmetic)[data-shop-kind="chat-bubble"] .store-item-art > img.store-cosmetic-image {
+ width:min(100%,100px)!important;height:46px!important;object-fit:contain;
+}
+:root body #view .wired-shop-content .wired-shop-shelf-track {
+ scroll-padding-inline:4px;padding-inline:4px;box-sizing:border-box;
+}
+@media(max-width:600px){
+ :root body #view .wired-shop-content .wired-shop-shelf-track:not(:has(.wired-theme-set-art)){
+  grid-auto-columns:minmax(120px,38%);gap:10px;
+ }
+}
+
+/* Fit the painted bounds, not the transparent source canvas. */
+:root body #view .wired-shop-content .store-item-art [data-shop-optical]{
+ transform:var(--shop-optical-transform,none)!important;transform-origin:center!important;
+}
+:root body #view .wired-shop-content .store-item-art .wired-nameplate-sample{
+ height:46px!important;max-height:100%!important;
+}
+:root body #view .wired-shop-content .wired-theme-set-piece .wired-nameplate-sample{
+ width:100%!important;height:100%!important;
+}
+:root body #view .wired-shop-content .store-item-art .wired-nameplate-sample > img{
+ width:100%!important;height:100%!important;max-height:100%!important;object-fit:contain;
+}
