@@ -1,22 +1,42 @@
-/* Decorative Yokai auras. Keep original assets, backgrounds and equipment intact. */
-[data-wired-aura]{position:relative;isolation:isolate;overflow:hidden;--aura-color:154,104,255;--aura-art:url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%20240%20170%22%3E%3Cg%20fill%3D%22none%22%20stroke-linecap%3D%22round%22%3E%3Cpath%20d%3D%22M44%20140Q12%20113%2039%2087T43%2030Q76%2068%2051%2096T62%20141M191%20145Q223%20112%20200%2085T203%2025Q172%2067%20189%2095T179%20145%22%20stroke%3D%22%23a26dff%22%20stroke-width%3D%2211%22%20opacity%3D%22.20%22%2F%3E%3Cpath%20d%3D%22M44%20140Q12%20113%2039%2087T43%2030Q76%2068%2051%2096T62%20141M191%20145Q223%20112%20200%2085T203%2025Q172%2067%20189%2095T179%20145%22%20stroke%3D%22%23d6b4ff%22%20stroke-width%3D%222.5%22%20opacity%3D%22.8%22%2F%3E%3C%2Fg%3E%3Cg%20fill%3D%22%23cda9ff%22%3E%3Cpath%20d%3D%22M31%20108Q13%2097%2029%2080Q24%2096%2037%2097Q42%2089%2040%2086Q55%20107%2031%20108Z%22%2F%3E%3Cpath%20d%3D%22M211%2063Q193%2052%20209%2035Q204%2051%20217%2052Q222%2044%20220%2041Q235%2062%20211%2063Z%22%2F%3E%3Ccircle%20cx%3D%2267%22%20cy%3D%2228%22%20r%3D%222%22%2F%3E%3Ccircle%20cx%3D%22178%22%20cy%3D%22122%22%20r%3D%222%22%2F%3E%3C%2Fg%3E%3C%2Fsvg%3E");--aura-strength:.42;--aura-size:.88;--aura-speed:6.5s;--aura-motion:wired-aura-rise}
-[data-wired-aura="fire"]{--aura-color:255,94,35;--aura-art:url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%20240%20170%22%3E%3Cg%20fill%3D%22%23ff6d28%22%20opacity%3D%22.7%22%3E%3Cpath%20d%3D%22M18%20153Q3%20127%2027%20106Q17%20132%2037%20134Q50%20116%2042%2096Q79%20139%2048%20153Z%22%2F%3E%3Cpath%20d%3D%22M190%20153Q173%20128%20199%2099Q190%20125%20211%20131Q221%20111%20214%2084Q249%20133%20226%20153Z%22%2F%3E%3C%2Fg%3E%3Cg%20fill%3D%22%23ffd083%22%3E%3Cpath%20d%3D%22M30%20151Q21%20140%2035%20130Q31%20140%2042%20144L43%20151Z%22%2F%3E%3Cpath%20d%3D%22M203%20151Q194%20140%20209%20124Q205%20141%20218%20144L218%20151Z%22%2F%3E%3Ccircle%20cx%3D%2241%22%20cy%3D%2273%22%20r%3D%222%22%2F%3E%3Ccircle%20cx%3D%22203%22%20cy%3D%2243%22%20r%3D%222%22%2F%3E%3Ccircle%20cx%3D%2258%22%20cy%3D%2253%22%20r%3D%221.5%22%2F%3E%3C%2Fg%3E%3C%2Fsvg%3E");--aura-motion:wired-aura-rise}
-[data-wired-aura="earth"]{--aura-color:155,166,178;--aura-art:url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%20240%20170%22%3E%3Cg%20fill%3D%22%23737a82%22%20stroke%3D%22%23b7bfc8%22%20stroke-width%3D%221.2%22%3E%3Cpath%20d%3D%22M18%2074L28%2065%2042%2069%2046%2082%2033%2089%2020%2084Z%22%2F%3E%3Cpath%20d%3D%22M189%2028L201%2020%20213%2026%20216%2039%20202%2046%20191%2040Z%22%2F%3E%3Cpath%20d%3D%22M193%20127L203%20115%20221%20120%20226%20132%20211%20141%20197%20138Z%22%2F%3E%3Cpath%20d%3D%22M44%2031L51%2024%2060%2029%2057%2038%2048%2040Z%22%2F%3E%3C%2Fg%3E%3Cg%20fill%3D%22%23c7ced5%22%20opacity%3D%22.7%22%3E%3Ccircle%20cx%3D%2222%22%20cy%3D%22109%22%20r%3D%222%22%2F%3E%3Ccircle%20cx%3D%22186%22%20cy%3D%2262%22%20r%3D%222%22%2F%3E%3Ccircle%20cx%3D%2265%22%20cy%3D%22123%22%20r%3D%222%22%2F%3E%3C%2Fg%3E%3C%2Fsvg%3E");--aura-motion:wired-aura-levitate}
-[data-wired-aura="lightning"]{--aura-color:100,175,255;--aura-art:url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%20240%20170%22%3E%3Cg%20fill%3D%22none%22%20stroke-linejoin%3D%22round%22%20stroke-linecap%3D%22round%22%3E%3Cpath%20d%3D%22M54%2013L27%2049%2049%2053%2018%20102%2042%2096%2024%20146M187%2012L210%2050%20188%2060%20225%20101%20204%20102%20217%20147%22%20stroke%3D%22%236fb5ff%22%20stroke-width%3D%228%22%20opacity%3D%22.25%22%2F%3E%3Cpath%20d%3D%22M54%2013L27%2049%2049%2053%2018%20102%2042%2096%2024%20146M187%2012L210%2050%20188%2060%20225%20101%20204%20102%20217%20147%22%20stroke%3D%22%23d7edff%22%20stroke-width%3D%222.5%22%2F%3E%3C%2Fg%3E%3C%2Fsvg%3E");--aura-motion:wired-aura-electric;--aura-speed:3.8s}
-[data-wired-aura="shadow"]{--aura-color:130,85,174;--aura-art:url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%20240%20170%22%3E%3Cg%20fill%3D%22none%22%20stroke-linecap%3D%22round%22%3E%3Cpath%20d%3D%22M65%20155Q7%20122%2042%2094T19%2026M181%20155Q232%20111%20198%2083T222%2020%22%20stroke%3D%22%23100819%22%20stroke-width%3D%2223%22%20opacity%3D%22.7%22%2F%3E%3Cpath%20d%3D%22M65%20155Q7%20122%2042%2094T19%2026M181%20155Q232%20111%20198%2083T222%2020%22%20stroke%3D%22%23a181c0%22%20stroke-width%3D%222%22%20opacity%3D%22.55%22%2F%3E%3C%2Fg%3E%3C%2Fsvg%3E");--aura-motion:wired-aura-drift}
-[data-wired-aura="ice"]{--aura-color:133,217,255;--aura-art:url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%20240%20170%22%3E%3Cg%20fill%3D%22%23b7edff%22%20stroke%3D%22%23e4faff%22%20stroke-width%3D%221%22%3E%3Cpath%20d%3D%22M28%2048L38%2024%2048%2048%2038%2059Z%22%2F%3E%3Cpath%20d%3D%22M195%20107L204%2083%20214%20107%20204%20119Z%22%2F%3E%3Cpath%20d%3D%22M179%2039L184%2026%20190%2039%20184%2045Z%22%2F%3E%3Cpath%20d%3D%22M48%20134L54%20118%2060%20134%2054%20143Z%22%2F%3E%3C%2Fg%3E%3Cg%20fill%3D%22none%22%20stroke%3D%22%23b7edff%22%20stroke-width%3D%222%22%3E%3Cpath%20d%3D%22M20%2095h20m-10-10v20m-7-17%2014%2014m0-14-14%2014M204%2055h18m-9-9v18%22%2F%3E%3C%2Fg%3E%3C%2Fsvg%3E");--aura-motion:wired-aura-levitate}
-[data-wired-aura="water"]{--aura-color:51,167,216;--aura-art:url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%20240%20170%22%3E%3Cg%20fill%3D%22none%22%20stroke-linecap%3D%22round%22%3E%3Cpath%20d%3D%22M13%20136Q38%20114%2067%20137M171%20137Q205%20113%20230%20136M19%20150Q46%20130%2075%20149M162%20149Q195%20130%20231%20151%22%20stroke%3D%22%2363c9ec%22%20stroke-width%3D%224%22%20opacity%3D%22.65%22%2F%3E%3C%2Fg%3E%3Cg%20fill%3D%22none%22%20stroke%3D%22%23a9edff%22%20stroke-width%3D%222%22%3E%3Ccircle%20cx%3D%2234%22%20cy%3D%2274%22%20r%3D%226%22%2F%3E%3Ccircle%20cx%3D%22207%22%20cy%3D%2249%22%20r%3D%224%22%2F%3E%3Ccircle%20cx%3D%22186%22%20cy%3D%2291%22%20r%3D%225%22%2F%3E%3C%2Fg%3E%3C%2Fsvg%3E");--aura-motion:wired-aura-drift}
-[data-wired-aura-stage="2"]{--aura-strength:.60;--aura-size:.98}
-[data-wired-aura-stage="3"]{--aura-strength:.77;--aura-size:1.05}
-[data-wired-aura-stage="4"]{--aura-strength:.94;--aura-size:1.12}
-:root body [data-wired-aura]::before,:root body [data-wired-aura]::after{content:"";position:absolute;inset:0;pointer-events:none;z-index:0;opacity:var(--aura-strength);text-shadow:none;font-size:0;animation-delay:0s}
-:root body [data-wired-aura]::before{background:radial-gradient(ellipse at 50% 76%,rgba(var(--aura-color),.35),transparent 59%),radial-gradient(ellipse at 18% 48%,rgba(var(--aura-color),.14),transparent 32%),radial-gradient(ellipse at 82% 45%,rgba(var(--aura-color),.16),transparent 35%);animation:wired-aura-breathe 5s ease-in-out infinite}
-:root body [data-wired-aura]::after{background:var(--aura-art) center/contain no-repeat;animation:var(--aura-motion) var(--aura-speed) ease-in-out infinite;transform:scale(var(--aura-size))}
-:root body [data-wired-aura] > .yokai-portrait-image{position:relative;z-index:1;filter:drop-shadow(0 5px 9px #0008)!important}
+/* Yokai energy belongs behind the original portrait, above equipped wallpaper.
+   No full-card color wash, foreground contour, or changes to the image itself. */
+[data-wired-aura]{
+  position:relative;isolation:isolate;overflow:hidden;
+  --aura-color:151,75,255;--aura-strength:.48;
+}
+[data-wired-aura="fire"]{--aura-color:255,93,24}
+[data-wired-aura="earth"]{--aura-color:161,170,184}
+[data-wired-aura="lightning"]{--aura-color:69,165,255}
+[data-wired-aura="shadow"]{--aura-color:102,66,151}
+[data-wired-aura="ice"]{--aura-color:115,217,255}
+[data-wired-aura="water"]{--aura-color:33,183,179}
+[data-wired-aura-stage="2"]{--aura-strength:.65}
+[data-wired-aura-stage="3"]{--aura-strength:.83}
+[data-wired-aura-stage="4"]{--aura-strength:1}
+:root body [data-wired-aura]::before,:root body [data-wired-aura]::after{
+  content:"";position:absolute;inset:0;z-index:0;pointer-events:none;
+  opacity:var(--aura-strength);font-size:0;text-shadow:none;
+  border:0;box-shadow:none;animation:none;transform:none;
+}
+/* Static, transparent fallback if Canvas is unavailable. */
+:root body [data-wired-aura]::before{
+  background:
+    radial-gradient(ellipse 23% 46% at 27% 54%,rgba(var(--aura-color),.20),transparent 100%),
+    radial-gradient(ellipse 22% 43% at 73% 44%,rgba(var(--aura-color),.23),transparent 100%);
+}
+:root body [data-wired-aura]::after{
+  background:radial-gradient(ellipse 39% 19% at 50% 77%,rgba(var(--aura-color),.17),transparent 100%);
+}
+:root body [data-wired-aura][data-wired-flow="active"]::before,
+:root body [data-wired-aura][data-wired-flow="active"]::after{visibility:hidden}
+:root body [data-wired-aura] > .wired-aura-fluid{
+  position:absolute;inset:0;width:100%;height:100%;display:block;
+  object-fit:contain;object-position:center;pointer-events:none;z-index:0;
+  opacity:var(--aura-strength);
+}
+:root body [data-wired-aura] > .yokai-portrait-image{position:relative;z-index:1}
 :root body .pet-creature[data-wired-aura]{filter:none;animation:none}
-@keyframes wired-aura-breathe{0%,100%{transform:scale(.93);opacity:calc(var(--aura-strength) * .65)}50%{transform:scale(1.08);opacity:var(--aura-strength)}}
-@keyframes wired-aura-rise{0%,100%{transform:translateY(3%) scale(var(--aura-size));opacity:calc(var(--aura-strength) * .8)}50%{transform:translateY(-4%) scale(var(--aura-size));opacity:var(--aura-strength)}}
-@keyframes wired-aura-levitate{0%,100%{transform:translateY(2%) rotate(-2deg) scale(var(--aura-size))}50%{transform:translateY(-4%) rotate(2deg) scale(var(--aura-size))}}
-@keyframes wired-aura-drift{0%,100%{transform:translateX(-2%) scale(var(--aura-size))}50%{transform:translateX(2%) scale(var(--aura-size))}}
-@keyframes wired-aura-electric{0%,100%{opacity:calc(var(--aura-strength) * .7)}35%,70%{opacity:var(--aura-strength)}50%{opacity:calc(var(--aura-strength) * .45)}}
-@media(prefers-reduced-motion:reduce){:root body [data-wired-aura]::before,:root body [data-wired-aura]::after{animation:none!important;opacity:var(--aura-strength)}}
+@media(prefers-reduced-motion:reduce){
+  :root body [data-wired-aura]::before,:root body [data-wired-aura]::after,
+  :root body [data-wired-aura] > .wired-aura-fluid{animation:none!important}
+}
