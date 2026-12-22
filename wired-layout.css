@@ -1018,8 +1018,8 @@ body #view .chat-window[data-watch-chat-view] .chat-log {flex:1 1 auto;min-heigh
   box-sizing:border-box;display:flex;flex-direction:column;
   height:var(--watch-chat-height,calc(100dvh - 155px));min-height:0;max-height:none;overflow:hidden;
  }
- :root body:has(#view .chat-window:has(> #wiredWatchParty:not([hidden],[data-theater]) [data-watch-panel]:not([hidden])):not(.chat-keyboard-open)) > footer {display:none!important;}
- :root body:has(#view .chat-window:has(> #wiredWatchParty:not([hidden],[data-theater]) [data-watch-panel]:not([hidden])):not(.chat-keyboard-open)) #view {padding-bottom:0!important;}
+ :root body:has(#view .chat-window > #wiredWatchParty:not([hidden],[data-theater]) [data-watch-panel]:not([hidden])) > footer {display:none!important;}
+ :root body:has(#view .chat-window > #wiredWatchParty:not([hidden],[data-theater]) [data-watch-panel]:not([hidden])) #view {padding-bottom:0!important;}
  :root body #view .chat-window:has(> #wiredWatchParty:not([hidden],[data-theater]) [data-watch-panel]:not([hidden])):not(.chat-keyboard-open) > .chat-log {
   flex:1 1 0;min-height:0;max-height:none;margin:0;overflow-y:auto;overscroll-behavior:contain;
  }
