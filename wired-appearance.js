@@ -64,12 +64,7 @@
  const logoReady={wordmark:false,emblem:false};
  function syncBrand(){
   for(const key of Object.keys(logoReady))root.toggleAttribute('data-lw-'+key+'-ready',logoReady[key]);
-  const useLivewire=root.dataset.wiredTheme==='livewire'&&logoReady.emblem;
-  const icon=document.querySelector('link[rel="icon"]');
-  if(icon){
-   icon.href=useLivewire?logoPaths.emblem:root.dataset.wiredTheme==='neon'?neonAssets.icon:'assets/wired-anarchy-icon.svg?v=2';
-   icon.type=useLivewire?'image/webp':'image/svg+xml';
-  }
+  // Browser and install branding is site-wide, independent of selected in-app theme.
  }
  for(const [key,path] of Object.entries(logoPaths)){
   const img=new Image();
