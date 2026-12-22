@@ -46,8 +46,9 @@
     const scale = Math.min(w / aw, h / ah);
     const x = -((a.left+a.right)/2-.5)*iw*scale;
     const y = -((a.top+a.bottom)/2-.5)*ih*scale;
-    img.style.setProperty("--shop-optical-transform",
-      "translate("+x.toFixed(3)+"px,"+y.toFixed(3)+"px) scale("+scale.toFixed(5)+")");
+    img.style.setProperty("transform",
+      "translate("+x.toFixed(3)+"px,"+y.toFixed(3)+"px) scale("+scale.toFixed(5)+")","important");
+    img.style.setProperty("transform-origin","center","important");
     img.dataset.shopOptical = "image";
   }
   function fitBubble(el) {
@@ -62,7 +63,8 @@
     // Uniform preview-only transform of the original live nine-slice sample.
     const scale = Math.min(target/h, Math.max(1,space-8)/w, Math.max(1,vertical-8)/h);
     if (!Number.isFinite(scale) || scale <= 0) return;
-    el.style.setProperty("--shop-optical-transform", "scale("+scale.toFixed(5)+")");
+    el.style.setProperty("transform", "scale("+scale.toFixed(5)+")","important");
+    el.style.setProperty("transform-origin","center","important");
     el.dataset.shopOptical = "bubble";
   }
   function fit(el) {
@@ -80,7 +82,8 @@
       if (sources.get(el) !== el.src) {
         sources.set(el, el.src);
         el.removeAttribute("data-shop-optical");
-        el.style.removeProperty("--shop-optical-transform");
+        el.style.removeProperty("transform");
+        el.style.removeProperty("transform-origin");
       }
     }
     fit(el);
