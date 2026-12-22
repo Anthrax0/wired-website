@@ -14907,6 +14907,8 @@ body > #wiredWatchParty[data-watch-mini] .wired-watch-mini-hit{z-index:14}
   document.removeEventListener('visibilitychange',refreshViewerCount);
   document.removeEventListener('visibilitychange',recoverWatchPlayback);
   window.removeEventListener('online',recoverWatchPlayback);
+  window.removeEventListener('pageshow',recoverWatchPlayback);
+  window.removeEventListener('pagehide',suspendWatchPlayback);
   window.removeEventListener('offline',watchOffline);
   clearInterval(activityTimer);clearInterval(feedbackTimer);resetFeedback();
   q('voice-slot').querySelector('dialog[open]')?.close();
@@ -15143,7 +15145,7 @@ body > #wiredWatchParty[data-watch-mini] .wired-watch-mini-hit{z-index:14}
    const {data,error}=await wiredWatchReadWithDeadline(()=>sb.rpc('wired_watch_snapshot',{tid:thread}));
    if(epoch!==snapshotEpoch||!youtubeVisible())return;
    // Never apply a host snapshot requested before foreground/network recovery.
-   if(version!==recoveryVersion)return false;
+   if(version!==recoveryVersion||document.visibilityState==='hidden')return false;
    if(!navigator.onLine)throw new Error('Offline');
    if(error)throw error;
    if(row&&!data){
@@ -15159,7 +15161,13 @@ body > #wiredWatchParty[data-watch-mini] .wired-watch-mini-hit{z-index:14}
    if(recoveryPending){
     recoveryPending=false;
     // Reapply the fresh host snapshot once, even when its revision has not changed.
-    if(ready&&joined&&row?.video_id&&player.getPlayerState()!==0)appliedRevision=null;
+    if(ready&&joined&&row?.video_id){
+     const ended=player.getPlayerState()===0;
+     const duration=player.getDuration();
+     const atEnd=ended&&row.playing&&loadedItem===row.current_item&&player.getVideoData?.()?.video_id===row.video_id&&Number.isFinite(duration)&&duration>0&&position(row)>=duration-2;
+     // A suspended player may report ENDED before the shared video has ended.
+     if(!atEnd){appliedRevision=null;if(ended)playedItem=null;}
+    }
    }
    synchronize();
    render();
@@ -15190,8 +15198,10 @@ body > #wiredWatchParty[data-watch-mini] .wired-watch-mini-hit{z-index:14}
   }finally{busy=false;}
  }
  const advance=action(async()=>{
-  if(recoveryPending||!navigator.onLine||!canControl()||!ready||!row?.playing||loadedItem!==row.current_item||playedItem!==loadedItem||
+  if(recoveryPending||document.visibilityState==='hidden'||!navigator.onLine||!canControl()||!ready||!row?.playing||loadedItem!==row.current_item||playedItem!==loadedItem||
      player.getPlayerState()!==0||player.getVideoData?.()?.video_id!==row.video_id)return;
+  const duration=player.getDuration();
+  if(!Number.isFinite(duration)||duration<=0||position(row)<duration-2)return;
   await command('advance');
  });
  async function join(){
@@ -15238,7 +15248,7 @@ body > #wiredWatchParty[data-watch-mini] .wired-watch-mini-hit{z-index:14}
   }catch(error){if(token===generation)close();throw error;}
  }
  const poll=async(force=false)=>{
-  if(!youtubeVisible()||panel.hasAttribute('data-watch-entry-open')||polling)return;
+  if(!youtubeVisible()||panel.hasAttribute('data-watch-entry-open')||polling||document.visibilityState==='hidden')return;
   if(!navigator.onLine){recoveryPending=true;setWatchRecovery('Offline · waiting for internet');return;}
   if(!force&&Date.now()<nextSnapshotRetry)return;
   const epoch=snapshotEpoch,version=recoveryVersion,attempt={};
@@ -15272,11 +15282,16 @@ body > #wiredWatchParty[data-watch-mini] .wired-watch-mini-hit{z-index:14}
   else if(!browser.hasRoom())return;
   setWatchRecovery('Offline · waiting for internet');
  }
- function recoverWatchPlayback(){
-  if(!valid()||q('panel').hidden||panel.hasAttribute('data-watch-entry-open')||document.visibilityState!=='visible')return;
+ function suspendWatchPlayback(){
+  if(!valid()||q('panel').hidden||panel.hasAttribute('data-watch-entry-open'))return;
+  if(youtubeVisible())requestYouTubeRecovery();
+ }
+ function recoverWatchPlayback(event){
+  if(document.visibilityState==='hidden'){if(event?.type==='visibilitychange')suspendWatchPlayback();return;}
+  if(!valid()||q('panel').hidden||panel.hasAttribute('data-watch-entry-open'))return;
   if(!navigator.onLine){watchOffline();return;}
   if(youtubeVisible()){requestYouTubeRecovery();void poll(true);}
-  else void browser.recover(false);
+  else {browser.checkWakeStream();void browser.recover(false);}
  }
  q('reconnect').onclick=async()=>{
   if(!valid()||q('panel').hidden)return;
@@ -15287,6 +15302,8 @@ body > #wiredWatchParty[data-watch-mini] .wired-watch-mini-hit{z-index:14}
  };
  document.addEventListener('visibilitychange',recoverWatchPlayback);
  window.addEventListener('online',recoverWatchPlayback);
+ window.addEventListener('pageshow',recoverWatchPlayback);
+ window.addEventListener('pagehide',suspendWatchPlayback);
  window.addEventListener('offline',watchOffline);
  function startYouTubePolling(){
   if(!youtubeVisible()||interval!==null)return;
@@ -16205,7 +16222,14 @@ function mountWiredHyperbeam(q,thread,valid){
    }
   }
  }
- return {close,connect,recover,setVolume,togglePip,canPip,refreshPipControls,dock:()=>setCompact(false),isPrivate:()=>setupPrivate,hasRoom:()=>Date.now()<expiresAt,
+ function checkWakeStream(){
+  if(!valid()||!sessionId||!client||Date.now()>=expiresAt||details.hidden||q('panel').hidden)return;
+  const video=player.firstElementChild?.shadowRoot?.querySelector('video');
+  const tracks=video?.srcObject?.getVideoTracks?.()||[];
+  // Do not resume a deliberately paused local stream. Only detect a dead media track.
+  if(video?.ended||(tracks.length>0&&tracks.every(track=>track.readyState==='ended'))){needsReconnect=true;streaming=false;}
+ }
+ return {close,connect,recover,checkWakeStream,setVolume,togglePip,canPip,refreshPipControls,dock:()=>setCompact(false),isPrivate:()=>setupPrivate,hasRoom:()=>Date.now()<expiresAt,
   sessionId:()=>sessionId,isStreaming:()=>streaming&&!!client&&Date.now()<expiresAt};
 }
 function wiredYouTubeId(value){
