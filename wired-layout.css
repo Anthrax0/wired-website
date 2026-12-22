@@ -2527,3 +2527,42 @@ body #view .profile-comments {
   body #view :is(#wiredHomeFeatured, #wiredHomeShortcuts, #wiredHomeCommunityResults) .amino-community-grid { gap: 9px; }
   body #view .profile-unified-content { padding: 14px !important; }
 }
+
+
+/* Chat control cleanup: preserve chat artwork; make the surrounding controls quieter. */
+body #view .chat-window {
+  border-radius: 12px !important;
+  box-shadow: none !important;
+}
+body #view .chat-window-header {
+  padding: 10px 12px !important;
+  box-shadow: none !important;
+}
+body #view .chat-window-title h2 {
+  letter-spacing: 0 !important;
+  text-transform: none !important;
+}
+body #view .chat-window :is(.chat-window-actions, [data-live-chat-actions]) > button:not(.link) {
+  min-height: 38px;
+  padding-inline: 10px;
+  border-radius: 7px !important;
+  box-shadow: none !important;
+}
+body #view #wiredWatchParty :is([data-watch-sources], [data-watch-controls], [data-watch-browser-toolbar], .watch-party-display-options) {
+  padding: 8px !important;
+  border-radius: 8px !important;
+  box-shadow: none !important;
+}
+body #view #wiredWatchParty :is([data-watch-sources], [data-watch-controls], [data-watch-browser-toolbar], .watch-party-display-options) > :is(button, summary) {
+  min-height: 38px;
+  border-radius: 6px !important;
+  box-shadow: none !important;
+}
+body #view #wiredWatchParty [data-watch-queue] > summary {
+  padding-block: 10px;
+  letter-spacing: 0 !important;
+}
+@media(max-width:600px) {
+ body #view .chat-window-header { padding: 8px 10px !important; }
+ body #view .chat-window :is(.chat-window-actions, [data-live-chat-actions]) { gap: 6px; }
+}
