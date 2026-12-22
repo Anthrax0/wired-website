@@ -14336,8 +14336,8 @@ function mountWiredWatchParty(){
   <div class="meta" data-watch-add-status role="status"></div>
   </div>
   <div class="watch-party-actions">
-  <button type="button" data-watch-add disabled>Add to Up Next</button>
-  <button type="button" data-watch-start>Start party</button> <button type="button" data-watch-join>Join party</button> <button type="button" class="ghost small" data-watch-share hidden>Invite this chat</button> <button type="button" class="ghost small" data-watch-link hidden>Share link</button>
+  <button type="button" class="primary" data-watch-start>Start party</button> <button type="button" data-watch-add disabled>Add to Up Next</button>
+  <button type="button" data-watch-join hidden>Join party</button> <button type="button" class="ghost small" data-watch-share hidden>Invite this chat</button> <button type="button" class="ghost small" data-watch-link hidden>Share link</button>
   </div>
   <div data-watch-controls hidden>
   <span class="watch-party-seek"><input type="number" min="0" max="86400" placeholder="Seconds" aria-label="Seek seconds" data-watch-seconds>
@@ -14981,21 +14981,38 @@ body > #wiredWatchParty[data-watch-mini] .wired-watch-mini-hit{z-index:14}
    else toast(member.name+' is now the Watch Party host.');
   }else status('Host transfer could not be confirmed. Check the current host before leaving.');
  }
+ function updateYouTubeLinkControls(){
+  const operator=canControl(),hasVideo=!!row?.video_id,blocked=busy||!!pendingLinkAdd;
+  q('start').hidden=!!row&&!operator;
+  q('start').disabled=blocked||!!row&&!operator;
+  q('start').textContent=!row?'Start party':hasVideo?'Replace video':'Play now';
+  q('start').classList.toggle('primary',!hasVideo);
+  q('add').disabled=!row||blocked;
+  q('join').hidden=!hasVideo;
+  q('join').disabled=!hasVideo||(joined&&!ready);
+  q('join').textContent=joined?(ready?'Resync':'Joining…'):'Join party';
+  q('link-hint').textContent=!row?'Paste a YouTube link to start a party.':!hasVideo&&operator?'Paste a YouTube link and tap Play now.':hasVideo&&operator?'Paste a YouTube link to replace the video or add it to Up Next.':'Paste a YouTube link to add it to Up Next.';
+ }
+ function reopenFinishedYouTubeQueue(){
+  if(!row||row.video_id||!panel.hasAttribute('data-watch-active'))return;
+  autoFoldedOptions=false;
+  panel.removeAttribute('data-watch-active');
+  resetWatchGestures();
+  setOptionsCollapsed(false);
+  applyChatView();
+ }
  function render(){
+  reopenFinishedYouTubeQueue();
   updateTimeline();
   panel.toggleAttribute('data-watch-playing',!!row?.playing);
   q('share').hidden=!row?.video_id;
   q('link').hidden=!row?.video_id;
   const original=row?.host_id===user,operator=canControl();
   const playbackState=ready&&joined?player?.getPlayerState?.():null;
-  status(row?(row.video_id?(!joined?'Watch Party available':!ready?'Connecting player…':playbackState===3?'Buffering…':row.playing?(playbackState===1?'Watching together':'Ready to resume'):(operator?'Paused · use Play for everyone':'Paused by host')):'Queue finished. Add or select a video to continue.'):'No active Watch Party');
+  status(row?(row.video_id?(!joined?'Watch Party available':!ready?'Connecting player…':playbackState===3?'Buffering…':row.playing?(playbackState===1?'Watching together':'Ready to resume'):(operator?'Paused · use Play for everyone':'Paused by host')):(operator?'Queue finished. Paste a link to play a new video.':'Queue finished. Add a video for the host to play.')):'No active Watch Party');
   q('queue').hidden=!row;
   q('manage').hidden=!original;
-  q('add').disabled=!row||!!pendingLinkAdd;
-  q('start').disabled=!!row&&!operator;
-  q('start').textContent=row?'Replace video':'Start party';
-  q('join').disabled=!row?.video_id||(joined&&!ready);
-  q('join').textContent=joined?(ready?'Resync':'Joining…'):'Join party';
+  updateYouTubeLinkControls();
   q('pop').hidden=!row?.video_id&&!joined;
   q('end').hidden=!original;
   q('controls').hidden=!(joined&&operator);
@@ -15431,21 +15448,36 @@ body > #wiredWatchParty[data-watch-mini] .wired-watch-mini-hit{z-index:14}
   setWatchPartyOpen(opening);
   if(opening)showPartyEntry();
  });
- async function submit(operation){
-  const id=wiredYouTubeId(q('url').value);
-  if(!id){status('Enter a valid YouTube link.');return;}
-  const label=await videoTitle(id);
-  if(await command(operation,{media:id,label},operation!=='add'))q('url').value='';
+ async function submit(){
+  if(pendingLinkAdd||busy||!youtubeVisible()||(row&&!canControl()))return;
+  const input=q('url'),link=input.value,id=wiredYouTubeId(link);
+  if(!id){q('add-status').textContent='Enter a valid YouTube link.';input.focus();return;}
+  const epoch=snapshotEpoch,revision=row?.revision||null,operation=row?'replace':'start',attempt={};
+  const isCurrent=()=>pendingLinkAdd===attempt&&youtubeVisible()&&snapshotEpoch===epoch;
+  pendingLinkAdd=attempt;
+  updateYouTubeLinkControls();
+  q('add-status').textContent='Starting video…';
+  try{
+   const label=await videoTitle(id);
+   if(!isCurrent())return;
+   if((row?.revision||null)!==revision||row&&!canControl()){q('add-status').textContent='The party changed. Try again.';return;}
+   const started=await command(operation,{media:id,label},true);
+   if(!isCurrent())return;
+   if(started&&input.value===link)input.value='';
+   q('add-status').textContent=started?'':'Could not start the video. Refresh the party and try again.';
+  }catch(error){if(isCurrent())q('add-status').textContent=errorText(error);}
+  finally{if(pendingLinkAdd===attempt){pendingLinkAdd=null;updateYouTubeLinkControls();}}
  }
- q('start').onclick=action(()=>submit(row?'replace':'start'));
+ q('start').onclick=action(submit);
  const linkInput=q('url'),addFeedback=q('add-status'),addLinkButton=q('add');
  linkInput.addEventListener('input',()=>{
   if(!pendingLinkAdd)addFeedback.textContent='';
  });
  linkInput.addEventListener('keydown',event=>{
-  if(event.key!=='Enter'||event.isComposing||event.repeat||!row)return;
+  if(event.key!=='Enter'||event.isComposing||event.repeat)return;
   event.preventDefault();
-  addLinkButton.click();
+  if(!row||(!row.video_id&&canControl()))q('start').click();
+  else addLinkButton.click();
  });
  addLinkButton.onclick=async()=>{
   if(pendingLinkAdd||busy||!row||!youtubeVisible())return;
@@ -15459,7 +15491,7 @@ body > #wiredWatchParty[data-watch-mini] .wired-watch-mini-hit{z-index:14}
   const attempt={};
   const isCurrent=()=>pendingLinkAdd===attempt&&youtubeVisible();
   pendingLinkAdd=attempt;
-  addLinkButton.disabled=true;
+  updateYouTubeLinkControls();
   addFeedback.textContent='Adding to Up Next…';
   try{
    const label=await videoTitle(id);
@@ -15473,7 +15505,7 @@ body > #wiredWatchParty[data-watch-mini] .wired-watch-mini-hit{z-index:14}
   }finally{
    if(pendingLinkAdd===attempt){
     pendingLinkAdd=null;
-    addLinkButton.disabled=!row;
+    updateYouTubeLinkControls();
    }
   }
  };
