@@ -30,7 +30,8 @@ def fixture():
         'chatReplyLabel', 'messageIsMine', 'WIRED_CHAT_STICKERS', 'WIRED_WATCH_SPOILER_PREFIX',
         'WIRED_YOUTUBE_PARTY_INVITE', 'WIRED_SHARED_BROWSER_INVITE', 'wiredWatchSpoilerBody',
         'chatBubbleStyles', 'chatVisibleBody', 'chatStickerMarkup', 'chatStickerPickerMarkup',
-        'renderThreadMessages', 'chatViewportWidth', 'updateChatKeyboard', 'mountChatComposerShortcuts',
+        'renderThreadMessages', 'chatViewportWidth', 'wiredWatchChatHeight', 'updateWatchChatHeight',
+        'updateChatKeyboard', 'mountChatComposerShortcuts',
         'chatRoomIdentity', 'renderThread',
     )
     script = '\n'.join(map(declaration, functions))
@@ -185,6 +186,39 @@ def run():
                             page.set_viewport_size({'width': width, 'height': 844})
                             page.evaluate('updateChatKeyboard()')
                         page.screenshot(path=str(out / f'room-{engine}-{width}-{scope}.png'))
+                        if width <= 768:
+                            page.evaluate("""() => {
+                                const chat = document.querySelector('.chat-window');
+                                const dock = document.createElement('nav');
+                                dock.id = 'communityDock';
+                                dock.style.cssText = 'display:block!important;position:fixed!important;inset:auto 0 0!important;height:64px!important;width:100%!important;box-sizing:border-box!important;visibility:visible!important';
+                                document.body.append(dock);
+                                const footer = document.createElement('footer');
+                                footer.textContent = 'Site footer';
+                                document.body.append(footer);
+                                const watch = document.createElement('section');
+                                watch.id = 'wiredWatchParty';
+                                watch.setAttribute('data-watch-active','');
+                                watch.innerHTML = '<div data-watch-panel style="height:140px">Watch Party fixture</div>';
+                                document.querySelector('#chatLog').before(watch);
+                                chat.setAttribute('data-watch-chat-view','');
+                                updateChatKeyboard();
+                            }""")
+                            room_rect = page.locator('.chat-window').bounding_box()
+                            composer_rect = page.locator('#messageForm').bounding_box()
+                            dock_rect = page.locator('#communityDock').bounding_box()
+                            assert abs(room_rect['y'] + room_rect['height'] - dock_rect['y']) <= 2, (room_rect, dock_rect)
+                            assert abs(composer_rect['y'] + composer_rect['height'] - dock_rect['y']) <= 4, (composer_rect, dock_rect)
+                            assert log.evaluate('e => e.clientHeight > 100 && e.scrollHeight > e.clientHeight')
+                            assert not page.locator('body > footer').is_visible()
+                            page.screenshot(path=str(out / f'room-{engine}-{width}-{scope}-watch-chat.png'))
+                            page.evaluate("""() => {
+                                document.querySelector('#wiredWatchParty').remove();
+                                document.querySelector('#communityDock').remove();
+                                document.querySelector('body > footer').remove();
+                                document.querySelector('.chat-window').removeAttribute('data-watch-chat-view');
+                                updateChatKeyboard();
+                            }""")
                         assert not errors, errors
                     page.close()
                 browser.close()
