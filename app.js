@@ -17343,6 +17343,23 @@ function updateChatRejoinButton(){
  };
 }
 let chatViewportWidth=0,chatViewportRestHeight=0;
+function wiredWatchChatHeight(top,viewportTop,height,docks){
+ const bottom=viewportTop+height;
+ let limit=bottom;
+ for(const dock of docks){
+  if(dock.height>0&&dock.width>0&&dock.top>=viewportTop+height/2&&dock.top<bottom&&dock.bottom>=bottom-100)limit=Math.min(limit,dock.top);
+ }
+ return Math.max(0,Math.floor(limit-Math.max(viewportTop,top)));
+}
+function updateWatchChatHeight(chat,viewport,width,height,normalScale){
+ if(!normalScale||width>1049||!chat.hasAttribute('data-watch-chat-view')||chat.classList.contains('chat-keyboard-open')){
+  chat.style.removeProperty('--watch-chat-height');return;
+ }
+ const docks=Array.from(document.querySelectorAll('#app > .tabs,#communityDock,#communitySectionTabs,#communityNavigation')).map(node=>node.getBoundingClientRect());
+ const available=wiredWatchChatHeight(chat.getBoundingClientRect().top,viewport?.offsetTop||0,height,docks);
+ if(available>0)chat.style.setProperty('--watch-chat-height',available+'px');
+ else chat.style.removeProperty('--watch-chat-height');
+}
 function updateChatKeyboard(){
  const viewport=window.visualViewport;
  const width=viewport?.width||window.innerWidth,height=viewport?.height||window.innerHeight;
@@ -17370,6 +17387,7 @@ function updateChatKeyboard(){
  }
  chat.classList.toggle('chat-keyboard-open',keyboardOpen);
  chat.classList.toggle('chat-watch-typing',watchTyping);
+ updateWatchChatHeight(chat,viewport,width,height,normalScale);
  if(watchTyping!==wasWatchTyping){
   requestAnimationFrame(()=>{
    if(!chat.isConnected||chat.classList.contains('chat-watch-typing')!==watchTyping)return;
