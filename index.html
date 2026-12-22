@@ -23,9 +23,9 @@
   <link rel="manifest" href="manifest.webmanifest?v=anarchy-2">
   <link rel="icon" type="image/svg+xml" sizes="any" href="assets/wired-anarchy-icon.svg?v=2">
   <link rel="apple-touch-icon" href="assets/wired-anarchy-icon.svg?v=2">
-  <link rel="stylesheet" href="styles.css?v=profile-post-feed-1">
+  <link rel="stylesheet" href="styles.css?v=compact-message-actions-1">
   <link rel="stylesheet" href="wired-layout.css?v=chat-header-identity-1">
-  <link rel="stylesheet" id="wiredSocialTheme" href="wired-social.css?v=shop-preview-2">
+  <link rel="stylesheet" id="wiredSocialTheme" href="wired-social.css?v=chat-surface-1">
   <link rel="stylesheet" id="wiredNeonTheme" href="wired-neon.css?v=dec12-release-1" media="not all">
   <style>
     /* All illustrated frames use the same circular portrait aperture.
@@ -285,6 +285,21 @@
     body #view .wired-inbox .inbox-conversation-open:is(:hover,:focus-visible) { border-color:var(--neon-pink,#51f4ff); background:#000000; }
     .wired-inbox .inbox-chat-options { min-width:32px; }
     .wired-inbox .inbox-chat-options summary { min-width:36px; }
+
+    /* Mobile conversation lists: keep identity, preview and status aligned. */
+    @media(max-width:600px) {
+      :root body #view .wired-inbox article.inbox-conversation { padding-block:2px; gap:2px; }
+      :root body #view .wired-inbox article.inbox-conversation > .inbox-conversation-open { min-height:56px; padding:4px; gap:8px; }
+      :root body #view .wired-inbox .inbox-chat-options > summary { min-width:44px; min-height:44px; }
+      :root body #view :is(.wired-inbox .inbox-conversation-open,#communityChatList button.community-chat-row:not(.wired-room-bar,.wired-existing-room-bar)) > .inbox-community-icon { width:40px; height:40px; flex:0 0 40px; }
+      :root body #view #communityChatList .community-chat-rows { gap:0; margin-block:8px; }
+      :root body #view #communityChatList button.community-chat-row:not(.wired-room-bar,.wired-existing-room-bar) { display:flex; align-items:center; gap:8px; min-height:56px; padding:4px; }
+      :root body #view #communityChatList .community-chat-row:not(.wired-room-bar,.wired-existing-room-bar) > .community-chat-row-copy { flex:1 1 0; min-width:0; }
+      :root body #view #communityChatList .community-chat-row-copy > strong { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+      :root body #view :is(.inbox-conversation-open,.community-chat-row) > .inbox-unread { flex-shrink:0; }
+      :root body #view :is(.inbox-conversation-copy,.community-chat-row-copy) > [data-live-row-label] { white-space:normal; overflow-wrap:anywhere; }
+    }
+
     .inbox-request-item { display:grid; gap:3px; margin-bottom:10px; padding:8px 0; border-bottom:1px solid var(--wired-divider,var(--neon-pink,#51f4ff)); }
   </style>
   <style>
