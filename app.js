@@ -14249,7 +14249,7 @@ function mountWiredWatchParty(){
   <button type="button" class="ghost" aria-pressed="false" data-watch-source-hyperbeam>Hyperbeam</button>
   </div>
   <button type="button" class="ghost small" data-watch-sheet-shortcut="queue" hidden aria-label="Up Next queue" title="Up Next"><svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M3 6h12M3 12h12M3 18h8"/><path d="m17 14 4 3-4 3z"/></svg></button>
-  <button type="button" class="ghost small" data-watch-sheet-shortcut="search" hidden aria-label="Find video" title="Find video"><svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m16 16 5 5"/></svg></button>
+  <button type="button" class="ghost small" data-watch-sheet-shortcut="search" hidden aria-label="Add YouTube link" title="Add YouTube link"><svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m16 16 5 5"/></svg></button>
   <button type="button" class="ghost small" data-watch-options aria-expanded="true" aria-label="Watch Party options">Hide options ▴</button>
   <button type="button" class="ghost small" data-watch-chat-view aria-pressed="false">Chat view</button>
   <button type="button" class="ghost small" data-watch-theater aria-pressed="false">Full screen</button>
@@ -14408,7 +14408,7 @@ body > #wiredWatchParty[data-watch-mini] .wired-watch-mini-hit{z-index:14}
  for(const [key,label] of Object.entries({play:'Play',pause:'Pause',skip:'Skip video','chat-view':'Switch chat or video layout',theater:'Toggle full screen',pop:'Pop out or return to chat','browser-size':'Pop out or return to chat','browser-media-toggle':'Play or pause movie','browser-pip':'Picture in Picture'})){q(key).setAttribute('aria-label',label);q(key).title=label;}
  const optionsButton=q('options');
  const sheet=document.createElement('dialog');sheet.setAttribute('data-watch-sheet','');sheet.setAttribute('aria-labelledby','wiredWatchSheetTitle');
- sheet.innerHTML=`<div class="watch-sheet-heading"><h3 id="wiredWatchSheetTitle">Watch Party</h3><button type="button" class="ghost small" data-sheet-close aria-label="Close options">×</button></div><nav class="watch-sheet-tabs" aria-label="Watch Party sections"><button type="button" data-sheet-tab="queue">Up Next</button><button type="button" data-sheet-tab="search">Find video</button><button type="button" data-sheet-tab="people">People</button><button type="button" data-sheet-tab="settings">Settings</button></nav><div data-sheet-content></div>`;
+ sheet.innerHTML=`<div class="watch-sheet-heading"><h3 id="wiredWatchSheetTitle">Watch Party</h3><button type="button" class="ghost small" data-sheet-close aria-label="Close options">×</button></div><nav class="watch-sheet-tabs" aria-label="Watch Party sections"><button type="button" data-sheet-tab="queue">Up Next</button><button type="button" data-sheet-tab="search">YouTube link</button><button type="button" data-sheet-tab="people">People</button><button type="button" data-sheet-tab="settings">Settings</button></nav><div data-sheet-content></div>`;
  panel.append(sheet);
  const sheetContent=sheet.querySelector('[data-sheet-content]');
  const sheetItems=[];
@@ -14440,7 +14440,7 @@ body > #wiredWatchParty[data-watch-mini] .wired-watch-mini-hit{z-index:14}
    take(q('add'));
    take(q('queue'));
   }else if(section==='search'){
-   take(q('search-box'));take(q('url').closest('.watch-party-field'));take(q('add').closest('.watch-party-actions'));
+   take(q('url').closest('.watch-party-field'));take(q('add').closest('.watch-party-actions'));
   }else if(section==='people'){
    if(youtube){take(q('roles'));take(q('manage'));take(q('share'));take(q('link'));}
    else {take(q('browser-view'));take(q('browser-preview-editor'));}
@@ -14966,8 +14966,6 @@ body > #wiredWatchParty[data-watch-mini] .wired-watch-mini-hit{z-index:14}
   q('queue').hidden=!row;
   q('manage').hidden=!original;
   q('add').disabled=!row||!!pendingLinkAdd;
-  q('search-results').querySelectorAll('[data-watch-result-queue]').forEach(b=>b.disabled=!row);
-  q('search-results').querySelectorAll('[data-watch-result-play]').forEach(b=>{b.disabled=!!row&&!operator;b.textContent=row?'Play now':'Start party';});
   q('start').disabled=!!row&&!operator;
   q('start').textContent=row?'Replace video':'Start party';
   q('join').disabled=!row?.video_id||(joined&&!ready);
@@ -15351,11 +15349,11 @@ body > #wiredWatchParty[data-watch-mini] .wired-watch-mini-hit{z-index:14}
      if(mode==='join')await join();
      else q('join').focus({preventScroll:true});
     }else if(mode==='join'){
-     status('No YouTube party is playing. Start one by finding a video or pasting a link.');
-     q('search-box').open=true;
+     status('No YouTube party is playing. Paste a YouTube link to start one.');
+     q('url').focus({preventScroll:true});
     }else{
-     q('search-box').open=true;
-     status('Find a video or paste a YouTube link to start.');
+     q('url').focus({preventScroll:true});
+     status('Paste a YouTube link to start the party.');
     }
    }else{
     selectSource('hyperbeam');
