@@ -201,20 +201,32 @@ def run():
                                 watch.setAttribute('data-watch-active','');
                                 watch.innerHTML = '<div data-watch-panel style="height:140px">Watch Party fixture</div>';
                                 document.querySelector('#chatLog').before(watch);
-                                chat.setAttribute('data-watch-chat-view','');
                                 updateChatKeyboard();
                             }""")
-                            room_rect = page.locator('.chat-window').bounding_box()
-                            composer_rect = page.locator('#messageForm').bounding_box()
-                            dock_rect = page.locator('#communityDock').bounding_box()
-                            assert abs(room_rect['y'] + room_rect['height'] - dock_rect['y']) <= 2, (room_rect, dock_rect)
-                            # The existing sticky composer intentionally uses bottom:8px.
-                            # Verify the room fills the dock boundary and the composer respects only that inset.
-                            inset = page.locator('#messageForm').evaluate('e => parseFloat(getComputedStyle(e).bottom) || 0')
-                            assert abs(composer_rect['y'] + composer_rect['height'] + inset - dock_rect['y']) <= 4, (composer_rect, dock_rect, inset)
-                            assert log.evaluate('e => e.clientHeight > 100 && e.scrollHeight > e.clientHeight')
-                            assert not page.locator('body > footer').is_visible()
-                            page.screenshot(path=str(out / f'room-{engine}-{width}-{scope}-watch-chat.png'))
+                            # Default video view, paused/initial playback and explicit chat view
+                            # must all fill the room, rather than only the latter.
+                            for mode in ('video', 'paused', 'chat'):
+                                page.evaluate("""mode => {
+                                    const chat = document.querySelector('.chat-window');
+                                    const watch = document.querySelector('#wiredWatchParty');
+                                    watch.toggleAttribute('data-watch-active',mode !== 'paused');
+                                    chat.toggleAttribute('data-watch-chat-view',mode === 'chat');
+                                    updateChatKeyboard();
+                                }""", mode)
+                                room_rect = page.locator('.chat-window').bounding_box()
+                                composer_rect = page.locator('#messageForm').bounding_box()
+                                dock_rect = page.locator('#communityDock').bounding_box()
+                                assert abs(room_rect['y'] + room_rect['height'] - dock_rect['y']) <= 2, (mode, room_rect, dock_rect)
+                                assert abs(composer_rect['y'] + composer_rect['height'] - dock_rect['y']) <= 4, (mode, composer_rect, dock_rect)
+                                assert log.evaluate('e => e.clientHeight > 100 && e.scrollHeight > e.clientHeight')
+                                assert not page.locator('body > footer').is_visible()
+                                page.screenshot(path=str(out / f'room-{engine}-{width}-{scope}-watch-{mode}.png'))
+                            page.evaluate("""() => {
+                                document.querySelector('#wiredWatchParty [data-watch-panel]').hidden = true;
+                                updateChatKeyboard();
+                            }""")
+                            assert page.locator('body > footer').is_visible()
+                            assert page.locator('.chat-window').evaluate("e => !e.style.getPropertyValue('--watch-chat-height')")
                             page.evaluate("""() => {
                                 document.querySelector('#wiredWatchParty').remove();
                                 document.querySelector('#communityDock').remove();
