@@ -234,5 +234,8 @@ const hyperbeamRecover=take(' async function recover(manual=false){',' return {c
  u.setOptionsCollapsed(false);assert(u.shortcuts.every(s=>s.hidden));
  u.active(false);u.setOptionsCollapsed(true);assert(u.shortcuts.every(s=>s.hidden));
  assert(source.includes('aria-label="Paste YouTube link"'));
+ assert(!/data-watch-(?:search-box|restart-track|shuffle-next)/.test(source));
+ const layout=fs.readFileSync('wired-layout.css','utf8');
+ assert(!/data-watch-(?:search-box|restart-track|shuffle-next)/.test(layout));
  console.log('Streamlined Watch Party control checks passed');
 }
