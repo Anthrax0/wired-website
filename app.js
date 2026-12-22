@@ -14340,7 +14340,7 @@ function mountWiredWatchParty(){
   </div>
   <div data-watch-controls hidden>
   <button type="button" data-watch-play>Play</button> <button type="button" data-watch-pause hidden>Pause</button> <span class="watch-party-seek"><input type="number" min="0" max="86400" placeholder="Seconds" aria-label="Seek seconds" data-watch-seconds>
-  <button type="button" data-watch-seek>Seek</button></span> <button type="button" data-watch-skip>Skip</button> <button type="button" class="ghost small" data-watch-restart-track hidden>Restart track</button> <button type="button" class="ghost small" data-watch-shuffle-next hidden>Shuffle next</button> <button type="button" data-watch-end>End party</button>
+  <button type="button" data-watch-seek>Seek</button></span> <button type="button" data-watch-skip>Skip</button> <button type="button" data-watch-end>End party</button>
   </div>
   <details data-watch-queue hidden><summary>Up Next <span data-watch-queue-count aria-hidden="true"></span></summary>
   <section data-watch-now-playing hidden style="border:1px solid #22d3ee;border-radius:10px;padding:8px;margin:8px 0"></section>
@@ -14448,7 +14448,7 @@ body > #wiredWatchParty[data-watch-mini] .wired-watch-mini-hit{z-index:14}
    else {take(q('browser-view'));take(q('browser-preview-editor'));}
   }else{
    take(q('extra-audio'));take(q('feedback'));take(q('report'));take(q('sources'));
-   if(youtube){take(q('join'));if(!q('controls').hidden){take(q('seek').closest('.watch-party-seek'));take(q('restart-track'));take(q('shuffle-next'));take(q('end'));}}
+   if(youtube){take(q('join'));if(!q('controls').hidden){take(q('seek').closest('.watch-party-seek'));take(q('end'));}}
    else {take(q('browser-zoom').closest('details'));take(q('browser-preview-editor'));take(q('browser-setup'));}
    const expand=document.createElement('button');expand.type='button';expand.className='ghost small';expand.textContent='Show all controls';expand.onclick=()=>setOptionsCollapsed(false);sheetContent.append(expand);
   }
@@ -14994,8 +14994,7 @@ body > #wiredWatchParty[data-watch-mini] .wired-watch-mini-hit{z-index:14}
   q('controls').hidden=!(joined&&operator);
   q('play').hidden=!!row?.playing;
   q('pause').hidden=!row?.playing;
-  for(const key of ['play','pause','seek','skip','seconds','restart-track'])q(key).disabled=!row?.video_id||!ready;
-  q('shuffle-next').disabled=!row?.queue?.some(item=>item.id!==row.current_item)||!ready;
+  for(const key of ['play','pause','seek','skip','seconds'])q(key).disabled=!row?.video_id||!ready;
   const members=row?.members||[];
   const memberKey=JSON.stringify([original,row?.host_id,row?.host_active,row?.cohosts,members]);
   if(memberKey!==renderedMembers){
@@ -15487,14 +15486,6 @@ body > #wiredWatchParty[data-watch-mini] .wired-watch-mini-hit{z-index:14}
  q('pause').onclick=action(()=>command('playback',{should_play:false,at_seconds:player.getCurrentTime()}));
  q('seek').onclick=action(()=>command('playback',{should_play:row.playing,at_seconds:Math.min(player.getDuration()||86400,Math.max(0,Number(q('seconds').value)))}));
  q('skip').onclick=action(()=>command('advance'));
- q('restart-track').onclick=action(()=>{if(youtubeVisible()&&canControl()&&ready&&row?.video_id)return command('playback',{should_play:true,at_seconds:0});});
- q('shuffle-next').onclick=action(()=>{
-  if(!youtubeVisible()||!canControl()||!ready||busy)return;
-  const upcoming=(row?.queue||[]).filter(item=>item.id!==row.current_item);
-  if(!upcoming.length)return;
-  const item=upcoming[Math.floor(Math.random()*upcoming.length)];
-  return command('select',{item:item.id},true);
- });
  q('end').onclick=action(()=>command('end'));
  q('leave').onclick=()=>setWatchPartyOpen(false);
 
