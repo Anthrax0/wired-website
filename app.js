@@ -17932,24 +17932,24 @@ async function toggleFollowerInvitePanel(){
  const list=$("chatInviteChoices"),search=$("chatInviteSearch"),btn=$("sendSelectedInvites"),selected=new Set(),sent=new Set();let sending=false,progress="";
  const status=$("chatInviteCount"),close=$("closeFollowerInvite");
  status.setAttribute("role","status");
- const update=()=>{if(!panel.isConnected||!btn.isConnected)return;status.textContent=progress||selected.size+" selected";btn.disabled=sending||!selected.size;btn.textContent=sending?"Sending invitations…":"Send Chat Requests";btn.setAttribute("aria-busy",String(sending));close.disabled=sending;list.querySelectorAll("[data-invite-choice]").forEach(c=>c.disabled=sending||sent.has(c.dataset.inviteChoice));};
+ const update=()=>{if(!panel.isConnected||!btn.isConnected)return;status.textContent=selected.size+" selected";btn.disabled=sending||!selected.size;btn.textContent=sending?"Sending…":"Send Chat Requests";btn.setAttribute("aria-busy",String(sending));close.disabled=sending;list.querySelectorAll("[data-invite-choice]").forEach(c=>c.disabled=sending||sent.has(c.dataset.inviteChoice));};
  const draw=mountInviteDirectory({host:panel,list,search,community,path:"/threads/"+encodeURIComponent(tid)+"/followers",render:m=>inviteCheckboxRow(m,selected,sent),bind:()=>{list.querySelectorAll("[data-invite-choice]").forEach(c=>c.onchange=()=>{if(sending){c.checked=selected.has(c.dataset.inviteChoice);return;}progress="";if(c.checked)selected.add(c.dataset.inviteChoice);else selected.delete(c.dataset.inviteChoice);update();});update();}});
  close.onclick=()=>{if(!sending)panel.hidden=true;};
  btn.onclick=async()=>{
   if(sending||!selected.size)return;
   const ids=[...selected],failures=[];let count=0,pending=0,done=0;
-  sending=true;progress="Sending invitations… 0 of "+ids.length;update();
+  sending=true;update();
   try{
    for(const id of ids){
     if(state.activeThread!==tid||!btn.isConnected)break;
     try{const result=await api("/threads/"+encodeURIComponent(tid)+"/invite","POST",{user_id:id});sent.add(id);selected.delete(id);if(result.pending)pending++;else count++;}
     catch(e){failures.push(errorText(e));}
-    done++;progress="Sending invitations… "+done+" of "+ids.length;update();
+    done++;update();
    }
   }finally{
    sending=false;
    if(state.activeThread===tid&&btn.isConnected){
-    progress=count+" sent"+(pending?", "+pending+" already pending":"")+(failures.length?", "+failures.length+" failed: "+[...new Set(failures)].join("; "):"");
+    progress=count+" invitation"+(count===1?"":"s")+" sent"+(pending?", "+pending+" already pending":"")+(failures.length?", "+failures.length+" failed: "+[...new Set(failures)].join("; "):"");
     draw();update();toast(progress);
     if(done===ids.length&&!failures.length)panel.hidden=true;
    }
