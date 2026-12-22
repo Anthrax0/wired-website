@@ -9,8 +9,8 @@ css = (root / "styles.css").read_text()
 aura_css = (root / "wired-yokai-auras.css").read_text()
 js = (root / "wired-yokai-auras.js").read_text()
 index = (root / "index.html").read_text()
-assert "wired-yokai-auras.css?v=2" in index
-assert "wired-yokai-auras.js?v=2" in index
+assert "wired-yokai-auras.css?v=3" in index
+assert "wired-yokai-auras.js?v=3" in index
 paths = {
     ("nekomata", 1): "assets/yokai/nekomata-stage-1.gif",
     ("nekomata", 15): "assets/nekomata-stage-2-clean-animation.gif",
