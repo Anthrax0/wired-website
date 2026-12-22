@@ -8,9 +8,9 @@
   "theme_color": "#10100f",
   "icons": [
     {
-      "src": "assets/wired-anarchy-icon.svg?v=2",
-      "sizes": "any",
-      "type": "image/svg+xml",
+      "src": "assets/wired-livewire-w.webp?v=brand-20261222",
+      "sizes": "1336x1162",
+      "type": "image/webp",
       "purpose": "any"
     }
   ]
