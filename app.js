@@ -15669,10 +15669,20 @@ function mountWiredHyperbeam(q,thread,valid){
  const connectionNotice=(message='',manual=false)=>panel.dispatchEvent(new CustomEvent('wired-watch-connection',{detail:{message,manual}}));
  function settleReconnect(){clearTimeout(reconnectTimer);reconnectTimer=null;reconnectAttempts=0;}
  function cancelReconnect(){settleReconnect();reconnectBusy=false;reconnectEpoch++;}
+ function reportExpiredBrowserSession(){
+  needsReconnect=true;view.hidden=false;fallback.hidden=false;
+  status.textContent='This shared browser session ended. Rejoin to continue.';
+  connectionNotice('Shared browser session ended. Rejoin to continue.',true);
+  panel.dispatchEvent(new Event('wired-watch-stream-recovery'));
+ }
  function scheduleReconnect(){
-  if(!valid()||details.hidden||q('panel').hidden||Date.now()>=expiresAt)return;
+  if(!valid()||details.hidden||q('panel').hidden)return;
+  if(Date.now()>=expiresAt){reportExpiredBrowserSession();return;}
   if(!navigator.onLine){connectionNotice('Offline · waiting for internet');return;}
-  if(reconnectAttempts>=3){connectionNotice('Connection interrupted.',true);panel.dispatchEvent(new Event('wired-watch-stream-recovery'));return;}
+  if(reconnectAttempts>=3){
+   fallback.hidden=false;status.textContent='Could not reconnect automatically. Retry the in-chat player or open the shared browser in a new tab.';
+   connectionNotice('Could not reconnect automatically. Try again.',true);panel.dispatchEvent(new Event('wired-watch-stream-recovery'));return;
+  }
   connectionNotice('Reconnecting…');
   if(reconnectTimer!==null||reconnectBusy)return;
   const epoch=reconnectEpoch;
@@ -16095,7 +16105,12 @@ function mountWiredHyperbeam(q,thread,valid){
  start.onclick=()=>connect(sessionId&&!setupPrivate?'switch':'start');
  join.onclick=()=>connect('join');
  async function recover(manual=false){
-  if(!valid()||details.hidden||q('panel').hidden||Date.now()>=expiresAt)return;
+  if(!valid()||details.hidden||q('panel').hidden)return;
+  if(Date.now()>=expiresAt){
+   reportExpiredBrowserSession();
+   if(manual)await connect('join');
+   return;
+  }
   if(!navigator.onLine){connectionNotice('Offline · waiting for internet');return;}
   if(streaming&&!needsReconnect&&client){connectionNotice();return;}
   if(reconnectBusy)return;
