@@ -50,7 +50,14 @@ with sync_playwright() as p:
             assert art.evaluate("(el)=>getComputedStyle(el.querySelector('canvas')).zIndex")=="0"
             assert art.evaluate("(el)=>getComputedStyle(el.querySelector('canvas')).pointerEvents")=="none"
             assert art.evaluate("(el)=>getComputedStyle(el,'::after').visibility")=="hidden"
-            assert art.evaluate("(el)=>{const c=el.querySelector('canvas'),d=c.getContext('2d').getImageData(0,0,c.width,c.height).data;return d[3]===0 && d.some((v,i)=>i%4===3&&v>20)}")
+            assert art.evaluate("""(el)=>{
+                const c=el.querySelector('canvas'),w=c.width,h=c.height;
+                const d=c.getContext('2d').getImageData(0,0,w,h).data;
+                const alpha=(x,y)=>d[(y*w+x)*4+3];
+                for(let x=0;x<w;x++)if(alpha(x,0)||alpha(x,h-1))return false;
+                for(let y=0;y<h;y++)if(alpha(0,y)||alpha(w-1,y))return false;
+                return d.some((v,i)=>i%4===3&&v>20);
+            }"""), "Aura must have visible energy and fully transparent edges"
             assert art.evaluate("(el)=>getComputedStyle(el,'::after').pointerEvents")=="none"
             assert art.evaluate("(el)=>getComputedStyle(el.querySelector('img')).zIndex")=="1"
             assert art.evaluate("(el)=>getComputedStyle(el,'::after').zIndex")=="0"
