@@ -66,12 +66,14 @@ Deno.serve(async (request) => {
   const thread = body?.thread;
   const action = body?.action;
   const manage = action === "appoint" || action === "revoke";
+  const handoff = action === "transfer_host" || action === "claim_host";
+  const roleRefresh = action === "roles";
   const sharing = action === "share";
   const switching = action === "switch";
   const startUrl = sites.get(body?.site ?? "search");
-  if (typeof thread !== "string" || !uuid.test(thread) || !["join", "start", "share", "switch", "appoint", "revoke"].includes(action) || ((action === "start" || switching) && !startUrl) ||
-      (manage && (typeof body.member !== "string" || !uuid.test(body.member))) ||
-      ((manage || sharing || switching) && (typeof body.session_id !== "string" || !uuid.test(body.session_id)))) {
+  if (typeof thread !== "string" || !uuid.test(thread) || !["join", "start", "share", "switch", "appoint", "revoke", "transfer_host", "claim_host", "roles"].includes(action) || ((action === "start" || switching) && !startUrl) ||
+      ((manage || action === "transfer_host") && (typeof body.member !== "string" || !uuid.test(body.member))) ||
+      ((manage || sharing || switching || handoff || roleRefresh) && (typeof body.session_id !== "string" || !uuid.test(body.session_id)))) {
     return json({ error: "Invalid chat or browser action." }, 400);
   }
 
@@ -88,7 +90,11 @@ Deno.serve(async (request) => {
     };
     const key = Deno.env.get("HYPERBEAM_API_KEY");
     const providerHeaders = { Authorization: `Bearer ${key}`, "Content-Type": "application/json" };
-    let state = await room(manage || sharing || switching ? "join" : action);
+    let state = await room(manage || sharing || switching || handoff || roleRefresh ? "join" : action);
+    if (roleRefresh) {
+      if (state.state !== "ready" || state.session_id !== body.session_id) return json({ error: "The shared browser has changed. Rejoin to refresh controls." }, 409);
+      return json(roomResponse(state));
+    }
     if (state.state === "ready" && state.expires_at === null) {
       if (!key) return json({ error: "Hyperbeam is not configured on WIRED." }, 503);
       if (typeof state.session_id !== "string" || !uuid.test(state.session_id)) {
@@ -104,10 +110,19 @@ Deno.serve(async (request) => {
       const ended = !check.ok || typeof (await check.json()).termination_date === "string";
       if (ended) {
         await room("discard_ended", { provider_id: state.session_id });
-        state = await room(manage || sharing || switching ? "join" : action);
+        state = await room(manage || sharing || switching || handoff ? "join" : action);
       }
     }
     if (state.state === "forbidden") return json({ error: "This chat’s shared browser is unavailable to you." }, 403);
+    if (handoff) {
+      if (state.state !== "ready" || state.session_id !== body.session_id || state.setup_private) return json({ error: "Only a live shared browser can be transferred." }, 409);
+      const recipient = action === "claim_host" ? user.id : body.member;
+      const result = await db.rpc("wired_hyperbeam_handoff", { tid: thread, uid: user.id, expected_session: body.session_id, recipient, operation: action });
+      if (result.error || result.data?.state !== "transferred") return json({ error: "Host transfer was not confirmed. Refresh host controls and try again." }, 409);
+      const updated = await room("join");
+      if (updated.state !== "ready" || updated.session_id !== body.session_id) return json({ error: "Transfer may have completed. Refresh host controls before leaving." }, 409);
+      return json(roomResponse(updated));
+    }
     if (sharing) {
       if (state.state !== "ready" || state.session_id !== body.session_id || !state.can_manage) {
         return json({ error: "Only the current host can share this browser." }, 403);
