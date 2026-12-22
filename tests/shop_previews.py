@@ -89,6 +89,29 @@ try:
      assert grid.locator('.wired-theme-set-piece').count()==5
      assert grid.evaluate("e=>e.getBoundingClientRect().height")>=160
     page.screenshot(path=str(out/f'shop-livewire-{engine}-{width}.png'),full_page=True)
+    # Use the production renderer for the same frames that appeared at different sizes.
+    page.evaluate("""() => {
+      const track=document.createElement('div');
+      track.className='wired-shop-shelf-track';
+      const frames=['glitched','emo-kitty','citrus','thorn-garden','red-tech'];
+      track.innerHTML=frames.map(f=>'<button class="wired-shop-shelf-item" data-shop-kind="frame"><div class="store-item-art">'+storeItemArt(item(f+'-profile-frame'))+'</div></button>').join('');
+      document.querySelector('.wired-shop-home').append(track);
+      const bubbleTrack=document.createElement('div');
+      bubbleTrack.className='wired-shop-shelf-track';
+      bubbleTrack.innerHTML=['thorn-garden','glitched','emo-kitty','orange-cat','banana'].map(f=>'<button class="wired-shop-shelf-item" data-shop-kind="chat-bubble"><div class="store-item-art">'+storeItemArt(item(f+'-chat-bubble'))+'</div></button>').join('');
+      document.querySelector('.wired-shop-home').append(bubbleTrack);
+    }""")
+    frames=page.locator('.wired-shop-shelf-item[data-shop-kind="frame"] .store-item-art > img')
+    assert frames.count()==5
+    for frame in frames.all():
+     frame.evaluate("async e=>{await e.decode()}")
+     m=frame.evaluate("""e=>{const r=e.getBoundingClientRect(),p=e.parentElement.getBoundingClientRect();return {w:r.width,h:r.height,center:Math.abs(r.left+r.width/2-p.left-p.width/2)<2&&Math.abs(r.top+r.height/2-p.top-p.height/2)<2}}""")
+     assert abs(m['w']-88)<1 and abs(m['h']-88)<1 and m['center'],m
+    for sample in page.locator('.wired-shop-shelf-item[data-shop-kind="chat-bubble"] .wired-bubble-sample').all():
+     m=sample.evaluate("""e=>{const r=e.getBoundingClientRect(),p=e.parentElement.getBoundingClientRect();return {text:e.textContent,h:r.height,fit:r.left>=p.left-1&&r.right<=p.right+1,transform:getComputedStyle(e).transform}}""")
+     assert m['text']=='Hi!' and m['h']>=45 and m['fit'] and m['transform']=='none',m
+    page.screenshot(path=str(out/f'shop-normalized-{engine}-{width}.png'),full_page=True)
+
 
     page.close()
    browser.close()
