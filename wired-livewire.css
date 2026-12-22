@@ -1,3 +1,160 @@
+/* Content-first Store: navigation chrome only. Product previews, cosmetic
+   artwork, prices, inventory state and purchase controls retain their styles. */
+@layer wired-livewire-store-navigation {
+ :root[data-wired-theme="livewire"] body #view .wired-shop-heading:not([style*="background"]) {
+  background:transparent!important;border:0!important;border-image:none!important;
+  box-shadow:none!important;border-radius:0!important;padding:0!important;
+ }
+ :root[data-wired-theme="livewire"] body #view .wired-shop-heading>.section-head {
+  background:none!important;border:0!important;box-shadow:none!important;
+  margin:0!important;padding:10px 0!important;gap:12px;
+ }
+ :root[data-wired-theme="livewire"] body #view .wired-shop-heading .store-wallet {
+  background:var(--lw-panel,#18191c)!important;border:1px solid var(--lw-line,#54575e)!important;
+  border-image:none!important;border-radius:7px!important;box-shadow:none!important;
+  min-height:44px;padding:6px 12px!important;
+ }
+ :root[data-wired-theme="livewire"] body #view .wired-shop-heading .store-wallet span {
+  color:var(--lw-muted,#bec1c8)!important;
+ }
+ :root[data-wired-theme="livewire"] body #view .wired-shop-heading .store-wallet b {
+  color:var(--lw-ink,#f2f3f5)!important;font-variant-numeric:tabular-nums;
+ }
+ :root[data-wired-theme="livewire"] body #view .wired-shop-tabs {
+  background:none!important;border:0!important;border-bottom:1px solid var(--lw-line,#54575e)!important;
+  border-image:none!important;border-radius:0!important;box-shadow:none!important;
+  padding:0!important;gap:0;
+ }
+ :root[data-wired-theme="livewire"] body #view .wired-shop-tabs>button {
+  min-height:44px!important;padding:8px 10px!important;background:transparent!important;
+  border:0!important;border-radius:0!important;border-image:none!important;
+  color:var(--lw-muted,#bec1c8)!important;box-shadow:none!important;text-shadow:none!important;
+ }
+ :root[data-wired-theme="livewire"] body #view .wired-shop-tabs>button[aria-pressed="true"] {
+  color:var(--lw-ink,#f2f3f5)!important;
+  box-shadow:inset 0 -2px 0 var(--lw-accent,#ff525c)!important;font-weight:750;
+ }
+ :root[data-wired-theme="livewire"] body #view .wired-shop-home .wired-shop-category-grid {
+  grid-template-columns:repeat(2,minmax(0,1fr))!important;gap:0 12px!important;
+ }
+ :root[data-wired-theme="livewire"] body #view .wired-shop-home :is(.wired-shop-category,.wired-shop-inventory-link,.wired-shop-specials>button) {
+  background:transparent!important;color:var(--lw-ink,#f2f3f5)!important;
+  border:0!important;border-bottom:1px solid var(--lw-line,#54575e)!important;
+  border-image:none!important;border-radius:0!important;box-shadow:none!important;
+  text-shadow:none!important;min-height:48px!important;
+ }
+ :root[data-wired-theme="livewire"] body #view .wired-shop-home .wired-shop-category {
+  display:flex!important;align-items:center;justify-content:flex-start;
+  gap:9px!important;text-align:start!important;padding:8px 4px!important;
+ }
+ :root[data-wired-theme="livewire"] body #view .wired-shop-home .wired-shop-category>span {
+  flex:0 0 22px;color:var(--lw-muted,#bec1c8)!important;font-size:1.2rem!important;
+ }
+ :root[data-wired-theme="livewire"] body #view .wired-shop-home .wired-shop-category>strong {
+  font-size:.85rem!important;line-height:1.2;min-width:0;overflow-wrap:anywhere;
+ }
+ :root[data-wired-theme="livewire"] body #view .wired-shop-home :is(.wired-shop-inventory-link,.wired-shop-specials>button) {
+  padding:9px 4px!important;
+ }
+ :root[data-wired-theme="livewire"] body #view .wired-shop-home :is(.wired-shop-inventory-link,.wired-shop-specials>button) small {
+  color:var(--lw-muted,#bec1c8)!important;
+ }
+ :root[data-wired-theme="livewire"] body #view .wired-shop-home .wired-shop-shelf-head {
+  color:var(--lw-ink,#f2f3f5)!important;margin-bottom:4px;
+ }
+ :root[data-wired-theme="livewire"] body #view .wired-shop-home .wired-shop-shelf-head>button {
+  background:transparent!important;color:var(--lw-accent,#ff525c)!important;
+  border:0!important;box-shadow:none!important;min-height:44px!important;
+ }
+ :root[data-wired-theme="livewire"] body #view .wired-shop-home .wired-shop-shelf-item {
+  background:transparent!important;border:0!important;border-image:none!important;
+  box-shadow:none!important;border-radius:0!important;padding:4px 0!important;
+ }
+ :root[data-wired-theme="livewire"] body #view .wired-shop-home .wired-shop-shelf-item>small {
+  color:var(--lw-muted,#bec1c8)!important;font-variant-numeric:tabular-nums;
+ }
+ :root[data-wired-theme="livewire"] body #view :is(.wired-shop-tabs,.wired-shop-home,.wired-shop-heading) button:focus-visible {
+  outline:2px solid var(--lw-accent,#ff525c)!important;outline-offset:-2px!important;
+ }
+ :root[data-wired-theme="livewire"] body #view .wired-shop-home :is(.wired-shop-category,.wired-shop-inventory-link,.wired-shop-specials>button):hover {
+  background:color-mix(in srgb,var(--lw-ink,#f2f3f5) 6%,transparent)!important;
+ }
+ /* Browse and inventory controls: keep the search and filters readable
+    without another row of metallic buttons. */
+ :root[data-wired-theme="livewire"] body #view .wired-shop-content :is(.wired-shop-mode,.wired-shop-filters) {
+  background:transparent!important;border:0!important;border-image:none!important;
+  box-shadow:none!important;border-radius:0!important;padding:0!important;
+ }
+ :root[data-wired-theme="livewire"] body #view .wired-shop-content :is(.wired-shop-mode,.wired-shop-filters)>button {
+  min-height:44px!important;background:transparent!important;color:var(--lw-muted,#bec1c8)!important;
+  border:1px solid var(--lw-line,#54575e)!important;border-image:none!important;
+  border-radius:7px!important;box-shadow:none!important;text-shadow:none!important;
+ }
+ :root[data-wired-theme="livewire"] body #view .wired-shop-content :is(.wired-shop-mode,.wired-shop-filters)>button[aria-pressed="true"] {
+  background:color-mix(in srgb,var(--lw-accent,#ff525c) 12%,var(--lw-panel,#18191c))!important;
+  color:var(--lw-ink,#f2f3f5)!important;border-color:var(--lw-accent,#ff525c)!important;
+ }
+ :root[data-wired-theme="livewire"] body #view .wired-shop-content .wired-shop-search>input {
+  background:var(--lw-panel,#18191c)!important;color:var(--lw-ink,#f2f3f5)!important;
+  border:1px solid var(--lw-line,#54575e)!important;border-image:none!important;
+  box-shadow:none!important;border-radius:7px!important;min-height:44px;
+ }
+ /* Product art is untouched, including every theme-set piece and bubble. */
+ :root[data-wired-theme="livewire"] body #view .wired-shop-content .wired-cosmetics-catalog .wired-compact-cosmetic {
+  min-width:0;background:transparent!important;border:0!important;
+  border-bottom:1px solid var(--lw-line,#54575e)!important;
+  border-image:none!important;border-radius:0!important;box-shadow:none!important;
+  padding:8px 4px 12px!important;gap:6px!important;
+ }
+ :root[data-wired-theme="livewire"] body #view .wired-shop-content .wired-compact-cosmetic>.wired-cosmetic-art-button {
+  background:transparent!important;border:0!important;border-image:none!important;
+  box-shadow:none!important;text-shadow:none!important;
+ }
+ :root[data-wired-theme="livewire"] body #view .wired-shop-content .wired-compact-cosmetic .wired-cosmetic-try {
+  background:transparent!important;color:var(--lw-muted,#bec1c8)!important;
+  border:0!important;border-radius:0!important;box-shadow:none!important;
+  text-shadow:none!important;min-height:44px!important;margin-top:0!important;
+ }
+ :root[data-wired-theme="livewire"] body #view .wired-shop-content .wired-compact-cosmetic>h3 {
+  color:var(--lw-ink,#f2f3f5)!important;font:650 .85rem/1.3 system-ui,sans-serif!important;
+  text-shadow:none!important;text-transform:none!important;letter-spacing:0!important;
+ }
+ :root[data-wired-theme="livewire"] body #view .wired-shop-content .wired-compact-cosmetic>.wired-cosmetic-price {
+  color:var(--lw-ink,#f2f3f5)!important;font-variant-numeric:tabular-nums;
+ }
+ :root[data-wired-theme="livewire"] body #view .wired-shop-content .wired-compact-cosmetic>.wired-cosmetic-price>span,
+ :root[data-wired-theme="livewire"] body #view .wired-shop-content .wired-compact-cosmetic>.wired-cosmetic-set-price {
+  color:var(--lw-muted,#bec1c8)!important;
+ }
+ :root[data-wired-theme="livewire"] body #view .wired-shop-content .wired-compact-cosmetic>.wired-cosmetic-details>summary {
+  background:transparent!important;border:0!important;box-shadow:none!important;
+  color:var(--lw-muted,#bec1c8)!important;min-height:44px!important;text-shadow:none!important;
+ }
+ :root[data-wired-theme="livewire"] body #view .wired-shop-content .wired-compact-cosmetic>.wired-cosmetic-purchase {
+  min-height:44px!important;box-shadow:none!important;text-shadow:none!important;
+ }
+ :root[data-wired-theme="livewire"] body #view .wired-shop-content .store-purchases>.profile-purchase-row {
+  background:transparent!important;border:0!important;border-bottom:1px solid var(--lw-line,#54575e)!important;
+  border-radius:0!important;border-image:none!important;box-shadow:none!important;
+ }
+ :root[data-wired-theme="livewire"] body #view .wired-shop-content .wired-gift-shop {
+  background:transparent!important;border:0!important;border-image:none!important;
+  border-radius:0!important;box-shadow:none!important;padding-inline:0!important;
+ }
+ :root[data-wired-theme="livewire"] body #view .wired-shop-content .wired-gift-shop .wired-gift-tile {
+  background:var(--lw-panel,#18191c)!important;border:1px solid var(--lw-line,#54575e)!important;
+  border-image:none!important;border-radius:7px!important;box-shadow:none!important;
+ }
+ :root[data-wired-theme="livewire"] body #view .wired-shop-content .wired-gift-shop .wired-gift-tile:is(.selected,[aria-pressed="true"]) {
+  border-color:var(--lw-accent,#ff525c)!important;
+  box-shadow:inset 0 0 0 1px var(--lw-accent,#ff525c)!important;
+ }
+ :root[data-wired-theme="livewire"] body #view .wired-shop-content :is(button,summary,input):focus-visible {
+  outline:2px solid var(--lw-accent,#ff525c)!important;outline-offset:2px!important;
+ }
+
+}
+
 /* Livewire trim and electrical motion. Decorative overlay is non-interactive
    and deliberately limited to the global hero and appearance sample. */
 @layer wired-livewire-trim {
