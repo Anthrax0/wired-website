@@ -217,6 +217,7 @@ const hyperbeamRecover=take(' async function recover(manual=false){',' return {c
  const controls={};const q=k=>controls[k]||={hidden:false};
  const shortcuts=['queue','search','people'].map(k=>({dataset:{watchSheetShortcut:k},hidden:true}));
  let active=true,ready=true,joined=true,operator=true,row={playing:true,video_id:'id',queue:[]};
+ let pendingSharedPlay=null,busy=false;
  const optionsButton={setAttribute(){},focus(){}};
  const panel={toggleAttribute(){},hasAttribute:()=>active,querySelectorAll:s=>s==='[data-watch-sheet-shortcut]'?shortcuts:[]};
  const closeWatchSheet=()=>{};
@@ -268,3 +269,48 @@ const hyperbeamRecover=take(' async function recover(manual=false){',' return {c
  assert.equal(p.document.pictureInPictureElement,null);
  console.log('PiP lifecycle regression checks passed');
 })().catch(e=>{console.error(e);process.exitCode=1});
+
+(async()=>{
+ const context=vm.createContext({navigator:{onLine:true},events:[],controls:{},requests:[]});
+ vm.runInContext(`
+ let pendingSharedPlay=null,snapshotEpoch=1,busy=false,ready=true,joined=true,recoveryPending=false,operator=true,visible=true;
+ let row={current_item:'item',revision:1,video_id:'video',playing:false};
+ const q=k=>controls[k]||={hidden:false};const canControl=()=>operator,valid=()=>visible,youtubeVisible=()=>visible;
+ const position=()=>10,join=async()=>events.push('join'),status=()=>{},poll=async()=>{},render=()=>events.push('render');
+ let stateCode=2;const player={playVideo(){events.push('local play');stateCode=1},getPlayerState:()=>stateCode};
+ const synchronize=()=>events.push(['sync',sharedPlayPending(),row.playing]);
+ const command=(op,args)=>new Promise(resolve=>{events.push([op,args]);requests.push(resolve)});
+ `+take(' function sharedPlayPending(){',' function synchronize(){')+`
+ `+take(' async function startSharedPlayback(){'," q('play').onclick=action(startSharedPlayback);")+`
+ globalThis.t={startSharedPlayback,sharedPlayPending,operator:v=>operator=v,playing:v=>row.playing=v,change:()=>row.revision++,recover:v=>recoveryPending=v};
+ `,context);
+ const t=context.t;t.operator(false);await t.startSharedPlayback();assert.equal(context.requests.length,0);
+ t.operator(true);t.recover(true);await t.startSharedPlayback();assert.equal(context.requests.length,0);
+ t.recover(false);const starting=t.startSharedPlayback();assert.equal(context.requests.length,1);
+ assert.equal(t.sharedPlayPending(),true);assert.equal(context.events[1],'local play');
+ assert.equal(context.events[0][1].should_play,true);assert.equal(context.events[0][1].at_seconds,10);
+ await t.startSharedPlayback();assert.equal(context.requests.length,1);
+ t.playing(true);t.change();assert.equal(t.sharedPlayPending(),false);
+ context.requests[0](true);await starting;assert.equal(t.sharedPlayPending(),false);
+ t.playing(false);const rejected=t.startSharedPlayback();assert.equal(t.sharedPlayPending(),true);
+ context.requests[1](false);await rejected;assert.equal(t.sharedPlayPending(),false);
+ assert.equal(context.events.at(-2)[0],'sync');assert.equal(context.events.at(-2)[2],false);
+ console.log('YouTube shared host resume checks passed');
+})().catch(e=>{console.error(e);process.exitCode=1});
+
+{
+ const context=vm.createContext({});
+ const measure=source.slice(source.indexOf('function wiredWatchChatHeight('),source.indexOf('function updateWatchChatHeight('));
+ vm.runInContext(measure+';globalThis.height=wiredWatchChatHeight;',context);
+ const h=context.height, dock={top:730,bottom:800,height:70,width:390};
+ assert.equal(h(120,0,800,[dock]),610);
+ assert.equal(h(120,0,800,[]),680);
+ assert.equal(h(120,0,800,[{top:0,bottom:65,height:65,width:390},dock]),610);
+ assert.equal(h(120,0,800,[{top:750,bottom:800,height:0,width:390}]),680);
+ assert.equal(h(-30,0,800,[dock]),730);
+ assert.equal(h(120,20,800,[{top:750,bottom:820,height:70,width:390}]),630);
+ const layout=fs.readFileSync('wired-layout.css','utf8');
+ assert(layout.includes('height:var(--watch-chat-height,calc(100dvh - 155px))'));
+ assert(!layout.includes('height:78dvh'));
+ console.log('Watch Party chat viewport sizing checks passed');
+}

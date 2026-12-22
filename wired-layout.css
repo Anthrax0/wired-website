@@ -1012,11 +1012,17 @@ body #view .chat-window #wiredWatchParty :is([data-watch-start],[data-watch-brow
 body #view .chat-window[data-watch-chat-view] #wiredWatchParty {flex:none;}
 body #view .chat-window[data-watch-chat-view] .chat-log {flex:1 1 auto;min-height:0;overflow-y:auto;overscroll-behavior:contain;}
 @media(max-width:1049px) {
- body #view .chat-window[data-watch-chat-view] {
-  height:78dvh;min-height:0;max-height:78dvh;overflow:hidden;
+ /* Fill the real visible room area, stopping at the bottom navigation.
+    The keyboard layout below remains independent. */
+ :root body #view .chat-window[data-watch-chat-view]:not(.chat-keyboard-open) {
+  box-sizing:border-box;display:flex;flex-direction:column;
+  height:var(--watch-chat-height,calc(100dvh - 155px));min-height:0;max-height:none;overflow:hidden;
  }
- body #view .chat-window[data-watch-chat-view] .chat-log {
-  flex:1 1 0;min-height:0;max-height:none;margin:0;
+ :root body:has(#view .chat-window[data-watch-chat-view]:not(.chat-keyboard-open)) > footer {
+  display:none!important;
+ }
+ :root body #view .chat-window[data-watch-chat-view]:not(.chat-keyboard-open) > .chat-log {
+  flex:1 1 0;min-height:0;max-height:none;margin:0;overflow-y:auto;
  }
  body #view .chat-window[data-watch-chat-view] .chat-composer {flex:none;}
  body #view .chat-window[data-watch-chat-view] #wiredWatchParty {
@@ -2091,7 +2097,7 @@ body #view .manager-settings > .field + .hint {
  flex:1 1 0;min-height:0;max-height:none;overflow-y:auto;overscroll-behavior:contain;
  padding:10px 12px;gap:10px;
 }
-:root body #view .chat-window:not(.chat-keyboard-open):not(:has(#wiredWatchParty[data-watch-active]:not([hidden],[data-watch-folded],[data-theater]))){
+:root body #view .chat-window:not([data-watch-chat-view],.chat-keyboard-open):not(:has(#wiredWatchParty[data-watch-active]:not([hidden],[data-watch-folded],[data-theater]))){
  height:calc(100dvh - 190px);min-height:320px;max-height:none;
 }
 :root body #view .chat-window > .chat-composer{
@@ -2107,7 +2113,7 @@ body #view .manager-settings > .field + .hint {
 :root body #view .chat-window > .chat-attachments[open]{flex:0 0 auto;}
 :root body #view .chat-window > [data-wired-call-history]:not([open]){display:none;}
 @media(max-width:600px){
- :root body #view .chat-window:not(.chat-keyboard-open):not(:has(#wiredWatchParty[data-watch-active]:not([hidden],[data-watch-folded],[data-theater]))){
+ :root body #view .chat-window:not([data-watch-chat-view],.chat-keyboard-open):not(:has(#wiredWatchParty[data-watch-active]:not([hidden],[data-watch-folded],[data-theater]))){
   height:calc(100dvh - 155px);min-height:240px;margin-inline:-7px;
  }
  :root body #view .chat-window.chat-keyboard-open:not(.chat-watch-typing):not(:has(#wiredWatchParty[data-watch-active]:not([hidden],[data-watch-folded],[data-theater]))){
