@@ -35,7 +35,7 @@
   box-shadow:inset 0 -2px 0 var(--lw-accent,#ff525c)!important;font-weight:750;
  }
  :root[data-wired-theme="livewire"] body #view .wired-shop-home .wired-shop-category-grid {
-  grid-template-columns:repeat(2,minmax(0,1fr));gap:0 12px;
+  grid-template-columns:repeat(2,minmax(0,1fr))!important;gap:0 12px!important;
  }
  :root[data-wired-theme="livewire"] body #view .wired-shop-home :is(.wired-shop-category,.wired-shop-inventory-link,.wired-shop-specials>button) {
   background:transparent!important;color:var(--lw-ink,#f2f3f5)!important;
