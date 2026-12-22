@@ -3928,3 +3928,27 @@ body .wired-staff-anarchy-nameplate::before,body .wired-staff-anarchy-nameplate:
  :root body #view .wired-shop-shelf-track:has(.wired-theme-set-art){grid-auto-columns:minmax(min(260px,100%),78%);}
  :root body #view .wired-shop-shelf-track:not(:has(.wired-theme-set-art)){grid-auto-columns:minmax(120px,38%);}
 }
+
+/* Conversation routes should not inherit the marketing-page footer or gutters. */
+@media(max-width:600px){
+ :root body:has(#view > .chat-window:has(> #wiredChatHeader)) > footer {
+  display:none!important;
+ }
+ :root body:has(#view > .chat-window:has(> #wiredChatHeader)) #view {
+  padding-bottom:0!important;
+ }
+ :root body #view > .chat-window:has(> #wiredChatHeader):not(.chat-keyboard-open,.chat-watch-typing,[data-watch-chat-view]):not(:has(> #wiredWatchParty:not([hidden],[data-theater]) [data-watch-panel]:not([hidden]))) > #chatLog {
+  margin-block:0;
+  padding-block:6px;
+ }
+}
+@layer wired-chat-room-polish {
+ :root body #view > .chat-window:has(> #wiredChatHeader) > #chatLog > .chat-empty {
+  border:0!important;
+  border-image:none!important;
+  background:transparent!important;
+  box-shadow:none!important;
+  padding:12px!important;
+  max-width:100%;
+ }
+}
