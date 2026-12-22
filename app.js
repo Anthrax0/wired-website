@@ -15247,7 +15247,7 @@ body > #wiredWatchParty[data-watch-mini] .wired-watch-mini-hit{z-index:14}
   if(!valid()||q('panel').hidden||panel.hasAttribute('data-watch-entry-open')||document.visibilityState!=='visible')return;
   if(!navigator.onLine){watchOffline();return;}
   if(youtubeVisible()){recoveryPending=true;void poll(true);}
-  else browser.recover(true);
+  else void browser.recover(false);
  }
  q('reconnect').onclick=async()=>{
   if(!valid()||q('panel').hidden)return;
@@ -16106,17 +16106,20 @@ function mountWiredHyperbeam(q,thread,valid){
  join.onclick=()=>connect('join');
  async function recover(manual=false){
   if(!valid()||details.hidden||q('panel').hidden)return;
+  // Foreground/online events must not join an idle or ended session.
+  if(!manual&&!sessionId)return;
+  if(!navigator.onLine){connectionNotice('Offline · waiting for internet');return;}
   if(Date.now()>=expiresAt){
    reportExpiredBrowserSession();
    if(manual)await connect('join');
    return;
   }
-  if(!navigator.onLine){connectionNotice('Offline · waiting for internet');return;}
   if(streaming&&!needsReconnect&&client){connectionNotice();return;}
   if(reconnectBusy)return;
   if(manual){clearTimeout(reconnectTimer);reconnectTimer=null;reconnectAttempts=0;}
+  else if(reconnectTimer!==null)return;
   if(request){scheduleReconnect();return;}
-  if(reconnectAttempts>=3){connectionNotice('Connection interrupted.',true);panel.dispatchEvent(new Event('wired-watch-stream-recovery'));return;}
+  if(reconnectAttempts>=3){scheduleReconnect();return;}
   reconnectAttempts++;reconnectBusy=true;
   const epoch=reconnectEpoch,expected=sessionId,previous=client;
   const current=()=>epoch===reconnectEpoch&&expected===sessionId&&valid()&&!details.hidden&&!q('panel').hidden&&Date.now()<expiresAt;
