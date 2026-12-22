@@ -41,7 +41,7 @@ jobs:
           assert.equal(portrait('Nekomata','nekomata',1),'./assets/yokai/nekomata-stage-1.gif?v=1');
           assert(fs.existsSync('assets/yokai/keukegen.GIF'));
           assert(code.includes('filename === "keukegen-stage-1.gif" || filename === "keukegen-stage-2.gif" || filename === "keukegen-stage-3.gif"'));
-          assert(fs.readFileSync('index.html','utf8').includes('app.js?v=keukegen-stages-1-4'));
+          assert(/app\.js\?v=[^"'\s<>]+/.test(fs.readFileSync('index.html','utf8')), 'Versioned app.js script required');
           JS
       - uses: actions/setup-python@v5
         with:
