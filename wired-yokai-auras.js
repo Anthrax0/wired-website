@@ -16,7 +16,7 @@
   const W=320,H=280,TAU=Math.PI*2;
   const modes={
     spirit:{rgb:[151,75,255],hot:[230,204,255],duration:9,spread:1,bend:1.1,rise:1.0,kind:"spectral"},
-    fire:{rgb:[255,82,20],hot:[255,222,135],duration:6,spread:.8,bend:.65,rise:1.18,kind:"flame"},
+    fire:{rgb:[255,82,20],hot:[255,222,135],duration:6,spread:1.02,bend:.65,rise:1.18,kind:"flame"},
     earth:{rgb:[143,155,172],hot:[216,225,235],duration:12,spread:1.06,bend:.48,rise:.55,kind:"dust"},
     lightning:{rgb:[44,139,255],hot:[215,245,255],duration:5,spread:.85,bend:.72,rise:1,kind:"electric"},
     shadow:{rgb:[84,44,135],hot:[155,115,204],duration:13,spread:1.06,bend:1.4,rise:.82,kind:"shadow"},
@@ -67,14 +67,14 @@
       const density=broad*.60+detail*.28+fine*.12;
       // Irregular envelope: soft outer space, denser on the sides and below.
       const ex=dx+wx*.16,ey=dy+wy*.12;
-      const r=Math.sqrt((ex/(.44*m.spread))**2+(ey/.47)**2);
-      const envelope=(1-smooth(.38,1.09,r))*(.62+.38*smooth(-.24,.18,dy));
+      const r=Math.sqrt((ex/(.48*m.spread))**2+(ey/.51)**2);
+      const envelope=(1-smooth(.38,1.09,r))*(.78+.22*smooth(-.24,.18,dy));
       const fade=smooth(.025,.16,x)*smooth(.025,.16,1-x)*smooth(.025,.15,y)*smooth(.025,.15,1-y);
       const cloud=smooth(.32,.66,density);
       const fold=smooth(.48,.73,density)*(.45+.55*smooth(.3,.64,detail));
       const glow=smooth(.38,.67,density)*(.6+.4*eddy);
-      const alpha=clamp(envelope*fade*(cloud*.48+fold*.46));
-      const heat=clamp(glow*.82+fold*.48);
+      const alpha=clamp(envelope*fade*(cloud*.58+fold*.54));
+      const heat=clamp(glow*.94+fold*.52);
       const off=(j*SW+i)*4;
       for(let k=0;k<3;k++)data[off+k]=m.rgb[k]*(1-heat)+m.hot[k]*heat;
       data[off+3]=alpha*255;

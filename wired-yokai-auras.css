@@ -2,7 +2,7 @@
    No full-card color wash, foreground contour, or changes to the image itself. */
 [data-wired-aura]{
   position:relative;isolation:isolate;overflow:hidden;
-  --aura-color:151,75,255;--aura-strength:.48;
+  --aura-color:151,75,255;--aura-strength:.55;
 }
 [data-wired-aura="fire"]{--aura-color:255,93,24}
 [data-wired-aura="earth"]{--aura-color:161,170,184}
@@ -10,8 +10,8 @@
 [data-wired-aura="shadow"]{--aura-color:102,66,151}
 [data-wired-aura="ice"]{--aura-color:115,217,255}
 [data-wired-aura="water"]{--aura-color:33,183,179}
-[data-wired-aura-stage="2"]{--aura-strength:.65}
-[data-wired-aura-stage="3"]{--aura-strength:.83}
+[data-wired-aura-stage="2"]{--aura-strength:.74}
+[data-wired-aura-stage="3"]{--aura-strength:.94}
 [data-wired-aura-stage="4"]{--aura-strength:1}
 :root body [data-wired-aura]::before,:root body [data-wired-aura]::after{
   content:"";position:absolute;inset:0;z-index:0;pointer-events:none;

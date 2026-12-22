@@ -9,8 +9,8 @@ css = (root / "styles.css").read_text()
 aura_css = (root / "wired-yokai-auras.css").read_text()
 js = (root / "wired-yokai-auras.js").read_text()
 index = (root / "index.html").read_text()
-assert "wired-yokai-auras.css?v=3" in index
-assert "wired-yokai-auras.js?v=3" in index
+assert "wired-yokai-auras.css?v=4" in index
+assert "wired-yokai-auras.js?v=4" in index
 paths = {
     ("nekomata", 1): "assets/yokai/nekomata-stage-1.gif",
     ("nekomata", 15): "assets/nekomata-stage-2-clean-animation.gif",
@@ -49,6 +49,8 @@ with sync_playwright() as p:
             assert art.locator("canvas.wired-aura-fluid").count()==1
             assert art.evaluate("(el)=>getComputedStyle(el.querySelector('canvas')).zIndex")=="0"
             assert art.evaluate("(el)=>getComputedStyle(el.querySelector('canvas')).pointerEvents")=="none"
+            expected_opacity = 1 if level>=90 else .94 if level>=45 else .74 if level>=15 else .55
+            assert abs(float(art.evaluate("(el)=>getComputedStyle(el.querySelector('canvas')).opacity")) - expected_opacity) < .01
             assert art.evaluate("(el)=>getComputedStyle(el,'::after').visibility")=="hidden"
             assert art.evaluate("""(el)=>{
                 const c=el.querySelector('canvas'),w=c.width,h=c.height;
