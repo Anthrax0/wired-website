@@ -2614,3 +2614,12 @@ body #view :is(#wiredHomeFeatured,#wiredHomeShortcuts,#wiredHomeCommunities,#wir
 body #view :is(#wiredHomeFeatured,#wiredHomeShortcuts,#wiredHomeCommunities,#wiredHomeWatchTogether,#wiredHomeMembers) :is(.wired-community-section-heading,.inbox-heading,.section-head) > :is(button,a.ghost) {
   min-height: 36px;
 }
+
+
+/* Primary navigation is for daily destinations; feedback tools live in the global menu. */
+body.wired-has-global-menu #app > .tabs {
+  grid-template-columns: repeat(5, minmax(0, 1fr)) !important;
+}
+body.wired-has-global-menu #app > .tabs :is([data-page="features"], [data-page="bugs"]) {
+  display: none !important;
+}
