@@ -2354,3 +2354,19 @@ body #view .manager-settings > .field + .hint {
   color:#fff!important;
  }
 }
+
+/* Compact native-style conversation rhythm; leave equipped bubble art untouched. */
+:root body #view .chat-window #chatLog {
+ gap: 7px;
+}
+:root body #view .chat-window #chatLog .chat-message-row {
+ gap: 6px;
+}
+:root body #view .chat-window #chatLog .chat-message-row > .wired-compact-avatar {
+ margin-top: 1px;
+}
+:root body #view .chat-window #chatLog .chat-message-row > article.message-bubble > .meta {
+ font-size: 11px;
+ margin-bottom: 2px;
+ gap: 2px 5px;
+}
