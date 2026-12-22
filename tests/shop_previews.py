@@ -55,6 +55,41 @@ try:
      }""")
      assert m['text']=='Hi!' and m['lines']==1 and m['fit'] and m['transform']=='none',m
     page.screenshot(path=str(out/f'shop-{engine}-{width}.png'),full_page=True)
+    # Exercise the real preview artwork inside the Livewire Store navigation.
+    page.evaluate("""() => {
+      document.documentElement.setAttribute('data-wired-theme','livewire');
+      const view=document.querySelector('#view');
+      const content=document.createElement('div');
+      content.className='wired-shop-content';
+      const home=document.createElement('div');
+      home.className='wired-shop-home';
+      home.innerHTML='<div class="wired-shop-category-grid"><button class="wired-shop-category"><span>◎</span><strong>Frames</strong></button><button class="wired-shop-category"><span>▱</span><strong>Chat Bubbles</strong></button></div>';
+      const catalog=view.querySelector('.wired-cosmetics-catalog');
+      const shelf=view.querySelector('.wired-shop-shelf-track');
+      home.append(shelf);
+      content.append(home,catalog);
+      view.prepend(content);
+      view.insertAdjacentHTML('afterbegin','<nav class="wired-shop-tabs"><button aria-pressed="true">Explore</button><button aria-pressed="false">Profile Aesthetics</button><button aria-pressed="false">Yokai</button><button aria-pressed="false">Gifts</button></nav>');
+      const card=catalog.querySelector('.wired-compact-cosmetic');
+      card.querySelector('button').insertAdjacentHTML('beforeend','<span class="wired-cosmetic-try">Try on</span>');
+      card.insertAdjacentHTML('beforeend','<h3>Citrus Set</h3><div class="wired-cosmetic-price">100 pts</div><button class="primary wired-cosmetic-purchase">Purchase</button>');
+    }""")
+    nav=page.locator('.wired-shop-tabs button').first
+    category=page.locator('.wired-shop-category').first
+    preview=page.locator('.wired-cosmetic-try')
+    assert nav.evaluate("e=>e.getBoundingClientRect().height")>=44
+    assert category.evaluate("e=>e.getBoundingClientRect().height")>=44
+    assert preview.evaluate("e=>e.getBoundingClientRect().height")>=44
+    assert category.evaluate("e=>getComputedStyle(e).borderLeftWidth")=='0px'
+    assert preview.evaluate("e=>getComputedStyle(e).borderTopWidth")=='0px'
+    assert page.locator('.wired-shop-category-grid').evaluate("e=>getComputedStyle(e).gridTemplateColumns.split(' ').length")==2
+    assert page.locator('.wired-cosmetic-purchase').evaluate("e=>e.getBoundingClientRect().height")>=44
+    # Test the existing bubble and theme-set art again after the theme switch.
+    for grid in page.locator('.wired-theme-set-art').all():
+     assert grid.locator('.wired-theme-set-piece').count()==5
+     assert grid.evaluate("e=>e.getBoundingClientRect().height")>=160
+    page.screenshot(path=str(out/f'shop-livewire-{engine}-{width}.png'),full_page=True)
+
     page.close()
    browser.close()
 finally:
