@@ -32,38 +32,32 @@
     const ctx=c.getContext("2d",{alpha:true});
     return ctx?{c,ctx}:null;
   }
-  function ribbon(ctx,m,side,i,phase){
-    const q=i*2.399+side*.63;
-    const p=phase+q;
-    const baseX=W*(.50+side*(.12+i*.018));
-    const baseY=H*(.87-i*.04);
-    const length=H*(.52+i*.037)*m.rise;
+  // Interwoven, irregular luminous filaments sweep around the portrait.
+  // Each strand has a different arc, pitch and thickness; no solid ribbons.
+  function filament(ctx,m,i,phase){
+    const q=i*2.399963, side=i%2?1:-1;
+    const angle=q+.16*Math.sin(phase+q);
+    const sweep=side*(1.2+1.8*(.5+.5*Math.sin(q*2.7)));
+    const reach=.64+.33*(.5+.5*Math.cos(q*3.1));
     const points=[];
-    const breadth=(m.kind==="flame"?15:m.kind==="dust"?25:20)*m.spread*(1+i*.12);
-    for(let j=0;j<=28;j++){
-      const u=j/28;
-      const curve=Math.sin(u*Math.PI*1.45+p)*Math.sin(Math.PI*u);
-      const x=baseX+side*(W*.17*Math.sin(u*Math.PI*.79)*m.spread)+curve*W*.12*m.bend
-        +Math.sin(u*9-p*2)*W*.014;
-      const y=baseY-length*u+Math.sin(u*5+p)*H*.028*Math.sin(Math.PI*u);
-      const width=breadth*Math.pow(Math.sin(Math.PI*u),.84)*(1+.23*Math.sin(u*9+p));
-      points.push({x,y,width});
+    for(let j=0;j<=48;j++){
+      const u=j/48, t=angle+sweep*u;
+      const pulse=.88+.12*Math.sin(phase+q+u*4);
+      const r=(.32+.53*Math.sin(Math.PI*u*.86))*reach*pulse;
+      const curl=Math.sin(7*u+q+phase)*.09+Math.sin(17*u-q+phase)*.026;
+      const x=W*(.5+Math.cos(t)*r*.53*m.spread+curl*m.bend);
+      const y=H*(.52+Math.sin(t)*r*.49-(u-.5)*.16*m.rise+Math.cos(11*u+q-phase)*.027);
+      points.push([x,y]);
     }
-    // Feathered closed sheets, with translucent outer energy and a luminous
-    // asymmetric core. No hard outlines, symbols, or opaque cartoon flames.
+    const brightness=.65+.35*Math.sin(phase+q);
+    const width=.45+1.6*Math.pow(.5+.5*Math.cos(q*1.7),3);
     const a=points[0],b=points[points.length-1];
-    const pulse=.82+.18*Math.sin(p);
-    for(const [scale,alpha,color,blur] of [[1.45,.14,m.rgb,10],[.85,.25,m.rgb,5],[.33,m.kind==="shadow"?.16:.34,m.hot,2]]){
-      const g=ctx.createLinearGradient(a.x,a.y,b.x,b.y);
-      for(const [at,v] of [[0,0],[.19,.72],[.43,1],[.72,.47],[1,0]])g.addColorStop(at,rgba(color,alpha*v*pulse));
-      ctx.save();
-      // A soft shadow with the same color feathers the edge without relying on
-      // Canvas filter support (not consistent on older iOS WebKit).
-      ctx.shadowColor=rgba(color,alpha*.8);ctx.shadowBlur=blur;
-      ctx.fillStyle=g;ctx.beginPath();
-      points.forEach((v,j)=>{const x=v.x-v.width*scale;if(j===0)ctx.moveTo(x,v.y);else ctx.lineTo(x,v.y)});
-      for(let j=points.length-1;j>=0;j--){const v=points[j];ctx.lineTo(v.x+v.width*scale*.75,v.y)}
-      ctx.closePath();ctx.fill();ctx.restore();
+    for(const [scale,alpha,color,blur] of [[7,.055,m.rgb,9],[2.6,.15,m.rgb,4],[1,.57,m.hot,1.5]]){
+      const g=ctx.createLinearGradient(a[0],a[1],b[0]+.01,b[1]);
+      for(const [at,v] of [[0,0],[.15,.28],[.36,.94],[.62,1],[.83,.36],[1,0]])g.addColorStop(at,rgba(color,alpha*v*brightness));
+      ctx.save();ctx.strokeStyle=g;ctx.lineWidth=width*scale;
+      ctx.lineCap="round";ctx.lineJoin="round";ctx.shadowColor=rgba(m.rgb,alpha);ctx.shadowBlur=blur;
+      ctx.beginPath();points.forEach((p,j)=>j?ctx.lineTo(...p):ctx.moveTo(...p));ctx.stroke();ctx.restore();
     }
   }
   function electric(ctx,m,phase,side){
@@ -91,14 +85,14 @@
     for(const side of [-1,1]){
       const x=W*(.5+side*.19),y=H*.67;
       const g=ctx.createRadialGradient(x,y,0,x,y,H*.32);
-      g.addColorStop(0,rgba(m.rgb,.18));g.addColorStop(.5,rgba(m.rgb,.08));g.addColorStop(1,rgba(m.rgb,0));
+      g.addColorStop(0,rgba(m.rgb,.12));g.addColorStop(.5,rgba(m.rgb,.035));g.addColorStop(1,rgba(m.rgb,0));
       ctx.fillStyle=g;ctx.fillRect(0,0,W,H);
     }
     ctx.globalCompositeOperation=m.kind==="shadow"?"source-over":"lighter";
     for(const side of [-1,1]){
-      for(let i=0;i<4;i++)ribbon(ctx,m,side,i,phase);
       if(m.kind==="electric")electric(ctx,m,phase,side);
     }
+    for(let i=0;i<32;i++)filament(ctx,m,i,phase);
     if(["flame","dust","frost"].includes(m.kind)){
       for(let i=0;i<22;i++){
         const q=i*2.399,side=i%2?1:-1;
@@ -110,9 +104,18 @@
     }
     // Transparent soft perimeter: blends with any equipped wallpaper.
     ctx.globalCompositeOperation="destination-in";
-    const mask=ctx.createRadialGradient(W*.5,H*.51,H*.21,W*.5,H*.51,H*.53);
-    mask.addColorStop(0,"#fff");mask.addColorStop(.56,"#fff");mask.addColorStop(1,"rgba(255,255,255,0)");
-    ctx.fillStyle=mask;ctx.fillRect(0,0,W,H);ctx.globalCompositeOperation="source-over";
+    // Fade every boundary independently, including the top and bottom.
+    // A circular mask alone can leave a visible straight canvas edge.
+    for(const [x,y] of [[W,0],[0,H]]){
+      const mask=ctx.createLinearGradient(0,0,x,y);
+      mask.addColorStop(0,"rgba(255,255,255,0)");
+      mask.addColorStop(.045,"rgba(255,255,255,0)");
+      mask.addColorStop(.19,"#fff");mask.addColorStop(.81,"#fff");
+      mask.addColorStop(.955,"rgba(255,255,255,0)");
+      mask.addColorStop(1,"rgba(255,255,255,0)");
+      ctx.fillStyle=mask;ctx.fillRect(0,0,W,H);
+    }
+    ctx.globalCompositeOperation="source-over";
   }
   const observer=typeof IntersectionObserver==="function"?new IntersectionObserver(records=>{
     for(const r of records){const entry=active.get(r.target);if(entry){entry.visible=r.isIntersecting;if(entry.visible)entry.key=null}}
