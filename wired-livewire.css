@@ -1623,3 +1623,13 @@
  background: #25272c !important;
  box-shadow: none !important;
 }
+
+
+/* Livewire hierarchy: reserve the bright metal/accent finish for actual primary actions. */
+:root[data-wired-theme="livewire"] body :is(#view,dialog) button.ghost:not(.link):not(.danger):not(.destructive):not([style*="background"]) {
+ background: transparent !important;
+ box-shadow: none !important;
+}
+:root[data-wired-theme="livewire"] body :is(#view,dialog) button.primary:not(.link):not(.danger):not(.destructive):not([style*="background"]) {
+ box-shadow: none !important;
+}
