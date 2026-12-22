@@ -15738,7 +15738,27 @@ function mountWiredHyperbeam(q,thread,valid){
     finally{button.disabled=false;}
    };
    entry.append(document.createTextNode(member.name+' '),button);
+   if(appointed){
+    const transfer=document.createElement('button');transfer.type='button';transfer.className='ghost small';transfer.textContent='Transfer & leave';
+    transfer.onclick=async()=>{
+     const expected=sessionId;
+     if(!valid()||!expected||setupPrivate||request)return;
+     if(!await wiredDialog('Transfer shared browser hosting to '+member.name+'? The browser will remain open for everyone else.',{heading:'Transfer host',acceptLabel:'Transfer & leave'}))return;
+     if(!valid()||sessionId!==expected||setupPrivate||request)return;
+     transfer.disabled=true;
+     try{if(await connect('transfer_host',member.id)&&valid()&&sessionId===expected)q('leave').click();}
+     finally{transfer.disabled=false;}
+    };
+    entry.append(transfer);
+   }
    members.append(entry);
+  }
+  if(room&&!setupPrivate){
+   const refresh=document.createElement('button');refresh.type='button';refresh.className='ghost small';refresh.textContent='Refresh host controls';refresh.onclick=()=>void connect('roles');roles.append(refresh);
+   if(!room.can_manage&&(room.members||[]).some(m=>m.id===state.user?.id&&m.role==='cohost')&&!(room.members||[]).some(m=>m.role==='host')){
+    const claim=document.createElement('button');claim.type='button';claim.className='ghost small';claim.textContent='Take over as host';
+    claim.onclick=async()=>{claim.disabled=true;try{if(await connect('claim_host'))toast('You are now the shared browser host.');}finally{claim.disabled=false;}};roles.append(claim);
+   }
   }
   roles.hidden=!roles.children.length;
   if(!manage.hidden&&!members.children.length)members.textContent='No eligible chat members.';
@@ -15840,15 +15860,15 @@ function mountWiredHyperbeam(q,thread,valid){
     return true;
  }
  async function connect(action,member=null){
-  const sharing=action==='share',switching=action==='switch';
-  if(request||!valid()||((member||sharing||switching)&&!sessionId))return;
+  const sharing=action==='share',switching=action==='switch',handoff=action==='transfer_host'||action==='claim_host',roleRefresh=action==='roles';
+  if(request||!valid()||((member||sharing||switching||handoff||roleRefresh)&&!sessionId))return;
   if(reconnectBusy&&!member&&!sharing){status.textContent='Reconnecting the current browser. Try again when connected.';return;}
   const feedback=member?manageStatus:sharing?q('browser-invite-status'):status;
   request=new AbortController();
   const pending=request;
   const current=()=>request===pending&&valid()&&!details.hidden&&!q('panel').hidden;
   start.disabled=join.disabled=site.disabled=true;
-  feedback.textContent=member?'Updating co-hosts…':sharing?'Sharing the browser…':action==='start'||switching?'Opening the browser…':'Looking for a shared browser…';
+  feedback.textContent=handoff?'Transferring host…':roleRefresh?'Refreshing host controls…':member?'Updating co-hosts…':sharing?'Sharing the browser…':action==='start'||switching?'Opening the browser…':'Looking for a shared browser…';
   try{
    const {data:{session}}=await sb.auth.getSession();
    if(!current())return;
@@ -15860,13 +15880,23 @@ function mountWiredHyperbeam(q,thread,valid){
     response=await fetch(SUPABASE_URL+'/functions/v1/wired-hyperbeam',{
      method:'POST',
      headers:{'Content-Type':'application/json',apikey:SUPABASE_PUBLISHABLE_KEY,Authorization:'Bearer '+session.access_token},
-     body:JSON.stringify({thread,action,...(member?{member}:{}),...(member||sharing||switching?{session_id:sessionId}:{}),...(action==='start'||switching?{site:site.value}:{})}),
+     body:JSON.stringify({thread,action,...(member?{member}:{}),...(member||sharing||switching||handoff||roleRefresh?{session_id:sessionId}:{}),...(action==='start'||switching?{site:site.value}:{})}),
      signal:pending.signal
     });
     room=await response.json();
    }finally{clearTimeout(timeout);}
    if(!current())return;
    if(!response.ok)throw new Error(room.error||'Could not open the shared browser.');
+   if(handoff||roleRefresh){
+    if(room.state!=='ready'||room.session_id!==sessionId)throw new Error('The shared browser changed. Rejoin before continuing.');
+    renderRoles(room);
+    if(handoff){
+     const recipient=action==='claim_host'?state.user?.id:member;
+     if(!(room.members||[]).some(m=>m.id===recipient&&m.role==='host'))throw new Error('Host transfer could not be confirmed. Refresh host controls before leaving.');
+     status.textContent='Shared browser host updated.';
+    }else status.textContent='Host controls refreshed.';
+    return true;
+   }
    if(sharing){
     renderRoles(room);
     status.textContent='Browser shared. Chat members can now join.';
