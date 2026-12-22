@@ -13,7 +13,7 @@
   };
   // Bounded shared canvases: one frame per visible affinity, never one
   // simulation per portrait. All motion uses closed, continuous phase cycles.
-  const W=240,H=280,TAU=Math.PI*2;
+  const W=320,H=280,TAU=Math.PI*2;
   const modes={
     spirit:{rgb:[151,75,255],hot:[230,204,255],duration:9,spread:1,bend:1.1,rise:1.0,kind:"spectral"},
     fire:{rgb:[255,82,20],hot:[255,222,135],duration:6,spread:.8,bend:.65,rise:1.18,kind:"flame"},
