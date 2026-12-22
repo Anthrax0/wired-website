@@ -1593,3 +1593,18 @@
   background:#101114 url("assets/wired-livewire-w.webp?v=1") center / 84% auto no-repeat!important;
  }
 }
+
+
+/* Keep the Livewire finish deliberate on Home and profiles: restrained chrome,
+   preserved member cosmetics and no added artwork. */
+:root[data-wired-theme="livewire"] body #view :is(#wiredHomeFeatured, #wiredHomeShortcuts, #wiredHomeCommunityResults) .amino-community-card {
+  box-shadow: none !important;
+  border-radius: 10px !important;
+}
+:root[data-wired-theme="livewire"] body #view :is(.profile-unified-card, .profile-custom-card):not(.equipped-profile-theme, [class*="-profile-background"]) {
+  box-shadow: none !important;
+  border-radius: 12px !important;
+}
+:root[data-wired-theme="livewire"] body #view .profile-unified-content {
+  padding: 16px !important;
+}

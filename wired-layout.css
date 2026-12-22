@@ -2487,3 +2487,43 @@ body :is(dialog, #wiredWatchParty, .chat-window) :is(.actions,.dialog-actions,.w
     min-height: 42px;
   }
 }
+
+
+/* Home + profile cleanup: content first, decoration second. */
+body #view :is(#wiredHomeFeatured, #wiredHomeShortcuts, #wiredHomeCommunityResults) {
+  gap: 18px;
+}
+body #view :is(#wiredHomeFeatured, #wiredHomeShortcuts, #wiredHomeCommunityResults) .section-head,
+body #view :is(#wiredHomeFeatured, #wiredHomeShortcuts, #wiredHomeCommunityResults) .discovery-section-head {
+  margin-bottom: 2px;
+}
+body #view :is(#wiredHomeFeatured, #wiredHomeShortcuts, #wiredHomeCommunityResults) .amino-community-grid {
+  gap: 12px;
+}
+body #view :is(#wiredHomeFeatured, #wiredHomeShortcuts, #wiredHomeCommunityResults) .amino-community-card {
+  border-radius: 10px !important;
+  box-shadow: none !important;
+}
+body #view :is(.profile-unified-card, .profile-custom-card):not(.equipped-profile-theme, [class*="-profile-background"]) {
+  border-radius: 12px !important;
+  box-shadow: none !important;
+}
+body #view .profile-unified-content {
+  padding: 16px !important;
+}
+body #view .profile-unified-content .profile-person {
+  gap: 12px;
+  margin-bottom: 12px;
+}
+body #view :is(.profile-unified-content, .profile-custom-card) :is(.profile-about, .profile-stats, .profile-links, .profile-comments) {
+  box-shadow: none !important;
+}
+body #view .profile-comments {
+  margin-top: 18px;
+  padding-top: 14px;
+}
+@media(max-width:600px) {
+  body #view :is(#wiredHomeFeatured, #wiredHomeShortcuts, #wiredHomeCommunityResults) { gap: 14px; }
+  body #view :is(#wiredHomeFeatured, #wiredHomeShortcuts, #wiredHomeCommunityResults) .amino-community-grid { gap: 9px; }
+  body #view .profile-unified-content { padding: 14px !important; }
+}
