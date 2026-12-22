@@ -1012,22 +1012,24 @@ body #view .chat-window #wiredWatchParty :is([data-watch-start],[data-watch-brow
 body #view .chat-window[data-watch-chat-view] #wiredWatchParty {flex:none;}
 body #view .chat-window[data-watch-chat-view] .chat-log {flex:1 1 auto;min-height:0;overflow-y:auto;overscroll-behavior:contain;}
 @media(max-width:1049px) {
- /* Fill the real visible room area, stopping at the bottom navigation.
-    The keyboard layout below remains independent. */
- :root body #view .chat-window[data-watch-chat-view]:not(.chat-keyboard-open) {
+ /* Every docked open Watch Party fills the available room, including paused
+    playback and normal video view. Keyboard and fullscreen remain independent. */
+ :root body #view .chat-window:has(> #wiredWatchParty:not([hidden],[data-theater]) [data-watch-panel]:not([hidden])):not(.chat-keyboard-open) {
   box-sizing:border-box;display:flex;flex-direction:column;
   height:var(--watch-chat-height,calc(100dvh - 155px));min-height:0;max-height:none;overflow:hidden;
  }
- :root body:has(#view .chat-window[data-watch-chat-view]:not(.chat-keyboard-open)) > footer {
-  display:none!important;
+ :root body:has(#view .chat-window:has(> #wiredWatchParty:not([hidden],[data-theater]) [data-watch-panel]:not([hidden])):not(.chat-keyboard-open)) > footer {display:none!important;}
+ :root body:has(#view .chat-window:has(> #wiredWatchParty:not([hidden],[data-theater]) [data-watch-panel]:not([hidden])):not(.chat-keyboard-open)) #view {padding-bottom:0!important;}
+ :root body #view .chat-window:has(> #wiredWatchParty:not([hidden],[data-theater]) [data-watch-panel]:not([hidden])):not(.chat-keyboard-open) > .chat-log {
+  flex:1 1 0;min-height:0;max-height:none;margin:0;overflow-y:auto;overscroll-behavior:contain;
  }
- :root body #view .chat-window[data-watch-chat-view]:not(.chat-keyboard-open) > .chat-log {
-  flex:1 1 0;min-height:0;max-height:none;margin:0;overflow-y:auto;
+ :root body #view .chat-window:has(> #wiredWatchParty:not([hidden],[data-theater]) [data-watch-panel]:not([hidden])):not(.chat-keyboard-open) > #messageForm {
+  flex:none;position:relative;bottom:auto;margin-bottom:0;
  }
- body #view .chat-window[data-watch-chat-view] .chat-composer {flex:none;}
- body #view .chat-window[data-watch-chat-view] #wiredWatchParty {
-  flex:none;min-height:0;max-height:42dvh;overflow:auto;padding:6px!important;margin-block:0;
+ :root body #view .chat-window:has(> #wiredWatchParty:not([hidden],[data-theater]) [data-watch-panel]:not([hidden])):not(.chat-keyboard-open) > #wiredWatchParty {
+  flex:0 1 auto;min-height:0;max-height:55%;overflow:auto;padding:6px!important;margin-block:0;
  }
+ :root body #view .chat-window:has(> #wiredWatchParty:not([hidden],[data-theater]) [data-watch-panel]:not([hidden])):not(.chat-keyboard-open)[data-watch-chat-view] > #wiredWatchParty {max-height:42%;}
  .chat-window[data-watch-chat-view] #wiredWatchParty :is([data-watch-video] iframe,.wired-hyperbeam-surface) {
   display:block;width:100%;height:clamp(78px,24dvh,175px)!important;min-height:0!important;
  }
@@ -1108,7 +1110,7 @@ body #view .chat-window[data-watch-chat-view] .chat-log {flex:1 1 auto;min-heigh
  [data-watch-youtube] > :is([data-watch-roles],[data-watch-manage],[data-watch-queue])
 ):not([data-watch-sheet] *) {display:none!important;}
 :root body #view #wiredWatchParty[data-options-collapsed]:has([data-watch-hyperbeam]:not([hidden]) [data-watch-browser-shell]:not([hidden]) .wired-hyperbeam-surface) :is([data-watch-sources],[data-watch-browser-setup]):not([data-watch-sheet] *),
-:root body #view #wiredWatchParty[data-options-collapsed]:has([data-watch-youtube]:not([hidden]) [data-watch-video] iframe) :is([data-watch-sources],[data-watch-youtube] > [data-watch-status],[data-watch-youtube] > .watch-party-field,[data-watch-youtube] > .watch-party-actions,[data-watch-youtube] > [data-watch-controls] > :not([data-watch-play],[data-watch-pause],[data-watch-skip])):not([data-watch-sheet] *) {
+:root body #view #wiredWatchParty[data-options-collapsed]:has([data-watch-youtube]:not([hidden]) [data-watch-video] iframe) :is([data-watch-sources],[data-watch-youtube] > [data-watch-status],[data-watch-youtube] > [data-watch-link-hint],[data-watch-youtube] > .watch-party-field,[data-watch-youtube] > .watch-party-actions,[data-watch-youtube] > [data-watch-controls] > :not([data-watch-play],[data-watch-pause],[data-watch-skip])):not([data-watch-sheet] *) {
  display:none!important;
 }
 :root body #view #wiredWatchParty[data-options-collapsed] [data-watch-browser-toolbar] {
