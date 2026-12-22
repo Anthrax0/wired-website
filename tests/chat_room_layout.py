@@ -191,7 +191,7 @@ def run():
                                 const chat = document.querySelector('.chat-window');
                                 const dock = document.createElement('nav');
                                 dock.id = 'communityDock';
-                                dock.style.cssText = 'display:block!important;position:fixed!important;inset:auto 0 0!important;height:64px!important;width:100%!important;box-sizing:border-box!important;visibility:visible!important';
+                                dock.style.cssText = 'display:block!important;position:fixed!important;inset:auto 0 0!important;height:64px!important;width:100%!important;box-sizing:border-box!important;visibility:visible!important;transform:none!important';
                                 document.body.append(dock);
                                 const footer = document.createElement('footer');
                                 footer.textContent = 'Site footer';
@@ -208,7 +208,10 @@ def run():
                             composer_rect = page.locator('#messageForm').bounding_box()
                             dock_rect = page.locator('#communityDock').bounding_box()
                             assert abs(room_rect['y'] + room_rect['height'] - dock_rect['y']) <= 2, (room_rect, dock_rect)
-                            assert abs(composer_rect['y'] + composer_rect['height'] - dock_rect['y']) <= 4, (composer_rect, dock_rect)
+                            # The existing sticky composer intentionally uses bottom:8px.
+                            # Verify the room fills the dock boundary and the composer respects only that inset.
+                            inset = page.locator('#messageForm').evaluate('e => parseFloat(getComputedStyle(e).bottom) || 0')
+                            assert abs(composer_rect['y'] + composer_rect['height'] + inset - dock_rect['y']) <= 4, (composer_rect, dock_rect, inset)
                             assert log.evaluate('e => e.clientHeight > 100 && e.scrollHeight > e.clientHeight')
                             assert not page.locator('body > footer').is_visible()
                             page.screenshot(path=str(out / f'room-{engine}-{width}-{scope}-watch-chat.png'))
