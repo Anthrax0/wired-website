@@ -14330,7 +14330,7 @@ function mountWiredWatchParty(){
   <div data-watch-members>
   </div>
   </details>
-  <p class="hint">Paste a YouTube link to start a party or add it to Up Next.</p>
+  <p class="hint" data-watch-link-hint>Paste a YouTube link to start a party or add it to Up Next.</p>
   
   <div class="watch-party-field"><input type="url" placeholder="YouTube link" aria-label="YouTube link" data-watch-url>
   <div class="meta" data-watch-add-status role="status"></div>
@@ -17352,7 +17352,7 @@ function wiredWatchChatHeight(top,viewportTop,height,docks){
  return Math.max(0,Math.floor(limit-Math.max(viewportTop,top)));
 }
 function updateWatchChatHeight(chat,viewport,width,height,normalScale){
- if(!normalScale||width>1049||!chat.hasAttribute('data-watch-chat-view')||chat.classList.contains('chat-keyboard-open')){
+ if(!normalScale||width>1049||!chat.querySelector('#wiredWatchParty:not([hidden],[data-theater]) [data-watch-panel]:not([hidden])')||chat.classList.contains('chat-keyboard-open')){
   chat.style.removeProperty('--watch-chat-height');return;
  }
  const docks=Array.from(document.querySelectorAll('#app > .tabs,#communityDock,#communitySectionTabs,#communityNavigation')).map(node=>node.getBoundingClientRect());
