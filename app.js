@@ -15148,7 +15148,7 @@ body > #wiredWatchParty[data-watch-mini] .wired-watch-mini-hit{z-index:14}
    if(ready&&canControl()&&row?.playing&&player.getPlayerState()===0)void advance();
   })();
   reading=operation;
-  try{return await operation;}catch(error){if(epoch===snapshotEpoch&&youtubeVisible())throw error;}
+  try{return await operation;}catch(error){if(epoch===snapshotEpoch&&youtubeVisible()){if(version!==recoveryVersion)return false;throw error;}}
   finally{if(reading===operation)reading=null;}
  }
  async function command(operation,args={},joinAfter=false){
@@ -15236,6 +15236,7 @@ body > #wiredWatchParty[data-watch-mini] .wired-watch-mini-hit{z-index:14}
    if(epoch===snapshotEpoch&&youtubeVisible()){
     recoveryPending=true;
     if(!navigator.onLine){watchOffline();return;}
+    if(version!==recoveryVersion){retryFresh=true;return;}
     snapshotFailures++;
     nextSnapshotRetry=Date.now()+Math.min(15000,1000*2**Math.min(snapshotFailures,4));
     setWatchRecovery(snapshotFailures>=3?'Connection interrupted.':'Reconnecting…',snapshotFailures>=3);
