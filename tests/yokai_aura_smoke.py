@@ -69,8 +69,13 @@ with sync_playwright() as p:
         page.wait_for_function("document.querySelector('.pet-adopt-art').dataset.wiredAura === 'water'")
         page.emulate_media(reduced_motion="reduce")
         sample.scroll_into_view_if_needed()
+        page.wait_for_function("matchMedia('(prefers-reduced-motion: reduce)').matches")
         page.wait_for_function("document.querySelector('[data-wired-aura]').dataset.wiredMotion === 'still'")
         still=sample.evaluate("(c)=>c.toDataURL()")
         page.wait_for_timeout(300)
         assert sample.evaluate("(c)=>c.toDataURL()")==still
+        page.emulate_media(reduced_motion="no-preference")
+        page.wait_for_function("!matchMedia('(prefers-reduced-motion: reduce)').matches")
+        page.wait_for_function("document.querySelector('[data-wired-aura]').dataset.wiredMotion === 'animated'")
+        page.wait_for_function("([c,frame])=>c.toDataURL()!==frame", arg=[sample.element_handle(),still])
         browser.close()
