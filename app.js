@@ -14318,6 +14318,7 @@ function mountWiredWatchParty(){
   <div data-watch-player-shell>
   <button type="button" data-watch-drag hidden aria-label="Move floating player; use arrow keys or drag" style="touch-action:none;cursor:grab;user-select:none;margin-right:6px">⠿ Drag to move</button>
   <button type="button" class="ghost small" data-watch-pop hidden aria-pressed="false">↗ Pop out</button>
+  <div data-watch-host-playback hidden role="group" aria-label="Shared playback"><button type="button" class="primary" data-watch-host-play>▶ Play for everyone</button></div>
   <div data-watch-video>
   </div>
   <div data-watch-timeline hidden style="display:flex;align-items:center;gap:8px;padding:4px 0"><span class="meta" data-watch-clock>0:00 / 0:00</span><input type="range" data-watch-scrub min="0" max="1" step="1" value="0" aria-label="Playback position" style="flex:1;min-width:0"></div>
@@ -14384,7 +14385,10 @@ body > #wiredWatchParty[data-watch-mini][data-watch-native-pip] .wired-watch-min
 body > #wiredWatchParty[data-watch-mini] .wired-watch-mini-header button[hidden]{display:none!important}
 body > #wiredWatchParty[data-watch-mini] [data-watch-recovery]:not([hidden]){position:relative;z-index:16}
 #wiredWatchParty [data-watch-pip-controls][hidden]{display:none!important}
-#wiredWatchParty [data-watch-controls] button[hidden],#wiredWatchParty [data-watch-sheet-shortcut][hidden]{display:none!important}
+#wiredWatchParty [data-watch-controls] button[hidden],#wiredWatchParty [data-watch-sheet-shortcut][hidden],#wiredWatchParty [data-watch-host-playback][hidden]{display:none!important}
+#wiredWatchParty [data-watch-host-playback]:not([hidden]){display:flex;justify-content:center;padding:4px 0}
+#wiredWatchParty [data-watch-host-play]{min-height:44px;width:100%;font-size:14px;font-weight:700}
+#wiredWatchParty[data-watch-mini] [data-watch-host-playback]{display:none!important}
 :root body #wiredWatchParty [data-watch-pip-controls]:not([hidden]){display:flex!important;flex-wrap:wrap;gap:4px;padding:4px 0;position:relative;z-index:16}
 :root body #wiredWatchParty [data-watch-pip-controls] button{flex:1 1 auto;min-height:44px;white-space:normal}
 :root body #wiredWatchParty [data-watch-pip-controls] button[hidden]{display:none!important}
@@ -14771,7 +14775,7 @@ body > #wiredWatchParty[data-watch-mini] .wired-watch-mini-hit{z-index:14}
  let loadedItem=null,playedItem=null,appliedRevision=null,busy=false,reading=null,renderedQueue='',renderedMembers='',recoveryPending=false;
  let snapshotEpoch=0,snapshotFailures=0,nextSnapshotRetry=0,polling=null,recoveryVersion=0;
  function requestYouTubeRecovery(){recoveryPending=true;recoveryVersion++;}
- let pendingLinkAdd=null;
+ let pendingLinkAdd=null,pendingSharedPlay=null;
  const canControl=()=>!!row&&(row.host_id===user||row.cohosts.includes(user));
  const titles=new Map(),queueNames=new Map();
  function queueMemberName(id){
@@ -14824,7 +14828,8 @@ body > #wiredWatchParty[data-watch-mini] .wired-watch-mini-hit{z-index:14}
   generation++;
   joined=ready=false;
   loadedItem=playedItem=appliedRevision=null;
-  for(const key of ['pop','controls','resume'])q(key).hidden=true;
+  pendingSharedPlay=null;
+  for(const key of ['pop','controls','resume','host-playback'])q(key).hidden=true;
   try{player?.destroy();}catch{}
   player=null;
   q('video').replaceChildren();
@@ -14992,6 +14997,9 @@ body > #wiredWatchParty[data-watch-mini] .wired-watch-mini-hit{z-index:14}
   q('pop').hidden=!row?.video_id&&!joined;
   q('end').hidden=!original;
   q('controls').hidden=!(joined&&operator);
+  q('host-playback').hidden=!(joined&&ready&&operator&&row?.video_id&&!row.playing);
+  q('host-play').disabled=!!pendingSharedPlay||busy;
+  q('host-play').textContent=pendingSharedPlay?'Starting shared playback…':'▶ Play for everyone';
   q('play').hidden=!!row?.playing;
   q('pause').hidden=!row?.playing;
   for(const key of ['play','pause','seek','skip','seconds'])q(key).disabled=!row?.video_id||!ready;
@@ -15095,8 +15103,10 @@ body > #wiredWatchParty[data-watch-mini] .wired-watch-mini-hit{z-index:14}
   if(!ready||!player)return false;
   try{if(!player.getAvailablePlaybackRates?.().includes(rate))return false;if(player.getPlaybackRate()!==rate)player.setPlaybackRate(rate);return true;}catch{return false;}
  }
+ function sharedPlayPending(){return !!pendingSharedPlay&&pendingSharedPlay.epoch===snapshotEpoch&&pendingSharedPlay.item===row?.current_item&&pendingSharedPlay.revision===row?.revision&&canControl();}
  function synchronize(){
   if(!ready||!joined||!row)return;
+  if(!row.playing&&sharedPlayPending())return;
   if(!row.video_id){
    setSyncRate(1);
    if(loadedItem)player.stopVideo();
@@ -15237,7 +15247,7 @@ body > #wiredWatchParty[data-watch-mini] .wired-watch-mini-hit{z-index:14}
      if(event.data===1){
       if(row?.playing&&player.getVideoData?.()?.video_id===row.video_id){playedItem=loadedItem;autoFoldWatchOptions();}
       q('resume').hidden=true;
-      if(!row?.playing)player.pauseVideo();
+      if(!row?.playing&&!sharedPlayPending())player.pauseVideo();
      }
      if(event.data===2&&row?.playing)q('resume').hidden=false;
     },
@@ -15478,11 +15488,26 @@ body > #wiredWatchParty[data-watch-mini] .wired-watch-mini-hit{z-index:14}
   await join();
  });
  q('resume').onclick=action(join);
- q('play').onclick=action(()=>{
-  const at_seconds=player.getCurrentTime();
-  if(row.playing)player.playVideo();
-  return command('playback',{should_play:true,at_seconds});
- });
+ async function startSharedPlayback(){
+  if(!youtubeVisible()||!canControl()||!joined||!ready||!row?.video_id||busy||pendingSharedPlay)return;
+  if(row.playing){await join();return;}
+  if(!navigator.onLine||recoveryPending){status('Reconnecting. Try Play again once connected.');void poll(true);return;}
+  const attempt={epoch:snapshotEpoch,item:row.current_item,revision:row.revision};
+  const at_seconds=position(row);
+  pendingSharedPlay=attempt;
+  q('host-play').disabled=true;q('host-play').textContent='Starting shared playback…';q('play').disabled=true;
+  const current=()=>valid()&&youtubeVisible()&&snapshotEpoch===attempt.epoch&&row?.current_item===attempt.item&&player;
+  try{
+   const result=command('playback',{should_play:true,at_seconds});
+   // iOS requires a user gesture for local playback. Do not let an older paused snapshot cancel this explicit host request.
+   if(current())try{player.playVideo();}catch{}
+   await result;
+  }finally{
+   if(pendingSharedPlay===attempt)pendingSharedPlay=null;
+   if(current()){synchronize();render();if(row.playing&&player.getPlayerState()!==1)q('resume').hidden=false;}
+  }
+ }
+ q('play').onclick=q('host-play').onclick=action(startSharedPlayback);
  q('pause').onclick=action(()=>command('playback',{should_play:false,at_seconds:player.getCurrentTime()}));
  q('seek').onclick=action(()=>command('playback',{should_play:row.playing,at_seconds:Math.min(player.getDuration()||86400,Math.max(0,Number(q('seconds').value)))}));
  q('skip').onclick=action(()=>command('advance'));
