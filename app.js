@@ -14328,10 +14328,8 @@ function mountWiredWatchParty(){
   <div data-watch-members>
   </div>
   </details>
-  <details data-watch-search-box><summary data-watch-search-heading>Find a video</summary>
-  <button type="button" class="ghost small" data-watch-music aria-pressed="false">Music search: Off</button>
-  <form data-watch-search-form style="display:flex;gap:6px;flex-wrap:wrap;margin:8px 0"><input type="search" data-watch-search-input required minlength="2" maxlength="100" placeholder="Search YouTube" aria-label="Search YouTube" style="flex:1;min-width:100px"><button type="submit" class="primary small">Search</button></form>
-  <p class="hint" data-watch-search-status role="status"></p><div data-watch-search-results></div><a data-watch-search-external href="https://www.youtube.com/" target="_blank" rel="noopener noreferrer">Open YouTube in a new tab</a></details>
+  <p class="hint">Paste a YouTube link to start a party or add it to Up Next.</p>
+  
   <div class="watch-party-field"><input type="url" placeholder="YouTube link" aria-label="YouTube link" data-watch-url>
   <div class="meta" data-watch-add-status role="status"></div>
   </div>
@@ -15381,70 +15379,6 @@ body > #wiredWatchParty[data-watch-mini] .wired-watch-mini-hit{z-index:14}
   const label=await videoTitle(id);
   if(await command(operation,{media:id,label},operation!=='add'))q('url').value='';
  }
- const searchForm=q('search-form'),searchInput=q('search-input'),searchStatus=q('search-status'),searchResults=q('search-results'),externalSearch=q('search-external');
- let searching=false,musicMode=false;
- const musicModeKey='wired:watch-music-mode:'+user+':'+thread;
- try{musicMode=localStorage.getItem(musicModeKey)==='on';}catch{}
- function musicSearchQuery(value,music){const query=value.trim();return music&&query?query.slice(0,94)+' music':query;}
- function paintMusicMode(){
-  q('music').textContent='Music search: '+(musicMode?'On':'Off');
-  q('music').setAttribute('aria-pressed',String(musicMode));
-  q('search-heading').textContent=musicMode?'Find a song':'Find a video';
-  searchInput.placeholder=musicMode?'Search songs or artists':'Search YouTube';
-  searchInput.setAttribute('aria-label',searchInput.placeholder);
-  searchInput.maxLength=musicMode?94:100;
-  q('restart-track').hidden=q('shuffle-next').hidden=!musicMode;
-  externalSearch.href='https://www.youtube.com/results?search_query='+encodeURIComponent(musicSearchQuery(searchInput.value,musicMode));
- }
- function setMusicMode(enabled){
-  if(musicMode===enabled)return;
-  musicMode=enabled;
-  try{localStorage.setItem(musicModeKey,enabled?'on':'off');}catch{}
-  searchResults.replaceChildren();searchStatus.textContent='';
-  paintMusicMode();
- }
- q('music').onclick=()=>setMusicMode(!musicMode);
- panel.addEventListener('wired-listening-mode',()=>{if(mini||state.activeThread!==thread)return;setMusicMode(true);q('search-box').open=true;});
- paintMusicMode();
- searchInput.oninput=()=>{externalSearch.href='https://www.youtube.com/results?search_query='+encodeURIComponent(musicSearchQuery(searchInput.value,musicMode));};
- searchForm.onsubmit=async event=>{
-  event.preventDefault();if(searching||!valid()||!youtubeVisible())return;
-  const rawQuery=searchInput.value.trim();if(rawQuery.length<2)return;
-  const searchMode=musicMode,query=musicSearchQuery(rawQuery,searchMode);
-  searching=true;const submitButton=searchForm.querySelector('button');submitButton.disabled=true;searchStatus.textContent='Searching…';searchResults.replaceChildren();
-  externalSearch.href='https://www.youtube.com/results?search_query='+encodeURIComponent(query);
-  try{
-   const {data,error}=await sb.functions.invoke('wired-youtube-search',{body:{query}});
-   if(error)throw error;if(!valid()||!youtubeVisible()||searchMode!==musicMode)return;
-   const results=Array.isArray(data?.videos)?data.videos:[];
-   searchStatus.textContent=results.length?'Select a video to add or play.':'No matching embeddable videos found.';
-   for(const video of results){
-    if(!/^[A-Za-z0-9_-]{11}$/.test(video.id))continue;
-    const card=document.createElement('article');card.className='card';card.style.cssText='display:flex;align-items:start;gap:8px;padding:8px;margin:6px 0';
-    const preview=document.createElement('img');preview.src='https://i.ytimg.com/vi/'+video.id+'/mqdefault.jpg';preview.alt='';preview.loading='lazy';preview.style.cssText='width:104px;max-width:35%;aspect-ratio:16/9;object-fit:cover;border-radius:5px';
-    const details=document.createElement('div');details.style.cssText='flex:1;min-width:0;overflow-wrap:anywhere';
-    const name=document.createElement('strong');name.textContent=video.title;
-    const channel=document.createElement('small');channel.className='hint';channel.style.display='block';channel.textContent=video.channel;
-    const actions=document.createElement('div');actions.className='card-actions';
-    const select=document.createElement('button');select.type='button';select.className='ghost small';select.textContent='Use video';
-    select.onclick=()=>{q('url').value='https://www.youtube.com/watch?v='+video.id;q('url').focus();searchStatus.textContent='Video selected. Choose Start party, Replace video or Add to Up Next.';};
-    const add=document.createElement('button');add.type='button';add.className='ghost small';add.textContent='Add to queue';add.disabled=!row;add.dataset.watchResultQueue='';
-    const play=document.createElement('button');play.type='button';play.className='primary small';play.textContent=row?'Play now':'Start party';play.disabled=!!row&&!canControl();play.dataset.watchResultPlay='';
-    async function choose(operation){
-     if(!valid()||!youtubeVisible()||busy)return;
-     if(operation==='add'&&!row)return;
-     if(operation!=='add'&&row&&!canControl())return;
-     if(operation==='replace'&&!await wiredDialog('Replace the current video for everyone?',{heading:'Replace video',acceptLabel:'Replace video'}))return;
-     if(!valid()||!youtubeVisible()||busy||(operation==='replace'&&(!row||!canControl())))return;
-     try{if(await command(operation,{media:video.id,label:video.title},operation!=='add')){searchStatus.textContent=operation==='add'?'Added to Up Next.':'Video selected for the party.';if(operation==='start'&&row&&!row.playing&&canControl())await command('playback',{should_play:true,at_seconds:0});}}
-     catch(e){if(valid())searchStatus.textContent=errorText(e);}
-    }
-    add.onclick=()=>void choose('add');play.onclick=()=>void choose(row?'replace':'start');
-    actions.append(select,add,play);details.append(name,channel,actions);card.append(preview,details);searchResults.append(card);
-   }
-  }catch(e){if(valid()){let message=errorText(e);try{const payload=await e.context?.json();if(payload?.error)message=payload.error;}catch{}searchStatus.textContent=message+' You can still paste a YouTube link.';}}
-  finally{searching=false;submitButton.disabled=false;}
- };
  q('start').onclick=action(()=>submit(row?'replace':'start'));
  const linkInput=q('url'),addFeedback=q('add-status'),addLinkButton=q('add');
  linkInput.addEventListener('input',()=>{
