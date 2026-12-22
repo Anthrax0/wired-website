@@ -24,7 +24,6 @@
     water:{rgb:[22,158,174],hot:[168,246,239],duration:10,spread:1.12,bend:1.5,rise:.72,kind:"current"}
   };
   const active=new Map(),fields=new Map(),motion=matchMedia("(prefers-reduced-motion: reduce)");
-  const rgba=(rgb,a)=>"rgba("+rgb.join(",")+","+Math.max(0,Math.min(1,a))+")";
   const origin=performance.now();
   let raf=0,last=-Infinity;
   function surface(){
@@ -32,97 +31,63 @@
     const ctx=c.getContext("2d",{alpha:true});
     return ctx?{c,ctx}:null;
   }
-  // Interwoven, irregular luminous filaments sweep around the portrait.
-  // Each strand has a different arc, pitch and thickness; no solid ribbons.
-  function filament(ctx,m,i,phase){
-    const q=i*2.399963, side=i%2?1:-1;
-    const angle=q+.16*Math.sin(phase+q);
-    const sweep=side*(1.2+1.8*(.5+.5*Math.sin(q*2.7)));
-    const reach=.64+.33*(.5+.5*Math.cos(q*3.1));
-    const points=[];
-    for(let j=0;j<=48;j++){
-      const u=j/48, t=angle+sweep*u;
-      const pulse=.88+.12*Math.sin(phase+q+u*4);
-      const r=(.32+.53*Math.sin(Math.PI*u*.86))*reach*pulse;
-      const curl=Math.sin(7*u+q+phase)*.09+Math.sin(17*u-q+phase)*.026;
-      const x=W*(.5+Math.cos(t)*r*.53*m.spread+curl*m.bend);
-      const y=H*(.52+Math.sin(t)*r*.49-(u-.5)*.16*m.rise+Math.cos(11*u+q-phase)*.027);
-      points.push([x,y]);
-    }
-    const brightness=.65+.35*Math.sin(phase+q);
-    const width=.45+1.6*Math.pow(.5+.5*Math.cos(q*1.7),3);
-    const a=points[0],b=points[points.length-1];
-    for(const [scale,alpha,color,blur] of [[7,.055,m.rgb,9],[2.6,.15,m.rgb,4],[1,.57,m.hot,1.5]]){
-      const g=ctx.createLinearGradient(a[0],a[1],b[0]+.01,b[1]);
-      for(const [at,v] of [[0,0],[.15,.28],[.36,.94],[.62,1],[.83,.36],[1,0]])g.addColorStop(at,rgba(color,alpha*v*brightness));
-      ctx.save();ctx.strokeStyle=g;ctx.lineWidth=width*scale;
-      ctx.lineCap="round";ctx.lineJoin="round";ctx.shadowColor=rgba(m.rgb,alpha);ctx.shadowBlur=blur;
-      ctx.beginPath();points.forEach((p,j)=>j?ctx.lineTo(...p):ctx.moveTo(...p));ctx.stroke();ctx.restore();
-    }
-  }
-  function electric(ctx,m,phase,side){
-    // Fine, irregular branches are exclusive to lightning. Continuous
-    // movement and modest brightness, rather than a strobe or icon.
-    for(let k=0;k<3;k++){
-      const pts=[];
-      for(let j=0;j<=10;j++){
-        const u=j/10;
-        pts.push([W*(.5+side*(.18+.06*Math.sin(u*3+k)))+Math.sin(j*2.37+k+phase)*10,
-          H*(.82-.65*u)+Math.cos(j*2.1+k+phase)*4]);
-      }
-      const g=ctx.createLinearGradient(pts[0][0],pts[0][1],pts[10][0],pts[10][1]);
-      g.addColorStop(0,rgba(m.hot,0));g.addColorStop(.35,rgba(m.hot,.53));g.addColorStop(.72,rgba(m.hot,.33));g.addColorStop(1,rgba(m.hot,0));
-      ctx.save();ctx.strokeStyle=g;ctx.lineWidth=.85;ctx.shadowBlur=8;ctx.shadowColor=rgba(m.rgb,.85);ctx.lineJoin="round";
-      ctx.beginPath();pts.forEach((v,j)=>j?ctx.lineTo(...v):ctx.moveTo(...v));ctx.stroke();
-      const v=pts[4+k];ctx.beginPath();ctx.moveTo(...v);ctx.lineTo(v[0]+side*12,v[1]-8);ctx.lineTo(v[0]+side*19,v[1]-22);ctx.stroke();ctx.restore();
-    }
+  const N=256, SW=192, SH=168;
+  const clamp=v=>Math.max(0,Math.min(1,v));
+  const smooth=(a,b,v)=>{const t=clamp((v-a)/(b-a));return t*t*(3-2*t)};
+  // Tileable fractal density textures; no paths, strokes or drawn shapes.
+  function hash(x,y,seed){let h=Math.imul(x+seed*97,374761393)+Math.imul(y,668265263);h=Math.imul(h^(h>>>13),1274126177);return ((h^(h>>>16))>>>0)/4294967295}
+  function noise(x,y,f,seed){const ix=Math.floor(x),iy=Math.floor(y),u=x-ix,v=y-iy,fx=u*u*(3-2*u),fy=v*v*(3-2*v);const p=(n)=>(n%f+f)%f;const a=hash(p(ix),p(iy),seed),b=hash(p(ix+1),p(iy),seed),c=hash(p(ix),p(iy+1),seed),d=hash(p(ix+1),p(iy+1),seed);return (a+(b-a)*fx)*(1-fy)+(c+(d-c)*fx)*fy}
+  function texture(seed){const t=new Float32Array(N*N);for(let y=0;y<N;y++)for(let x=0;x<N;x++){let sum=0,weight=0;for(let k=0,f=3,a=1;k<6;k++,f*=2,a*=.54){sum+=a*noise(x*f/N,y*f/N,f,seed+k*13);weight+=a}t[y*N+x]=sum/weight}return t}
+  let texA,texB,texC;
+  function sample(t,x,y){x*=N;y*=N;const ix=Math.floor(x),iy=Math.floor(y),u=x-ix,v=y-iy;const a=iy&255,b=(iy+1)&255,c=ix&255,d=(ix+1)&255;return (t[a*N+c]*(1-u)+t[a*N+d]*u)*(1-v)+(t[b*N+c]*(1-u)+t[b*N+d]*u)*v}
+  let smokeCanvas,smokeCtx,pixels;
+  function initSmoke(){
+    if(smokeCtx)return true;
+    try{
+      smokeCanvas=document.createElement('canvas');smokeCanvas.width=SW;smokeCanvas.height=SH;
+      smokeCtx=smokeCanvas.getContext('2d',{alpha:true});
+      if(!smokeCtx)return false;
+      pixels=smokeCtx.createImageData(SW,SH);
+      texA=texture(7);texB=texture(31);texC=texture(53);
+      return true;
+    }catch(e){smokeCtx=null;return false}
   }
   function render(field,name,elapsed){
-    const {ctx}=field,m=modes[name],phase=TAU*((elapsed/m.duration)%1);
-    ctx.clearRect(0,0,W,H);
-    ctx.globalCompositeOperation="source-over";
-    // Light is anchored to the portrait's lower sides, not a flat card band.
-    for(const side of [-1,1]){
-      const x=W*(.5+side*.19),y=H*.67;
-      const g=ctx.createRadialGradient(x,y,0,x,y,H*.32);
-      g.addColorStop(0,rgba(m.rgb,.12));g.addColorStop(.5,rgba(m.rgb,.035));g.addColorStop(1,rgba(m.rgb,0));
-      ctx.fillStyle=g;ctx.fillRect(0,0,W,H);
+    const {ctx}=field,m=modes[name],phase=TAU*((elapsed/m.duration)%1),cs=Math.cos(phase),sn=Math.sin(phase);
+    const data=pixels.data,seed=Object.keys(modes).indexOf(name)*.137;
+    for(let j=0;j<SH;j++)for(let i=0;i<SW;i++){
+      const x=(i+.5)/SW,y=(j+.5)/SH,dx=(x-.5),dy=(y-.54);
+      const px=x*.83+seed+.055*cs,py=y*.85+.06*sn;
+      const wx=sample(texA,px+.22,py+.31)-.5,wy=sample(texB,px-.17,py+.13)-.5;
+      const u=px+wx*.72*m.bend, v=py+wy*.65;
+      const eddy=sample(texC,u+.32,v+.11);
+      const broad=sample(texB,u+eddy*.28,v-eddy*.34);
+      const detail=sample(texA,u*2.3+wy*.7,v*2.1-wx*.6);
+      const fine=sample(texC,u*4.1+wx*.4,v*3.7+wy*.4);
+      const density=broad*.60+detail*.28+fine*.12;
+      // Irregular envelope: soft outer space, denser on the sides and below.
+      const ex=dx+wx*.16,ey=dy+wy*.12;
+      const r=Math.sqrt((ex/(.44*m.spread))**2+(ey/.47)**2);
+      const envelope=(1-smooth(.38,1.09,r))*(.62+.38*smooth(-.24,.18,dy));
+      const fade=smooth(.025,.16,x)*smooth(.025,.16,1-x)*smooth(.025,.15,y)*smooth(.025,.15,1-y);
+      const cloud=smooth(.32,.66,density);
+      const fold=smooth(.48,.73,density)*(.45+.55*smooth(.3,.64,detail));
+      const glow=smooth(.38,.67,density)*(.6+.4*eddy);
+      const alpha=clamp(envelope*fade*(cloud*.48+fold*.46));
+      const heat=clamp(glow*.82+fold*.48);
+      const off=(j*SW+i)*4;
+      for(let k=0;k<3;k++)data[off+k]=m.rgb[k]*(1-heat)+m.hot[k]*heat;
+      data[off+3]=alpha*255;
     }
-    ctx.globalCompositeOperation=m.kind==="shadow"?"source-over":"lighter";
-    for(const side of [-1,1]){
-      if(m.kind==="electric")electric(ctx,m,phase,side);
-    }
-    for(let i=0;i<32;i++)filament(ctx,m,i,phase);
-    if(["flame","dust","frost"].includes(m.kind)){
-      for(let i=0;i<22;i++){
-        const q=i*2.399,side=i%2?1:-1;
-        const x=W*(.5+side*(.18+.12*Math.sin(q)))+8*Math.sin(phase+q);
-        const y=H*(.26+.58*(.5+.5*Math.cos(q)))+12*Math.cos(phase+q);
-        const a=.07+.18*Math.pow(.5+.5*Math.sin(phase+q),2);
-        ctx.fillStyle=rgba(m.hot,a);ctx.beginPath();ctx.arc(x,y,m.kind==="dust"?1.35:.75,0,TAU);ctx.fill();
-      }
-    }
-    // Transparent soft perimeter: blends with any equipped wallpaper.
-    ctx.globalCompositeOperation="destination-in";
-    // Fade every boundary independently, including the top and bottom.
-    // A circular mask alone can leave a visible straight canvas edge.
-    for(const [x,y] of [[W,0],[0,H]]){
-      const mask=ctx.createLinearGradient(0,0,x,y);
-      mask.addColorStop(0,"rgba(255,255,255,0)");
-      mask.addColorStop(.045,"rgba(255,255,255,0)");
-      mask.addColorStop(.19,"#fff");mask.addColorStop(.81,"#fff");
-      mask.addColorStop(.955,"rgba(255,255,255,0)");
-      mask.addColorStop(1,"rgba(255,255,255,0)");
-      ctx.fillStyle=mask;ctx.fillRect(0,0,W,H);
-    }
-    ctx.globalCompositeOperation="source-over";
+    smokeCtx.putImageData(pixels,0,0);
+    ctx.clearRect(0,0,W,H);ctx.imageSmoothingEnabled=true;ctx.imageSmoothingQuality='high';ctx.drawImage(smokeCanvas,0,0,W,H);
   }
   const observer=typeof IntersectionObserver==="function"?new IntersectionObserver(records=>{
     for(const r of records){const entry=active.get(r.target);if(entry){entry.visible=r.isIntersecting;if(entry.visible)entry.key=null}}
     refresh();
   },{rootMargin:"100px"}):null;
   function attach(art){
-    if(active.has(art))return;
+    if(active.has(art)||!initSmoke())return;
     const field=surface();if(!field)return;
     field.c.className="wired-aura-fluid";field.c.setAttribute("aria-hidden","true");
     art.prepend(field.c);active.set(art,{...field,visible:true,key:null});observer?.observe(art);
