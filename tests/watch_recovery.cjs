@@ -7,7 +7,7 @@ const deadline=take('function wiredWatchReadWithDeadline(', 'function wiredYTApi
 const refresh=take(' async function refresh(){\n  if(!youtubeVisible())return;', ' async function command(operation');
 const poll=take(' const poll=async(force=false)=>{',' function watchOffline(){');
 (async()=>{
- const sandbox={setTimeout,clearTimeout,performance,Date,navigator:{onLine:true}, requests:[], notices:[], rows:[]};
+ const sandbox={setTimeout,clearTimeout,performance,Date,document:{visibilityState:'visible'},navigator:{onLine:true}, requests:[], notices:[], rows:[]};
  const context=vm.createContext(sandbox);
  vm.runInContext(deadline+`
  let snapshotEpoch=0,reading=null,polling=null,snapshotFailures=0,nextSnapshotRetry=0,recoveryPending=false,row=null,recoveryVersion=0;
@@ -54,6 +54,15 @@ const poll=take(' const poll=async(force=false)=>{',' function watchOffline(){')
  for(let i=0;i<20;i++)await Promise.resolve();
  assert.equal(t.state().row.video_id,'fresh-foreground');assert.equal(t.state().recoveryPending,false);
  assert(!sandbox.rows.includes('stale-foreground'));
+ const sleeping=t.poll(true);await Promise.resolve();await Promise.resolve();
+ sandbox.document.visibilityState='hidden';t.requestYouTubeRecovery();
+ sandbox.requests[7]({data:{video_id:'sleeping'}});await sleeping;
+ await t.poll(true);assert.equal(sandbox.requests.length,8);assert.equal(t.state().row.video_id,'fresh-foreground');assert.equal(t.state().recoveryPending,true);
+ sandbox.document.visibilityState='visible';t.requestYouTubeRecovery();
+ const awake=t.poll(true);await Promise.resolve();await Promise.resolve();
+ sandbox.requests[8]({data:{video_id:'awake'}});await awake;
+ assert.equal(t.state().row.video_id,'awake');assert.equal(t.state().recoveryPending,false);
+ assert(!sandbox.rows.includes('sleeping'));
  console.log('Watch recovery tests passed');
 })().catch(e=>{console.error(e);process.exitCode=1});
 
@@ -170,4 +179,34 @@ const hyperbeamRecover=take(' async function recover(manual=false){',' return {c
  t.toggleSharedMovie();assert.equal(sandbox.commands.length,2);
  t.privacy(true);t.refreshPipControls();assert.equal(t.buttons['pip-controls'].hidden,true);
  console.log('PiP local playback and host permission tests passed');
+})().catch(e=>{console.error(e);process.exitCode=1});
+
+{
+ const context=vm.createContext({Date});
+ vm.runInContext(`let sessionId='room',client={},expiresAt=Date.now()+60000,needsReconnect=false,streaming=true;
+ const valid=()=>true,details={hidden:false},q=()=>({hidden:false});
+ let media={paused:true,ended:false,srcObject:{getVideoTracks:()=>[{readyState:'live'}]}};
+ const player={firstElementChild:{shadowRoot:{querySelector:()=>media}}};
+ `+take(' function checkWakeStream(){',' return {close,connect,recover,checkWakeStream')+`
+ globalThis.wake={check:checkWakeStream,state:()=>({needsReconnect,streaming}),dead:()=>{media.srcObject={getVideoTracks:()=>[{readyState:'ended'}]}},reset:()=>{needsReconnect=false;streaming=true;},clear:()=>sessionId=null};
+ `,context);
+ const w=context.wake;w.check();assert.equal(w.state().needsReconnect,false);assert.equal(w.state().streaming,true);
+ w.dead();w.check();assert.equal(w.state().needsReconnect,true);assert.equal(w.state().streaming,false);
+ w.reset();w.clear();w.check();assert.equal(w.state().needsReconnect,false);
+ console.log('Hyperbeam wake track checks passed');
+}
+(async()=>{
+ const context=vm.createContext({document:{visibilityState:'visible'},navigator:{onLine:true},calls:[]});
+ vm.runInContext(`let recoveryPending=false,ready=true,loadedItem='item',playedItem='item',row={playing:true,current_item:'item',video_id:'video'};
+ let target=20,duration=100;const canControl=()=>true,action=f=>f,position=()=>target;
+ const player={getPlayerState:()=>0,getVideoData:()=>({video_id:'video'}),getDuration:()=>duration};const command=async op=>calls.push(op);
+ `+take(' const advance=action(async()=>{',' async function join(){')+`
+ globalThis.end={advance,target:v=>target=v,pending:v=>recoveryPending=v,duration:v=>duration=v};
+ `,context);
+ const a=context.end;await a.advance();assert.equal(context.calls.length,0);
+ a.target(100);context.document.visibilityState='hidden';await a.advance();assert.equal(context.calls.length,0);
+ context.document.visibilityState='visible';a.pending(true);await a.advance();assert.equal(context.calls.length,0);
+ a.pending(false);a.duration(0);await a.advance();assert.equal(context.calls.length,0);
+ a.duration(100);await a.advance();assert.deepEqual(context.calls,['advance']);
+ console.log('Suspended YouTube end safeguards passed');
 })().catch(e=>{console.error(e);process.exitCode=1});
