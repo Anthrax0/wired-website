@@ -2566,3 +2566,33 @@ body #view #wiredWatchParty [data-watch-queue] > summary {
  body #view .chat-window-header { padding: 8px 10px !important; }
  body #view .chat-window :is(.chat-window-actions, [data-live-chat-actions]) { gap: 6px; }
 }
+
+
+/* Clear action hierarchy: one obvious primary action; quiet supporting controls. */
+body :is(#view, dialog) button.primary:not(.link):not(.danger):not(.destructive) {
+  min-height: 42px;
+  font-weight: 750;
+  letter-spacing: 0 !important;
+}
+body :is(#view, dialog) button.ghost:not(.link):not(.danger):not(.destructive) {
+  min-height: 42px;
+  color: var(--text) !important;
+  background: transparent !important;
+  border-color: var(--wired-border, var(--comic-line)) !important;
+  font-weight: 650;
+  letter-spacing: 0 !important;
+}
+body :is(#view, dialog) button.ghost:not(.link):not(.danger):not(.destructive):hover {
+  background: color-mix(in srgb, var(--text) 7%, transparent) !important;
+}
+body #view :is(.section-head, .manager-heading, .discovery-section-head) > :is(button.ghost, a.ghost) {
+  min-height: 38px;
+  padding-inline: 10px;
+}
+body :is(#view, dialog) :is(.wired-drawer-icon, .community-side-links button > svg, .community-side-links button > span:first-child) {
+  opacity: .82;
+}
+body :is(#view, dialog) button.primary :is(svg, span[aria-hidden="true"]),
+body :is(#view, dialog) button[aria-current="page"] :is(svg, span[aria-hidden="true"]) {
+  opacity: 1;
+}
