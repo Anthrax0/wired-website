@@ -210,3 +210,61 @@ const hyperbeamRecover=take(' async function recover(manual=false){',' return {c
  a.duration(100);await a.advance();assert.deepEqual(context.calls,['advance']);
  console.log('Suspended YouTube end safeguards passed');
 })().catch(e=>{console.error(e);process.exitCode=1});
+
+{
+ const context=vm.createContext({});
+ vm.runInContext(`
+ const controls={};const q=k=>controls[k]||={hidden:false};
+ const shortcuts=['queue','search','people'].map(k=>({dataset:{watchSheetShortcut:k},hidden:true}));
+ let active=true,ready=true,joined=true,operator=true,row={playing:true,video_id:'id',queue:[]};
+ const optionsButton={setAttribute(){},focus(){}};
+ const panel={toggleAttribute(){},hasAttribute:()=>active,querySelectorAll:s=>s==='[data-watch-sheet-shortcut]'?shortcuts:[]};
+ const closeWatchSheet=()=>{};
+ `+take(' function setOptionsCollapsed(', ' function autoFoldWatchOptions()')+`
+ function update(){`+take("  q('controls').hidden=!(joined&&operator);","  const members=row?.members||[];")+`}
+ globalThis.ui={q,shortcuts,update,setOptionsCollapsed,playing:v=>row.playing=v,youtube:v=>q('youtube').hidden=!v,joined:v=>joined=v,operator:v=>operator=v,active:v=>active=v};
+ `,context);
+ const u=context.ui;
+ u.update();assert.equal(u.q('play').hidden,true);assert.equal(u.q('pause').hidden,false);
+ u.playing(false);u.update();assert.equal(u.q('play').hidden,false);assert.equal(u.q('pause').hidden,true);
+ u.operator(false);u.update();assert.equal(u.q('controls').hidden,true);
+ u.operator(true);u.joined(false);u.update();assert.equal(u.q('controls').hidden,true);
+ u.youtube(true);u.setOptionsCollapsed(true);assert(u.shortcuts.every(s=>!s.hidden));
+ u.youtube(false);u.setOptionsCollapsed(true);assert(u.shortcuts[0].hidden&&u.shortcuts[1].hidden&&!u.shortcuts[2].hidden);
+ u.setOptionsCollapsed(false);assert(u.shortcuts.every(s=>s.hidden));
+ u.active(false);u.setOptionsCollapsed(true);assert(u.shortcuts.every(s=>s.hidden));
+ assert(source.includes('aria-label="Paste YouTube link"'));
+ assert(!/data-watch-(?:search-box|restart-track|shuffle-next)/.test(source));
+ const layout=fs.readFileSync('wired-layout.css','utf8');
+ assert(!/data-watch-(?:search-box|restart-track|shuffle-next)/.test(layout));
+ console.log('Streamlined Watch Party control checks passed');
+}
+
+(async()=>{
+ const context=vm.createContext({Date,events:[],notices:[],pending:[]});
+ vm.runInContext(`
+ let pipTransition=null,client={},setupPrivate=false,expiresAt=Date.now()+60000;
+ const video={readyState:4,paused:false,requestPictureInPicture:()=>new Promise(resolve=>pending.push(resolve))};
+ let mounted=video;
+ const player={firstElementChild:{shadowRoot:{querySelector:()=>mounted}}};
+ const document={pictureInPictureEnabled:true,visibilityState:'visible',pictureInPictureElement:null,addEventListener(){},exitPictureInPicture:async()=>{events.push('exit');document.pictureInPictureElement=null}};
+ const window={addEventListener(){}},viewportOptions={};
+ const valid=()=>true,details={hidden:false},q=()=>({hidden:false}),panel={hasAttribute:()=>true};
+ const wiredWatchVideoInPip=v=>!!v&&(v.webkitPresentationMode==='picture-in-picture'||document.pictureInPictureElement===v);
+ const bindPictureInPicture=v=>events.push(['sync',wiredWatchVideoInPip(v)]),paintPip=v=>events.push(['paint',v]),toast=v=>notices.push(v);
+ `+take(' function supportsNativePip(video){'," q('browser-pip').onclick=")+`
+ globalThis.pip={video,document,canPip,togglePip,syncPipOnReturn,privacy:v=>setupPrivate=v,unmount:()=>mounted=null};
+ `,context);
+ const p=context.pip;
+ assert.equal(p.canPip(),true);p.document.pictureInPictureEnabled=false;assert.equal(p.canPip(),false);
+ p.document.pictureInPictureEnabled=true;p.privacy(true);assert.equal(p.canPip(),false);
+ await p.togglePip();assert.equal(context.pending.length,0);
+ p.privacy(false);const opening=p.togglePip();await p.togglePip();assert.equal(context.pending.length,1);
+ p.document.pictureInPictureElement=p.video;context.pending[0]();await opening;
+ assert.equal(JSON.stringify(context.events.at(-1)),JSON.stringify(['paint',true]));
+ await p.togglePip();assert.equal(p.document.pictureInPictureElement,null);
+ p.document.pictureInPictureElement=p.video;p.syncPipOnReturn();assert.equal(JSON.stringify(context.events.at(-1)),JSON.stringify(['sync',true]));
+ p.document.pictureInPictureElement=null;const abandoned=p.togglePip();p.unmount();p.document.pictureInPictureElement=p.video;context.pending[1]();await abandoned;
+ assert.equal(p.document.pictureInPictureElement,null);
+ console.log('PiP lifecycle regression checks passed');
+})().catch(e=>{console.error(e);process.exitCode=1});

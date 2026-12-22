@@ -14246,10 +14246,11 @@ function mountWiredWatchParty(){
   <div class="watch-party-header">
   <div data-watch-sources role="group" aria-label="Watch Party source">
   <button type="button" class="primary" aria-pressed="true" data-watch-source-youtube>YouTube</button>
-  <button type="button" class="ghost" aria-pressed="false" data-watch-source-hyperbeam>Hyperbeam</button>
+  <button type="button" class="ghost" aria-pressed="false" data-watch-source-hyperbeam>Shared browser</button>
   </div>
   <button type="button" class="ghost small" data-watch-sheet-shortcut="queue" hidden aria-label="Up Next queue" title="Up Next"><svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M3 6h12M3 12h12M3 18h8"/><path d="m17 14 4 3-4 3z"/></svg></button>
-  <button type="button" class="ghost small" data-watch-sheet-shortcut="search" hidden aria-label="Add YouTube link" title="Add YouTube link"><svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m16 16 5 5"/></svg></button>
+  <button type="button" class="ghost small" data-watch-sheet-shortcut="search" hidden aria-label="Paste YouTube link" title="Paste YouTube link"><svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 13a4 4 0 0 0 6 .4l4-4a4 4 0 0 0-5.7-5.7l-2 2M14 11a4 4 0 0 0-6-.4l-4 4a4 4 0 0 0 5.7 5.7l2-2"/></svg></button>
+  <button type="button" class="ghost small" data-watch-sheet-shortcut="people" hidden aria-label="Party people and host controls" title="People"><svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="9" cy="8" r="3"/><path d="M3 20v-2a6 6 0 0 1 12 0v2M16 5a3 3 0 0 1 0 6m2 3a5 5 0 0 1 3 5v1"/></svg></button>
   <button type="button" class="ghost small" data-watch-options aria-expanded="true" aria-label="Watch Party options">Hide options ▴</button>
   <button type="button" class="ghost small" data-watch-chat-view aria-pressed="false">Chat view</button>
   <button type="button" class="ghost small" data-watch-theater aria-pressed="false">Full screen</button>
@@ -14298,8 +14299,8 @@ function mountWiredWatchParty(){
   <span class="watch-party-visibility" data-watch-browser-visibility role="status" hidden></span>
   <button type="button" class="ghost small" data-watch-browser-drag aria-label="Move mini-player with the arrow keys or by dragging" hidden>Move</button>
   <button type="button" class="ghost small" data-watch-browser-size aria-expanded="true">Pop out</button>
-  <button type="button" class="ghost small" data-watch-browser-play>Enable playback</button>
-  <button type="button" class="ghost small" data-watch-browser-media-toggle hidden title="Send Space to the shared movie player">Play / Pause (movie)</button>
+  <button type="button" class="ghost small" data-watch-browser-play title="Resume playback on this device only">Resume my stream</button>
+  <button type="button" class="ghost small" data-watch-browser-media-toggle hidden title="Play or pause the shared movie for everyone">Play / Pause movie</button>
   <button type="button" class="ghost small" data-watch-browser-pip>Picture in Picture</button>
   <details class="watch-party-display"><summary>Display</summary>
   <div class="watch-party-display-options">
@@ -14338,8 +14339,8 @@ function mountWiredWatchParty(){
   <button type="button" data-watch-start>Start party</button> <button type="button" data-watch-join>Join party</button> <button type="button" class="ghost small" data-watch-share hidden>Invite this chat</button> <button type="button" class="ghost small" data-watch-link hidden>Share link</button>
   </div>
   <div data-watch-controls hidden>
-  <button type="button" data-watch-play>Play</button> <button type="button" data-watch-pause>Pause</button> <span class="watch-party-seek"><input type="number" min="0" max="86400" placeholder="Seconds" aria-label="Seek seconds" data-watch-seconds>
-  <button type="button" data-watch-seek>Seek</button></span> <button type="button" data-watch-skip>Skip</button> <button type="button" class="ghost small" data-watch-restart-track hidden>Restart track</button> <button type="button" class="ghost small" data-watch-shuffle-next hidden>Shuffle next</button> <button type="button" data-watch-end>End party</button>
+  <button type="button" data-watch-play>Play</button> <button type="button" data-watch-pause hidden>Pause</button> <span class="watch-party-seek"><input type="number" min="0" max="86400" placeholder="Seconds" aria-label="Seek seconds" data-watch-seconds>
+  <button type="button" data-watch-seek>Seek</button></span> <button type="button" data-watch-skip>Skip</button> <button type="button" data-watch-end>End party</button>
   </div>
   <details data-watch-queue hidden><summary>Up Next <span data-watch-queue-count aria-hidden="true"></span></summary>
   <section data-watch-now-playing hidden style="border:1px solid #22d3ee;border-radius:10px;padding:8px;margin:8px 0"></section>
@@ -14383,6 +14384,7 @@ body > #wiredWatchParty[data-watch-mini][data-watch-native-pip] .wired-watch-min
 body > #wiredWatchParty[data-watch-mini] .wired-watch-mini-header button[hidden]{display:none!important}
 body > #wiredWatchParty[data-watch-mini] [data-watch-recovery]:not([hidden]){position:relative;z-index:16}
 #wiredWatchParty [data-watch-pip-controls][hidden]{display:none!important}
+#wiredWatchParty [data-watch-controls] button[hidden],#wiredWatchParty [data-watch-sheet-shortcut][hidden]{display:none!important}
 :root body #wiredWatchParty [data-watch-pip-controls]:not([hidden]){display:flex!important;flex-wrap:wrap;gap:4px;padding:4px 0;position:relative;z-index:16}
 :root body #wiredWatchParty [data-watch-pip-controls] button{flex:1 1 auto;min-height:44px;white-space:normal}
 :root body #wiredWatchParty [data-watch-pip-controls] button[hidden]{display:none!important}
@@ -14405,10 +14407,10 @@ body > #wiredWatchParty[data-watch-mini] .wired-watch-mini-hit{z-index:14}
  theaterButton.onclick=()=>setTheater(!panel.hasAttribute('data-theater'));
  const theaterEscape=event=>{if(event.key==='Escape'&&panel.hasAttribute('data-theater'))setTheater(false);};
  document.addEventListener('keydown',theaterEscape);
- for(const [key,label] of Object.entries({play:'Play',pause:'Pause',skip:'Skip video','chat-view':'Switch chat or video layout',theater:'Toggle full screen',pop:'Pop out or return to chat','browser-size':'Pop out or return to chat','browser-media-toggle':'Play or pause movie','browser-pip':'Picture in Picture'})){q(key).setAttribute('aria-label',label);q(key).title=label;}
+ for(const [key,label] of Object.entries({play:'Play for everyone',pause:'Pause for everyone',skip:'Skip video','chat-view':'Switch chat or video layout',theater:'Toggle full screen',pop:'Pop out or return to chat','browser-size':'Pop out or return to chat','browser-media-toggle':'Play or pause the shared movie for everyone','browser-pip':'Picture in Picture'})){q(key).setAttribute('aria-label',label);q(key).title=label;}
  const optionsButton=q('options');
  const sheet=document.createElement('dialog');sheet.setAttribute('data-watch-sheet','');sheet.setAttribute('aria-labelledby','wiredWatchSheetTitle');
- sheet.innerHTML=`<div class="watch-sheet-heading"><h3 id="wiredWatchSheetTitle">Watch Party</h3><button type="button" class="ghost small" data-sheet-close aria-label="Close options">×</button></div><nav class="watch-sheet-tabs" aria-label="Watch Party sections"><button type="button" data-sheet-tab="queue">Up Next</button><button type="button" data-sheet-tab="search">YouTube link</button><button type="button" data-sheet-tab="people">People</button><button type="button" data-sheet-tab="settings">Settings</button></nav><div data-sheet-content></div>`;
+ sheet.innerHTML=`<div class="watch-sheet-heading"><h3 id="wiredWatchSheetTitle">Watch Party</h3><button type="button" class="ghost small" data-sheet-close aria-label="Close options">×</button></div><nav class="watch-sheet-tabs" aria-label="Watch Party sections"><button type="button" data-sheet-tab="queue">Up Next</button><button type="button" data-sheet-tab="search">Paste link</button><button type="button" data-sheet-tab="people">People</button><button type="button" data-sheet-tab="settings">Settings</button></nav><div data-sheet-content></div>`;
  panel.append(sheet);
  const sheetContent=sheet.querySelector('[data-sheet-content]');
  const sheetItems=[];
@@ -14446,7 +14448,7 @@ body > #wiredWatchParty[data-watch-mini] .wired-watch-mini-hit{z-index:14}
    else {take(q('browser-view'));take(q('browser-preview-editor'));}
   }else{
    take(q('extra-audio'));take(q('feedback'));take(q('report'));take(q('sources'));
-   if(youtube){take(q('join'));if(!q('controls').hidden){take(q('seek').closest('.watch-party-seek'));take(q('restart-track'));take(q('shuffle-next'));take(q('end'));}}
+   if(youtube){take(q('join'));if(!q('controls').hidden){take(q('seek').closest('.watch-party-seek'));take(q('end'));}}
    else {take(q('browser-zoom').closest('details'));take(q('browser-preview-editor'));take(q('browser-setup'));}
    const expand=document.createElement('button');expand.type='button';expand.className='ghost small';expand.textContent='Show all controls';expand.onclick=()=>setOptionsCollapsed(false);sheetContent.append(expand);
   }
@@ -14473,7 +14475,7 @@ body > #wiredWatchParty[data-watch-mini] .wired-watch-mini-hit{z-index:14}
   optionsButton.setAttribute('aria-expanded',String(!collapsed));
   optionsButton.textContent=compact?'⋯':collapsed?'Show options ▾':'Hide options ▴';
   optionsButton.title=compact?'Watch Party options':'';
-  for(const shortcut of panel.querySelectorAll('[data-watch-sheet-shortcut]'))shortcut.hidden=!compact||q('youtube').hidden;
+  for(const shortcut of panel.querySelectorAll('[data-watch-sheet-shortcut]'))shortcut.hidden=!compact||(shortcut.dataset.watchSheetShortcut!=='people'&&q('youtube').hidden);
   if(collapsed)panel.querySelectorAll('[data-watch-panel] details[open]').forEach(detail=>{detail.open=false;});
   if(focus)optionsButton.focus({preventScroll:true});
  }
@@ -14990,8 +14992,9 @@ body > #wiredWatchParty[data-watch-mini] .wired-watch-mini-hit{z-index:14}
   q('pop').hidden=!row?.video_id&&!joined;
   q('end').hidden=!original;
   q('controls').hidden=!(joined&&operator);
-  for(const key of ['play','pause','seek','skip','seconds','restart-track'])q(key).disabled=!row?.video_id||!ready;
-  q('shuffle-next').disabled=!row?.queue?.some(item=>item.id!==row.current_item)||!ready;
+  q('play').hidden=!!row?.playing;
+  q('pause').hidden=!row?.playing;
+  for(const key of ['play','pause','seek','skip','seconds'])q(key).disabled=!row?.video_id||!ready;
   const members=row?.members||[];
   const memberKey=JSON.stringify([original,row?.host_id,row?.host_active,row?.cohosts,members]);
   if(memberKey!==renderedMembers){
@@ -15483,14 +15486,6 @@ body > #wiredWatchParty[data-watch-mini] .wired-watch-mini-hit{z-index:14}
  q('pause').onclick=action(()=>command('playback',{should_play:false,at_seconds:player.getCurrentTime()}));
  q('seek').onclick=action(()=>command('playback',{should_play:row.playing,at_seconds:Math.min(player.getDuration()||86400,Math.max(0,Number(q('seconds').value)))}));
  q('skip').onclick=action(()=>command('advance'));
- q('restart-track').onclick=action(()=>{if(youtubeVisible()&&canControl()&&ready&&row?.video_id)return command('playback',{should_play:true,at_seconds:0});});
- q('shuffle-next').onclick=action(()=>{
-  if(!youtubeVisible()||!canControl()||!ready||busy)return;
-  const upcoming=(row?.queue||[]).filter(item=>item.id!==row.current_item);
-  if(!upcoming.length)return;
-  const item=upcoming[Math.floor(Math.random()*upcoming.length)];
-  return command('select',{item:item.id},true);
- });
  q('end').onclick=action(()=>command('end'));
  q('leave').onclick=()=>setWatchPartyOpen(false);
 
@@ -15581,7 +15576,7 @@ body > #wiredWatchParty[data-watch-mini] .wired-watch-mini-hit{z-index:14}
   panel.setAttribute('data-watch-mini',source);
   chat?.removeAttribute('data-watch-chat-view');openButton.remove();
   wiredWatchMini={panel,user,thread,attach:attachWatch,resume:resumeMini,close:()=>endMini(false)};
-  wiredWatchDocked=null;updateMiniPip();placeMini();rememberWatchParty();
+  wiredWatchDocked=null;browser.syncNativePip();updateMiniPip();placeMini();rememberWatchParty();
   return true;
  }
  function attachWatch(nextHeader){
@@ -15594,6 +15589,7 @@ body > #wiredWatchParty[data-watch-mini] .wired-watch-mini-hit{z-index:14}
   if(mediaMenu)mediaMenu.insertBefore(openButton,mediaMenu.querySelector('#leaveChatBtn'));
   $('chatLog')?.addEventListener('click',handleWatchInvite);
   wiredWatchDocked={panel,minimize:minimizeWatch};
+  browser.syncNativePip();
   if(panel.hasAttribute('data-watch-native-pip'))setFolded(true);
   browser.refreshPipControls();
   applyChatView();queueMicrotask(()=>void refreshWiredLiveList());return true;
@@ -15865,6 +15861,7 @@ function mountWiredHyperbeam(q,thread,valid){
  };
  function clearPlayer(){
   const oldVideo=player.firstElementChild?.shadowRoot?.querySelector('video');
+  pipTransition=null;
   if(wiredWatchVideoInPip(oldVideo)){
    try{
     if(oldVideo.webkitPresentationMode==='picture-in-picture')oldVideo.webkitSetPresentationMode('inline');
@@ -16031,6 +16028,7 @@ function mountWiredHyperbeam(q,thread,valid){
   }
  }
  const pipVideos=new WeakSet();
+ let pipTransition=null;
  let localPipBusy=false;
  function refreshPipControls(){
   const video=player.firstElementChild?.shadowRoot?.querySelector('video');
@@ -16087,27 +16085,53 @@ function mountWiredHyperbeam(q,thread,valid){
   }
   sync();
  }
+ function supportsNativePip(video){
+  if(!video)return false;
+  try{return !!((typeof video.webkitSetPresentationMode==='function'&&video.webkitSupportsPresentationMode?.('picture-in-picture'))||(document.pictureInPictureEnabled&&typeof video.requestPictureInPicture==='function'&&!video.disablePictureInPicture));}catch{return false;}
+ }
  function canPip(){
   const video=player.firstElementChild?.shadowRoot?.querySelector('video');
-  return !!(video&&client&&!setupPrivate&&(wiredWatchVideoInPip(video)||(video.readyState>=1&&!video.paused)));
+  return !!(video&&client&&!setupPrivate&&(wiredWatchVideoInPip(video)||(supportsNativePip(video)&&video.readyState>=1&&!video.paused)));
  }
+ function syncNativePip(){
+  if(!valid()||details.hidden||q('panel').hidden)return;
+  const video=player.firstElementChild?.shadowRoot?.querySelector('video');
+  if(video)bindPictureInPicture(video);
+  else if(panel.hasAttribute('data-watch-native-pip'))paintPip(false);
+ }
+ function syncPipOnReturn(){if(document.visibilityState==='visible')syncNativePip();}
+ document.addEventListener('visibilitychange',syncPipOnReturn,viewportOptions);
+ window.addEventListener('pageshow',syncPipOnReturn,viewportOptions);
+ window.addEventListener('focus',syncPipOnReturn,viewportOptions);
  async function togglePip(){
   const video=player.firstElementChild?.shadowRoot?.querySelector('video');
-  if(!valid()||Date.now()>=expiresAt||!video)return;
+  if(!valid()||Date.now()>=expiresAt||!video||pipTransition)return;
   const active=wiredWatchVideoInPip(video);
   if(!active&&setupPrivate){toast('Share the browser before opening Picture in Picture.');return;}
   if(!active&&(!client||video.readyState<1||video.paused)){toast('Enable playback before opening Picture in Picture.');return;}
+  if(!active&&!supportsNativePip(video)){toast('Native Picture in Picture is unavailable here. Use Pop out instead.');return;}
+  const pending={video};pipTransition=pending;
   bindPictureInPicture(video);
   try{
-   if(video.webkitSupportsPresentationMode?.('picture-in-picture')&&typeof video.webkitSetPresentationMode==='function'){
-    video.webkitSetPresentationMode(active?'inline':'picture-in-picture');
+   if(video.webkitPresentationMode==='picture-in-picture'&&typeof video.webkitSetPresentationMode==='function'){
+    video.webkitSetPresentationMode('inline');
    }else if(active&&document.exitPictureInPicture){
     await document.exitPictureInPicture();
-   }else if(document.pictureInPictureEnabled&&typeof video.requestPictureInPicture==='function'){
+   }else if(!active&&video.webkitSupportsPresentationMode?.('picture-in-picture')&&typeof video.webkitSetPresentationMode==='function'){
+    video.webkitSetPresentationMode('picture-in-picture');
+   }else if(!active&&document.pictureInPictureEnabled&&typeof video.requestPictureInPicture==='function'){
     await video.requestPictureInPicture();
-   }else{toast('This browser does not allow Picture in Picture for the shared stream.');}
-  }catch{toast('Picture in Picture could not open for the shared stream.');}
-  if(valid()&&player.firstElementChild?.shadowRoot?.querySelector('video')===video)paintPip(wiredWatchVideoInPip(video));
+   }else{toast('Picture in Picture is unavailable. Use Pop out instead.');}
+  }catch{if(pipTransition===pending&&valid())toast('Picture in Picture could not change. Use Pop out if needed.');}
+  finally{
+   const current=valid()&&player.firstElementChild?.shadowRoot?.querySelector('video')===video;
+   if(pipTransition===pending)pipTransition=null;
+   if(current)paintPip(wiredWatchVideoInPip(video));
+   else if(wiredWatchVideoInPip(video)){
+    // A pending native request may complete after this member closes or replaces the player.
+    try{if(video.webkitPresentationMode==='picture-in-picture')video.webkitSetPresentationMode('inline');else if(document.exitPictureInPicture)await document.exitPictureInPicture();}catch{}
+   }
+  }
  }
  q('browser-pip').onclick=()=>void togglePip();
  function toggleSharedMovie(){
@@ -16263,7 +16287,7 @@ function mountWiredHyperbeam(q,thread,valid){
   // Do not resume a deliberately paused local stream. Only detect a dead media track.
   if(video?.ended||(tracks.length>0&&tracks.every(track=>track.readyState==='ended'))){needsReconnect=true;streaming=false;}
  }
- return {close,connect,recover,checkWakeStream,setVolume,togglePip,canPip,refreshPipControls,dock:()=>setCompact(false),isPrivate:()=>setupPrivate,hasRoom:()=>Date.now()<expiresAt,
+ return {close,connect,recover,checkWakeStream,setVolume,togglePip,canPip,refreshPipControls,syncNativePip,dock:()=>setCompact(false),isPrivate:()=>setupPrivate,hasRoom:()=>Date.now()<expiresAt,
   sessionId:()=>sessionId,isStreaming:()=>streaming&&!!client&&Date.now()<expiresAt};
 }
 function wiredYouTubeId(value){
