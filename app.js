@@ -15721,7 +15721,36 @@ function mountWiredHyperbeam(q,thread,valid){
  const roles=q('browser-roles'),manage=q('browser-manage'),members=q('browser-members'),mediaToggle=q('browser-media-toggle');
  let canControlMovie=false;
  const manageStatus=q('browser-manage-status');
+ let roleTimer=null,roleRead=null,roleSignature='';
+ function hostRoleSignature(room){return JSON.stringify([room?.session_id,room?.setup_private===true,room?.can_manage===true,(room?.members||[]).map(m=>[m.id,m.name,m.role])]);}
+ function cancelRoleRead(){const pending=roleRead;roleRead=null;pending?.abort();}
+ function stopRoleUpdates(){clearInterval(roleTimer);roleTimer=null;cancelRoleRead();}
+ async function refreshHostRoles(){
+  if(!valid()||!sessionId||setupPrivate||details.hidden||q('panel').hidden||!navigator.onLine||document.visibilityState!=='visible'||Date.now()>=expiresAt||request||roleRead)return;
+  const expected=sessionId,actor=state.user?.id,pending=new AbortController();
+  if(!actor)return;
+  roleRead=pending;
+  const current=()=>roleRead===pending&&!request&&valid()&&sessionId===expected&&state.user?.id===actor&&!setupPrivate&&!details.hidden&&!q('panel').hidden;
+  const timeout=setTimeout(()=>pending.abort(),10000);
+  try{
+   const {data:{session}}=await sb.auth.getSession();
+   if(!current()||!session||pending.signal.aborted)return;
+   const response=await fetch(SUPABASE_URL+'/functions/v1/wired-hyperbeam',{
+    method:'POST',headers:{'Content-Type':'application/json',apikey:SUPABASE_PUBLISHABLE_KEY,Authorization:'Bearer '+session.access_token},
+    body:JSON.stringify({thread,action:'roles',session_id:expected}),signal:pending.signal
+   });
+   if(!current()||pending.signal.aborted)return;
+   if(!response.ok)return;
+   const room=await response.json();
+   if(!current()||pending.signal.aborted||room.state!=='ready'||room.session_id!==expected||room.setup_private)return;
+   if(hostRoleSignature(room)!==roleSignature)renderRoles(room);
+  }catch{/* Quiet read; preserve playback and retry on the next interval. */}
+  finally{clearTimeout(timeout);if(roleRead===pending)roleRead=null;}
+ }
+ document.addEventListener('visibilitychange',refreshHostRoles,viewportOptions);
+ window.addEventListener('online',refreshHostRoles,viewportOptions);
  function renderRoles(room){
+  roleSignature=hostRoleSignature(room);
   sessionId=room?.session_id||null;
   roles.replaceChildren();
   members.replaceChildren();
@@ -15791,8 +15820,11 @@ function mountWiredHyperbeam(q,thread,valid){
   }
   roles.hidden=!roles.children.length;
   if(!manage.hidden&&!members.children.length)members.textContent='No eligible chat members.';
+  if(room&&!setupPrivate){if(roleTimer===null)roleTimer=setInterval(refreshHostRoles,10000);}
+  else stopRoleUpdates();
  }
  function clearRoom(){
+  stopRoleUpdates();
   clearTimeout(expiry);
   cancelReconnect();connectionNotice();
   expiresAt=0;
@@ -15893,6 +15925,8 @@ function mountWiredHyperbeam(q,thread,valid){
   if(request||!valid()||((member||sharing||switching||handoff||roleRefresh)&&!sessionId))return;
   if(reconnectBusy&&!member&&!sharing){status.textContent='Reconnecting the current browser. Try again when connected.';return;}
   const feedback=member?manageStatus:sharing?q('browser-invite-status'):status;
+  // Explicit actions supersede automatic reads to prevent stale role responses.
+  cancelRoleRead();
   request=new AbortController();
   const pending=request;
   const current=()=>request===pending&&valid()&&!details.hidden&&!q('panel').hidden;
