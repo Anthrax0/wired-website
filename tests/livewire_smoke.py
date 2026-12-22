@@ -176,7 +176,7 @@ with sync_playwright() as p:
         page.locator("html").evaluate("(el) => el.dataset.lwEffects = 'subtle'")
         page.emulate_media(reduced_motion="reduce")
         startup.evaluate("(el) => el.remove()")
-        # Livewire cards keep their supplied covers and use steel for cards without art.
+        # Livewire cards keep supplied covers and use the approved W fallback without art.
         page.locator("#view").evaluate("""(el) => {
             el.insertAdjacentHTML("beforeend", `
                 <article id="smoke-covered-community" class="amino-community-card" style="--community-cover:url('/assets/wired-livewire-w.webp')"></article>
@@ -189,9 +189,11 @@ with sync_playwright() as p:
             ("#smoke-community-tile", "wired-livewire-wordmark.webp"),
         ]:
             assert image in page.locator(selector).evaluate("(el) => getComputedStyle(el).backgroundImage")
-        assert "url(" not in page.locator("#smoke-plain-community").evaluate(
-            "(el) => getComputedStyle(el).backgroundImage"
-        )
+        # Missing covers/icons use the approved WIRED W rather than a blank thumbnail (#271).
+        plain_card = page.locator("#smoke-plain-community")
+        expect(plain_card).to_have_attribute("style", __import__("re").compile("--lw-card-icon-fallback"))
+        plain_background = plain_card.evaluate("(el) => getComputedStyle(el).backgroundImage")
+        assert "wired-livewire-w.webp" in plain_background, plain_background
         # A failed cover must leave the community's own icon underneath it.
         page.locator("#view").evaluate("""el => el.insertAdjacentHTML('beforeend', '<article id="broken-community-cover" class="amino-community-card" style="--community-cover:url(/missing-community-cover.jpg)"><div class="amino-community-icon"><img src="/assets/wired-livewire-w.webp"></div></article>')""")
         fallback_card = page.locator("#broken-community-cover")
