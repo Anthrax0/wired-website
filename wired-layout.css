@@ -2404,3 +2404,86 @@ body #view .manager-settings > .field + .hint {
   outline-offset:-2px;
  }
 }
+
+
+/* Less-AI interface cleanup: one calm, reusable language for menus and sheets.
+   This intentionally leaves profile cosmetics, Yokai art and chat-bubble artwork alone. */
+:root {
+  --wired-surface: #0d0d0f;
+  --wired-surface-raised: #17171b;
+  --wired-border: #34343b;
+  --wired-text-muted: #a7a7b0;
+  --wired-radius: 10px;
+  --wired-space: 12px;
+}
+
+/* Menus should read like navigation, not a wall of individually styled buttons. */
+body :is(#wiredGlobalMenu, #communityMenu, #communitySidebar) {
+  background: var(--wired-surface) !important;
+  border-color: var(--wired-border) !important;
+  box-shadow: 0 16px 44px rgba(0,0,0,.5) !important;
+}
+body :is(#wiredGlobalMenu, #communityMenu, #communitySidebar) .community-side-group {
+  gap: 2px;
+  padding-block: 10px;
+}
+body :is(#wiredGlobalMenu, #communityMenu, #communitySidebar) .community-side-links button {
+  min-height: 42px;
+  padding: 10px 12px;
+  color: var(--text) !important;
+  background: transparent !important;
+  border-color: transparent !important;
+  border-radius: 7px !important;
+  font-weight: 650;
+}
+body :is(#wiredGlobalMenu, #communityMenu, #communitySidebar) .community-side-links button:hover,
+body :is(#wiredGlobalMenu, #communityMenu, #communitySidebar) .community-side-links button:focus-visible {
+  background: var(--wired-surface-raised) !important;
+  border-color: var(--wired-border) !important;
+}
+body :is(#wiredGlobalMenu, #communityMenu, #communitySidebar) .community-side-links button[aria-current="page"] {
+  color: var(--section-neon, #e4e7ed) !important;
+  background: color-mix(in srgb, var(--section-neon, #e4e7ed) 12%, var(--wired-surface)) !important;
+  border-color: color-mix(in srgb, var(--section-neon, #e4e7ed) 45%, var(--wired-border)) !important;
+  box-shadow: inset 3px 0 0 var(--section-neon, #e4e7ed) !important;
+}
+
+/* Dialogs and bottom sheets use the same rhythm: one title, one body, clear actions. */
+body dialog {
+  border: 1px solid var(--wired-border) !important;
+  border-radius: var(--wired-radius) !important;
+  background: var(--wired-surface) !important;
+  box-shadow: 0 18px 54px rgba(0,0,0,.6) !important;
+}
+body dialog :is(h1,h2,h3) {
+  letter-spacing: 0 !important;
+  text-transform: none !important;
+  text-shadow: none !important;
+}
+body dialog :is(p,.hint,small) { color: var(--wired-text-muted); }
+body dialog :is(button,summary):not(.link) {
+  min-height: 42px;
+  border-radius: 7px !important;
+  box-shadow: none !important;
+}
+body dialog button.primary:not(.link) {
+  background: var(--section-neon, #e4e7ed) !important;
+  color: #09090b !important;
+  border-color: var(--section-neon, #e4e7ed) !important;
+}
+body dialog button.ghost:not(.link) {
+  background: transparent !important;
+  border-color: var(--wired-border) !important;
+}
+body dialog button.ghost:not(.link):hover { background: var(--wired-surface-raised) !important; }
+
+/* Keep related actions together and prevent the usual mobile button pile-up. */
+body :is(dialog, #wiredWatchParty, .chat-window) :is(.actions,.dialog-actions,.watch-party-actions,.chat-window-actions) {
+  gap: 8px;
+}
+@media (max-width: 600px) {
+  body dialog { width: min(calc(100% - 24px), 540px); max-height: min(82dvh, 720px); }
+  body :is(dialog, #wiredWatchParty, .chat-window) :is(.actions,.dialog-actions,.watch-party-actions,.chat-window-actions) > button {
+    min-height: 42px;
+  }
+}
