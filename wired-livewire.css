@@ -1633,3 +1633,11 @@
 :root[data-wired-theme="livewire"] body :is(#view,dialog) button.primary:not(.link):not(.danger):not(.destructive):not([style*="background"]) {
  box-shadow: none !important;
 }
+
+
+/* Livewire Home: content sections get a thin steel rail, not another machinery frame. */
+:root[data-wired-theme="livewire"] body #view :is(#wiredHomeFeatured,#wiredHomeShortcuts,#wiredHomeCommunities,#wiredHomeWatchTogether,#wiredHomeMembers) :is(.wired-community-section-heading,.inbox-heading,.section-head):not(.amino-community-card *) {
+ background: transparent !important;
+ border-color: var(--lw-line, #4d535c) !important;
+ box-shadow: none !important;
+}
