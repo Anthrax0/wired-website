@@ -216,7 +216,12 @@
    for(const card of observedView.querySelectorAll('.amino-community-card,.wired-community-tile')){
     const icon=card.querySelector('.amino-community-icon img,.wired-tile-icon img');
     const source=icon?.getAttribute('src')?.trim();
-    if(!source){card.style.removeProperty('--lw-card-icon-fallback');continue;}
+    if(!source){
+     const fallback='assets/wired-livewire-w.webp';
+     if(icon){icon.setAttribute('src',fallback);icon.setAttribute('alt','');}
+     const url='url('+JSON.stringify(fallback)+')';
+     card.style.setProperty('--lw-card-icon-fallback',url);continue;
+    }
     // CSS string escaping prevents URL contents from breaking the declaration.
     const url='url('+JSON.stringify(source)+')';
     if(card.style.getPropertyValue('--lw-card-icon-fallback')!==url)card.style.setProperty('--lw-card-icon-fallback',url);
