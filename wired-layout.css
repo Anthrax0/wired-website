@@ -2623,3 +2623,9 @@ body.wired-has-global-menu #app > .tabs {
 body.wired-has-global-menu #app > .tabs :is([data-page="features"], [data-page="bugs"]) {
   display: none !important;
 }
+
+
+/* The five core destinations keep a single, stable row before and after sign-in. */
+body #app > .tabs {
+  grid-template-columns: repeat(5, minmax(0, 1fr)) !important;
+}
