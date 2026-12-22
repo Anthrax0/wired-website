@@ -140,18 +140,31 @@
     }
   }
   const hasVisible=()=>Array.from(active.values()).some(e=>e.visible);
+  let reduced=motion.matches;
+  function syncMotion(){
+    if(reduced===motion.matches)return;
+    reduced=motion.matches;
+    for(const e of active.values())e.key=null;
+    last=-Infinity;
+  }
   function tick(now){
-    raf=0;if(document.hidden||motion.matches||!hasVisible())return;
+    raf=0;if(document.hidden||!hasVisible())return;
+    syncMotion();
+    // Paint the deterministic still frame even when the media-query change
+    // notification arrives after this animation frame.
+    if(reduced){paint(now);return}
     if(now-last>=1000/30){last=now;paint(now)}
     if(hasVisible())raf=requestAnimationFrame(tick);
   }
   function refresh(){
     if(raf){cancelAnimationFrame(raf);raf=0}
+    syncMotion();
     if(document.hidden)return;
     paint(performance.now());
-    if(!motion.matches&&hasVisible())raf=requestAnimationFrame(tick);
+    if(!reduced&&hasVisible())raf=requestAnimationFrame(tick);
   }
-  motion.addEventListener("change",()=>{for(const e of active.values())e.key=null;refresh()});
+  if(typeof motion.addEventListener==="function")motion.addEventListener("change",refresh);
+  else if(typeof motion.addListener==="function")motion.addListener(refresh);
   document.addEventListener("visibilitychange",refresh);
   const affinities = new Map();
   for (const [effect, keys] of Object.entries(families)) for (const key of keys.split(" ")) affinities.set(key, effect);
