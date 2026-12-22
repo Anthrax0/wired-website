@@ -14246,10 +14246,11 @@ function mountWiredWatchParty(){
   <div class="watch-party-header">
   <div data-watch-sources role="group" aria-label="Watch Party source">
   <button type="button" class="primary" aria-pressed="true" data-watch-source-youtube>YouTube</button>
-  <button type="button" class="ghost" aria-pressed="false" data-watch-source-hyperbeam>Hyperbeam</button>
+  <button type="button" class="ghost" aria-pressed="false" data-watch-source-hyperbeam>Shared browser</button>
   </div>
   <button type="button" class="ghost small" data-watch-sheet-shortcut="queue" hidden aria-label="Up Next queue" title="Up Next"><svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M3 6h12M3 12h12M3 18h8"/><path d="m17 14 4 3-4 3z"/></svg></button>
-  <button type="button" class="ghost small" data-watch-sheet-shortcut="search" hidden aria-label="Add YouTube link" title="Add YouTube link"><svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m16 16 5 5"/></svg></button>
+  <button type="button" class="ghost small" data-watch-sheet-shortcut="search" hidden aria-label="Paste YouTube link" title="Paste YouTube link"><svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 13a4 4 0 0 0 6 .4l4-4a4 4 0 0 0-5.7-5.7l-2 2M14 11a4 4 0 0 0-6-.4l-4 4a4 4 0 0 0 5.7 5.7l2-2"/></svg></button>
+  <button type="button" class="ghost small" data-watch-sheet-shortcut="people" hidden aria-label="Party people and host controls" title="People"><svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="9" cy="8" r="3"/><path d="M3 20v-2a6 6 0 0 1 12 0v2M16 5a3 3 0 0 1 0 6m2 3a5 5 0 0 1 3 5v1"/></svg></button>
   <button type="button" class="ghost small" data-watch-options aria-expanded="true" aria-label="Watch Party options">Hide options ▴</button>
   <button type="button" class="ghost small" data-watch-chat-view aria-pressed="false">Chat view</button>
   <button type="button" class="ghost small" data-watch-theater aria-pressed="false">Full screen</button>
@@ -14298,8 +14299,8 @@ function mountWiredWatchParty(){
   <span class="watch-party-visibility" data-watch-browser-visibility role="status" hidden></span>
   <button type="button" class="ghost small" data-watch-browser-drag aria-label="Move mini-player with the arrow keys or by dragging" hidden>Move</button>
   <button type="button" class="ghost small" data-watch-browser-size aria-expanded="true">Pop out</button>
-  <button type="button" class="ghost small" data-watch-browser-play>Enable playback</button>
-  <button type="button" class="ghost small" data-watch-browser-media-toggle hidden title="Send Space to the shared movie player">Play / Pause (movie)</button>
+  <button type="button" class="ghost small" data-watch-browser-play title="Resume playback on this device only">Resume my stream</button>
+  <button type="button" class="ghost small" data-watch-browser-media-toggle hidden title="Play or pause the shared movie for everyone">Play / Pause movie</button>
   <button type="button" class="ghost small" data-watch-browser-pip>Picture in Picture</button>
   <details class="watch-party-display"><summary>Display</summary>
   <div class="watch-party-display-options">
@@ -14338,7 +14339,7 @@ function mountWiredWatchParty(){
   <button type="button" data-watch-start>Start party</button> <button type="button" data-watch-join>Join party</button> <button type="button" class="ghost small" data-watch-share hidden>Invite this chat</button> <button type="button" class="ghost small" data-watch-link hidden>Share link</button>
   </div>
   <div data-watch-controls hidden>
-  <button type="button" data-watch-play>Play</button> <button type="button" data-watch-pause>Pause</button> <span class="watch-party-seek"><input type="number" min="0" max="86400" placeholder="Seconds" aria-label="Seek seconds" data-watch-seconds>
+  <button type="button" data-watch-play>Play</button> <button type="button" data-watch-pause hidden>Pause</button> <span class="watch-party-seek"><input type="number" min="0" max="86400" placeholder="Seconds" aria-label="Seek seconds" data-watch-seconds>
   <button type="button" data-watch-seek>Seek</button></span> <button type="button" data-watch-skip>Skip</button> <button type="button" class="ghost small" data-watch-restart-track hidden>Restart track</button> <button type="button" class="ghost small" data-watch-shuffle-next hidden>Shuffle next</button> <button type="button" data-watch-end>End party</button>
   </div>
   <details data-watch-queue hidden><summary>Up Next <span data-watch-queue-count aria-hidden="true"></span></summary>
@@ -14383,6 +14384,7 @@ body > #wiredWatchParty[data-watch-mini][data-watch-native-pip] .wired-watch-min
 body > #wiredWatchParty[data-watch-mini] .wired-watch-mini-header button[hidden]{display:none!important}
 body > #wiredWatchParty[data-watch-mini] [data-watch-recovery]:not([hidden]){position:relative;z-index:16}
 #wiredWatchParty [data-watch-pip-controls][hidden]{display:none!important}
+#wiredWatchParty [data-watch-controls] button[hidden],#wiredWatchParty [data-watch-sheet-shortcut][hidden]{display:none!important}
 :root body #wiredWatchParty [data-watch-pip-controls]:not([hidden]){display:flex!important;flex-wrap:wrap;gap:4px;padding:4px 0;position:relative;z-index:16}
 :root body #wiredWatchParty [data-watch-pip-controls] button{flex:1 1 auto;min-height:44px;white-space:normal}
 :root body #wiredWatchParty [data-watch-pip-controls] button[hidden]{display:none!important}
@@ -14405,10 +14407,10 @@ body > #wiredWatchParty[data-watch-mini] .wired-watch-mini-hit{z-index:14}
  theaterButton.onclick=()=>setTheater(!panel.hasAttribute('data-theater'));
  const theaterEscape=event=>{if(event.key==='Escape'&&panel.hasAttribute('data-theater'))setTheater(false);};
  document.addEventListener('keydown',theaterEscape);
- for(const [key,label] of Object.entries({play:'Play',pause:'Pause',skip:'Skip video','chat-view':'Switch chat or video layout',theater:'Toggle full screen',pop:'Pop out or return to chat','browser-size':'Pop out or return to chat','browser-media-toggle':'Play or pause movie','browser-pip':'Picture in Picture'})){q(key).setAttribute('aria-label',label);q(key).title=label;}
+ for(const [key,label] of Object.entries({play:'Play for everyone',pause:'Pause for everyone',skip:'Skip video','chat-view':'Switch chat or video layout',theater:'Toggle full screen',pop:'Pop out or return to chat','browser-size':'Pop out or return to chat','browser-media-toggle':'Play or pause the shared movie for everyone','browser-pip':'Picture in Picture'})){q(key).setAttribute('aria-label',label);q(key).title=label;}
  const optionsButton=q('options');
  const sheet=document.createElement('dialog');sheet.setAttribute('data-watch-sheet','');sheet.setAttribute('aria-labelledby','wiredWatchSheetTitle');
- sheet.innerHTML=`<div class="watch-sheet-heading"><h3 id="wiredWatchSheetTitle">Watch Party</h3><button type="button" class="ghost small" data-sheet-close aria-label="Close options">×</button></div><nav class="watch-sheet-tabs" aria-label="Watch Party sections"><button type="button" data-sheet-tab="queue">Up Next</button><button type="button" data-sheet-tab="search">YouTube link</button><button type="button" data-sheet-tab="people">People</button><button type="button" data-sheet-tab="settings">Settings</button></nav><div data-sheet-content></div>`;
+ sheet.innerHTML=`<div class="watch-sheet-heading"><h3 id="wiredWatchSheetTitle">Watch Party</h3><button type="button" class="ghost small" data-sheet-close aria-label="Close options">×</button></div><nav class="watch-sheet-tabs" aria-label="Watch Party sections"><button type="button" data-sheet-tab="queue">Up Next</button><button type="button" data-sheet-tab="search">Paste link</button><button type="button" data-sheet-tab="people">People</button><button type="button" data-sheet-tab="settings">Settings</button></nav><div data-sheet-content></div>`;
  panel.append(sheet);
  const sheetContent=sheet.querySelector('[data-sheet-content]');
  const sheetItems=[];
@@ -14473,7 +14475,7 @@ body > #wiredWatchParty[data-watch-mini] .wired-watch-mini-hit{z-index:14}
   optionsButton.setAttribute('aria-expanded',String(!collapsed));
   optionsButton.textContent=compact?'⋯':collapsed?'Show options ▾':'Hide options ▴';
   optionsButton.title=compact?'Watch Party options':'';
-  for(const shortcut of panel.querySelectorAll('[data-watch-sheet-shortcut]'))shortcut.hidden=!compact||q('youtube').hidden;
+  for(const shortcut of panel.querySelectorAll('[data-watch-sheet-shortcut]'))shortcut.hidden=!compact||(shortcut.dataset.watchSheetShortcut!=='people'&&q('youtube').hidden);
   if(collapsed)panel.querySelectorAll('[data-watch-panel] details[open]').forEach(detail=>{detail.open=false;});
   if(focus)optionsButton.focus({preventScroll:true});
  }
@@ -14990,6 +14992,8 @@ body > #wiredWatchParty[data-watch-mini] .wired-watch-mini-hit{z-index:14}
   q('pop').hidden=!row?.video_id&&!joined;
   q('end').hidden=!original;
   q('controls').hidden=!(joined&&operator);
+  q('play').hidden=!!row?.playing;
+  q('pause').hidden=!row?.playing;
   for(const key of ['play','pause','seek','skip','seconds','restart-track'])q(key).disabled=!row?.video_id||!ready;
   q('shuffle-next').disabled=!row?.queue?.some(item=>item.id!==row.current_item)||!ready;
   const members=row?.members||[];
