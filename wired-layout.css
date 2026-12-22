@@ -1102,7 +1102,7 @@ body #view .chat-window[data-watch-chat-view] .chat-log {flex:1 1 auto;min-heigh
  [data-watch-youtube] > :is([data-watch-roles],[data-watch-manage],[data-watch-queue])
 ):not([data-watch-sheet] *) {display:none!important;}
 :root body #view #wiredWatchParty[data-options-collapsed]:has([data-watch-hyperbeam]:not([hidden]) [data-watch-browser-shell]:not([hidden]) .wired-hyperbeam-surface) :is([data-watch-sources],[data-watch-browser-setup]):not([data-watch-sheet] *),
-:root body #view #wiredWatchParty[data-options-collapsed]:has([data-watch-youtube]:not([hidden]) [data-watch-video] iframe) :is([data-watch-sources],[data-watch-youtube] > [data-watch-status],[data-watch-youtube] > [data-watch-search-box],[data-watch-youtube] > .watch-party-field,[data-watch-youtube] > .watch-party-actions,[data-watch-youtube] > [data-watch-controls] > :not([data-watch-play],[data-watch-pause],[data-watch-skip])):not([data-watch-sheet] *) {
+:root body #view #wiredWatchParty[data-options-collapsed]:has([data-watch-youtube]:not([hidden]) [data-watch-video] iframe) :is([data-watch-sources],[data-watch-youtube] > [data-watch-status],[data-watch-youtube] > .watch-party-field,[data-watch-youtube] > .watch-party-actions,[data-watch-youtube] > [data-watch-controls] > :not([data-watch-play],[data-watch-pause],[data-watch-skip])):not([data-watch-sheet] *) {
  display:none!important;
 }
 :root body #view #wiredWatchParty[data-options-collapsed] [data-watch-browser-toolbar] {
@@ -1261,7 +1261,7 @@ body > #wiredWatchParty[data-watch-mini] .wired-watch-mini-hit {
 #wiredWatchParty [data-sheet-content] {display:grid;gap:10px;min-width:0;}
 #wiredWatchParty [data-sheet-content] > :is(details,div,p) {margin:0;min-width:0;}
 #wiredWatchParty [data-watch-sheet] .watch-party-display-options {position:static;width:100%;max-width:none;}
-:root body #view #wiredWatchParty:has([data-watch-controls][hidden]) [data-watch-sheet] :is(.watch-party-seek,[data-watch-restart-track],[data-watch-shuffle-next],[data-watch-end]) {display:none!important;}
+:root body #view #wiredWatchParty:has([data-watch-controls][hidden]) [data-watch-sheet] :is(.watch-party-seek,[data-watch-end]) {display:none!important;}
 @media(max-width:1049px) {
  :root body #view .chat-window[data-watch-chat-view] #wiredWatchParty[data-options-collapsed] .watch-party-header {flex-wrap:wrap;}
  :root body #view #wiredWatchParty [data-watch-sheet][open] {max-height:70dvh!important;}
