@@ -1608,3 +1608,18 @@
 :root[data-wired-theme="livewire"] body #view .profile-unified-content {
   padding: 16px !important;
 }
+
+
+/* Livewire chat cleanup: solid structure over layered metallic gradients. */
+:root[data-wired-theme="livewire"] body #view .chat-window :is(.chat-window-header,.chat-composer):not(.has-room-artwork,[style*="background"]) {
+ background: #17191d !important;
+ box-shadow: none !important;
+}
+:root[data-wired-theme="livewire"] body #view #wiredWatchParty :is([data-watch-sources],[data-watch-controls],[data-watch-browser-toolbar],.watch-party-display-options) {
+ background: #17191d !important;
+ box-shadow: none !important;
+}
+:root[data-wired-theme="livewire"] body #view #wiredWatchParty :is([data-watch-sources] button,[data-watch-controls] button,[data-watch-browser-toolbar] button,.watch-party-actions button):not([data-watch-browser-share]) {
+ background: #25272c !important;
+ box-shadow: none !important;
+}
