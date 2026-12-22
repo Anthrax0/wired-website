@@ -9,8 +9,8 @@ css = (root / "styles.css").read_text()
 aura_css = (root / "wired-yokai-auras.css").read_text()
 js = (root / "wired-yokai-auras.js").read_text()
 index = (root / "index.html").read_text()
-assert "wired-yokai-auras.css?v=1" in index
-assert "wired-yokai-auras.js?v=1" in index
+assert "wired-yokai-auras.css?v=3" in index
+assert "wired-yokai-auras.js?v=3" in index
 paths = {
     ("nekomata", 1): "assets/yokai/nekomata-stage-1.gif",
     ("nekomata", 15): "assets/nekomata-stage-2-clean-animation.gif",
@@ -27,7 +27,7 @@ def portrait(slug, level):
     path = root / paths[(slug, level)]
     assert path.is_file(), path
     return path.as_uri()
-samples = [("nekomata", 1, "spirit"), ("nekomata", 15, "spirit"), ("nekomata", 45, "spirit"), ("nekomata", 90, "spirit"), ("nurikabe", 99, "earth"), ("oni", 45, "fire"), ("tengu", 45, "lightning"), ("onryo", 45, "shadow"), ("yuki-onna", 45, "ice"), ("kappa", 45, "water")]
+samples = [("nekomata", 1, "spirit"), ("nekomata", 15, "spirit"), ("nekomata", 45, "fire"), ("nekomata", 90, "fire"), ("nurikabe", 99, "earth"), ("oni", 45, "fire"), ("tengu", 45, "lightning"), ("onryo", 45, "shadow"), ("yuki-onna", 45, "ice"), ("kappa", 45, "water")]
 def card(i, slug, level):
     return f'<article class="pet-card" data-owned-yokai="{i}"><span class="pet-level">LVL {level}</span><div class="pet-creature yokai-owned-art yokai-motion yokai-{slug}"><img class="yokai-portrait-image" src="{portrait(slug, level)}"></div></article>'
 with sync_playwright() as p:
@@ -44,12 +44,29 @@ with sync_playwright() as p:
             art=page.locator("[data-wired-aura]").nth(i)
             assert art.get_attribute("data-wired-aura")==expected
             assert art.get_attribute("data-wired-aura-stage")==str(4 if level>=90 else 3 if level>=45 else 2 if level>=15 else 1)
-            assert art.evaluate("(el)=>getComputedStyle(el,'::after').backgroundImage.includes('data:image/svg+xml')")
+            art.scroll_into_view_if_needed()
+            page.wait_for_function("(el)=>el.dataset.wiredFlow === 'active'", arg=art.element_handle())
+            assert art.locator("canvas.wired-aura-fluid").count()==1
+            assert art.evaluate("(el)=>getComputedStyle(el.querySelector('canvas')).zIndex")=="0"
+            assert art.evaluate("(el)=>getComputedStyle(el.querySelector('canvas')).pointerEvents")=="none"
+            assert art.evaluate("(el)=>getComputedStyle(el,'::after').visibility")=="hidden"
+            assert art.evaluate("""(el)=>{
+                const c=el.querySelector('canvas'),w=c.width,h=c.height;
+                const d=c.getContext('2d').getImageData(0,0,w,h).data;
+                const alpha=(x,y)=>d[(y*w+x)*4+3];
+                for(let x=0;x<w;x++)if(alpha(x,0)||alpha(x,h-1))return false;
+                for(let y=0;y<h;y++)if(alpha(0,y)||alpha(w-1,y))return false;
+                return d.some((v,i)=>i%4===3&&v>20);
+            }"""), "Aura must have visible energy and fully transparent edges"
             assert art.evaluate("(el)=>getComputedStyle(el,'::after').pointerEvents")=="none"
             assert art.evaluate("(el)=>getComputedStyle(el.querySelector('img')).zIndex")=="1"
             assert art.evaluate("(el)=>getComputedStyle(el,'::after').zIndex")=="0"
             assert art.evaluate("(el)=>el.querySelector('img').getAttribute('src')")==portrait(slug,level)
         page.wait_for_function("Array.from(document.images).every(img => img.complete && img.naturalWidth > 0)")
+        page.locator("[data-wired-aura]").first.scroll_into_view_if_needed()
+        sample=page.locator("canvas.wired-aura-fluid").first
+        start=sample.evaluate("(c)=>c.toDataURL()")
+        page.wait_for_function("([c,frame])=>c.toDataURL()!==frame", arg=[sample.element_handle(),start])
         page.screenshot(path=str(out / f"{engine}-mobile.png"), full_page=True, animations="allow")
         page.evaluate("document.querySelector('.pet-level').textContent='LVL 99'")
         page.wait_for_function("document.querySelector('[data-wired-aura]').dataset.wiredAuraStage === '4'")
@@ -58,5 +75,14 @@ with sync_playwright() as p:
         page.evaluate("""document.querySelector('#view').insertAdjacentHTML('beforeend','<div class="pet-adopt-art yokai-motion yokai-kappa"><img class="yokai-portrait-image"></div>')""")
         page.wait_for_function("document.querySelector('.pet-adopt-art').dataset.wiredAura === 'water'")
         page.emulate_media(reduced_motion="reduce")
-        assert page.locator("[data-wired-aura]").first.evaluate("(el)=>getComputedStyle(el,'::after').animationName")=="none"
+        sample.scroll_into_view_if_needed()
+        page.wait_for_function("matchMedia('(prefers-reduced-motion: reduce)').matches")
+        page.wait_for_function("document.querySelector('[data-wired-aura]').dataset.wiredMotion === 'still'")
+        still=sample.evaluate("(c)=>c.toDataURL()")
+        page.wait_for_timeout(300)
+        assert sample.evaluate("(c)=>c.toDataURL()")==still
+        page.emulate_media(reduced_motion="no-preference")
+        page.wait_for_function("!matchMedia('(prefers-reduced-motion: reduce)').matches")
+        page.wait_for_function("document.querySelector('[data-wired-aura]').dataset.wiredMotion === 'animated'")
+        page.wait_for_function("([c,frame])=>c.toDataURL()!==frame", arg=[sample.element_handle(),still])
         browser.close()
