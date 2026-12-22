@@ -10,16 +10,17 @@ const poll=take(' const poll=async(force=false)=>{',' function watchOffline(){')
  const sandbox={setTimeout,clearTimeout,performance,Date,navigator:{onLine:true}, requests:[], notices:[], rows:[]};
  const context=vm.createContext(sandbox);
  vm.runInContext(deadline+`
- let snapshotEpoch=0,reading=null,polling=null,snapshotFailures=0,nextSnapshotRetry=0,recoveryPending=false,row=null;
+ let snapshotEpoch=0,reading=null,polling=null,snapshotFailures=0,nextSnapshotRetry=0,recoveryPending=false,row=null,recoveryVersion=0;
  let ready=false,joined=false,mini=false,appliedRevision=null,thread='test';
  const youtubeVisible=()=>true, panel={hasAttribute:()=>false};
  const sb={rpc:()=>new Promise(resolve=>requests.push(resolve))};
  const synchronize=()=>rows.push(row?.video_id);
  const render=()=>{},canControl=()=>false,close=()=>{},endMini=()=>{},setWatchRecovery=(...args)=>notices.push(args);
- const watchOffline=()=>{recoveryPending=true;notices.push(['offline'])};
+ const requestYouTubeRecovery=()=>{recoveryPending=true;recoveryVersion++};
+ const watchOffline=()=>{requestYouTubeRecovery();notices.push(['offline'])};
  const invalidate=()=>{snapshotEpoch++;reading=null;polling=null;row=null;recoveryPending=false;snapshotFailures=0;nextSnapshotRetry=0};
  `+refresh+poll+`
- globalThis.test={refresh,poll,invalidate,deadline:wiredWatchReadWithDeadline,state:()=>({row,reading:!!reading,polling:!!polling,recoveryPending})};
+ globalThis.test={refresh,poll,invalidate,requestYouTubeRecovery,deadline:wiredWatchReadWithDeadline,state:()=>({row,reading:!!reading,polling:!!polling,recoveryPending})};
  `,context);
  const t=sandbox.test;
  await assert.rejects(t.deadline(()=>new Promise(()=>{}),15),/timed out/);
@@ -43,6 +44,16 @@ const poll=take(' const poll=async(force=false)=>{',' function watchOffline(){')
  const offline=t.poll(true);await Promise.resolve();await Promise.resolve();
  sandbox.navigator.onLine=false;sandbox.requests[4]({data:{video_id:'offline-response'}});await offline;
  assert.equal(t.state().row.video_id,'current');assert.equal(t.state().recoveryPending,true);
+ sandbox.navigator.onLine=true;
+ const superseded=t.poll(true);await Promise.resolve();await Promise.resolve();
+ t.requestYouTubeRecovery();sandbox.requests[5]({data:{video_id:'stale-foreground'}});await superseded;
+ for(let i=0;i<20;i++)await Promise.resolve();
+ assert.equal(t.state().row.video_id,'current');assert.equal(t.state().recoveryPending,true);
+ assert.equal(sandbox.requests.length,7);
+ sandbox.requests[6]({data:{video_id:'fresh-foreground'}});
+ for(let i=0;i<20;i++)await Promise.resolve();
+ assert.equal(t.state().row.video_id,'fresh-foreground');assert.equal(t.state().recoveryPending,false);
+ assert(!sandbox.rows.includes('stale-foreground'));
  console.log('Watch recovery tests passed');
 })().catch(e=>{console.error(e);process.exitCode=1});
 
