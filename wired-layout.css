@@ -2596,3 +2596,21 @@ body :is(#view, dialog) button.primary :is(svg, span[aria-hidden="true"]),
 body :is(#view, dialog) button[aria-current="page"] :is(svg, span[aria-hidden="true"]) {
   opacity: 1;
 }
+
+
+/* Home content rails: reserve full frames for the hero and real content cards. */
+body #view :is(#wiredHomeFeatured,#wiredHomeShortcuts,#wiredHomeCommunities,#wiredHomeWatchTogether,#wiredHomeMembers) :is(.wired-community-section-heading,.inbox-heading,.section-head):not(.amino-community-card *) {
+  padding: 0 0 9px !important;
+  background: transparent !important;
+  border: 0 !important;
+  border-bottom: 1px solid var(--wired-border, var(--comic-line)) !important;
+  border-radius: 0 !important;
+  box-shadow: none !important;
+}
+body #view :is(#wiredHomeFeatured,#wiredHomeShortcuts,#wiredHomeCommunities,#wiredHomeWatchTogether,#wiredHomeMembers) :is(.wired-community-section-heading,.inbox-heading,.section-head) :is(h2,h3) {
+  margin: 0 !important;
+  padding: 0 !important;
+}
+body #view :is(#wiredHomeFeatured,#wiredHomeShortcuts,#wiredHomeCommunities,#wiredHomeWatchTogether,#wiredHomeMembers) :is(.wired-community-section-heading,.inbox-heading,.section-head) > :is(button,a.ghost) {
+  min-height: 36px;
+}
