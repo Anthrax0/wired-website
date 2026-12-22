@@ -210,3 +210,29 @@ const hyperbeamRecover=take(' async function recover(manual=false){',' return {c
  a.duration(100);await a.advance();assert.deepEqual(context.calls,['advance']);
  console.log('Suspended YouTube end safeguards passed');
 })().catch(e=>{console.error(e);process.exitCode=1});
+
+{
+ const context=vm.createContext({});
+ vm.runInContext(`
+ const controls={};const q=k=>controls[k]||={hidden:false};
+ const shortcuts=['queue','search','people'].map(k=>({dataset:{watchSheetShortcut:k},hidden:true}));
+ let active=true,ready=true,joined=true,operator=true,row={playing:true,video_id:'id',queue:[]};
+ const optionsButton={setAttribute(){},focus(){}};
+ const panel={toggleAttribute(){},hasAttribute:()=>active,querySelectorAll:s=>s==='[data-watch-sheet-shortcut]'?shortcuts:[]};
+ const closeWatchSheet=()=>{};
+ `+take(' function setOptionsCollapsed(', ' function autoFoldWatchOptions()')+`
+ function update(){`+take("  q('controls').hidden=!(joined&&operator);","  const members=row?.members||[];")+`}
+ globalThis.ui={q,shortcuts,update,setOptionsCollapsed,playing:v=>row.playing=v,youtube:v=>q('youtube').hidden=!v,joined:v=>joined=v,operator:v=>operator=v,active:v=>active=v};
+ `,context);
+ const u=context.ui;
+ u.update();assert.equal(u.q('play').hidden,true);assert.equal(u.q('pause').hidden,false);
+ u.playing(false);u.update();assert.equal(u.q('play').hidden,false);assert.equal(u.q('pause').hidden,true);
+ u.operator(false);u.update();assert.equal(u.q('controls').hidden,true);
+ u.operator(true);u.joined(false);u.update();assert.equal(u.q('controls').hidden,true);
+ u.youtube(true);u.setOptionsCollapsed(true);assert(u.shortcuts.every(s=>!s.hidden));
+ u.youtube(false);u.setOptionsCollapsed(true);assert(u.shortcuts[0].hidden&&u.shortcuts[1].hidden&&!u.shortcuts[2].hidden);
+ u.setOptionsCollapsed(false);assert(u.shortcuts.every(s=>s.hidden));
+ u.active(false);u.setOptionsCollapsed(true);assert(u.shortcuts.every(s=>s.hidden));
+ assert(source.includes('aria-label="Paste YouTube link"'));
+ console.log('Streamlined Watch Party control checks passed');
+}
