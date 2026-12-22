@@ -14955,6 +14955,20 @@ body > #wiredWatchParty[data-watch-mini] .wired-watch-mini-hit{z-index:14}
  scrub.onchange=()=>{const at_seconds=Number(scrub.value);scrubbing=false;if(canControl()&&ready&&row?.video_id)void action(()=>command('playback',{should_play:row.playing,at_seconds}))();};
  scrub.onpointercancel=()=>{scrubbing=false;};scrub.onblur=()=>{scrubbing=false;};
  const timelineTimer=setInterval(updateTimeline,500);
+ async function transferYouTubeHost(member,leaveAfter=false){
+  if(!youtubeVisible()||row?.host_id!==user||busy)return;
+  const epoch=snapshotEpoch;
+  const eligible=()=>valid()&&youtubeVisible()&&epoch===snapshotEpoch&&row?.host_id===user&&row.members?.some(person=>person.id===member.id)&&(!leaveAfter||row.cohosts.includes(member.id));
+  if(!eligible())return;
+  const label=leaveAfter?'Transfer & leave':'Transfer host';
+  if(!await wiredDialog('Transfer Watch Party hosting to '+member.name+'? Playback and the queue will continue.'+(leaveAfter?' Your player will close after the transfer is confirmed.':''),{heading:'Transfer host',acceptLabel:label})||!eligible())return;
+  const transferred=await command('transfer_host',{item:member.id});
+  if(!valid()||!youtubeVisible()||epoch!==snapshotEpoch)return;
+  if(transferred&&row?.host_id===member.id){
+   if(leaveAfter)setWatchPartyOpen(false);
+   else toast(member.name+' is now the Watch Party host.');
+  }else status('Host transfer could not be confirmed. Check the current host before leaving.');
+ }
  function render(){
   updateTimeline();
   panel.toggleAttribute('data-watch-playing',!!row?.playing);
@@ -14986,17 +15000,21 @@ body > #wiredWatchParty[data-watch-mini] .wired-watch-mini-hit{z-index:14}
     if(host||cohost){
      const badge=document.createElement('strong');
      badge.className='meta';
-     badge.textContent=member.name+' · '+(host?'Host':'Co-host');
+     badge.textContent=member.name+' · '+(host?(row.host_active===false?'Host · left chat':'Host'):'Co-host');
      q('roles').append(badge,document.createTextNode(' '));
     }
     if(!original||host)continue;
     const entry=document.createElement('p');
     entry.append(document.createTextNode(member.name+' '),
      button(cohost?'Remove co-host':'Make co-host',()=>command(cohost?'revoke':'appoint',{item:member.id})),
-     button('Transfer host',async()=>{if(await wiredDialog('Transfer Watch Party hosting to '+member.name+'? Playback and the queue will continue.',{heading:'Transfer host',acceptLabel:'Transfer host'})&&valid()&&row?.host_id===user)return command('transfer_host',{item:member.id});}));
+     button('Transfer host',()=>transferYouTubeHost(member)));
+    if(cohost)entry.append(button('Transfer & leave',()=>transferYouTubeHost(member,true)));
     q('members').append(entry);
    }
-   if(!original&&operator&&row?.host_active===false)q('roles').append(button('Take over as host',()=>command('claim_host')));
+   if(!original&&operator&&row?.host_active===false){
+    const notice=document.createElement('span');notice.className='meta';notice.textContent='Host left the chat. A co-host can take over without ending playback. ';
+    q('roles').append(notice,button('Take over as host',async()=>{if(!youtubeVisible()||!canControl()||row?.host_active!==false)return;const claimed=await command('claim_host');if(claimed&&valid()&&youtubeVisible()&&row?.host_id===user)toast('You are now the Watch Party host.');}));
+   }
    if(original&&!q('members').children.length)q('members').textContent='No other eligible chat members.';
   }
 
