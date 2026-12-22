@@ -314,3 +314,40 @@ const hyperbeamRecover=take(' async function recover(manual=false){',' return {c
  assert(!layout.includes('height:78dvh'));
  console.log('Watch Party chat viewport sizing checks passed');
 }
+
+(async()=>{
+ const context=vm.createContext({events:[],requests:[],titles:[],controls:{}});
+ vm.runInContext(`
+ let row={video_id:null,revision:'idle'},operator=true,busy=false,pendingLinkAdd=null,joined=true,ready=true,snapshotEpoch=1,visible=true;
+ let autoFoldedOptions=true,active=true;
+ const panel={hasAttribute:()=>active,removeAttribute:()=>active=false};
+ const resetWatchGestures=()=>events.push('reset'),setOptionsCollapsed=v=>events.push(['collapse',v]),applyChatView=()=>events.push('layout');
+ const canControl=()=>operator,youtubeVisible=()=>visible;
+ const q=k=>controls[k]||={value:k==='url'?'https://youtu.be/abcdefghijk':'',classList:{toggle(){}},focus(){}};
+ const wiredYouTubeId=()=> 'abcdefghijk',videoTitle=()=>new Promise(resolve=>titles.push(resolve));
+ const command=async(...args)=>{requests.push(args);return true;};
+ const errorText=e=>String(e);
+ `+take(' function updateYouTubeLinkControls(){',' function render(){')+`
+ `+take(' async function submit(){'," q('start').onclick=action(submit);")+`
+ globalThis.t={updateYouTubeLinkControls,reopenFinishedYouTubeQueue,submit,q,setRow:v=>row=v,setOperator:v=>operator=v,setEpoch:v=>snapshotEpoch=v,setActive:v=>active=v};
+ `,context);
+ const t=context.t;
+ t.updateYouTubeLinkControls();
+ assert.equal(t.q('start').textContent,'Play now');assert.equal(t.q('start').hidden,false);
+ assert.equal(t.q('join').hidden,true);
+ t.reopenFinishedYouTubeQueue();assert.equal(JSON.stringify(context.events),JSON.stringify(['reset',['collapse',false],'layout']));
+ t.reopenFinishedYouTubeQueue();assert.equal(context.events.length,3);
+ const play=t.submit();assert.equal(t.q('start').disabled,true);
+ await t.submit();assert.equal(context.titles.length,1);
+ context.titles[0]('New video');await play;
+ assert.equal(context.requests[0][0],'replace');assert.equal(context.requests[0][2],true);
+ assert.equal(t.q('url').value,'');assert.equal(t.q('start').disabled,false);
+ t.setOperator(false);t.updateYouTubeLinkControls();assert.equal(t.q('start').hidden,true);
+ assert.equal(t.q('add').disabled,false);await t.submit();assert.equal(context.requests.length,1);
+ t.setOperator(true);t.setRow({video_id:'current',revision:'live'});t.updateYouTubeLinkControls();
+ assert.equal(t.q('start').textContent,'Replace video');assert.equal(t.q('join').hidden,false);
+ const stale=t.submit();t.setRow({video_id:'other',revision:'changed'});context.titles[1]('Late title');await stale;assert.equal(context.requests.length,1);
+ t.setRow(null);t.updateYouTubeLinkControls();assert.equal(t.q('start').textContent,'Start party');assert.equal(t.q('add').disabled,true);assert.equal(t.q('join').hidden,true);
+ const start=t.submit();context.titles[2]('First video');await start;assert.equal(context.requests[1][0],'start');
+ console.log('YouTube finished queue Play now checks passed');
+})().catch(e=>{console.error(e);process.exitCode=1});
