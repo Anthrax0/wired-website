@@ -2370,3 +2370,37 @@ body #view .manager-settings > .field + .hint {
  margin-bottom: 2px;
  gap: 2px 5px;
 }
+
+/* Keep room identity on one line without squeezing the navigation targets. */
+:root body #view .chat-window #wiredChatHeader > .chat-window-title {
+ flex:1 1 0;
+ min-width:0;
+}
+:root body #view .chat-window #wiredChatHeader .wired-room-identity {
+ width:100%;
+ max-width:100%;
+ gap:6px;
+}
+:root body #view .chat-window #wiredChatHeader .wired-room-name {
+ flex:1 1 0;
+ min-width:0;
+ grid-template-columns:minmax(0,1fr);
+}
+:root body #view .chat-window #wiredChatHeader .chat-window-title > button > strong {
+ flex:1 1 0;
+ min-width:0;
+ text-align:start;
+}
+:root body #view .chat-window #wiredChatHeader > .chat-window-actions,
+:root body #view .chat-window #wiredChatHeader > .chat-back {
+ flex-shrink:0;
+}
+:root body #view .chat-window #wiredChatHeader .chat-window-actions > details > summary::-webkit-details-marker {
+ display:none;
+}
+@layer wired-chat-room-polish {
+ :root body #view .chat-window #wiredChatHeader :is(button,summary):focus-visible {
+  outline:2px solid var(--chat-room-accent)!important;
+  outline-offset:-2px;
+ }
+}
