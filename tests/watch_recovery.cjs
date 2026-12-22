@@ -210,3 +210,32 @@ const hyperbeamRecover=take(' async function recover(manual=false){',' return {c
  a.duration(100);await a.advance();assert.deepEqual(context.calls,['advance']);
  console.log('Suspended YouTube end safeguards passed');
 })().catch(e=>{console.error(e);process.exitCode=1});
+
+(async()=>{
+ const context=vm.createContext({Date,events:[],notices:[],pending:[]});
+ vm.runInContext(`
+ let pipTransition=null,client={},setupPrivate=false,expiresAt=Date.now()+60000;
+ const video={readyState:4,paused:false,requestPictureInPicture:()=>new Promise(resolve=>pending.push(resolve))};
+ let mounted=video;
+ const player={firstElementChild:{shadowRoot:{querySelector:()=>mounted}}};
+ const document={pictureInPictureEnabled:true,visibilityState:'visible',pictureInPictureElement:null,addEventListener(){},exitPictureInPicture:async()=>{events.push('exit');document.pictureInPictureElement=null}};
+ const window={addEventListener(){}},viewportOptions={};
+ const valid=()=>true,details={hidden:false},q=()=>({hidden:false}),panel={hasAttribute:()=>true};
+ const wiredWatchVideoInPip=v=>!!v&&(v.webkitPresentationMode==='picture-in-picture'||document.pictureInPictureElement===v);
+ const bindPictureInPicture=v=>events.push(['sync',wiredWatchVideoInPip(v)]),paintPip=v=>events.push(['paint',v]),toast=v=>notices.push(v);
+ `+take(' function supportsNativePip(video){'," q('browser-pip').onclick=")+`
+ globalThis.pip={video,document,canPip,togglePip,syncPipOnReturn,privacy:v=>setupPrivate=v,unmount:()=>mounted=null};
+ `,context);
+ const p=context.pip;
+ assert.equal(p.canPip(),true);p.document.pictureInPictureEnabled=false;assert.equal(p.canPip(),false);
+ p.document.pictureInPictureEnabled=true;p.privacy(true);assert.equal(p.canPip(),false);
+ await p.togglePip();assert.equal(context.pending.length,0);
+ p.privacy(false);const opening=p.togglePip();await p.togglePip();assert.equal(context.pending.length,1);
+ p.document.pictureInPictureElement=p.video;context.pending[0]();await opening;
+ assert.equal(JSON.stringify(context.events.at(-1)),JSON.stringify(['paint',true]));
+ await p.togglePip();assert.equal(p.document.pictureInPictureElement,null);
+ p.document.pictureInPictureElement=p.video;p.syncPipOnReturn();assert.equal(JSON.stringify(context.events.at(-1)),JSON.stringify(['sync',true]));
+ p.document.pictureInPictureElement=null;const abandoned=p.togglePip();p.unmount();p.document.pictureInPictureElement=p.video;context.pending[1]();await abandoned;
+ assert.equal(p.document.pictureInPictureElement,null);
+ console.log('PiP lifecycle regression checks passed');
+})().catch(e=>{console.error(e);process.exitCode=1});
