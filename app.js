@@ -17929,11 +17929,32 @@ async function toggleFollowerInvitePanel(){
  const panel=$("inviteFollowersPanel");if(!panel)return;if(!panel.hidden){panel.hidden=true;return;}panel.hidden=false;
  const tid=state.activeThread,community=!!state.threads.find(t=>String(t.id)===String(tid))?.community_id;
  panel.innerHTML='<div class="chat-invite-heading"><strong>Invite '+(community?'Community':'Global')+' Members</strong><button type="button" class="chat-invite-close" id="closeFollowerInvite" aria-label="Close">×</button></div>'+inviteSourceMarkup()+'<input type="search" id="chatInviteSearch" aria-label="Search Invitees" placeholder="Search Your Followers"><div id="chatInviteChoices" style="max-height:280px;overflow:auto" aria-live="polite"></div><p class="hint" id="chatInviteCount">0 selected</p><button type="button" class="primary" id="sendSelectedInvites" disabled>Send Chat Requests</button>';
- const list=$("chatInviteChoices"),search=$("chatInviteSearch"),btn=$("sendSelectedInvites"),selected=new Set(),sent=new Set();let sending=false;
- const update=()=>{if(!panel.isConnected)return;$("chatInviteCount").textContent=selected.size+" selected";btn.disabled=sending||!selected.size;};
- const draw=mountInviteDirectory({host:panel,list,search,community,path:"/threads/"+encodeURIComponent(tid)+"/followers",render:m=>inviteCheckboxRow(m,selected,sent),bind:()=>{list.querySelectorAll("[data-invite-choice]").forEach(c=>c.onchange=()=>{if(c.checked)selected.add(c.dataset.inviteChoice);else selected.delete(c.dataset.inviteChoice);update();});}});
- $("closeFollowerInvite").onclick=()=>panel.hidden=true;
- btn.onclick=async()=>{if(sending)return;sending=true;update();let count=0;for(const id of [...selected]){if(state.activeThread!==tid||!panel.isConnected)break;try{const result=await api("/threads/"+encodeURIComponent(tid)+"/invite","POST",{user_id:id});sent.add(id);selected.delete(id);if(result.pending)toast("Chat request already pending.");else count++;}catch(e){toast(errorText(e));}}sending=false;if(state.activeThread===tid&&panel.isConnected){draw();update();if(count)toast(count+" chat request(s) sent.");}};
+ const list=$("chatInviteChoices"),search=$("chatInviteSearch"),btn=$("sendSelectedInvites"),selected=new Set(),sent=new Set();let sending=false,progress="";
+ const status=$("chatInviteCount"),close=$("closeFollowerInvite");
+ status.setAttribute("role","status");
+ const update=()=>{if(!panel.isConnected||!btn.isConnected)return;status.textContent=progress||selected.size+" selected";btn.disabled=sending||!selected.size;btn.textContent=sending?"Sending invitations…":"Send Chat Requests";btn.setAttribute("aria-busy",String(sending));close.disabled=sending;list.querySelectorAll("[data-invite-choice]").forEach(c=>c.disabled=sending||sent.has(c.dataset.inviteChoice));};
+ const draw=mountInviteDirectory({host:panel,list,search,community,path:"/threads/"+encodeURIComponent(tid)+"/followers",render:m=>inviteCheckboxRow(m,selected,sent),bind:()=>{list.querySelectorAll("[data-invite-choice]").forEach(c=>c.onchange=()=>{if(sending){c.checked=selected.has(c.dataset.inviteChoice);return;}progress="";if(c.checked)selected.add(c.dataset.inviteChoice);else selected.delete(c.dataset.inviteChoice);update();});update();}});
+ close.onclick=()=>{if(!sending)panel.hidden=true;};
+ btn.onclick=async()=>{
+  if(sending||!selected.size)return;
+  const ids=[...selected],failures=[];let count=0,pending=0,done=0;
+  sending=true;progress="Sending invitations… 0 of "+ids.length;update();
+  try{
+   for(const id of ids){
+    if(state.activeThread!==tid||!btn.isConnected)break;
+    try{const result=await api("/threads/"+encodeURIComponent(tid)+"/invite","POST",{user_id:id});sent.add(id);selected.delete(id);if(result.pending)pending++;else count++;}
+    catch(e){failures.push(errorText(e));}
+    done++;progress="Sending invitations… "+done+" of "+ids.length;update();
+   }
+  }finally{
+   sending=false;
+   if(state.activeThread===tid&&btn.isConnected){
+    progress=count+" sent"+(pending?", "+pending+" already pending":"")+(failures.length?", "+failures.length+" failed: "+[...new Set(failures)].join("; "):"");
+    draw();update();toast(progress);
+    if(done===ids.length&&!failures.length)panel.hidden=true;
+   }
+  }
+ };
 }
 
 async function sendChatBody(body,button,afterSend,reply=null,sendId=null){
