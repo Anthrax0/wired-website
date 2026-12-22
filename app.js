@@ -15581,7 +15581,7 @@ body > #wiredWatchParty[data-watch-mini] .wired-watch-mini-hit{z-index:14}
   panel.setAttribute('data-watch-mini',source);
   chat?.removeAttribute('data-watch-chat-view');openButton.remove();
   wiredWatchMini={panel,user,thread,attach:attachWatch,resume:resumeMini,close:()=>endMini(false)};
-  wiredWatchDocked=null;updateMiniPip();placeMini();rememberWatchParty();
+  wiredWatchDocked=null;browser.syncNativePip();updateMiniPip();placeMini();rememberWatchParty();
   return true;
  }
  function attachWatch(nextHeader){
@@ -15594,6 +15594,7 @@ body > #wiredWatchParty[data-watch-mini] .wired-watch-mini-hit{z-index:14}
   if(mediaMenu)mediaMenu.insertBefore(openButton,mediaMenu.querySelector('#leaveChatBtn'));
   $('chatLog')?.addEventListener('click',handleWatchInvite);
   wiredWatchDocked={panel,minimize:minimizeWatch};
+  browser.syncNativePip();
   if(panel.hasAttribute('data-watch-native-pip'))setFolded(true);
   browser.refreshPipControls();
   applyChatView();queueMicrotask(()=>void refreshWiredLiveList());return true;
@@ -15865,6 +15866,7 @@ function mountWiredHyperbeam(q,thread,valid){
  };
  function clearPlayer(){
   const oldVideo=player.firstElementChild?.shadowRoot?.querySelector('video');
+  pipTransition=null;
   if(wiredWatchVideoInPip(oldVideo)){
    try{
     if(oldVideo.webkitPresentationMode==='picture-in-picture')oldVideo.webkitSetPresentationMode('inline');
@@ -16031,6 +16033,7 @@ function mountWiredHyperbeam(q,thread,valid){
   }
  }
  const pipVideos=new WeakSet();
+ let pipTransition=null;
  let localPipBusy=false;
  function refreshPipControls(){
   const video=player.firstElementChild?.shadowRoot?.querySelector('video');
@@ -16087,27 +16090,53 @@ function mountWiredHyperbeam(q,thread,valid){
   }
   sync();
  }
+ function supportsNativePip(video){
+  if(!video)return false;
+  try{return !!((typeof video.webkitSetPresentationMode==='function'&&video.webkitSupportsPresentationMode?.('picture-in-picture'))||(document.pictureInPictureEnabled&&typeof video.requestPictureInPicture==='function'&&!video.disablePictureInPicture));}catch{return false;}
+ }
  function canPip(){
   const video=player.firstElementChild?.shadowRoot?.querySelector('video');
-  return !!(video&&client&&!setupPrivate&&(wiredWatchVideoInPip(video)||(video.readyState>=1&&!video.paused)));
+  return !!(video&&client&&!setupPrivate&&(wiredWatchVideoInPip(video)||(supportsNativePip(video)&&video.readyState>=1&&!video.paused)));
  }
+ function syncNativePip(){
+  if(!valid()||details.hidden||q('panel').hidden)return;
+  const video=player.firstElementChild?.shadowRoot?.querySelector('video');
+  if(video)bindPictureInPicture(video);
+  else if(panel.hasAttribute('data-watch-native-pip'))paintPip(false);
+ }
+ function syncPipOnReturn(){if(document.visibilityState==='visible')syncNativePip();}
+ document.addEventListener('visibilitychange',syncPipOnReturn,viewportOptions);
+ window.addEventListener('pageshow',syncPipOnReturn,viewportOptions);
+ window.addEventListener('focus',syncPipOnReturn,viewportOptions);
  async function togglePip(){
   const video=player.firstElementChild?.shadowRoot?.querySelector('video');
-  if(!valid()||Date.now()>=expiresAt||!video)return;
+  if(!valid()||Date.now()>=expiresAt||!video||pipTransition)return;
   const active=wiredWatchVideoInPip(video);
   if(!active&&setupPrivate){toast('Share the browser before opening Picture in Picture.');return;}
   if(!active&&(!client||video.readyState<1||video.paused)){toast('Enable playback before opening Picture in Picture.');return;}
+  if(!active&&!supportsNativePip(video)){toast('Native Picture in Picture is unavailable here. Use Pop out instead.');return;}
+  const pending={video};pipTransition=pending;
   bindPictureInPicture(video);
   try{
-   if(video.webkitSupportsPresentationMode?.('picture-in-picture')&&typeof video.webkitSetPresentationMode==='function'){
-    video.webkitSetPresentationMode(active?'inline':'picture-in-picture');
+   if(video.webkitPresentationMode==='picture-in-picture'&&typeof video.webkitSetPresentationMode==='function'){
+    video.webkitSetPresentationMode('inline');
    }else if(active&&document.exitPictureInPicture){
     await document.exitPictureInPicture();
-   }else if(document.pictureInPictureEnabled&&typeof video.requestPictureInPicture==='function'){
+   }else if(!active&&video.webkitSupportsPresentationMode?.('picture-in-picture')&&typeof video.webkitSetPresentationMode==='function'){
+    video.webkitSetPresentationMode('picture-in-picture');
+   }else if(!active&&document.pictureInPictureEnabled&&typeof video.requestPictureInPicture==='function'){
     await video.requestPictureInPicture();
-   }else{toast('This browser does not allow Picture in Picture for the shared stream.');}
-  }catch{toast('Picture in Picture could not open for the shared stream.');}
-  if(valid()&&player.firstElementChild?.shadowRoot?.querySelector('video')===video)paintPip(wiredWatchVideoInPip(video));
+   }else{toast('Picture in Picture is unavailable. Use Pop out instead.');}
+  }catch{if(pipTransition===pending&&valid())toast('Picture in Picture could not change. Use Pop out if needed.');}
+  finally{
+   const current=valid()&&player.firstElementChild?.shadowRoot?.querySelector('video')===video;
+   if(pipTransition===pending)pipTransition=null;
+   if(current)paintPip(wiredWatchVideoInPip(video));
+   else if(wiredWatchVideoInPip(video)){
+    // A pending native request may complete after this member closes or replaces the player.
+    try{if(video.webkitPresentationMode==='picture-in-picture')video.webkitSetPresentationMode('inline');else if(document.exitPictureInPicture)await document.exitPictureInPicture();}catch{}
+   }
+  }
  }
  q('browser-pip').onclick=()=>void togglePip();
  function toggleSharedMovie(){
@@ -16263,7 +16292,7 @@ function mountWiredHyperbeam(q,thread,valid){
   // Do not resume a deliberately paused local stream. Only detect a dead media track.
   if(video?.ended||(tracks.length>0&&tracks.every(track=>track.readyState==='ended'))){needsReconnect=true;streaming=false;}
  }
- return {close,connect,recover,checkWakeStream,setVolume,togglePip,canPip,refreshPipControls,dock:()=>setCompact(false),isPrivate:()=>setupPrivate,hasRoom:()=>Date.now()<expiresAt,
+ return {close,connect,recover,checkWakeStream,setVolume,togglePip,canPip,refreshPipControls,syncNativePip,dock:()=>setCompact(false),isPrivate:()=>setupPrivate,hasRoom:()=>Date.now()<expiresAt,
   sessionId:()=>sessionId,isStreaming:()=>streaming&&!!client&&Date.now()<expiresAt};
 }
 function wiredYouTubeId(value){
