@@ -297,3 +297,20 @@ const hyperbeamRecover=take(' async function recover(manual=false){',' return {c
  assert.equal(context.events.at(-2)[0],'sync');assert.equal(context.events.at(-2)[2],false);
  console.log('YouTube shared host resume checks passed');
 })().catch(e=>{console.error(e);process.exitCode=1});
+
+{
+ const context=vm.createContext({});
+ const measure=source.slice(source.indexOf('function wiredWatchChatHeight('),source.indexOf('function updateWatchChatHeight('));
+ vm.runInContext(measure+';globalThis.height=wiredWatchChatHeight;',context);
+ const h=context.height, dock={top:730,bottom:800,height:70,width:390};
+ assert.equal(h(120,0,800,[dock]),610);
+ assert.equal(h(120,0,800,[]),680);
+ assert.equal(h(120,0,800,[{top:0,bottom:65,height:65,width:390},dock]),610);
+ assert.equal(h(120,0,800,[{top:750,bottom:800,height:0,width:390}]),680);
+ assert.equal(h(-30,0,800,[dock]),730);
+ assert.equal(h(120,20,800,[{top:750,bottom:820,height:70,width:390}]),630);
+ const layout=fs.readFileSync('wired-layout.css','utf8');
+ assert(layout.includes('height:var(--watch-chat-height,calc(100dvh - 155px))'));
+ assert(!layout.includes('height:78dvh'));
+ console.log('Watch Party chat viewport sizing checks passed');
+}
