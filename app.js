@@ -14318,7 +14318,7 @@ function mountWiredWatchParty(){
   <div data-watch-player-shell>
   <button type="button" data-watch-drag hidden aria-label="Move floating player; use arrow keys or drag" style="touch-action:none;cursor:grab;user-select:none;margin-right:6px">⠿ Drag to move</button>
   <button type="button" class="ghost small" data-watch-pop hidden aria-pressed="false">↗ Pop out</button>
-  <div data-watch-host-playback hidden role="group" aria-label="Shared playback"><button type="button" class="primary" data-watch-host-play>▶ Play for everyone</button></div>
+  <div data-watch-host-playback hidden role="group" aria-label="Shared playback"><button type="button" class="primary" data-watch-play>Play for everyone</button><button type="button" class="ghost" data-watch-pause hidden>Pause for everyone</button></div>
   <div data-watch-video>
   </div>
   <div data-watch-timeline hidden style="display:flex;align-items:center;gap:8px;padding:4px 0"><span class="meta" data-watch-clock>0:00 / 0:00</span><input type="range" data-watch-scrub min="0" max="1" step="1" value="0" aria-label="Playback position" style="flex:1;min-width:0"></div>
@@ -14340,7 +14340,7 @@ function mountWiredWatchParty(){
   <button type="button" data-watch-start>Start party</button> <button type="button" data-watch-join>Join party</button> <button type="button" class="ghost small" data-watch-share hidden>Invite this chat</button> <button type="button" class="ghost small" data-watch-link hidden>Share link</button>
   </div>
   <div data-watch-controls hidden>
-  <button type="button" data-watch-play>Play</button> <button type="button" data-watch-pause hidden>Pause</button> <span class="watch-party-seek"><input type="number" min="0" max="86400" placeholder="Seconds" aria-label="Seek seconds" data-watch-seconds>
+  <span class="watch-party-seek"><input type="number" min="0" max="86400" placeholder="Seconds" aria-label="Seek seconds" data-watch-seconds>
   <button type="button" data-watch-seek>Seek</button></span> <button type="button" data-watch-skip>Skip</button> <button type="button" data-watch-end>End party</button>
   </div>
   <details data-watch-queue hidden><summary>Up Next <span data-watch-queue-count aria-hidden="true"></span></summary>
@@ -14387,7 +14387,9 @@ body > #wiredWatchParty[data-watch-mini] [data-watch-recovery]:not([hidden]){pos
 #wiredWatchParty [data-watch-pip-controls][hidden]{display:none!important}
 #wiredWatchParty [data-watch-controls] button[hidden],#wiredWatchParty [data-watch-sheet-shortcut][hidden],#wiredWatchParty [data-watch-host-playback][hidden]{display:none!important}
 #wiredWatchParty [data-watch-host-playback]:not([hidden]){display:flex;justify-content:center;padding:4px 0}
-#wiredWatchParty [data-watch-host-play]{min-height:44px;width:100%;font-size:14px;font-weight:700}
+#wiredWatchParty [data-watch-host-playback] button[hidden]{display:none!important}
+:root body #view #wiredWatchParty [data-watch-host-playback] button{min-height:44px;width:100%;font-size:14px!important;font-weight:700}
+:root body #view #wiredWatchParty [data-watch-host-playback] button::before{content:none!important}
 #wiredWatchParty[data-watch-mini] [data-watch-host-playback]{display:none!important}
 :root body #wiredWatchParty [data-watch-pip-controls]:not([hidden]){display:flex!important;flex-wrap:wrap;gap:4px;padding:4px 0;position:relative;z-index:16}
 :root body #wiredWatchParty [data-watch-pip-controls] button{flex:1 1 auto;min-height:44px;white-space:normal}
@@ -14986,7 +14988,7 @@ body > #wiredWatchParty[data-watch-mini] .wired-watch-mini-hit{z-index:14}
   q('link').hidden=!row?.video_id;
   const original=row?.host_id===user,operator=canControl();
   const playbackState=ready&&joined?player?.getPlayerState?.():null;
-  status(row?(row.video_id?(!joined?'Watch Party available':!ready?'Connecting player…':playbackState===3?'Buffering…':row.playing?(playbackState===1?'Watching together':'Ready to resume'):'Paused by host'):'Queue finished. Add or select a video to continue.'):'No active Watch Party');
+  status(row?(row.video_id?(!joined?'Watch Party available':!ready?'Connecting player…':playbackState===3?'Buffering…':row.playing?(playbackState===1?'Watching together':'Ready to resume'):(operator?'Paused · use Play for everyone':'Paused by host')):'Queue finished. Add or select a video to continue.'):'No active Watch Party');
   q('queue').hidden=!row;
   q('manage').hidden=!original;
   q('add').disabled=!row||!!pendingLinkAdd;
@@ -14997,12 +14999,11 @@ body > #wiredWatchParty[data-watch-mini] .wired-watch-mini-hit{z-index:14}
   q('pop').hidden=!row?.video_id&&!joined;
   q('end').hidden=!original;
   q('controls').hidden=!(joined&&operator);
-  q('host-playback').hidden=!(joined&&ready&&operator&&row?.video_id&&!row.playing);
-  q('host-play').disabled=!!pendingSharedPlay||busy;
-  q('host-play').textContent=pendingSharedPlay?'Starting shared playback…':'▶ Play for everyone';
+  q('host-playback').hidden=!(joined&&ready&&operator&&row?.video_id);
+  q('play').textContent=pendingSharedPlay?'Starting shared playback…':'Play for everyone';
   q('play').hidden=!!row?.playing;
   q('pause').hidden=!row?.playing;
-  for(const key of ['play','pause','seek','skip','seconds'])q(key).disabled=!row?.video_id||!ready;
+  for(const key of ['play','pause','seek','skip','seconds'])q(key).disabled=!row?.video_id||!ready||busy||!!pendingSharedPlay;
   const members=row?.members||[];
   const memberKey=JSON.stringify([original,row?.host_id,row?.host_active,row?.cohosts,members]);
   if(memberKey!==renderedMembers){
@@ -15495,7 +15496,7 @@ body > #wiredWatchParty[data-watch-mini] .wired-watch-mini-hit{z-index:14}
   const attempt={epoch:snapshotEpoch,item:row.current_item,revision:row.revision};
   const at_seconds=position(row);
   pendingSharedPlay=attempt;
-  q('host-play').disabled=true;q('host-play').textContent='Starting shared playback…';q('play').disabled=true;
+  q('play').disabled=true;q('play').textContent='Starting shared playback…';
   const current=()=>valid()&&youtubeVisible()&&snapshotEpoch===attempt.epoch&&row?.current_item===attempt.item&&player;
   try{
    const result=command('playback',{should_play:true,at_seconds});
@@ -15507,7 +15508,7 @@ body > #wiredWatchParty[data-watch-mini] .wired-watch-mini-hit{z-index:14}
    if(current()){synchronize();render();if(row.playing&&player.getPlayerState()!==1)q('resume').hidden=false;}
   }
  }
- q('play').onclick=q('host-play').onclick=action(startSharedPlayback);
+ q('play').onclick=action(startSharedPlayback);
  q('pause').onclick=action(()=>command('playback',{should_play:false,at_seconds:player.getCurrentTime()}));
  q('seek').onclick=action(()=>command('playback',{should_play:row.playing,at_seconds:Math.min(player.getDuration()||86400,Math.max(0,Number(q('seconds').value)))}));
  q('skip').onclick=action(()=>command('advance'));
