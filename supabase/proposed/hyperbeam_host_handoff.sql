@@ -5,7 +5,7 @@ returns jsonb language plpgsql security definer set search_path = '' as $$
 declare
   room private.wired_hyperbeam_rooms%rowtype;
 begin
-  if uid is null or expected_session is null or recipient is null or operation not in ('transfer_host','claim_host') then
+  if uid is null or expected_session is null or recipient is null or operation is null or operation not in ('transfer_host','claim_host') then
     return jsonb_build_object('state','forbidden');
   end if;
   perform set_config('request.jwt.claim.sub',uid::text,true);
