@@ -3416,3 +3416,53 @@ body .profile-portrait.fluffy-dog-frame {
 .wired-profile-post-feed .wired-post-body{white-space:pre-wrap;max-height:none;display:block;overflow:visible;-webkit-line-clamp:unset;overflow-wrap:anywhere}
 .wired-profile-post-feed .wired-post-images{max-width:100%;min-width:0}
 #communityProfilePosts>[data-profile-more-posts]{width:100%;margin:8px 0}
+
+/* Compact shared message action sheet; retain all existing action handlers. */
+:root body dialog#messageActions.wired-message-actions > h2 {
+ font-size:16px;
+ line-height:1.3;
+ margin:0 0 6px;
+}
+:root body dialog#messageActions.wired-message-actions .wired-message-action-preview {
+ margin-bottom:6px;
+}
+:root body dialog#messageActions.wired-message-actions .wired-quick-reactions {
+ margin-bottom:6px;
+ gap:4px;
+}
+:root body dialog#messageActions.wired-message-actions .wired-quick-reactions > button {
+ min-height:44px;
+}
+:root body dialog#messageActions.wired-message-actions .wired-message-action-list {
+ display:grid;
+ grid-template-columns:repeat(2,minmax(0,1fr));
+ gap:4px;
+ padding-top:4px;
+}
+:root body dialog#messageActions.wired-message-actions .wired-message-action-list > button {
+ box-sizing:border-box;
+ min-width:0;
+ min-height:44px;
+ padding:6px 8px;
+ white-space:normal;
+ overflow-wrap:anywhere;
+ text-align:center;
+ justify-content:center;
+}
+:root:not([data-wired-theme="livewire"]) body dialog#messageActions.wired-message-actions .wired-message-action-list > button {
+ border-block-start:0!important;
+}
+:root body dialog#messageActions.wired-message-actions .wired-message-action-list > :is([value="cancel"],[data-manual-copy],[data-chat-translation]) {
+ grid-column:1/-1;
+ min-width:0;
+}
+:root body dialog#messageActions.wired-message-actions .wired-message-action-list > [value="cancel"] {
+ border-block-start:1px solid var(--wired-divider,#ffffff20);
+}
+:root body dialog#messageActions.wired-message-actions .wired-message-action-list > :is([value="flag"],[value="unsend"]) {
+ color:#ff9caa;
+}
+:root body dialog#messageActions.wired-message-actions :is(button,summary):focus-visible {
+ outline:2px solid var(--lw-accent,var(--bright,currentColor));
+ outline-offset:-2px;
+}
