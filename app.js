@@ -14767,7 +14767,8 @@ body > #wiredWatchParty[data-watch-mini] .wired-watch-mini-hit{z-index:14}
  }
  panel.addEventListener('wired-app-audio-change',()=>{updateMovieVolume();applyWatchAudio();});
  let loadedItem=null,playedItem=null,appliedRevision=null,busy=false,reading=null,renderedQueue='',renderedMembers='',recoveryPending=false;
- let snapshotEpoch=0,snapshotFailures=0,nextSnapshotRetry=0,polling=null;
+ let snapshotEpoch=0,snapshotFailures=0,nextSnapshotRetry=0,polling=null,recoveryVersion=0;
+ function requestYouTubeRecovery(){recoveryPending=true;recoveryVersion++;}
  let pendingLinkAdd=null;
  const canControl=()=>!!row&&(row.host_id===user||row.cohosts.includes(user));
  const titles=new Map(),queueNames=new Map();
@@ -15118,11 +15119,13 @@ body > #wiredWatchParty[data-watch-mini] .wired-watch-mini-hit{z-index:14}
  async function refresh(){
   if(!youtubeVisible())return;
   if(reading)return reading;
-  const epoch=snapshotEpoch;
+  const epoch=snapshotEpoch,version=recoveryVersion;
   const operation=(async()=>{
    const before=performance.now();
    const {data,error}=await wiredWatchReadWithDeadline(()=>sb.rpc('wired_watch_snapshot',{tid:thread}));
    if(epoch!==snapshotEpoch||!youtubeVisible())return;
+   // Never apply a host snapshot requested before foreground/network recovery.
+   if(version!==recoveryVersion)return false;
    if(!navigator.onLine)throw new Error('Offline');
    if(error)throw error;
    if(row&&!data){
@@ -15145,7 +15148,7 @@ body > #wiredWatchParty[data-watch-mini] .wired-watch-mini-hit{z-index:14}
    if(ready&&canControl()&&row?.playing&&player.getPlayerState()===0)void advance();
   })();
   reading=operation;
-  try{await operation;}catch(error){if(epoch===snapshotEpoch&&youtubeVisible())throw error;}
+  try{return await operation;}catch(error){if(epoch===snapshotEpoch&&youtubeVisible())throw error;}
   finally{if(reading===operation)reading=null;}
  }
  async function command(operation,args={},joinAfter=false){
@@ -15220,11 +15223,13 @@ body > #wiredWatchParty[data-watch-mini] .wired-watch-mini-hit{z-index:14}
   if(!youtubeVisible()||panel.hasAttribute('data-watch-entry-open')||polling)return;
   if(!navigator.onLine){recoveryPending=true;setWatchRecovery('Offline · waiting for internet');return;}
   if(!force&&Date.now()<nextSnapshotRetry)return;
-  const epoch=snapshotEpoch,attempt={};
+  const epoch=snapshotEpoch,version=recoveryVersion,attempt={};
+  let retryFresh=false;
   polling=attempt;
   try{
-   await refresh();
+   const result=await refresh();
    if(epoch!==snapshotEpoch||!youtubeVisible())return;
+   if(result===false||version!==recoveryVersion){retryFresh=true;return;}
    if(!navigator.onLine){watchOffline();return;}
    snapshotFailures=0;nextSnapshotRetry=0;setWatchRecovery();
   }catch{
@@ -15235,25 +15240,30 @@ body > #wiredWatchParty[data-watch-mini] .wired-watch-mini-hit{z-index:14}
     nextSnapshotRetry=Date.now()+Math.min(15000,1000*2**Math.min(snapshotFailures,4));
     setWatchRecovery(snapshotFailures>=3?'Connection interrupted.':'Reconnecting…',snapshotFailures>=3);
    }
-  }finally{if(polling===attempt)polling=null;}
+  }finally{
+   if(polling===attempt){
+    polling=null;
+    if(retryFresh&&epoch===snapshotEpoch&&youtubeVisible()&&navigator.onLine)void poll(true);
+   }
+  }
  };
  function watchOffline(){
   if(!valid()||q('panel').hidden||panel.hasAttribute('data-watch-entry-open'))return;
-  if(youtubeVisible())recoveryPending=true;
+  if(youtubeVisible())requestYouTubeRecovery();
   else if(!browser.hasRoom())return;
   setWatchRecovery('Offline · waiting for internet');
  }
  function recoverWatchPlayback(){
   if(!valid()||q('panel').hidden||panel.hasAttribute('data-watch-entry-open')||document.visibilityState!=='visible')return;
   if(!navigator.onLine){watchOffline();return;}
-  if(youtubeVisible()){recoveryPending=true;void poll(true);}
+  if(youtubeVisible()){requestYouTubeRecovery();void poll(true);}
   else void browser.recover(false);
  }
  q('reconnect').onclick=async()=>{
   if(!valid()||q('panel').hidden)return;
   if(!navigator.onLine){watchOffline();return;}
   setWatchRecovery('Reconnecting…');
-  if(youtubeVisible()){recoveryPending=true;await poll(true);}
+  if(youtubeVisible()){requestYouTubeRecovery();await poll(true);}
   else browser.recover(true);
  };
  document.addEventListener('visibilitychange',recoverWatchPlayback);
