@@ -200,7 +200,7 @@ const hyperbeamRecover=take(' async function recover(manual=false){',' return {c
  vm.runInContext(`let recoveryPending=false,ready=true,loadedItem='item',playedItem='item',row={playing:true,current_item:'item',video_id:'video'};
  let target=20,duration=100;const canControl=()=>true,action=f=>f,position=()=>target;
  const player={getPlayerState:()=>0,getVideoData:()=>({video_id:'video'}),getDuration:()=>duration};const command=async op=>calls.push(op);
- `+take(' const advance=action(async()=>{',' async function join(){')+`
+ `+take(' const advance=action(async()=>{',' async function join(')+`
  globalThis.end={advance,target:v=>target=v,pending:v=>recoveryPending=v,duration:v=>duration=v};
  `,context);
  const a=context.end;await a.advance();assert.equal(context.calls.length,0);
@@ -351,3 +351,47 @@ const hyperbeamRecover=take(' async function recover(manual=false){',' return {c
  const start=t.submit();context.titles[2]('First video');await start;assert.equal(context.requests[1][0],'start');
  console.log('YouTube finished queue Play now checks passed');
 })().catch(e=>{console.error(e);process.exitCode=1});
+
+{
+ const context=vm.createContext({document:{visibilityState:'visible'},navigator:{onLine:true}});
+ vm.runInContext(`
+ let ready=true,joined=true,recoveryPending=false,loadedItem='item',playedItem='item';
+ let row={playing:true,current_item:'item',video_id:'video',revision:1};
+ let playbackProgress=null,seconds=15,now=0,target=20;
+ const performance={now:()=>now},youtubeVisible=()=>true,position=()=>target;
+ const player={getCurrentTime:()=>seconds,getDuration:()=>100,getVideoData:()=>({video_id:'video'})};
+ `+take(' function playbackStalled(stateCode){',' function render(){')+`
+ globalThis.stall={check:playbackStalled,time:v=>now=v,seconds:v=>seconds=v,playing:v=>row.playing=v,rev:v=>row.revision=v,target:v=>target=v,recovery:v=>recoveryPending=v};
+ `,context);
+ const t=context.stall;
+ assert.equal(t.check(3),false);t.time(11999);assert.equal(t.check(3),false);
+ t.time(12000);assert.equal(t.check(3),true);
+ t.seconds(16);assert.equal(t.check(1),false);
+ t.time(24000);assert.equal(t.check(1),true);
+ t.rev(2);assert.equal(t.check(3),false);
+ t.time(36000);assert.equal(t.check(3),true);
+ t.playing(false);assert.equal(t.check(2),false);
+ t.playing(true);assert.equal(t.check(2),false);
+ context.document.visibilityState='hidden';t.time(50000);assert.equal(t.check(2),false);
+ context.document.visibilityState='visible';assert.equal(t.check(2),false);
+ t.recovery(true);t.time(64000);assert.equal(t.check(2),false);
+ t.recovery(false);t.target(100);assert.equal(t.check(0),false);
+ console.log('YouTube local stall detection checks passed');
+}
+{
+ const context=vm.createContext({navigator:{onLine:true},calls:[]});
+ vm.runInContext(`
+ let joined=true,ready=true,busy=false,pendingSharedPlay=null,recoveryPending=false;
+ let row={playing:true,video_id:'video'};
+ const youtubeVisible=()=>true,action=f=>f,player={playVideo:()=>calls.push('local play')};
+ const controls={},q=k=>controls[k]||={};let autoplayBlocked=true;
+ const close=keep=>calls.push(['close',keep]),join=native=>calls.push(['join',native]);
+ `+take(" q('resume').onclick=action(()=>{"," async function startSharedPlayback(){")+`
+ globalThis.retry={q,playing:v=>row.playing=v,busy:v=>busy=v};
+ `,context);
+ const t=context.retry;t.q('resume').onclick();assert.equal(context.calls[0],'local play');
+ t.q('retry').onclick();assert.equal(JSON.stringify(context.calls.slice(1)),JSON.stringify([['close',true],['join',true]]));
+ t.busy(true);t.q('retry').onclick();assert.equal(context.calls.length,3);
+ t.playing(false);t.q('resume').onclick();assert.equal(context.calls.length,3);
+ console.log('YouTube retry stays local and preserves shared commands');
+}
