@@ -735,7 +735,7 @@ function renderNotifications(communityId=null,host=$("view")){
   const duelSummary=n.details==="Duel invitation"?who+" invited you to a duel":who+" · "+escapeHTML(n.details||"Duel update");
   const communityIcon=n.communityIcon?'<img loading="lazy" decoding="async" src="'+escapeHTML(n.communityIcon)+'" alt="">':'W';
   const detail=n.community_id?'<span class="notification-excerpt notification-community"><span class="notification-community-icon" aria-hidden="true">'+communityIcon+'</span><span>'+escapeHTML(n.communityName)+(n.details?' · '+escapeHTML(n.details):'')+'</span></span>':isComment&&n.comment?.body?'<span class="notification-excerpt">'+escapeHTML(n.comment.body)+'</span>':'';
-  return '<div class="notification-item '+(n.read_at?'':'unread')+'"><button type="button" class="notification-open" data-notification-key="'+escapeHTML(notificationRowKey(n))+'" data-notification-id="'+escapeHTML(n.id)+'" data-notification-actor="'+escapeHTML(n.actor_id)+'" data-notification-type="'+escapeHTML(n.notification_type)+'" data-notification-comment="'+escapeHTML(n.profile_comment_id||'')+'" data-notification-community="'+escapeHTML(n.community_id||'')+'"><span class="notification-avatar wired-presence-avatar">'+(n.actor?.avatar_url?'<img loading="lazy" decoding="async" src="'+escapeHTML(n.actor.avatar_url)+'" alt="">':'W')+accountPresenceMarkup(n.actor_id)+'</span><span class="notification-copy">'+(isReportResolved?'<strong>Your report has been reviewed and resolved.</strong>':isAdoption?'<strong>'+escapeHTML(n.details||'Yokai adoption completed.')+'</strong>':isDuel?duelSummary:'<strong>'+who+'</strong> '+(isLeave?'has left the chat':isCommunity?({'community_chat':'sent a community chat message in ','community_reply':'replied to you in ','community_mention':'mentioned you in ','community_relationship':'sent a relationship update from ','community_moderation':'sent a moderation notice from ','event_created':'posted a new event in ','event_reminder':'has an upcoming event in ','wiki_approved':'approved your wiki in ','wiki_declined':'declined your wiki submission in ','event_rescheduled':'rescheduled an event in ','event_cancelled':'cancelled an event in ','community_broadcast':'broadcast an announcement in ','community_post':'posted in '}[n.notification_type]||'updated ')+escapeHTML(n.communityName):isChat?(n.community_id?'invited you to a chat in '+escapeHTML(n.communityName):'invited you to a global chat'):n.notification_type==="global_chat_message"?'sent you a global chat message':isComment?'commented on your profile':isFollow?'started following you':'sent you a notification'))+detail+'<time>'+escapeHTML(new Date(n.created_at).toLocaleString())+'</time></span><span class="notification-kind">'+(isReportResolved?'REPORT UPDATE':isAdoption?'YOKAI ADOPTION':isLeave?'CHAT DEPARTURE':isCommunity?({'community_chat':'CHAT','community_reply':'REPLY','community_mention':'MENTION','community_relationship':'RELATIONSHIP','community_moderation':'MODERATION','event_created':'NEW EVENT','event_reminder':'EVENT REMINDER','wiki_approved':'WIKI APPROVED','wiki_declined':'WIKI DECLINED','event_rescheduled':'EVENT RESCHEDULED','event_cancelled':'EVENT CANCELLED','community_broadcast':'ANNOUNCEMENT','community_post':'COMMUNITY'}[n.notification_type]||'COMMUNITY'):isChat?'CHAT REQUEST':n.notification_type==="global_chat_message"?'CHAT MESSAGE':isComment?'COMMENT':isDuel?'DUEL':isFollow?'FOLLOW':'UPDATE')+'</span>'+(n.read_at?'':'<i class="notification-unread-dot"></i>')+'</button>'+(isChat&&n.request_status==='pending'?'<div class="chat-request-actions"><button type="button" class="primary" data-chat-request="'+escapeHTML(n.id)+'" data-thread="'+escapeHTML(n.thread_id)+'" data-status="accepted">Accept</button><button type="button" class="ghost" data-chat-request="'+escapeHTML(n.id)+'" data-thread="'+escapeHTML(n.thread_id)+'" data-status="declined">Decline</button></div>':isChat?'<span class="chat-request-status">'+escapeHTML(n.request_status||'closed')+'</span>':'')+'</div>';
+  return '<div class="notification-item '+(n.read_at?'':'unread')+'"><button type="button" class="notification-open" data-notification-key="'+escapeHTML(notificationRowKey(n))+'" data-notification-id="'+escapeHTML(n.id)+'" data-notification-actor="'+escapeHTML(n.actor_id)+'" data-notification-type="'+escapeHTML(n.notification_type)+'" data-notification-comment="'+escapeHTML(n.profile_comment_id||'')+'" data-notification-community="'+escapeHTML(n.community_id||'')+'"><span class="notification-avatar wired-presence-avatar">'+(n.actor?.avatar_url?'<img loading="lazy" decoding="async" src="'+escapeHTML(n.actor.avatar_url)+'" alt="">':'W')+accountPresenceMarkup(n.actor_id)+'</span><span class="notification-copy">'+(isReportResolved?'<strong>Your report has been reviewed and resolved.</strong>':isAdoption?'<strong>'+escapeHTML(n.details||'Yokai adoption completed.')+'</strong>':isDuel?duelSummary:'<strong>'+who+'</strong> '+(isLeave?'has left the chat':isCommunity?({'community_chat':'sent a community chat message in ','community_reply':'replied to you in ','community_mention':'mentioned you in ','community_relationship':'sent a relationship update from ','community_moderation':'sent a moderation notice from ','event_created':'posted a new event in ','event_reminder':'has an upcoming event in ','wiki_approved':'approved your wiki in ','wiki_declined':'declined your wiki submission in ','event_rescheduled':'rescheduled an event in ','event_cancelled':'cancelled an event in ','community_broadcast':'broadcast an announcement in ','community_post':'posted in '}[n.notification_type]||'updated ')+escapeHTML(n.communityName):isChat?(n.community_id?'invited you to a chat in '+escapeHTML(n.communityName):'invited you to a global chat'):n.notification_type==="global_chat_message"?'sent you a global chat message':isComment?'commented on your profile':isFollow?'started following you':'sent you a notification'))+detail+'<time>'+escapeHTML(new Date(n.created_at).toLocaleString())+'</time></span><span class="notification-kind">'+(isReportResolved?'REPORT UPDATE':isAdoption?'YOKAI ADOPTION':isLeave?'CHAT DEPARTURE':isCommunity?({'community_chat':'CHAT','community_reply':'REPLY','community_mention':'MENTION','community_relationship':'RELATIONSHIP','community_moderation':'MODERATION','event_created':'NEW EVENT','event_reminder':'EVENT REMINDER','wiki_approved':'WIKI APPROVED','wiki_declined':'WIKI DECLINED','event_rescheduled':'EVENT RESCHEDULED','event_cancelled':'EVENT CANCELLED','community_broadcast':'ANNOUNCEMENT','community_post':'COMMUNITY'}[n.notification_type]||'COMMUNITY'):isChat?'CHAT REQUEST':n.notification_type==="global_chat_message"?'CHAT MESSAGE':isComment?'COMMENT':isDuel?'DUEL':isFollow?'FOLLOW':'UPDATE')+'</span>'+(n.read_at?'':'<span class="notification-unread-dot" role="img" aria-label="Unread"></span>')+'</button>'+(isChat&&n.request_status==='pending'?'<div class="chat-request-actions"><button type="button" class="primary" data-chat-request="'+escapeHTML(n.id)+'" data-thread="'+escapeHTML(n.thread_id)+'" data-status="accepted">Accept</button><button type="button" class="ghost" data-chat-request="'+escapeHTML(n.id)+'" data-thread="'+escapeHTML(n.thread_id)+'" data-status="declined">Decline</button></div>':isChat?'<span class="chat-request-status">'+escapeHTML(n.request_status||'closed')+'</span>':'')+'</div>';
  }).join(''):'<div class="empty">'+empty+'</div>')+'</div>';
  const renderGroupedList=(rows,empty)=>{
   if(!rows.length)return renderList([],empty);
@@ -749,11 +749,11 @@ function renderNotifications(communityId=null,host=$("view")){
  const isCommunityNotification=n=>Boolean(n.isCommunity||n.community_id);
  const globalRows=rows.filter(n=>!isCommunityNotification(n)),communityRows=rows.filter(isCommunityNotification);
  const scopeLabel=(label,items)=>label+(items.length?' ('+items.length+')':'');
- v.innerHTML=heading+(communityId ? renderGroupedList(rows,'No unread notifications in this community.')+olderButton('local',local) :
+ v.innerHTML='<div id="wiredNotificationFeed">'+heading+(communityId ? renderGroupedList(rows,'No unread notifications in this community.')+olderButton('local',local) :
   '<div class="wired-notification-switch" role="group" aria-label="Notification categories"><button type="button" class="ghost" data-notification-section="global" aria-pressed="'+(mobileNotificationSection==="global")+'">'+scopeLabel('Global',globalRows)+'</button><button type="button" class="ghost" data-notification-section="community" aria-pressed="'+(mobileNotificationSection==="community")+'">'+scopeLabel('Community',communityRows)+'</button></div><div class="notification-columns" data-mobile-notification-section="'+mobileNotificationSection+'"><section aria-labelledby="global-notifications-heading"><div class="section-head"><h3 id="global-notifications-heading">Global Notifications</h3>'+markReadButton('global',pages?.global)+'</div>'+
   renderGroupedList(globalRows,'No unread global notifications.')+olderButton('global',pages?.global)+'</section>'+
   '<section aria-labelledby="community-notifications-heading"><div class="section-head"><h3 id="community-notifications-heading">Community Notifications</h3>'+markReadButton('community',pages?.community)+'</div>'+
-  renderGroupedList(communityRows,'No unread community notifications.')+olderButton('community',pages?.community)+'</section></div>');
+  renderGroupedList(communityRows,'No unread community notifications.')+olderButton('community',pages?.community)+'</section></div>')+'</div>';
  v.querySelectorAll("[data-notification-section]").forEach(button=>button.addEventListener("click",()=>{
   mobileNotificationSection=button.dataset.notificationSection;
   v.querySelector(".notification-columns").dataset.mobileNotificationSection=mobileNotificationSection;
@@ -1569,6 +1569,31 @@ function renderProfilePage(view){
   banner.querySelector("#globalBannerRemove").onclick=()=>removeGlobalProfileBanner(banner);
   cosmetics.querySelector("#profileCosmeticStore").onclick=()=>nav("store",{storeSection:"profile"});
   cosmetics.append(banner);
+  // Keep DOM and keyboard order aligned with the profile editing flow.
+  body.classList.add("wired-native-profile-editor");
+  const editorGroup=(title,nodes)=>{
+   const section=document.createElement("section");
+   section.className="wired-editor-group";
+   const heading=document.createElement("h3");
+   heading.className="wired-editor-group-heading";heading.textContent=title;
+   section.append(heading,...nodes.filter(Boolean));
+   body.append(section);
+  };
+  const portrait=body.querySelector(".profile-person");
+  const upload=body.querySelector(".profile-upload-row");
+  const usernameForm=body.querySelector("#usernameForm");
+  const biography=body.querySelector("#bioForm");
+  const linked=body.querySelector('[aria-label="Linked communities"]');
+  editorGroup("Profile photo",[portrait,upload]);
+  editorGroup("Identity",[identity,usernameForm,body.querySelector("#settingsStatus")]);
+  editorGroup("About me",[biography]);
+  body.append(cosmetics);
+  editorGroup("Privacy",[privacy]);
+  if(linked)body.append(linked);
+  const mediaHeading=document.createElement("h3");
+  mediaHeading.className="wired-editor-group-heading wired-editor-media-heading";
+  mediaHeading.textContent="Profile media";
+  body.append(mediaHeading);
   body.querySelector("#usernameForm").onsubmit=saveUsername;
   body.querySelector("#bioForm").onsubmit=saveBiography;
   mountProfileMusicEditor(body,state.user.id);
@@ -1577,6 +1602,7 @@ function renderProfilePage(view){
   body.querySelector("#wiredAvatarUpload").onchange=e=>uploadProfileImage(e,"avatar");
   body.querySelector("#wiredCoverUpload").onchange=e=>uploadProfileImage(e,"cover");
  }else if(page==="profile-settings"){
+  body.classList.add("wired-native-settings");
   const group=(heading)=>{
    const section=document.createElement("section");
    section.className="wired-profile-rows";
@@ -1589,7 +1615,18 @@ function renderProfilePage(view){
   void mountCommunityChatSettings(group("Community Chat Permissions"));
   mountWiredAppAudioSetting(group("Audio"));
  }else if(page==="profile-account"){
+  body.classList.add("wired-native-account");
   body.innerHTML=profileAccountForms()+'<button class="ghost" id="accountLogoutBtn" type="button">Log Out</button>';
+  // Use expandable account rows without replacing forms or changing auth handlers.
+  for(const [id,label] of [["usernameForm","User ID"],["emailForm","Email address"],["passwordForm","Change password"]]){
+   const form=body.querySelector("#"+id);
+   const details=document.createElement("details");
+   details.className="wired-account-row";
+   const summary=document.createElement("summary");
+   summary.innerHTML=profilePageRow(label);
+   form.before(details);
+   details.append(summary,form);
+  }
   body.querySelector("#accountLogoutBtn").onclick=()=>{if(state.user)void logout().catch(error=>toast(errorText(error)));};
   body.querySelector("#usernameForm").onsubmit=saveUsername;
   body.querySelector("#emailForm").onsubmit=saveEmail;
@@ -13262,6 +13299,7 @@ async function loadCommunityLocalProfile(){
   }
   const currentName=data?.nickname||defaultNickname;
   const currentAvatar=data?.avatar_url||globalAvatar;
+  el.classList.add("wired-native-community-editor");
   el.innerHTML='<div class="community-cover-editor"><label class="field">Community profile banner<input id="communityCoverUpload" type="file" accept="image/jpeg,image/png,image/webp,image/gif"></label><p class="hint">Upload a banner for this community profile only (up to 10 MB).</p></div><form id="communityLocalProfileForm"><label class="field">Community nickname<input name="nickname" maxlength="40" required value="'+escapeHTML(currentName)+'"></label><label class="field">Community biography<textarea name="bio" maxlength="2000" rows="3">'+escapeHTML(data?.bio||'')+'</textarea></label><label class="field">Community avatar URL<input name="avatar_url" type="url" placeholder="https://…" value="'+escapeHTML(currentAvatar||'')+'"></label><label class="field">Yokai companion<select name="show_global_companion" autocomplete="off"><option value="false"'+(!data?.show_global_companion?' selected':'')+'>No companion</option><option value="true"'+(data?.show_global_companion?' selected':'')+'>Show my global companion</option></select></label><p class="hint">Companions can only be changed on your global profile. This community setting only controls visibility.</p><button type="submit" class="primary small">Save Community Profile</button></form>';
   // Keep the visible community profile synchronized with fresh server data.
   async function refreshCommunityProfileDisplay(){
