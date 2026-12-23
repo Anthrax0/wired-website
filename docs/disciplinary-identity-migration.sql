@@ -48,7 +48,7 @@ create or replace function wired_profile_moderation.disciplinary_issuer(p_actor 
 returns jsonb language sql stable security definer set search_path='' as $
  select case when coalesce(p_snapshot,false) or exists(select 1 from public.wired_admins w where w.user_id=p_actor and w.role in ('owner','admin')) then jsonb_build_object('issuer',null,'issuer_name','WIRED Administration','issuer_avatar_url',null,'issuer_is_administration',true)
  else jsonb_build_object('issuer',p_actor,'issuer_name',coalesce((select nullif(cp.nickname,'') from public.community_profiles cp where cp.community_id=p_community and cp.user_id=p_actor),(select p.username from public.profiles p where p.id=p_actor),'Unknown staff'),'issuer_avatar_url',coalesce((select nullif(cp.avatar_url,'') from public.community_profiles cp where cp.community_id=p_community and cp.user_id=p_actor),(select p.avatar_url from public.profiles p where p.id=p_actor)),'issuer_is_administration',false) end;
-$;
+$$;
 revoke all on function wired_profile_moderation.disciplinary_issuer(uuid,uuid,boolean) from public,anon,authenticated;
 
 create or replace function wired_profile_moderation.disciplinary_history(p_community uuid,p_target uuid,p_kind text,p_limit integer)
