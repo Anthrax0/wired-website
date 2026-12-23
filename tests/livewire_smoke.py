@@ -512,6 +512,8 @@ with sync_playwright() as p:
                 assert box and box["x"] >= 0 and box["x"] + box["width"] <= width + 1, (theme, width, box)
                 assert box["y"] >= 0 and box["y"] + box["height"] <= 845, (theme, width, box)
                 assert popup.evaluate("el => el.scrollWidth <= el.clientWidth + 1"), (theme, width)
+                assert popup.evaluate("el => getComputedStyle(el).borderImageSource") == "none", (theme, width)
+                assert popup.evaluate("el => parseFloat(getComputedStyle(el).borderTopWidth)") <= 1, (theme, width)
                 for action in popup.locator(".wired-dialog-actions button").all():
                     assert action.bounding_box()["height"] >= 44, (theme, width)
                     assert action.evaluate("el => el.scrollWidth <= el.clientWidth + 1"), (theme, width)
