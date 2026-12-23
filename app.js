@@ -3565,7 +3565,7 @@ function openWiredTurnUsage(){
  const user=state.user.id;
  if(document.querySelector('dialog[data-wired-turn-dashboard]'))return;
  const dialog=document.createElement('dialog');dialog.dataset.wiredTurnDashboard='';dialog.className='wired-dialog';
- dialog.innerHTML='<header class="dialog-header"><h2>Screen Sharing Usage</h2><button type="button" class="ghost" data-close aria-label="Close">×</button></header><p class="meta">Economy mode · 720p / 15 FPS</p><p data-status role="status">Loading relay status…</p><p data-usage></p><progress max="1000" value="0" hidden aria-label="Reported TURN egress in GB"></progress><p class="meta">800 GB precautionary threshold. Analytics may be delayed, excludes other Realtime products and is not a guaranteed billing cap.</p><button type="button" class="ghost" data-refresh>Refresh</button>';
+ dialog.innerHTML='<header class="dialog-header"><h2>Screen Sharing Usage</h2><button type="button" class="ghost" data-close aria-label="Close">×</button></header><p class="meta">Economy mode · 720p / 15 FPS · Direct-only pilot</p><p data-status role="status">Loading relay status…</p><p data-usage></p><progress max="1000" value="0" hidden aria-label="Reported TURN egress in GB"></progress><p class="meta">800 GB precautionary threshold. Analytics may be delayed, excludes other Realtime products and is not a guaranteed billing cap.</p><button type="button" class="ghost" data-refresh>Refresh</button>';
  document.body.append(dialog);dialog.showModal();
  dialog.querySelector('[data-close]').onclick=()=>dialog.close();
  dialog.addEventListener('close',()=>dialog.remove(),{once:true});
@@ -3578,7 +3578,7 @@ function openWiredTurnUsage(){
    if(!dialog.open||state.user?.id!==user||!canManageFeaturedCommunities())return;
    if(error||!data)throw Error('Relay status is unavailable.');
    status.textContent=!data.enabled?'Relay disabled':data.provider==='cloudflare'&&!data.budgetVerified?'Relay locked: spending safeguard unverified':data.provider==='cloudflare'&&(!data.usage||data.usage.blocked)?'New Cloudflare credentials blocked':'Relay configured';
-   if(!data.usage){usage.textContent='No verified Cloudflare usage reading. New Cloudflare credentials are blocked.';return;}
+   if(!data.usage){usage.textContent='No verified Cloudflare usage reading. The direct-only pilot does not request relay credentials.';return;}
    const gb=data.usage.bytes/1e9;
    if(!Number.isFinite(gb)||gb<0)throw Error('Invalid usage reading.');
    usage.textContent=gb.toLocaleString(undefined,{maximumFractionDigits:2})+' GB reported account TURN egress since '+data.usage.from+' (UTC).';
@@ -19398,15 +19398,9 @@ function openWiredGroupMedia(threadId,{watchSlot=null,screenParty=null,screenAnc
    try{await sender.setParameters(params);}catch{if(alive())status.textContent='Economy limits are not fully supported by this browser.';}
   }
  }
- let relayIceServers=null;
- async function loadScreenRelay(){
-  const {data,error}=await sb.functions.invoke('wired-turn',{body:{thread:threadId,connection:session.connection}});
-  const servers=data?.iceServers;
-  if(error||!Array.isArray(servers)||!servers.length||!servers.every(s=>Array.isArray(s.urls)&&s.urls.length&&s.urls.every(u=>typeof u==='string'&&/^turns?:/.test(u))&&typeof s.username==='string'&&typeof s.credential==='string'))throw new Error('Screen sharing relay unavailable. Please try again later.');
-  return servers;
- }
+ // Zero-spend pilot: STUN only. No TURN credential request or relay fallback.
  async function connect(person){
-  const pc=new RTCPeerConnection({iceTransportPolicy:'all',iceServers:[{urls:'stun:stun.cloudflare.com:3478'},...(relayIceServers||[])]});
+  const pc=new RTCPeerConnection({iceTransportPolicy:'all',iceServers:[{urls:'stun:stun.cloudflare.com:3478'}]});
   const entry=tileFor(person.id,person.name||'WIRED member',person.user);
   const offers=session.mode==='live'?session.host===uid:session.connection<person.id;
   const peer={id:person.id,pc,ice:[],player:null,entry,offers,retryTimer:null,retries:0,restarting:false};
@@ -19444,7 +19438,7 @@ function openWiredGroupMedia(threadId,{watchSlot=null,screenParty=null,screenAnc
    peer.retryTimer=null;
    if(!alive()||peers.get(peer.id)!==peer||peerConnected(peer))return;
    if(!navigator.onLine){status.textContent='Offline — waiting for internet…';return;}
-   if(peer.retries>=3){status.textContent='A peer connection failed. Try reconnecting voice.';return;}
+   if(peer.retries>=3){status.textContent=screenParty?'Direct screen connection failed. Try another network or use Shared Browser.':'A peer connection failed. Try reconnecting voice.';if(screenParty)toast('Direct screen connection failed. This network may require an unavailable relay.');return;}
    if(peer.restarting){schedulePeerRecovery(peer,4000);return;}
    if(peer.pc.signalingState!=='stable'){try{if(peer.pc.signalingState==='have-local-offer')await peer.pc.setLocalDescription({type:'rollback'});}catch{}if(peer.pc.signalingState!=='stable'){peer.retries++;schedulePeerRecovery(peer,8000);return;}}
    peer.restarting=true;peer.retries++;
@@ -19539,15 +19533,11 @@ function openWiredGroupMedia(threadId,{watchSlot=null,screenParty=null,screenAnc
     return;
    }
    if(!session)throw new Error('This room has ended. Reopen the menu to start another.');
-   if(screenParty){
-    status.textContent='Connecting screen sharing relay…';
-    try{relayIceServers=await loadScreenRelay();}catch(error){if(alive()){toast(errorText(error));dialog.close();cleanup();}return;}
-    if(!alive())return;
-   }
    if(inlineScreen)dialog.dataset.screenConnected='';
    controls.replaceChildren();
    exit.textContent=session.host===uid?'End room':'Leave room';
    if(!watchSlot&&!screenParty)button('Minimize',minimize);
+   if(screenParty)button('Reconnect stream',()=>{lastRecovery=-Infinity;recoverRoom();for(const entry of tiles.values())if(entry.player&&!entry.self)void entry.player.play().catch(()=>{});});
    if(watchSlot)button('Reconnect voice',()=>{lastRecovery=-Infinity;recoverRoom();if(voiceContext?.state==='suspended')void voiceContext.resume().catch(()=>{});for(const entry of tiles.values())if(entry.player&&!entry.self)void entry.player.play().catch(()=>{});});
    if(stream){
     const self=tileFor('self','You',uid);watchSpeaker(self,stream);
@@ -19658,7 +19648,7 @@ function openWiredGroupMedia(threadId,{watchSlot=null,screenParty=null,screenAnc
    }else if(!navigator.mediaDevices?.getDisplayMedia){
     status.textContent='Screen sharing is unavailable in this browser. You can still watch another member’s stream.';
    }else{
-    status.textContent='Economy mode · up to 720p / 15 FPS. Share a screen, window or tab and available shared audio.';
+    status.textContent='Economy mode · up to 720p / 15 FPS. Direct connections only; some networks may not connect. Share a screen, window or tab and available shared audio.';
     button('Share your screen',()=>void enter('start','live'));
    }
    return;
