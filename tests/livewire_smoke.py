@@ -582,6 +582,16 @@ with sync_playwright() as p:
                     assert button.evaluate("el => el.scrollWidth <= el.clientWidth + 1"), (theme, width)
                 assert menu.evaluate("el => el.scrollWidth <= el.clientWidth + 1"), (theme, width)
             menu.evaluate("el => el.remove()")
+            page.locator("#view").evaluate("""el => el.insertAdjacentHTML('beforeend',
+              '<section id="member-list-test" class="people-grid"><article class="card people-card"><button class="people-person"><span class="profile-avatar">W</span><span><b>VeryLongMemberDisplayNameWithoutSpaces</b><small>@longusernamewithoutspaces</small></span></button><div class="people-actions"><button class="ghost">Follow</button><button class="ghost">Accept request</button></div></article></section>')""")
+            member_list = page.locator("#member-list-test")
+            for width in (320, 390, 1280):
+                page.set_viewport_size({"width": width, "height": 844})
+                assert member_list.evaluate("el => el.scrollWidth <= el.clientWidth + 1"), (theme, width)
+                for action in member_list.locator("button").all():
+                    assert action.bounding_box()["height"] >= 44, (theme, width)
+                    assert action.evaluate("el => el.scrollWidth <= el.clientWidth + 1"), (theme, width)
+            member_list.evaluate("el => el.remove()")
         page.set_viewport_size(viewport)
         # The layered welcome is real text and a real button, with independent art.
         page.locator("#app").evaluate("""el => el.insertAdjacentHTML('afterbegin', '<section class="hero"><div class="eyebrow">Your People</div><h1>Get <span>Connected.</span></h1><p>Find your people.</p><button id="homeExploreCommunities">Explore communities</button></section>')""")
