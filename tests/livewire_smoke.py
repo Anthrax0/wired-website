@@ -617,7 +617,7 @@ with sync_playwright() as p:
                 assert portals.evaluate("el => el.scrollWidth <= el.clientWidth + 1"), (theme, width)
                 for portal in portals.locator("button").all():
                     box = portal.bounding_box()
-                    assert box and 44 <= box["height"] <= 190, (theme, width, portal.inner_text(), box)
+                    assert box and 44 <= box["height"] <= 190, (theme, width, portal.inner_text(), box, portal.evaluate("el => [el,...el.children].map(e=>({className:e.className, height:e.getBoundingClientRect().height, minHeight:getComputedStyle(e).minHeight, padding:getComputedStyle(e).padding, font:getComputedStyle(e).font, gap:getComputedStyle(e).gap}))"))
                     assert portal.evaluate("el => el.scrollWidth <= el.clientWidth + 1 && el.scrollHeight <= el.clientHeight + 1"), (theme, width, portal.inner_text())
             portals.evaluate("el => el.remove()")
         page.set_viewport_size(viewport)
