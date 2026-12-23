@@ -1569,6 +1569,31 @@ function renderProfilePage(view){
   banner.querySelector("#globalBannerRemove").onclick=()=>removeGlobalProfileBanner(banner);
   cosmetics.querySelector("#profileCosmeticStore").onclick=()=>nav("store",{storeSection:"profile"});
   cosmetics.append(banner);
+  // Keep DOM and keyboard order aligned with the profile editing flow.
+  body.classList.add("wired-native-profile-editor");
+  const editorGroup=(title,nodes)=>{
+   const section=document.createElement("section");
+   section.className="wired-editor-group";
+   const heading=document.createElement("h3");
+   heading.className="wired-editor-group-heading";heading.textContent=title;
+   section.append(heading,...nodes.filter(Boolean));
+   body.append(section);
+  };
+  const portrait=body.querySelector(".profile-person");
+  const upload=body.querySelector(".profile-upload-row");
+  const usernameForm=body.querySelector("#usernameForm");
+  const biography=body.querySelector("#bioForm");
+  const linked=body.querySelector('[aria-label="Linked communities"]');
+  editorGroup("Profile photo",[portrait,upload]);
+  editorGroup("Identity",[identity,usernameForm,body.querySelector("#settingsStatus")]);
+  editorGroup("About me",[biography]);
+  body.append(cosmetics);
+  editorGroup("Privacy",[privacy]);
+  if(linked)body.append(linked);
+  const mediaHeading=document.createElement("h3");
+  mediaHeading.className="wired-editor-group-heading wired-editor-media-heading";
+  mediaHeading.textContent="Profile media";
+  body.append(mediaHeading);
   body.querySelector("#usernameForm").onsubmit=saveUsername;
   body.querySelector("#bioForm").onsubmit=saveBiography;
   mountProfileMusicEditor(body,state.user.id);
@@ -13262,6 +13287,7 @@ async function loadCommunityLocalProfile(){
   }
   const currentName=data?.nickname||defaultNickname;
   const currentAvatar=data?.avatar_url||globalAvatar;
+  el.classList.add("wired-native-community-editor");
   el.innerHTML='<div class="community-cover-editor"><label class="field">Community profile banner<input id="communityCoverUpload" type="file" accept="image/jpeg,image/png,image/webp,image/gif"></label><p class="hint">Upload a banner for this community profile only (up to 10 MB).</p></div><form id="communityLocalProfileForm"><label class="field">Community nickname<input name="nickname" maxlength="40" required value="'+escapeHTML(currentName)+'"></label><label class="field">Community biography<textarea name="bio" maxlength="2000" rows="3">'+escapeHTML(data?.bio||'')+'</textarea></label><label class="field">Community avatar URL<input name="avatar_url" type="url" placeholder="https://…" value="'+escapeHTML(currentAvatar||'')+'"></label><label class="field">Yokai companion<select name="show_global_companion" autocomplete="off"><option value="false"'+(!data?.show_global_companion?' selected':'')+'>No companion</option><option value="true"'+(data?.show_global_companion?' selected':'')+'>Show my global companion</option></select></label><p class="hint">Companions can only be changed on your global profile. This community setting only controls visibility.</p><button type="submit" class="primary small">Save Community Profile</button></form>';
   // Keep the visible community profile synchronized with fresh server data.
   async function refreshCommunityProfileDisplay(){
