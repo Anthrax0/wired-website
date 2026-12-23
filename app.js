@@ -15514,7 +15514,7 @@ body > #wiredWatchParty[data-watch-mini] .wired-watch-mini-hit{z-index:14}
     if(panel.hasAttribute('data-watch-active')||browser.hasRoom()||joined){toast('Close the current Watch Party before starting or joining a screen stream.');return;}
     if(document.querySelector('dialog[data-group-media-room]')){toast('Close the current live room first.');return;}
     setWatchPartyOpen(false);
-    openWiredGroupMedia(thread,{screenParty:mode});
+    openWiredGroupMedia(thread,{screenParty:mode,screenAnchor:header});
     return;
    }
    finishPartyEntry();
@@ -15544,6 +15544,8 @@ body > #wiredWatchParty[data-watch-mini] .wired-watch-mini-hit{z-index:14}
   stop();showPartyEntry();
  };
  q('open').onclick=action(()=>{
+  const screen=header.parentElement?.querySelector('dialog[data-watch-screen-inline][open]');
+  if(screen){screen.querySelector('[data-screen-collapse]')?.focus({preventScroll:true});return;}
   const opening=q('panel').hidden;
   setWatchPartyOpen(opening);
   if(opening)showPartyEntry();
@@ -19160,7 +19162,7 @@ function mountWiredGroupMediaButton(thread){
  menu.prepend(button);
 }
 
-function openWiredGroupMedia(threadId,{watchSlot=null,screenParty=null}={}){
+function openWiredGroupMedia(threadId,{watchSlot=null,screenParty=null,screenAnchor=null}={}){
  const uid=state.user?.id;
  if(!uid||state.activeThread!==threadId)return;
  if(wiredCallStarting||wiredCallDialog?.open){toast('End your direct call before joining a live room.');return;}
@@ -19174,7 +19176,16 @@ function openWiredGroupMedia(threadId,{watchSlot=null,screenParty=null}={}){
   '<button type="button" class="ghost" data-exit-room>Close</button>';
  const status=dialog.querySelector('[role="status"]'),media=dialog.querySelector('[data-room-media]');
  const controls=dialog.querySelector('[data-room-controls]'),exit=dialog.querySelector('[data-exit-room]');
+ const inlineScreen=!!(screenParty&&screenAnchor?.isConnected);
  if(screenParty)dialog.querySelector('h2').textContent='Screen sharing';
+ if(inlineScreen){
+  dialog.dataset.watchScreenInline='';
+  const heading=document.createElement('div');heading.dataset.screenHeading='';
+  const title=dialog.querySelector('h2');dialog.insertBefore(heading,title);heading.append(title);
+  const collapse=document.createElement('button');collapse.type='button';collapse.className='ghost small';collapse.dataset.screenCollapse='';collapse.textContent='Hide video';collapse.setAttribute('aria-expanded','true');
+  collapse.onclick=()=>{const hidden=dialog.toggleAttribute('data-screen-collapsed');collapse.setAttribute('aria-expanded',String(!hidden));collapse.textContent=hidden?'Show video':'Hide video';};
+  heading.append(collapse,exit);
+ }
  if(watchSlot){
   dialog.querySelector('h2').textContent='Watch party voice chat';
   dialog.style.cssText='position:relative;inset:auto;width:100%;max-width:100%;max-height:none;margin:6px 0;padding:10px;background:#090909;color:#fff;border:1px solid #22d3ee;border-radius:10px';
@@ -19225,7 +19236,7 @@ function openWiredGroupMedia(threadId,{watchSlot=null,screenParty=null}={}){
  }
  expand.onclick=restore;mute.onclick=()=>{micControl?.click();paintBar();};leave.onclick=()=>{dialog.close();cleanup();};
  dialog.addEventListener('wired-expand-room',restore);
- if(!watchSlot)mountWiredLiveActivityRow(bar,'group-room');
+ if(!watchSlot&&!inlineScreen)mountWiredLiveActivityRow(bar,'group-room');
  function tileFor(id,name,userId){
   if(tiles.has(id))return tiles.get(id);
   const tile=document.createElement('section');tile.style.cssText='min-width:0;padding:8px;border:1px solid #333;border-radius:10px;background:#111;text-align:center';
@@ -19280,7 +19291,9 @@ function openWiredGroupMedia(threadId,{watchSlot=null,screenParty=null}={}){
   const entry=tiles.get(id);if(!entry)return;
   entry.source?.disconnect();entry.tile.remove();tiles.delete(id);
  }
- const alive=()=>!disposed&&dialog.isConnected&&dialog.open&&state.user?.id===uid&&((!watchSlot&&!!session)||state.activeThread===threadId);
+ const alive=()=>!disposed&&dialog.isConnected&&dialog.open&&state.user?.id===uid&&((!watchSlot&&!inlineScreen&&!!session)||state.activeThread===threadId);
+ let screenObserver=null;
+ const stopInlineOnPageHide=()=>{if(inlineScreen)cleanup();};
  const request=async(action,args={})=>{
   const {data,error}=await sb.rpc('chat_media_room',{p_thread:threadId,p_action:action,...args});
   if(error)throw error;
@@ -19303,6 +19316,7 @@ function openWiredGroupMedia(threadId,{watchSlot=null,screenParty=null}={}){
   if(disposed)return;
   disposed=true;
   pttRelease?.();
+  screenObserver?.disconnect();window.removeEventListener('pagehide',stopInlineOnPageHide);
   publishDucking(false);
   document.removeEventListener('wired-stop-live-media',cleanup);barObserver.disconnect();bar.remove();window.removeEventListener('online',recoverRoom);document.removeEventListener('visibilitychange',recoverRoom);clearInterval(timer);clearInterval(speakerTimer);void voiceContext?.close().catch(()=>{});
   for(const id of peers.keys())dropPeer(id);removeTile('self');screenStream?.getTracks().forEach(track=>track.stop());cameraTrack?.stop();
@@ -19317,6 +19331,14 @@ function openWiredGroupMedia(threadId,{watchSlot=null,screenParty=null}={}){
   if(watchSlot)player.controls=false;
   player.setAttribute('aria-label',label);
   player.style.cssText='display:block;width:100%;max-height:45dvh;margin:8px 0';
+  if(inlineScreen&&video){
+   entry.tile.dataset.screenVideoTile='';
+   if(!entry.self&&document.pictureInPictureEnabled&&typeof player.requestPictureInPicture==='function'){
+    const pip=document.createElement('button');pip.type='button';pip.className='ghost small';pip.textContent='Picture in Picture';pip.dataset.screenPip='';
+    pip.onclick=async()=>{try{if(document.pictureInPictureElement===player)await document.exitPictureInPicture();else await player.requestPictureInPicture();}catch{toast('Picture in Picture is not available for this stream.');}};
+    entry.tile.append(pip);
+   }
+  }
   entry.player=player;applyMemberVolume(entry);entry.tile.append(player);return player;
  }
  async function signal(peer,kind,payload){
@@ -19463,6 +19485,7 @@ function openWiredGroupMedia(threadId,{watchSlot=null,screenParty=null}={}){
     return;
    }
    if(!session)throw new Error('This room has ended. Reopen the menu to start another.');
+   if(inlineScreen)dialog.dataset.screenConnected='';
    controls.replaceChildren();
    exit.textContent=session.host===uid?'End room':'Leave room';
    if(!watchSlot&&!screenParty)button('Minimize',minimize);
@@ -19556,7 +19579,11 @@ function openWiredGroupMedia(threadId,{watchSlot=null,screenParty=null}={}){
  document.addEventListener('wired-stop-live-media',cleanup);
  dialog.addEventListener('close',()=>{if(!dialog.open)cleanup();});
  exit.onclick=()=>{dialog.close();cleanup();};
- if(watchSlot){watchSlot.append(dialog);dialog.show();}else{document.body.append(dialog);dialog.showModal();}
+ if(inlineScreen){
+  screenAnchor.after(dialog);dialog.show();
+  screenObserver=new MutationObserver(()=>{if(!alive())cleanup();});screenObserver.observe(document.body,{childList:true,subtree:true});
+  window.addEventListener('pagehide',stopInlineOnPageHide);
+ }else if(watchSlot){watchSlot.append(dialog);dialog.show();}else{document.body.append(dialog);dialog.showModal();}
  void request('status').then(room=>{
   if(!alive())return;
   if(screenParty){
