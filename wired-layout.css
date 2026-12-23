@@ -3213,6 +3213,7 @@ body #app > .tabs {
 
 
 /* Yokai Hollow: compact mobile navigation only, preserving portal art and theme paint. */
+@layer wired-yokai-portal-geometry {
 @media(max-width:650px) {
  :root body #view .yokai-sanctuary-choices {
   gap:10px!important;margin:14px 0 18px;padding:3px 3px 8px!important;
@@ -3220,7 +3221,8 @@ body #app > .tabs {
  :root body #view .yokai-sanctuary-choices > button.yokai-sanctuary-choice[data-yokai-view]:not([hidden]) {
   box-sizing:border-box;min-width:0;min-height:142px!important;min-block-size:142px!important;
   display:flex!important;flex-direction:column!important;align-items:center!important;justify-content:center!important;
-  gap:5px!important;padding:10px 7px!important;
+  gap:4px!important;padding:7px 6px!important;
+  --lw-space:7px;
   font:400 12px/1.35 var(--wired-ui-font,system-ui,sans-serif)!important;
   text-transform:none!important;letter-spacing:normal!important;white-space:normal!important;overflow-wrap:anywhere;
  }
@@ -3239,9 +3241,10 @@ body #app > .tabs {
   font:600 11px/1.25 var(--wired-ui-font,system-ui,sans-serif)!important;
  }
  :root body #view .yokai-sanctuary-choices > button.yokai-sanctuary-choice[data-yokai-view] > .yokai-choice-symbol {
-  flex:0 0 32px!important;width:32px!important;height:32px!important;line-height:1!important;
+  flex:0 0 28px!important;width:28px!important;height:28px!important;line-height:1!important;
  }
  :root body #view .yokai-sanctuary-choices > button.yokai-sanctuary-choice[data-yokai-view] > .yokai-choice-symbol::before {
-  width:28px!important;height:28px!important;
+  width:26px!important;height:26px!important;
  }
+}
 }
