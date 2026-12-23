@@ -24,6 +24,13 @@ const set={theme_set:true,pieces:['profile-frame','nameplate','profile-banner','
 const card=(art,kind)=>'<article class="wired-compact-cosmetic store-item" data-shop-kind="'+kind+'"><button class="wired-cosmetic-art-button"><div class="store-item-art">'+art+'</div></button></article>';
 document.querySelector('.store-grid').innerHTML=card(storeItemArt(set),'theme-set')+['orange-cat','banana','citrus','watermelon','emo-kitty'].map(x=>card(storeItemArt(item(x+'-chat-bubble')),'chat-bubble')).join('');
 document.querySelector('.wired-shop-shelf-track').innerHTML='<button class="wired-shop-shelf-item"><div class="store-item-art">'+storeItemArt(set)+'</div></button>';
+const families=['glitched','emo-kitty','thorn-garden','citrus','red-tech','fluffy-dog','neon-punk','crimson-bloom','neon-splatter','watermelon','green-iguana','pink-pig','boneyard','electric-aura','tech-fox'];
+const frameCard=(f)=>'<button class="wired-shop-shelf-item"><div class="store-item-art">'+storeItemArt(item(f+'-profile-frame'))+'</div></button>';
+document.querySelector('.store-grid').insertAdjacentHTML('beforeend',families.map(f=>card(storeItemArt(item(f+'-profile-frame')),'frame')).join(''));
+document.querySelector('#view').insertAdjacentHTML('beforeend','<section class="wired-shop-shelf" id="frame-shelf"><div class="wired-shop-shelf-track">'+families.map(frameCard).join('')+'</div></section>');
+const otherSets=['glitched','emo-kitty','thorn-garden'].map(f=>({theme_set:true,pieces:['profile-frame','nameplate','profile-banner','profile-background','chat-bubble'].map(x=>item(f+'-'+x))}));
+document.querySelector('.wired-shop-shelf-track').insertAdjacentHTML('beforeend',otherSets.map(s=>'<button class="wired-shop-shelf-item"><div class="store-item-art">'+storeItemArt(s)+'</div></button>').join(''));
+
 """
 html='<!doctype html><meta name="viewport" content="width=device-width,initial-scale=1">'+links+'<style>body{margin:0}#view{padding:10px}</style><div id="view"><div class="wired-cosmetics-catalog"><div class="store-grid"></div></div><div class="wired-shop-shelf-track"></div></div><script>'+catalog+helpers+renderer+fixture+'</script>'+scripts
 server=ThreadingHTTPServer(('127.0.0.1',0),SimpleHTTPRequestHandler)
@@ -39,6 +46,23 @@ try:
     page.wait_for_selector('.wired-theme-set-piece.piece-4')
     page.wait_for_selector('[data-orange-cat-ready]',state='attached')
     page.wait_for_selector('[data-banana-ready]',state='attached')
+
+    # Inspect real visible alpha bounds, not just matching element dimensions.
+    page.wait_for_function("document.querySelectorAll('.store-frame-preview[data-frame-preview-ready]').length === document.querySelectorAll('.store-frame-preview').length",timeout=30000)
+    assert page.locator('.store-frame-preview').count()==35
+    for selector in ('#frame-shelf .store-frame-preview','.wired-theme-set-piece.piece-0 .store-frame-preview','.store-item[data-shop-kind="frame"] .store-frame-preview'):
+     samples=page.locator(selector).evaluate_all("""els=>els.map(e=>{
+      const c=e.querySelector('canvas'),w=c.width,h=c.height,d=c.getContext('2d').getImageData(0,0,w,h).data;
+      let x0=w,y0=h,x1=-1,y1=-1;
+      for(let y=0;y<h;y++)for(let x=0;x<w;x++)if(d[(y*w+x)*4+3]>0){x0=Math.min(x,x0);y0=Math.min(y,y0);x1=Math.max(x,x1);y1=Math.max(y,y1)}
+      const r=c.getBoundingClientRect();
+      return {name:e.getAttribute('aria-label'),width:r.width,height:r.height,visible:Math.max((x1-x0+1)*r.width/w,(y1-y0+1)*r.height/h),alpha:Math.max(x1-x0+1,y1-y0+1),inside:x0>=1&&y0>=1&&x1<w-1&&y1<h-1}
+     })""")
+     assert samples and all(s['inside'] and 372<=s['alpha']<=380 and abs(s['width']-s['height'])<1 for s in samples),(selector,width,engine,samples)
+     # Compare like-sized preview surfaces: catalog and shelf use the same target size, theme-set slots a smaller one.
+     if selector.startswith('#frame-shelf') or selector.startswith('.store-item'):
+      assert max(s['visible'] for s in samples)-min(s['visible'] for s in samples)<=1.5,(selector,width,engine,samples)
+
     for grid in page.locator('.wired-theme-set-art').all():
      assert grid.locator('.wired-theme-set-piece').count()==5
      m=grid.evaluate("""e=>{
