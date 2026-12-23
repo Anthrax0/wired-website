@@ -18689,6 +18689,38 @@ function installWiredGlobalDrawer(){
  const drawer=document.createElement('dialog');drawer.id='wiredGlobalMenu';drawer.setAttribute('aria-label','WIRED navigation');
  drawer.style.cssText='margin:0 auto 0 0;height:100%;max-height:100%;width:min(320px,85vw);max-width:85vw;border-radius:0;overflow:auto';
  document.body.append(drawer);
+ let flagCountTimer=null,flagCountEpoch=0,flagCountBusy=false;
+ async function refreshFlagCenterBadge(){
+  const user=state.user?.id,epoch=flagCountEpoch;
+  const flagButton=drawer.querySelector('[data-wired-flag-center]');
+  if(!drawer.open||!user||!wiredStaffAccess||wiredStaffUserId!==user||!flagButton||flagCountBusy)return;
+  let badge=flagButton.querySelector('[data-wired-flag-unresolved]');
+  if(!badge){badge=document.createElement('span');badge.className='notification-count';badge.dataset.wiredFlagUnresolved='';badge.hidden=true;flagButton.append(badge);}
+  const current=()=>drawer.open&&epoch===flagCountEpoch&&state.user?.id===user&&wiredStaffAccess&&wiredStaffUserId===user&&badge.isConnected;
+  flagCountBusy=true;
+  try{
+   // Use the same authorized, unfiltered global pending list as Flag Center.
+   // The RPC returns 21 rows: 20 displayed plus one pagination sentinel.
+   const seen=new Set();
+   for(let offset=0;current();offset+=20){
+    const {data,error}=await sb.rpc('wired_flag_center',{p_community:null,p_status:'open',p_category:'',p_days:0,p_offset:offset});
+    if(!current())return;
+    if(error||!Array.isArray(data)||data.length>21)throw Error('Flag count unavailable');
+    for(const row of data.slice(0,20)){
+     if(!row.source||!row.report_id)throw Error('Invalid flag row');
+     seen.add(row.source+':'+row.report_id);
+    }
+    if(data.length<=20)break;
+   }
+   if(!current())return;
+   const count=seen.size;
+   badge.textContent=String(count);
+   badge.hidden=count===0;
+   flagButton.setAttribute('aria-label','Flag Center, '+count+' unresolved '+(count===1?'flag':'flags'));
+  }catch{
+   if(current()){badge.hidden=true;flagButton.setAttribute('aria-label','Flag Center, unresolved count unavailable');}
+  }finally{if(epoch===flagCountEpoch)flagCountBusy=false;}
+ }
  function open(){
   if(drawer.open||document.querySelector('dialog[open]'))return;
   const pageButton=([key,label,icon])=>'<button type="button" data-wired-drawer-page="'+key+'" '+(state.page===key?'aria-current="page"':'')+'><span class="wired-drawer-icon" aria-hidden="true">'+icon+'</span>'+label+'</button>';
@@ -18704,9 +18736,11 @@ function installWiredGlobalDrawer(){
   const points=state.user?action('data-wired-drawer-action="headerPoints"','Points History · '+Number(state.globalStoreBalance||0).toLocaleString()+' points','◈'):'';
   drawer.innerHTML='<header class="wired-drawer-header"><button class="wired-global-menu-brand" type="button" data-wired-drawer-page="home" aria-label="WIRED — Global Home">WIRED</button><form method="dialog"><button class="ghost" aria-label="Close navigation">×</button></form></header><nav class="community-side-links wired-drawer-scroll" aria-label="Global navigation">'+wiredDrawerGroup('global','account','Account',account+points,true)+wiredDrawerGroup('global','navigation','Social',(state.user?action('data-wired-universal-search','Search WIRED','⌕'):'')+links.map(pageButton).join('')+invitations,true)+wiredDrawerGroup('global','customization','Customization',customization)+wiredDrawerGroup('global','feedback','Support &amp; Updates',feedback)+wiredDrawerGroup('global','moderation','Staff Tools',moderation+staffFeedback)+wiredDrawerGroup('global','administration','Community &amp; Administration',administration)+'</nav>';
   updateWiredChatBadges();drawer.showModal();button.setAttribute('aria-expanded','true');
+  flagCountEpoch++;flagCountBusy=false;
+  if(wiredStaffAccess){void refreshFlagCenterBadge();clearInterval(flagCountTimer);flagCountTimer=setInterval(()=>void refreshFlagCenterBadge(),30000);}
  }
  button.addEventListener('click',open);
- drawer.addEventListener('close',()=>button.setAttribute('aria-expanded','false'));
+ drawer.addEventListener('close',()=>{button.setAttribute('aria-expanded','false');flagCountEpoch++;flagCountBusy=false;clearInterval(flagCountTimer);flagCountTimer=null;});
  drawer.addEventListener('click',event=>{
   const target=event.target.closest('[data-wired-drawer-page]');
   if(target){drawer.close();if(target.dataset.wiredDrawerPage==='home'){goGlobalHome();return;}nav(target.dataset.wiredDrawerPage,{forceGlobal:true});return;}
