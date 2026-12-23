@@ -2730,3 +2730,82 @@ body #app > .tabs {
 @media(max-width: 380px) {
   :root body :is(#view,dialog) :is(.wired-shared-global-profile,.community-local-profile-detail) .wired-member-social-tabs > button { font-size: .72rem; }
 }
+
+
+/* Profile editor: ordered sections, touch-friendly controls and one quiet surface. */
+:root body #view [data-profile-page="profile-edit"] #profilePageBody.wired-native-profile-editor {
+  display: block;
+  min-width: 0;
+  padding: 0 clamp(12px,4vw,20px) !important;
+  border: 0 !important;
+  border-radius: 0 !important;
+  box-shadow: none !important;
+  background: transparent !important;
+}
+:root body #view [data-profile-page="profile-edit"] #profilePageBody.wired-native-profile-editor > :is(.wired-editor-group,.wired-profile-rows,.settings-form) {
+  margin: 0;
+  padding: 16px 0 !important;
+  min-width: 0;
+  border: 0 !important;
+  border-bottom: 1px solid var(--wired-divider,var(--line,#383838)) !important;
+  border-radius: 0 !important;
+  box-shadow: none !important;
+  background: transparent !important;
+  overflow: visible;
+}
+:root body #view [data-profile-page="profile-edit"] #profilePageBody.wired-native-profile-editor :is(.wired-editor-group-heading,.wired-profile-rows > h3) {
+  margin: 0 0 12px;
+  padding: 0;
+  font: 600 1rem/1.35 system-ui,sans-serif;
+}
+:root body #view [data-profile-page="profile-edit"] #profilePageBody.wired-native-profile-editor > .wired-editor-media-heading {
+  margin: 18px 0 0;
+}
+:root body #view [data-profile-page="profile-edit"] #profilePageBody.wired-native-profile-editor > .settings-form > h3 {
+  font: 600 .9rem/1.35 system-ui,sans-serif;
+  margin: 0 0 4px;
+  grid-column: 1 / -1;
+}
+:root body #view [data-profile-page="profile-edit"] #profilePageBody.wired-native-profile-editor .wired-editor-group > :is(form,.profile-upload-row) {
+  margin: 0 0 12px;
+}
+:root body #view [data-profile-page="profile-edit"] #profilePageBody.wired-native-profile-editor .wired-editor-group > :last-child { margin-bottom: 0; }
+:root body #view [data-profile-page="profile-edit"] #profilePageBody.wired-native-profile-editor .wired-editor-group > .profile-person {
+  justify-content: center;
+  margin: 8px 0;
+}
+:root body #view [data-profile-page="profile-edit"] #profilePageBody.wired-native-profile-editor .wired-editor-group > .profile-upload-row { justify-content: center; }
+:root body #view [data-profile-page="profile-edit"] #profilePageBody.wired-native-profile-editor :is(.settings-form,.profile-bio-form),
+:root body #communityProfileEditor .wired-native-community-editor #communityLocalProfileForm {
+  display: grid;
+  grid-template-columns: minmax(0,1fr);
+  align-items: start;
+  gap: 10px;
+  min-width: 0;
+}
+:root body #view [data-profile-page="profile-edit"] #profilePageBody.wired-native-profile-editor :is(.field,.hint,form > details),
+:root body #communityProfileEditor .wired-native-community-editor :is(.field,.hint) { min-width: 0; margin-block: 0; }
+:root body #view [data-profile-page="profile-edit"] #profilePageBody.wired-native-profile-editor :is(.field,.profile-bio-form label),
+:root body #communityProfileEditor .wired-native-community-editor .field { font-size: .875rem; }
+:root body #view [data-profile-page="profile-edit"] #profilePageBody.wired-native-profile-editor :is(input,select,textarea),
+:root body #communityProfileEditor .wired-native-community-editor :is(input,select,textarea) { max-width: 100%; box-sizing: border-box; }
+:root body #view [data-profile-page="profile-edit"] #profilePageBody.wired-native-profile-editor :is(input:not([type=checkbox],[type=radio],[type=color],[type=file]),select,textarea),
+:root body #communityProfileEditor .wired-native-community-editor :is(input:not([type=file]),select,textarea) {
+  width: 100%;
+  min-height: 44px;
+  font-size: 16px;
+}
+:root body #view [data-profile-page="profile-edit"] #profilePageBody.wired-native-profile-editor :is(form button,.profile-upload,.wired-profile-rows > button),
+:root body #communityProfileEditor .wired-native-community-editor button { min-height: 44px; max-width: 100%; white-space: normal; }
+:root body #view [data-profile-page="profile-edit"] #profilePageBody.wired-native-profile-editor form > button { justify-self: start; }
+:root body #view [data-profile-page="profile-edit"] #profilePageBody.wired-native-profile-editor .wired-editor-group form > button.primary,
+:root body #communityProfileEditor .wired-native-community-editor #communityLocalProfileForm > button.primary { justify-self: end; }
+:root body #view [data-profile-page="profile-edit"] #profilePageBody.wired-native-profile-editor .profile-bio-form textarea,
+:root body #communityProfileEditor .wired-native-community-editor textarea { min-height: 100px; resize: vertical; }
+:root body #view [data-profile-page="profile-edit"] #profilePageBody.wired-native-profile-editor .profile-upload-row { gap: 8px; }
+:root body #view [data-profile-page="profile-edit"] #profilePageBody.wired-native-profile-editor :is(.hint,[role=status]):empty { display: none; }
+:root body #communityProfileEditor .wired-native-community-editor .community-cover-editor {
+  margin: 0 0 16px;
+  padding: 0 0 14px;
+  border-bottom: 1px solid var(--wired-divider,var(--line,#383838));
+}
