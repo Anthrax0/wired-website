@@ -521,6 +521,31 @@ with sync_playwright() as p:
                 danger = popup.locator(".wired-dialog-danger")
                 assert cancel.evaluate("el => getComputedStyle(el).borderColor") != danger.evaluate("el => getComputedStyle(el).borderColor"), theme
             page.locator("#shared-dialog-test").evaluate("el => el.remove()")
+
+            # Use production-shaped controls without modifying authentication or routing.
+            page.locator(".topbar").evaluate("""el => {
+              el.dataset.smokeHeader = el.innerHTML;
+              el.querySelector('.brand').outerHTML = '<a class="brand" href="#" aria-label="WIRED home"><img class="brand-icon" src="/assets/wired-anarchy-w.svg" alt=""><span class="brand-lettering"><b><img class="brand-wordmark" src="/assets/wired-anarchy-ired.svg" alt="IRED"></b><small>Get Connected.</small></span></a>';
+              el.insertAdjacentHTML('afterbegin','<button class="ghost" id="wiredGlobalMenuButton" aria-label="Open WIRED navigation">☰</button><button class="ghost" id="wiredBackButton" aria-label="Go back">←</button>');
+              el.insertAdjacentHTML('beforeend','<div class="header-actions"><button class="ghost" id="installBtn" hidden>Install</button><div class="header-notification-stack"><button id="headerPoints" hidden>0 points</button><button class="ghost" id="notificationsBtn" aria-label="Global notifications"><span class="wired-notification-label">Notifications</span><span class="wired-notification-icon" aria-hidden="true">♢</span><span class="notification-count" id="notificationCount">99+</span></button></div><div class="header-account-stack"><button class="ghost" id="accountBtn">My account</button></div></div>');
+            }""")
+            header = page.locator(".topbar")
+            for width in (320, 390, 650):
+                page.set_viewport_size({"width": width, "height": 844})
+                for back_visible in (False, True):
+                    header.locator("#wiredBackButton").evaluate("(el, visible) => el.hidden = !visible", back_visible)
+                    box = header.bounding_box()
+                    assert box and box["height"] <= 76, (theme, width, back_visible, box)
+                    assert header.evaluate("el => el.scrollWidth <= el.clientWidth + 1"), (theme, width, back_visible)
+                    for button in header.locator("button:visible").all():
+                        rect = button.bounding_box()
+                        assert rect and rect["height"] >= 44 and rect["width"] >= 44, (theme, width, button.inner_text(), rect)
+                        assert rect["x"] >= -1 and rect["x"] + rect["width"] <= width + 1, (theme, width, button.inner_text(), rect)
+                header.locator("#installBtn").evaluate("el => el.hidden = false")
+                assert header.evaluate("el => el.scrollWidth <= el.clientWidth + 1"), (theme, width, "install")
+                header.locator("#installBtn").evaluate("el => el.hidden = true")
+            header.evaluate("el => {el.innerHTML = el.dataset.smokeHeader;delete el.dataset.smokeHeader}")
+
             # Exercise existing drawer geometry without changing real navigation.
             page.set_viewport_size({"width": 320, "height": 844})
             drawer = page.locator("#wiredGlobalMenu")
