@@ -2136,6 +2136,7 @@ function openExtendedFlag(kind,id,label){
    if(!dialog.open||state.user?.id!==user)return;
    const {error}=await sb.rpc('wired_submit_extended_flag',{p_kind:kind,p_id:id,p_reason:reason,p_screenshot:screenshot});
    if(error)throw error;
+   wiredFlagsChanged();
    if(dialog.open)dialog.close();if(state.user?.id===user)toast('Flag submitted. Track it in My Reports.');
   }catch(e){if(dialog.open&&state.user?.id===user)status.textContent=e.code==='23505'?'You already have an open flag for this content.':errorText(e);}
   finally{button.disabled=false;}
@@ -2157,6 +2158,7 @@ function openReportEscalation(source,id,community,onSuccess){
    const {error}=await sb.rpc('wired_escalate_report',{p_source:source,p_report:id,p_community:community.id,p_explanation:explanation});
    if(error)throw error;
    if(dialog.open)dialog.close();
+   wiredFlagsChanged();
    if(state.user?.id===user){toast('Report escalated to WIRED administration.');await onSuccess?.();}
   }catch(e){if(dialog.open&&state.user?.id===user)status.textContent=errorText(e);}
   finally{submit.disabled=false;}
@@ -2171,12 +2173,68 @@ async function showReportEscalationDetails(source,id){
   openProfileReportDialog('Escalation Details',row?'<p class="hint">'+escapeHTML(new Date(row.escalated_at).toLocaleString())+'</p><h3>Escalation explanation</h3><p style="white-space:pre-wrap;overflow-wrap:anywhere">'+escapeHTML(row.explanation)+'</p>':'<p>No manual escalation explanation is available. This report may have been routed automatically.</p>');
  }catch(e){if(state.user?.id===user)toast(errorText(e));}
 }
+// The count follows the same authorized scope as the Flag Center itself.
+const wiredFlagBadgeJobs=new Map();
+function canReviewGlobalFlags(){return !!state.user?.id&&wiredStaffAccess&&wiredStaffUserId===state.user.id;}
+function wiredFlagBadgeTargets(scope,user){
+ if(!user||state.user?.id!==user)return [];
+ if(scope==='global'){
+  const menu=$('wiredGlobalMenu');
+  return canReviewGlobalFlags()&&menu?.open?[...menu.querySelectorAll('[data-wired-flag-center]')]:[];
+ }
+ if(state.activeCommunity?.id!==scope||state.page!=='community'||!['owner','mod'].includes(state.activeCommunityRole))return [];
+ return [...document.querySelectorAll('[data-wired-flag-scope]')].filter(button=>button.dataset.wiredFlagScope===scope&&button.getClientRects().length>0);
+}
+function paintWiredFlagBadge(scope,user,count){
+ for(const button of wiredFlagBadgeTargets(scope,user)){
+  let badge=button.querySelector('[data-wired-flag-unresolved]');
+  if(!badge){badge=document.createElement('span');badge.className='notification-count';badge.dataset.wiredFlagUnresolved='';button.append(badge);}
+  badge.hidden=count===null||count===0;
+  badge.textContent=count===null?'':String(count);
+  button.setAttribute('aria-label',count===null?'Flag Center, unresolved count unavailable':'Flag Center, '+count+' unresolved '+(count===1?'flag':'flags'));
+ }
+}
+function refreshWiredFlagBadges(force=false){
+ const user=state.user?.id;
+ if(!user||document.hidden)return;
+ const scopes=['global',state.activeCommunity?.id].filter(Boolean);
+ for(const scope of new Set(scopes)){
+  if(!wiredFlagBadgeTargets(scope,user).length)continue;
+  const key=user+':'+scope;
+  const existing=wiredFlagBadgeJobs.get(key);
+  if(existing){if(force)existing.again=true;continue;}
+  const job={again:false};wiredFlagBadgeJobs.set(key,job);
+  const current=()=>wiredFlagBadgeTargets(scope,user).length>0;
+  void (async()=>{
+   try{
+    const seen=new Set();
+    for(let offset=0;current();offset+=20){
+     const {data,error}=await sb.rpc('wired_flag_center',{p_community:scope==='global'?null:scope,p_status:'open',p_category:'',p_days:0,p_offset:offset});
+     if(!current())return;
+     if(error||!Array.isArray(data)||data.length>21)throw Error('Flag count unavailable');
+     for(const row of data.slice(0,20)){
+      if(!row.source||!row.report_id)throw Error('Invalid flag row');
+      seen.add(row.source+':'+row.report_id);
+     }
+     if(data.length<=20)break;
+    }
+    if(current()&&!job.again)paintWiredFlagBadge(scope,user,seen.size);
+   }catch{if(current()&&!job.again)paintWiredFlagBadge(scope,user,null);}
+   finally{wiredFlagBadgeJobs.delete(key);if(job.again&&current())refreshWiredFlagBadges();}
+  })();
+ }
+}
+function wiredFlagsChanged(){refreshWiredFlagBadges(true);}
+window.addEventListener('focus',()=>refreshWiredFlagBadges(true));
+document.addEventListener('visibilitychange',()=>{if(!document.hidden)refreshWiredFlagBadges(true);});
+document.addEventListener('toggle',event=>{if(event.target.closest?.('#wiredGlobalMenu,#communitySidebar,#communityDrawer'))refreshWiredFlagBadges();},true);
+setInterval(()=>refreshWiredFlagBadges(),15000);
 function openFlagCenter(community=null){
- const user=state.user?.id;if(!user||(!community&&!wiredStaffAccess))return;
+ const user=state.user?.id;if(!user||(!community&&!canReviewGlobalFlags()))return;
  const dialog=openProfileReportDialog(community?'Community Flag Center':'WIRED Flag Center','<div class="wired-flag-filters"><label class="field">Status<select name="status"><option value="open">Pending review</option><option value="resolved">Resolved</option></select></label><label class="field">Category<select name="category"><option value="">All categories</option>'+WIRED_FLAG_CATEGORIES.map(c=>'<option>'+escapeHTML(c)+'</option>').join('')+'</select></label><label class="field">Date<select name="days"><option value="0">All dates</option><option value="1">Last 24 hours</option><option value="7">Last 7 days</option><option value="30">Last 30 days</option></select></label></div><p role="status"></p><div data-flag-center-list></div><div class="card-actions"><button class="ghost" type="button" data-flag-prev hidden>Previous</button><button class="ghost" type="button" data-flag-next hidden>Next</button><button class="ghost" type="button" data-flag-refresh>Refresh</button></div>');
  const status=dialog.querySelector('[role="status"]'),list=dialog.querySelector('[data-flag-center-list]'),filters=[...dialog.querySelectorAll('select')],prev=dialog.querySelector('[data-flag-prev]'),next=dialog.querySelector('[data-flag-next]'),refresh=dialog.querySelector('[data-flag-refresh]');
  let rows=[],page=0,busy=false;
- const current=()=>dialog.open&&state.user?.id===user&&(community||wiredStaffAccess);
+ const current=()=>dialog.open&&state.user?.id===user&&(community||canReviewGlobalFlags());
  async function load(){
   if(!current()||busy)return;busy=true;status.textContent='Loading flags…';list.replaceChildren();[...filters,prev,next,refresh].forEach(b=>b.disabled=true);
   try{
@@ -2212,6 +2270,7 @@ function openFlagCenter(community=null){
   try{
    const {data,error}=await sb.from(r.source).update({status:'resolved'}).eq('id',r.report_id).eq('status','open').select('id').maybeSingle();
    if(error)throw error;if(!data)throw new Error('Flag unavailable or already resolved.');
+   wiredFlagsChanged();
    if(current()){toast('Flag resolved.');void load();}
   }catch(e){if(current())status.textContent=errorText(e);}
   finally{button.disabled=false;}
@@ -2242,6 +2301,7 @@ function openCommunityPostFlag(post, subject='Post'){
    const {error}=await sb.from("reports").insert({reporter_id:reporter,target_type:"post",target_id:post.id,reason,screenshot_data});
    if(error)throw error;
    if(dialog.open)dialog.close();
+   wiredFlagsChanged();
    if(state.user?.id===reporter)toast(subject+" flagged for review.");
   }catch(error){if(dialog.open&&state.user?.id===reporter)status.textContent=errorText(error);}
   finally{submit.disabled=false;}
@@ -2287,6 +2347,7 @@ function openMemberProfileFlag(member, community) {
    });
    if (error) throw error;
    dialog.close();
+   wiredFlagsChanged();
    toast('Profile report submitted.');
   } catch (error) {
    status.textContent = error.code === '23505' ? 'You already have an open report for this profile and violation type.' : errorText(error);
@@ -2420,6 +2481,7 @@ function openEscalatedPostReports(){
    const result=remove?await sb.rpc('moderate_remove_community_post',{p_community_id:button.dataset.community,p_post_id:button.dataset.post,p_report_id:button.dataset.escalatedRemove}):await sb.from('reports').update({status:'resolved'}).eq('id',button.dataset.escalatedResolve).eq('app_review_only',true).eq('status','open').select('id').maybeSingle();
    if(result.error)throw result.error;
    if(!remove&&!result.data)throw new Error('Report no longer available.');
+   wiredFlagsChanged();
    if(current()){toast(remove?'Post removed.':'Report resolved.');void load();}
   }catch(e){if(current())status.textContent=errorText(e);}
   finally{button.disabled=false;}
@@ -2540,6 +2602,7 @@ function openMemberProfileReports(community = null) {
     if (error) throw error;
     toast(data ? 'Report resolved.' : 'This report is no longer open.');
    }
+   wiredFlagsChanged();
    page = 0;
    await load();
   } catch (error) {
@@ -9270,7 +9333,7 @@ function communityManagerGroups(community,role=state.activeCommunityRole,curator
  return groups;
 }
 function communityManagerLinks(community,dashboard=false){
- return communityManagerGroups(community).map(([label,items])=>'<div class="'+(dashboard?'card':'community-side-group')+'"><h3>'+escapeHTML(label)+'</h3><div class="'+(dashboard?'manager-grid':'')+'">'+items.filter(([key])=>!dashboard||key!=='overview').map(([key,title])=>'<button type="button" class="'+(dashboard?'manager-tile ghost':'')+'" data-community-manager-tool="'+key+'" '+(!dashboard&&key==='overview'&&state.managerOpen?'aria-current="page"':'')+'>'+escapeHTML(title)+'</button>').join('')+'</div></div>').join('');
+ return communityManagerGroups(community).map(([label,items])=>'<div class="'+(dashboard?'card':'community-side-group')+'"><h3>'+escapeHTML(label)+'</h3><div class="'+(dashboard?'manager-grid':'')+'">'+items.filter(([key])=>!dashboard||key!=='overview').map(([key,title])=>'<button type="button" class="'+(dashboard?'manager-tile ghost':'')+'" data-community-manager-tool="'+key+'" '+(key==='flags'?'data-wired-flag-scope="'+escapeHTML(community.id)+'" ':'')+(!dashboard&&key==='overview'&&state.managerOpen?'aria-current="page"':'')+'>'+escapeHTML(title)+'</button>').join('')+'</div></div>').join('');
 }
 document.addEventListener('click',async event=>{
  const button=event.target.closest?.('[data-community-manager-tool]');
@@ -9370,6 +9433,7 @@ function updateCommunitySidebar(){
  if(sidebar.dataset.markup!==html||!sidebar.firstChild){
   sidebar.dataset.markup=html;
   sidebar.innerHTML=drawer.innerHTML=html;
+  queueMicrotask(()=>refreshWiredFlagBadges());
  }
  updateNotificationBell();
 }
@@ -9644,6 +9708,7 @@ $('communitySwitcher').addEventListener('change',event=>{
 communityMenuTriggers.forEach(trigger=>trigger.addEventListener('click',()=>{
  $('communityMenu').showModal();
  trigger.setAttribute('aria-expanded','true');
+ refreshWiredFlagBadges();
 }));
 $('communityMenu').addEventListener('close',()=>communityMenuTriggers.forEach(trigger=>trigger.setAttribute('aria-expanded','false')));
 $('communityMenu').addEventListener('click',event=>{if(event.target===$('communityMenu'))$('communityMenu').close();});
@@ -10065,6 +10130,7 @@ function openCuratorTools(community){
   try{
    const {error}=await sb.rpc('review_community_post_flags',{p_community_id:community.id,p_report_id:button.dataset.curatorResolve});
    if(error)throw error;
+   wiredFlagsChanged();
    await load();
   }catch(error){status.textContent=errorText(error);}
   finally{button.disabled=false;}
@@ -11687,7 +11753,7 @@ async function setMemberBanned(userId,banned){
  }catch(error){toast(errorText(error));}
 }
 async function resolveCommunityReport(reportId){
- try{const {error}=await sb.from('reports').update({status:'resolved'}).eq('id',reportId);if(error)throw error;await logModerationAction('resolve_report',null,'Report '+reportId+' resolved');toast('Report resolved.');await openCommunity(state.activeCommunity.id);}catch(e){toast(errorText(e));}
+ try{const {error}=await sb.from('reports').update({status:'resolved'}).eq('id',reportId);if(error)throw error;wiredFlagsChanged();await logModerationAction('resolve_report',null,'Report '+reportId+' resolved');toast('Report resolved.');await openCommunity(state.activeCommunity.id);}catch(e){toast(errorText(e));}
 }
 async function removeReportedPost(reportId,postId){
  await moderateRemovePost(postId,reportId);
@@ -11767,6 +11833,7 @@ async function moderateRemovePost(postId,reportId=null){
    p_community_id:community.id,p_post_id:postId,p_report_id:reportId
   });
   if(error)throw error;
+  wiredFlagsChanged();
   toast(reportId?'Post removed and report resolved.':'Post removed.');
   const isCurrent=()=>state.page==='community'&&state.activeCommunity===community;
   if(!isCurrent())return;
@@ -14706,7 +14773,7 @@ body > #wiredWatchParty[data-watch-mini] .wired-watch-mini-hit{z-index:14}
    event.preventDefault();if(submit.disabled||state.user?.id!==user)return;
    const reason=flagReasonValue(form);if(!reason)return;
    submit.disabled=true;feedback.textContent='Sending report…';
-   try{const {error}=await sb.rpc('wired_submit_extended_flag',{p_kind:kind,p_id:session,p_reason:reason,p_screenshot:null});if(error)throw error;dialog.close();toast('Watch Party reported to WIRED administrators.');if(valid())setWatchPartyOpen(false);}
+   try{const {error}=await sb.rpc('wired_submit_extended_flag',{p_kind:kind,p_id:session,p_reason:reason,p_screenshot:null});if(error)throw error;wiredFlagsChanged();dialog.close();toast('Watch Party reported to WIRED administrators.');if(valid())setWatchPartyOpen(false);}
    catch(error){if(dialog.open)feedback.textContent=error.code==='23505'?'You already reported this party content.':errorText(error);}
    finally{submit.disabled=false;}
   };
@@ -16846,6 +16913,7 @@ function openChatMessageFlag(message){
    const {error} = await sb.from('member_profile_reports').insert({message_id:id, reason, screenshot_data});
    if (error) throw error;
    if (dialog.open) dialog.close();
+   wiredFlagsChanged();
    if (state.user?.id === reporter) toast(subject+' flagged for review.');
   } catch (error) {
    if (!dialog.open || state.user?.id !== reporter) return;
@@ -18696,7 +18764,7 @@ function installWiredGlobalDrawer(){
   const links=[['home','Global Home','⌂'],['all-communities','Discover Communities','◈'],['chats','My Chats','▤'],['pets','Yokai Hollow','♢']];
   const feedback=(state.user?pageButton(['feature-voting','Feature Voting','✓']):'')+action('data-wired-changelog','What’s New','✧')+(state.user?action('data-wired-my-reports','My Reports','▤')+action('data-wired-my-discipline','My Disciplinary Records','▤'):'');
   const staffFeedback=wiredStaffAccess?pageButton(['features','Add Features','+'])+pageButton(['bugs','Report a Bug','!']):'';
-  const moderation=(wiredStaffAccess?action('data-wired-flag-center','Flag Center','⚑')+action('data-wired-moderation','Moderation Dashboard','◇')+action('data-wired-escalated-posts','Escalated Post Reports','!')+action('data-wired-disciplinary-appeals','Disciplinary Appeals','◇'):'');
+  const moderation=(canReviewGlobalFlags()?action('data-wired-flag-center','Flag Center','⚑')+action('data-wired-moderation','Moderation Dashboard','◇')+action('data-wired-escalated-posts','Escalated Post Reports','!')+action('data-wired-disciplinary-appeals','Disciplinary Appeals','◇'):'');
   const administration=(state.user&&(wiredStaffAccess||state.communities.some(c=>c.owner_id===state.user.id||c.joined))?action('data-wired-community-manager','Community Manager','☷'):'')+(wiredMaintenance?.can_manage?action('data-wired-maintenance','Maintenance Mode','⚙'):'')+(wiredStaffAccess?action('data-rune-draft-review','Rune Draft Review','✧'):'');
   const account=state.user?pageButton(['profile','My Profile','◉'])+pageButton(['profile-account','Account Security','⚙'])+pageButton(['profile-settings','Settings','⚙']):pageButton(['profile','My Profile','◉']);
   const invitations=state.user?action('data-wired-invites="received"','Staff Invitations','✉')+action('data-wired-invites="redeem"','Redeem Community Invite Code','+'):'';
@@ -18704,6 +18772,7 @@ function installWiredGlobalDrawer(){
   const points=state.user?action('data-wired-drawer-action="headerPoints"','Points History · '+Number(state.globalStoreBalance||0).toLocaleString()+' points','◈'):'';
   drawer.innerHTML='<header class="wired-drawer-header"><button class="wired-global-menu-brand" type="button" data-wired-drawer-page="home" aria-label="WIRED — Global Home">WIRED</button><form method="dialog"><button class="ghost" aria-label="Close navigation">×</button></form></header><nav class="community-side-links wired-drawer-scroll" aria-label="Global navigation">'+wiredDrawerGroup('global','account','Account',account+points,true)+wiredDrawerGroup('global','navigation','Social',(state.user?action('data-wired-universal-search','Search WIRED','⌕'):'')+links.map(pageButton).join('')+invitations,true)+wiredDrawerGroup('global','customization','Customization',customization)+wiredDrawerGroup('global','feedback','Support &amp; Updates',feedback)+wiredDrawerGroup('global','moderation','Staff Tools',moderation+staffFeedback)+wiredDrawerGroup('global','administration','Community &amp; Administration',administration)+'</nav>';
   updateWiredChatBadges();drawer.showModal();button.setAttribute('aria-expanded','true');
+  refreshWiredFlagBadges();
  }
  button.addEventListener('click',open);
  drawer.addEventListener('close',()=>button.setAttribute('aria-expanded','false'));
