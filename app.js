@@ -4699,6 +4699,15 @@ function storeCosmeticType(item){
  return family+'-'+kind;
 }
 function storeItemArt(item){
+ if(!item||item.theme_set)return storeItemArtRaw(item);
+ const type=storeCosmeticType(item);
+ if(!/-frame$|^frame$/.test(type))return storeItemArtRaw(item);
+ // Resolve legacy illustrated frames directly instead of invoking the old CSS artwork renderer.
+ const legacy=/^(emo-kitty|glitched|thorn-garden)-frame$/.exec(type);
+ const frame=legacy?'<img class="store-cosmetic-image" src="assets/profile/'+legacy[1]+'/frame.webp" alt="" loading="lazy">':storeItemArtRaw(item);
+ return '<span class="store-frame-preview" aria-label="'+escapeHTML(item.name||'Profile frame')+'">'+frame+'</span>';
+}
+function storeItemArtRaw(item){
  if(item?.theme_set)return '<div class="wired-theme-set-art" aria-label="Five matching cosmetic previews">'+item.pieces.map((piece,i)=>'<div class="wired-theme-set-piece piece-'+i+'">'+storeItemArt(piece)+'</div>').join('')+'</div>';
  const bubble=chatBubbleStyles.find(style=>style.sku===item?.sku);
  if(bubble)return '<span class="wired-bubble-sample profile-chat-text '+bubble.family+'-chat-text">Hi!</span>';
