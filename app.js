@@ -19353,6 +19353,22 @@ function openWiredGroupMedia(threadId,{watchSlot=null,screenParty=null,screenAnc
  }
  function peerConnected(peer){return peer.pc.connectionState==='connected'||(['connected','completed'].includes(peer.pc.iceConnectionState)&&peer.pc.connectionState!=='failed');}
  function peerInterrupted(peer){return ['failed','disconnected'].includes(peer.pc.connectionState)||['failed','disconnected'].includes(peer.pc.iceConnectionState);}
+ async function applyScreenEconomy(pc){
+  if(!screenParty||!stream)return;
+  for(const sender of pc.getSenders()){
+   const track=sender.track;if(!track)continue;
+   const params=sender.getParameters();if(!params.encodings?.length)continue;
+   for(const encoding of params.encodings){
+    encoding.maxBitrate=track.kind==='video'?750000:48000;
+    if(track.kind==='video'){
+     encoding.maxFramerate=15;
+     const {width=1280,height=720}=track.getSettings();
+     encoding.scaleResolutionDownBy=Math.max(1,width/1280,height/720);
+    }
+   }
+   try{await sender.setParameters(params);}catch{if(alive())status.textContent='Economy limits are not fully supported by this browser.';}
+  }
+ }
  let relayIceServers=null;
  async function loadScreenRelay(){
   const {data,error}=await sb.functions.invoke('wired-turn',{body:{thread:threadId,connection:session.connection}});
@@ -19361,7 +19377,7 @@ function openWiredGroupMedia(threadId,{watchSlot=null,screenParty=null,screenAnc
   return servers;
  }
  async function connect(person){
-  const pc=new RTCPeerConnection({iceServers:[{urls:'stun:stun.cloudflare.com:3478'},...(relayIceServers||[])]});
+  const pc=new RTCPeerConnection({iceTransportPolicy:'all',iceServers:[{urls:'stun:stun.cloudflare.com:3478'},...(relayIceServers||[])]});
   const entry=tileFor(person.id,person.name||'WIRED member',person.user);
   const offers=session.mode==='live'?session.host===uid:session.connection<person.id;
   const peer={id:person.id,pc,ice:[],player:null,entry,offers,retryTimer:null,retries:0,restarting:false};
@@ -19381,12 +19397,14 @@ function openWiredGroupMedia(threadId,{watchSlot=null,screenParty=null,screenAnc
   };
   const connectionChanged=()=>{
    if(!alive()||peers.get(peer.id)!==peer)return;
-   if(peerConnected(peer)){clearTimeout(peer.retryTimer);peer.retryTimer=null;peer.retries=0;void applyVoiceBandwidth(peer);}
+   if(peerConnected(peer)){clearTimeout(peer.retryTimer);peer.retryTimer=null;peer.retries=0;void applyVoiceBandwidth(peer);void applyScreenEconomy(peer.pc).catch(()=>{});}
    else if(peerInterrupted(peer))schedulePeerRecovery(peer);
   };pc.onconnectionstatechange=connectionChanged;pc.oniceconnectionstatechange=connectionChanged;
   stream?.getTracks().forEach(track=>pc.addTrack(track,stream));
   if(offers){
    await pc.setLocalDescription(await pc.createOffer());
+   await applyScreenEconomy(pc);
+   if(!alive())return;
    await signal(peer,'offer',pc.localDescription.toJSON());
   }
  }
@@ -19473,7 +19491,7 @@ function openWiredGroupMedia(threadId,{watchSlot=null,screenParty=null,screenAnc
    if(publishing&&screenParty&&mode==='live'){
     if(!navigator.mediaDevices?.getDisplayMedia)throw new Error('This browser cannot share its screen. You can still watch another member’s stream.');
     status.textContent='Choose a screen, window or tab to share…';
-    stream=await navigator.mediaDevices.getDisplayMedia({video:true,audio:true});
+    stream=await navigator.mediaDevices.getDisplayMedia({video:{width:{max:1280},height:{max:720},frameRate:{ideal:15,max:15}},audio:true});
     if(!alive()){stream.getTracks().forEach(track=>track.stop());return;}
     const displayTrack=stream.getVideoTracks()[0];
     if(!displayTrack||displayTrack.readyState!=='live')throw new Error('No screen was selected.');
@@ -19611,7 +19629,7 @@ function openWiredGroupMedia(threadId,{watchSlot=null,screenParty=null,screenAnc
    }else if(!navigator.mediaDevices?.getDisplayMedia){
     status.textContent='Screen sharing is unavailable in this browser. You can still watch another member’s stream.';
    }else{
-    status.textContent='Share a screen, window or browser tab with this chat. Only selected content and available shared audio are broadcast.';
+    status.textContent='Economy mode · up to 720p / 15 FPS. Share a screen, window or tab and available shared audio.';
     button('Share your screen',()=>void enter('start','live'));
    }
    return;
