@@ -55,8 +55,8 @@ create or replace function wired_profile_moderation.disciplinary_history(p_commu
 returns jsonb language plpgsql stable security definer set search_path='' as $$
 declare caller uuid:=auth.uid();
 begin
- if caller is null or p_community is null or p_kind not in ('actions','warnings') then raise insufficient_privilege;end if;
- if not public.can_moderate_community(p_community) and not (p_kind='warnings' and p_target=caller) then raise insufficient_privilege;end if;
+ if caller is null or p_community is null or p_kind is null or p_kind not in ('actions','warnings') then raise insufficient_privilege;end if;
+ if not coalesce(public.can_moderate_community(p_community),false) and not (p_kind='warnings' and p_target is not null and p_target=caller) then raise insufficient_privilege;end if;
  return (with records as (
   select a.id,a.action,a.details,a.created_at,a.target_user_id as target,a.actor_id as issuer,a.issuer_is_administration from public.moderation_actions a
   where p_kind='actions' and a.community_id=p_community and (p_target is null or a.target_user_id=p_target)
