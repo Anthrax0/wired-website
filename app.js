@@ -3599,14 +3599,17 @@ function openWiredMaintenanceSettings(){
 
 let wiredStaffAccess=false;
 let wiredStaffUserId=null;
+let wiredOwnerAuditAccess=false;
+const canViewOwnerAudit=()=>!!state.user?.id&&wiredOwnerAuditAccess&&wiredStaffUserId===state.user.id;
 const canManageFeaturedCommunities=()=>wiredStaffAccess&&wiredStaffUserId===state.user?.id;
 async function refreshWiredStaffAccess(){
  const userId=state.user?.id;
  if(userId){
-  const {data,error}=await sb.rpc("is_wired_staff");
+  const [{data,error},owner]=await Promise.all([sb.rpc('is_wired_staff'),sb.rpc('wired_can_view_owner_audit').catch(()=>({data:false,error:true}))]);
   if(state.user?.id!==userId)return;
   wiredStaffAccess=!error&&data===true;
- }else wiredStaffAccess=false;
+  wiredOwnerAuditAccess=wiredStaffAccess&&!owner.error&&owner.data===true;
+ }else{wiredStaffAccess=false;wiredOwnerAuditAccess=false;}
  wiredStaffUserId=userId;
  document.querySelectorAll('.tab[data-page="bugs"],.tab[data-page="features"]').forEach(tab=>tab.hidden=!wiredStaffAccess);
  if(!wiredStaffAccess&&(state.page==="bugs"||state.page==="features"))state.page="home";
@@ -9088,7 +9091,7 @@ function openCommunityLockdown(community){
  let busy=false;
  function draw(data){
   const active=!!data?.expires_at&&new Date(data.expires_at)>new Date();
-  summary.innerHTML=active?'<h3>Lockdown active</h3><p>'+escapeHTML((data.scopes||[]).map(x=>labels[x]||x).join(', '))+'</p><p>Expires '+escapeHTML(new Date(data.expires_at).toLocaleString())+'</p><p>'+escapeHTML(data.reason||'')+'</p>':'<h3>No active lockdown</h3><p class="hint">Normal community activity is available, subject to other moderation settings.</p>';
+  summary.innerHTML=active?'<h3>Lockdown active</h3><div>'+wiredDisciplineActorMarkup(data,cid)+'</div><p>'+escapeHTML((data.scopes||[]).map(x=>labels[x]||x).join(', '))+'</p><p>Expires '+escapeHTML(new Date(data.expires_at).toLocaleString())+'</p><p>'+escapeHTML(data.reason||'')+'</p>':'<h3>No active lockdown</h3><p class="hint">Normal community activity is available, subject to other moderation settings.</p>';
   form.querySelectorAll('input[name="scope"]').forEach(x=>x.checked=active&&(data.scopes||[]).includes(x.value));
   activate.textContent=active?'Update lockdown':'Activate lockdown';lift.hidden=!active;form.elements.reason.value='';
  }
@@ -9154,7 +9157,7 @@ function openCommunityTemporaryMutes(community){
    const {data,error}=await sb.rpc('wired_community_mutes',{p_community:cid,p_action:loadedMode,p_offset:offset,p_search:search.value});
    if(error)throw error;if(!current())return;
    rows=(data||[]).slice(0,20);hasMore=(data||[]).length>20;
-   host.innerHTML=rows.map((r,i)=>'<article class="card"><h3>'+escapeHTML(r.member_name)+'</h3>'+(loadedMode==='list'?'<p><b>'+escapeHTML(names[r.scope]||r.scope)+'</b></p><p>'+escapeHTML(r.reason)+'</p><p class="hint">Expires '+escapeHTML(new Date(r.expires_at).toLocaleString())+'</p><button class="ghost" type="button" data-mute-lift="'+i+'">Lift restriction</button>':'<p class="hint">'+escapeHTML(r.username||'')+'</p><form data-mute-form="'+i+'"><fieldset><legend>Restrictions</legend>'+Object.entries(names).map(([key,label])=>'<label class="manager-check"><input type="checkbox" name="scope" value="'+key+'"> '+label+'</label>').join('')+'</fieldset><label class="field">Duration<select name="minutes"><option value="5">5 minutes</option><option value="15">15 minutes</option><option value="30">30 minutes</option><option value="60">1 hour</option><option value="360">6 hours</option><option value="1440">24 hours</option><option value="4320">3 days</option><option value="10080">7 days</option><option value="43200">30 days</option></select></label><label class="field">Reason<textarea name="reason" maxlength="500" required></textarea></label><button type="submit" class="ghost">Issue mute</button></form>')+'</article>').join('')||'<p class="empty">No matching members or restrictions.</p>';
+   host.innerHTML=rows.map((r,i)=>'<article class="card"><h3>'+escapeHTML(r.member_name)+'</h3>'+(loadedMode==='list'?'<div>'+wiredDisciplineActorMarkup(r.issuer_identity||{},cid)+'</div><p><b>'+escapeHTML(names[r.scope]||r.scope)+'</b></p><p>'+escapeHTML(r.reason)+'</p><p class="hint">Expires '+escapeHTML(new Date(r.expires_at).toLocaleString())+'</p><button class="ghost" type="button" data-mute-lift="'+i+'">Lift restriction</button>':'<p class="hint">'+escapeHTML(r.username||'')+'</p><form data-mute-form="'+i+'"><fieldset><legend>Restrictions</legend>'+Object.entries(names).map(([key,label])=>'<label class="manager-check"><input type="checkbox" name="scope" value="'+key+'"> '+label+'</label>').join('')+'</fieldset><label class="field">Duration<select name="minutes"><option value="5">5 minutes</option><option value="15">15 minutes</option><option value="30">30 minutes</option><option value="60">1 hour</option><option value="360">6 hours</option><option value="1440">24 hours</option><option value="4320">3 days</option><option value="10080">7 days</option><option value="43200">30 days</option></select></label><label class="field">Reason<textarea name="reason" maxlength="500" required></textarea></label><button type="submit" class="ghost">Issue mute</button></form>')+'</article>').join('')||'<p class="empty">No matching members or restrictions.</p>';
    prev.hidden=offset===0;next.hidden=!hasMore;status.textContent='Page '+(offset/20+1);
   }catch(error){if(current())status.textContent=errorText(error);}
   finally{busy=false;prev.disabled=next.disabled=false;}
@@ -9184,6 +9187,30 @@ function openCommunityTemporaryMutes(community){
  });
  void load();
 }
+function wiredDisciplineActorMarkup(r,cid){
+ if(r.issuer_is_administration===true)return '<span class="wired-discipline-actor"><img class="wired-discipline-avatar" src="assets/wired-livewire-w.webp?v=brand-20261222" alt=""><strong>WIRED Administration</strong></span>';
+ // Fail closed on old/unmasked responses. Never guess from a display name.
+ if(r.issuer_is_administration!==false||!r.issuer)return '<span class="wired-discipline-actor">Staff identity unavailable</span>';
+ const name=r.issuer_name||'Former staff member';
+ return '<button type="button" class="profile-member-link wired-discipline-actor" data-discipline-actor="'+escapeHTML(r.issuer)+'" data-discipline-community="'+escapeHTML(cid||'')+'">'+compactMemberAvatarMarkup(r.issuer_avatar_url,r.issuer,name)+'<strong>'+escapeHTML(name)+'</strong></button>';
+}
+function wiredDisciplineActionMarkup(r,cid){
+ const action=r.action||r.kind;
+ const verbs={issue_warning:'has issued a warning to',warning:'has issued a warning to',issue_strike:'has issued a strike to',strike:'has issued a strike to',ban_member:'has banned',ban:'has banned',unban_member:'has lifted the ban on',unban:'has lifted the ban on',mute_member:'has muted',mute:'has muted',active_mute:'has muted',active_ban:'has banned',unmute_member:'has lifted the mute on',unmute:'has lifted the mute on',lockdown_activated:'has restricted this community',lockdown_lifted:'has lifted the community restriction'};
+ const target=r.target_user_id||r.target;
+ const label=verbs[action]||('· '+String(action||'Moderation action').replaceAll('_',' '));
+ const detail=String(r.details||r.reason||'');
+ const category=WIRED_VIOLATION_REASONS.find(([,name])=>detail.startsWith(name+':')||detail.includes(' · '+name+':'))?.[1];
+ return '<div class="wired-discipline-summary">'+wiredDisciplineActorMarkup(r,cid)+' <span>'+escapeHTML(label)+'</span> '+(target?'<button type="button" class="profile-member-link wired-discipline-target" data-discipline-actor="'+escapeHTML(target)+'" data-discipline-community="'+escapeHTML(cid||'')+'">'+escapeHTML(r.member_name||'Member')+'</button>':'')+(category?' <span>for a violation of guidelines: <strong>'+escapeHTML(category)+'</strong></span>':'')+'</div>';
+}
+document.addEventListener('click',event=>{
+ const link=event.target.closest?.('[data-discipline-actor]');
+ if(!link||!state.user)return;
+ const id=link.dataset.disciplineActor,cid=link.dataset.disciplineCommunity;
+ link.closest('dialog[open]')?.close();
+ if(cid&&state.page==='community'&&state.activeCommunity?.id===cid)void openCommunityMemberProfile(id,cid).catch(e=>toast(errorText(e)));
+ else void openMemberProfile(id).catch(e=>toast(errorText(e)));
+});
 function openWiredDisciplinaryCenter(community=null){
  const uid=state.user?.id,cid=community?.id||null,self=!cid;
  if(!uid)return;
@@ -9201,7 +9228,7 @@ function openWiredDisciplinaryCenter(community=null){
    if(error)throw error;
    if(!current())return;
    rows=(data||[]).slice(0,20);hasMore=(data||[]).length>20;
-   host.innerHTML=rows.map((r,i)=>'<article class="card"><h3>'+escapeHTML(labels[r.kind]||r.kind)+'</h3><p><strong>'+escapeHTML(self?r.community_name:r.member_name)+'</strong></p>'+(r.issuer?'<p class="hint">Issued by '+escapeHTML(r.issuer_name)+'</p>':'')+(r.created_at?'<p class="hint">'+escapeHTML(fmt(r.created_at))+'</p>':'')+(['active_ban','active_mute'].includes(r.kind)?'<p>'+escapeHTML(r.expires_at?'Expires '+fmt(r.expires_at):'Permanent ban')+'</p>':'')+'<p>'+escapeHTML(r.details||'No reason recorded')+'</p>'+(self&&r.appeal_id?'<p><b>Appeal: '+escapeHTML(r.appeal_status)+'</b></p>'+(r.decision_reason?'<p>'+escapeHTML(r.decision_reason)+'</p>':''):'')+(self&&r.id&&!r.appeal_id&&['warning','strike','ban','mute'].includes(r.kind)?'<button type="button" class="ghost" data-appeal-row="'+i+'">Appeal this action</button>':'')+(!self&&r.target?'<button type="button" class="ghost" data-discipline-profile="'+i+'">View member profile</button>':'')+'</article>').join('')||'<p class="empty">No matching disciplinary records.</p>';
+   host.innerHTML=rows.map((r,i)=>'<article class="card"><h3>'+escapeHTML(labels[r.kind]||r.kind)+'</h3><p><strong>'+escapeHTML(self?r.community_name:r.member_name)+'</strong></p>'+(r.issuer||r.issuer_is_administration?wiredDisciplineActionMarkup(r,r.community_id||cid):'')+(r.created_at?'<p class="hint">'+escapeHTML(fmt(r.created_at))+'</p>':'')+(['active_ban','active_mute'].includes(r.kind)?'<p>'+escapeHTML(r.expires_at?'Expires '+fmt(r.expires_at):'Permanent ban')+'</p>':'')+'<p>'+escapeHTML(r.details||'No reason recorded')+'</p>'+(self&&r.appeal_id?'<p><b>Appeal: '+escapeHTML(r.appeal_status)+'</b></p>'+(r.decision_reason?'<p>'+escapeHTML(r.decision_reason)+'</p>':''):'')+(self&&r.id&&!r.appeal_id&&['warning','strike','ban','mute'].includes(r.kind)?'<button type="button" class="ghost" data-appeal-row="'+i+'">Appeal this action</button>':'')+(!self&&r.target?'<button type="button" class="ghost" data-discipline-profile="'+i+'">View member profile</button>':'')+'</article>').join('')||'<p class="empty">No matching disciplinary records.</p>';
    prev.hidden=offset===0;next.hidden=!hasMore;status.textContent='Page '+(offset/20+1);
   }catch(error){if(current())status.textContent=errorText(error);}
   finally{busy=false;prev.disabled=next.disabled=false;}
@@ -9227,6 +9254,36 @@ function openWiredDisciplinaryCenter(community=null){
  });
  void load();
 }
+async function openWiredOwnerModerationAudit(){
+ const uid=state.user?.id;if(!uid||!canViewOwnerAudit())return;
+ const permission=await sb.rpc('wired_can_view_owner_audit').catch(()=>({data:false,error:true}));
+ if(state.user?.id!==uid||permission.error||permission.data!==true){toast('WIRED app owner access required.');return;}
+ const dialog=openProfileReportDialog('Administration Audit','<p class="hint">Private · App owners only. Review actual identities behind recorded WIRED owner and administrator moderation actions across communities and global flags.</p><label class="field">Search audit history<input type="search" data-owner-audit-search maxlength="100" placeholder="Administrator, member, community, or action"></label><button type="button" class="ghost" data-owner-audit-find>Search</button><p role="status">Loading audit…</p><div data-owner-audit-list></div><div class="card-actions"><button class="ghost" type="button" data-owner-audit-prev hidden>Previous</button><button class="ghost" type="button" data-owner-audit-next hidden>Next</button></div>');
+ const status=dialog.querySelector('[role="status"]'),host=dialog.querySelector('[data-owner-audit-list]'),search=dialog.querySelector('[data-owner-audit-search]'),prev=dialog.querySelector('[data-owner-audit-prev]'),next=dialog.querySelector('[data-owner-audit-next]');
+ let offset=0,busy=false,rows=[];
+ const current=()=>dialog.open&&state.user?.id===uid&&canViewOwnerAudit();
+ const clear=()=>{host.replaceChildren();rows=[];};
+ const verify=async()=>{if(!current()){clear();dialog.close();return;}const result=await sb.rpc('wired_can_view_owner_audit').catch(()=>({data:false,error:true}));if(dialog.open&&(state.user?.id!==uid||result.error||result.data!==true)){clear();dialog.close();}};
+ async function load(){
+  if(!current()||busy)return;
+  busy=true;clear();prev.disabled=next.disabled=true;status.textContent='Loading audit…';
+  try{
+   const {data,error}=await sb.rpc('wired_owner_moderation_audit',{p_search:search.value,p_offset:offset});
+   if(!current())return;if(error)throw error;
+   rows=(data||[]).slice(0,20);
+   host.innerHTML=rows.map(r=>'<article class="card"><div>'+wiredDisciplineActorMarkup(r,null)+'</div><p class="hint">'+escapeHTML(r.issuer_current_role==='owner'?'App owner':r.issuer_current_role==='admin'?'App administrator':'Former WIRED staff')+' · '+escapeHTML(r.community_name)+'</p><p><b>'+escapeHTML(String(r.action||'').replaceAll('_',' '))+'</b></p>'+(r.target_user_id?'<button type="button" class="profile-member-link wired-discipline-target" data-discipline-actor="'+escapeHTML(r.target_user_id)+'">'+escapeHTML(r.member_name)+'</button>':'')+'<p>'+escapeHTML(r.details||'')+'</p><p class="hint">'+escapeHTML(r.created_at?new Date(r.created_at).toLocaleString():'')+'</p></article>').join('')||'<p class="hint">No matching recorded actions.</p>';
+   status.textContent='Page '+(offset/20+1);prev.hidden=offset===0;next.hidden=(data||[]).length<=20;
+  }catch(e){clear();if(current())status.textContent=errorText(e);}
+  finally{busy=false;prev.disabled=next.disabled=false;}
+ }
+ const reset=()=>{if(!busy){offset=0;void load();}};
+ dialog.querySelector('[data-owner-audit-find]').onclick=reset;search.onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();reset();}};
+ prev.onclick=()=>{if(!busy&&offset>0){offset-=20;void load();}};next.onclick=()=>{if(!busy){offset+=20;void load();}};
+ const timer=setInterval(()=>void verify(),10000);
+ window.addEventListener('focus',verify);
+ dialog.addEventListener('close',()=>{clear();clearInterval(timer);window.removeEventListener('focus',verify);},{once:true});
+ void load();
+}
 function openWiredDisciplinaryAppeals(){
  if(!wiredStaffAccess||!state.user?.id)return;
  const uid=state.user.id;
@@ -9240,7 +9297,7 @@ function openWiredDisciplinaryAppeals(){
    const {data,error}=await sb.rpc('wired_disciplinary_appeal',{p_action:'list',p_status:filter.value,p_offset:offset});
    if(error)throw error;if(!current())return;
    rows=(data||[]).slice(0,20);hasMore=(data||[]).length>20;
-   host.innerHTML=rows.map((r,i)=>'<article class="card"><h3>'+escapeHTML(r.appellant_name||'Member')+' · '+escapeHTML(r.source_kind)+'</h3><p class="hint">'+escapeHTML(r.community_name)+' · Issued by '+escapeHTML(r.issuer_name||'Unknown staff')+'</p><p><b>Original reason:</b> '+escapeHTML(r.sanction_reason||'Unavailable')+'</p><p><b>Appeal:</b> '+escapeHTML(r.reason)+'</p><p class="hint">'+escapeHTML(r.status)+'</p>'+(r.decision_reason?'<p>'+escapeHTML(r.decision_reason)+'</p>':'')+(r.status==='pending'?'<div class="card-actions"><button class="ghost" type="button" data-appeal-decision="accepted" data-appeal-index="'+i+'">Accept appeal</button><button class="ghost" type="button" data-appeal-decision="upheld" data-appeal-index="'+i+'">Uphold action</button></div>':'')+'</article>').join('')||'<p class="empty">No appeals available for review.</p>';
+   host.innerHTML=rows.map((r,i)=>'<article class="card"><h3>'+escapeHTML(r.appellant_name||'Member')+' · '+escapeHTML(r.source_kind)+'</h3><p class="hint">'+escapeHTML(r.community_name)+'</p><div>'+wiredDisciplineActorMarkup(r.issuer_identity||{},r.community_id)+'</div><p><b>Original reason:</b> '+escapeHTML(r.sanction_reason||'Unavailable')+'</p><p><b>Appeal:</b> '+escapeHTML(r.reason)+'</p><p class="hint">'+escapeHTML(r.status)+'</p>'+(r.decision_reason?'<p>'+escapeHTML(r.decision_reason)+'</p>':'')+(r.status==='pending'?'<div class="card-actions"><button class="ghost" type="button" data-appeal-decision="accepted" data-appeal-index="'+i+'">Accept appeal</button><button class="ghost" type="button" data-appeal-decision="upheld" data-appeal-index="'+i+'">Uphold action</button></div>':'')+'</article>').join('')||'<p class="empty">No appeals available for review.</p>';
    prev.hidden=offset===0;next.hidden=!hasMore;status.textContent='Page '+(offset/20+1);
   }catch(error){if(current())status.textContent=errorText(error);}
   finally{busy=false;prev.disabled=next.disabled=false;}
@@ -9885,7 +9942,7 @@ async function openCommunity(id,section='latest',{restoreThreadId}={}){
   });
   if(!state.activeCommunityRole)return;
   try{
-  if(state.activeCommunityRole){if(['owner','mod'].includes(state.activeCommunityRole)){const q=await api('/communities/'+encodeURIComponent(id)+'/requests');state.joinRequests=q.items||[];await loadModerationData(id);}else{const {data:members,error:membersError}=await sb.from('community_members').select('user_id,role,banned,banned_until,profiles(username,avatar_url)').eq('community_id',id).order('joined_at',{ascending:true});if(membersError)throw membersError;state.moderationMembers=(members||[]).map(m=>({user_id:m.user_id,role:m.role,banned:!!m.banned&&(!m.banned_until||new Date(m.banned_until)>new Date()),username:m.profiles?.username||'WIRED member',avatar_url:m.profiles?.avatar_url||null}));const {data:warnings,error}=await sb.from('moderation_warnings').select('id,reason,created_at').eq('community_id',id).eq('user_id',state.user.id).order('created_at',{ascending:false}).limit(20);if(error)throw error;state.moderationWarnings=warnings||[];}}
+  if(state.activeCommunityRole){if(['owner','mod'].includes(state.activeCommunityRole)){const q=await api('/communities/'+encodeURIComponent(id)+'/requests');state.joinRequests=q.items||[];await loadModerationData(id);}else{const {data:members,error:membersError}=await sb.from('community_members').select('user_id,role,banned,banned_until,profiles(username,avatar_url)').eq('community_id',id).order('joined_at',{ascending:true});if(membersError)throw membersError;state.moderationMembers=(members||[]).map(m=>({user_id:m.user_id,role:m.role,banned:!!m.banned&&(!m.banned_until||new Date(m.banned_until)>new Date()),username:m.profiles?.username||'WIRED member',avatar_url:m.profiles?.avatar_url||null}));const {data:warnings,error}=await sb.rpc('wired_disciplinary_history',{p_community:id,p_target:state.user.id,p_kind:'warnings',p_limit:20});if(error)throw error;state.moderationWarnings=warnings||[];}}
   }catch(error){console.warn('Community member tools unavailable',error);}
   if(!isCurrent())return;
   if(state.activeCommunityRole&&state.moderationMembers.length){
@@ -11279,7 +11336,7 @@ function renderCommunity(){
  const activeTab=state.communityTab||'latest';
  const postCard=featuringOnly?communityFeaturingCard:renderPostCard;
  let html='';
- if(joined&&Date.parse(state.activeCommunityStrike?.expires_at)>Date.now())html+='<section class="card" role="status"><strong>Community strike · Read-only</strong><p>'+escapeHTML(state.activeCommunityStrike.reason||'')+'</p><p class="hint">Until '+escapeHTML(new Date(state.activeCommunityStrike.expires_at).toLocaleString())+'. You may browse this community, but cannot post, chat or interact. Appeal through My Disciplinary Records.</p></section>';
+ if(joined&&Date.parse(state.activeCommunityStrike?.expires_at)>Date.now())html+='<section class="card" role="status"><strong>Community strike · Read-only</strong><div>'+wiredDisciplineActorMarkup(state.activeCommunityStrike,c.id)+'</div><p>'+escapeHTML(state.activeCommunityStrike.reason||'')+'</p><p class="hint">Until '+escapeHTML(new Date(state.activeCommunityStrike.expires_at).toLocaleString())+'. You may browse this community, but cannot post, chat or interact. Appeal through My Disciplinary Records.</p></section>';
 
  const rankMode=state.communityRankingMode||'alltime';
  const rankTabs=[['alltime','Hall of Fame'],['24h','24 Hours'],['7d','7 Days'],['30d','30 Days'],['streak','Check-in Streaks']];
@@ -11322,9 +11379,9 @@ function renderCommunity(){
   html+=state.moderationReports.map(r=>'<article class="moderation-row"><div><b>'+escapeHTML(r.reason||'Reported content')+'</b><p class="hint">Post · '+escapeHTML(r.target_id)+'</p></div><div class="card-actions">'+(r.has_screenshot?'<button type="button" class="ghost small" data-report-screenshot="'+escapeHTML(r.id)+'">View Screenshot</button>':'')+'<button type="button" class="ghost small" data-community-post-escalate="'+escapeHTML(r.id)+'">Escalate Report</button><button class="ghost small" data-report-resolve="'+escapeHTML(r.id)+'">Resolve</button><button class="primary small" data-report-remove="'+escapeHTML(r.id)+'" data-report-post="'+escapeHTML(r.target_id)+'">Remove post</button></div></article>').join('')||'<div class="empty">No open reports for this community.</div>';
   html+='<div class="section-head"><h3 id="communityManagerPosts" tabindex="-1">Community Posts · Moderation</h3><button type="button" class="ghost small" id="communityHiddenPosts">Hidden Posts</button></div>';
   html+=state.posts.map(p=>'<article class="moderation-row"><div><b>'+escapeHTML(p.title||'Post')+'</b><p class="hint">By '+escapeHTML(p.username||'WIRED member')+'</p></div><div class="card-actions">'+(c.owner_id===state.user?.id?'<button type="button" class="ghost small" data-broadcast-community-post="'+escapeHTML(p.id)+'">Broadcast</button>':'')+'<button type="button" class="ghost small" data-hide-community-post="'+escapeHTML(p.id)+'">Hide Post</button><button class="ghost small" data-moderate-remove-post="'+escapeHTML(p.id)+'">Remove post</button></div></article>').join('')||'<div class="empty">No posts to moderate.</div>';
-  html+='<div class="section-head"><h3 id="communityManagerLog" tabindex="-1">Moderator Activity Log</h3></div>';html+=state.moderationActions.map(a=>'<article class="moderation-row"><div><b>'+escapeHTML(a.action.replaceAll('_',' '))+'</b><p class="hint">'+new Date(a.created_at).toLocaleString()+'</p><p class="hint">'+escapeHTML(a.details||'')+'</p></div></article>').join('')||'<div class="empty">No moderation activity yet.</div>';html+='<div class="section-head"><h3>Member Warnings</h3></div>';html+=state.moderationWarnings.map(w=>'<article class="moderation-row"><div><b>Warning</b><p class="hint">'+escapeHTML(w.reason)+' · '+new Date(w.created_at).toLocaleString()+'</p></div></article>').join('')||'<div class="empty">No warnings issued.</div>';html+='</section>';
+  html+='<div class="section-head"><h3 id="communityManagerLog" tabindex="-1">Moderator Activity Log</h3></div>';html+=state.moderationActions.map(a=>'<article class="moderation-row"><div>'+wiredDisciplineActionMarkup(a,c.id)+'<p class="hint">'+new Date(a.created_at).toLocaleString()+'</p><p>'+escapeHTML(a.details||'')+'</p></div></article>').join('')||'<div class="empty">No moderation activity yet.</div>';html+='<div class="section-head"><h3>Member Warnings</h3></div>';html+=state.moderationWarnings.map(w=>'<article class="moderation-row"><div>'+wiredDisciplineActionMarkup(w,c.id)+'<p class="hint">'+escapeHTML(w.reason)+' · '+new Date(w.created_at).toLocaleString()+'</p></div></article>').join('')||'<div class="empty">No warnings issued.</div>';html+='</section>';
  }
- if(joined&&activeTab==='latest'&&state.moderationWarnings.length&&!manager){html+='<div class="section-head"><h2>Your Community Warnings</h2></div>';html+=state.moderationWarnings.map(w=>'<article class="moderation-row"><div><b>Moderator warning</b><p class="hint">'+escapeHTML(w.reason)+' · '+new Date(w.created_at).toLocaleString()+'</p></div></article>').join('');}
+ if(joined&&activeTab==='latest'&&state.moderationWarnings.length&&!manager){html+='<div class="section-head"><h2>Your Community Warnings</h2></div>';html+=state.moderationWarnings.map(w=>'<article class="moderation-row"><div>'+wiredDisciplineActionMarkup(w,c.id)+'<p class="hint">'+escapeHTML(w.reason)+' · '+new Date(w.created_at).toLocaleString()+'</p></div></article>').join('');}
  if((joined||featuringOnly)&&!state.managerOpen&&['latest','featured','wiki','activities','saved'].includes(activeTab)){
   const [,title,empty]=COMMUNITY_SECTIONS[activeTab];
   const collections=state.communityPostCollections;
@@ -11629,7 +11686,7 @@ async function loadModerationData(communityId,isCurrent=()=>state.activeCommunit
  const {data:members,error:memberError}=await sb.from('community_members').select('user_id,role,banned,banned_until,profiles(username,avatar_url)').eq('community_id',communityId).order('joined_at',{ascending:true});
  if(memberError)throw memberError;
  if(!isCurrent())return;
- state.moderationMembers=(members||[]).map(m=>({user_id:m.user_id,role:m.role,banned:!!m.banned&&(!m.banned_until||new Date(m.banned_until)>new Date()),banned_until:m.banned_until,username:m.profiles?.username||'WIRED member',avatar_url:m.profiles?.avatar_url||null}));const [warnings,actions]=await Promise.all([sb.from('moderation_warnings').select('id,user_id,reason,created_at').eq('community_id',communityId).order('created_at',{ascending:false}).limit(30),sb.from('moderation_actions').select('id,actor_id,target_user_id,action,details,created_at').eq('community_id',communityId).order('created_at',{ascending:false}).limit(40)]);if(warnings.error)throw warnings.error;if(actions.error)throw actions.error;if(!isCurrent())return;state.moderationWarnings=warnings.data||[];state.moderationActions=actions.data||[];
+ state.moderationMembers=(members||[]).map(m=>({user_id:m.user_id,role:m.role,banned:!!m.banned&&(!m.banned_until||new Date(m.banned_until)>new Date()),banned_until:m.banned_until,username:m.profiles?.username||'WIRED member',avatar_url:m.profiles?.avatar_url||null}));const [warnings,actions]=await Promise.all([sb.rpc('wired_disciplinary_history',{p_community:communityId,p_target:null,p_kind:'warnings',p_limit:30}),sb.rpc('wired_disciplinary_history',{p_community:communityId,p_target:null,p_kind:'actions',p_limit:40})]);if(warnings.error)throw warnings.error;if(actions.error)throw actions.error;if(!isCurrent())return;state.moderationWarnings=warnings.data||[];state.moderationActions=actions.data||[];
  const {data:bans,error:banError}=await sb.from('community_bans').select('user_id,former_role,expires_at,profiles!community_bans_user_id_fkey(username,avatar_url)')
   .eq('community_id',communityId).or('expires_at.is.null,expires_at.gt.'+new Date().toISOString());
  if(banError)throw banError;
@@ -12562,11 +12619,9 @@ function openMemberModeration(panel,community,userId,name){
   if(history.hidden)return;
   history.textContent='Loading moderation history…';
   try{
-   const {data,error}=await sb.from('moderation_actions').select('action,details,created_at')
-    .eq('community_id',community.id).eq('target_user_id',userId).order('created_at',{ascending:false}).limit(100);
+   const {data,error}=await sb.rpc('wired_disciplinary_history',{p_community:community.id,p_target:userId,p_kind:'actions',p_limit:100});
    if(error)throw error;
-   history.innerHTML=(data||[]).map(row=>'<div class="moderation-row"><div><b>'+escapeHTML(row.action.replaceAll('_',' '))+
-    '</b><p class="hint">'+escapeHTML(new Date(row.created_at).toLocaleString())+'</p><p>'+escapeHTML(row.details)+'</p></div></div>'
+   history.innerHTML=(data||[]).map(row=>'<div class="moderation-row"><div>'+wiredDisciplineActionMarkup(row,community.id)+'<p class="hint">'+escapeHTML(new Date(row.created_at).toLocaleString())+'</p><p>'+escapeHTML(row.details)+'</p></div></div>'
    ).join('')||'<p class="empty">No moderation history for this member.</p>';
   }catch(error){history.textContent=errorText(error);}
  });
@@ -18696,7 +18751,7 @@ function installWiredGlobalDrawer(){
   const links=[['home','Global Home','⌂'],['all-communities','Discover Communities','◈'],['chats','My Chats','▤'],['pets','Yokai Hollow','♢']];
   const feedback=(state.user?pageButton(['feature-voting','Feature Voting','✓']):'')+action('data-wired-changelog','What’s New','✧')+(state.user?action('data-wired-my-reports','My Reports','▤')+action('data-wired-my-discipline','My Disciplinary Records','▤'):'');
   const staffFeedback=wiredStaffAccess?pageButton(['features','Add Features','+'])+pageButton(['bugs','Report a Bug','!']):'';
-  const moderation=(wiredStaffAccess?action('data-wired-flag-center','Flag Center','⚑')+action('data-wired-moderation','Moderation Dashboard','◇')+action('data-wired-escalated-posts','Escalated Post Reports','!')+action('data-wired-disciplinary-appeals','Disciplinary Appeals','◇'):'');
+  const moderation=(wiredStaffAccess?action('data-wired-flag-center','Flag Center','⚑')+action('data-wired-moderation','Moderation Dashboard','◇')+action('data-wired-escalated-posts','Escalated Post Reports','!')+action('data-wired-disciplinary-appeals','Disciplinary Appeals','◇'):'')+(canViewOwnerAudit()?action('data-wired-owner-audit','Administration Audit','◇'):'');
   const administration=(state.user&&(wiredStaffAccess||state.communities.some(c=>c.owner_id===state.user.id||c.joined))?action('data-wired-community-manager','Community Manager','☷'):'')+(wiredMaintenance?.can_manage?action('data-wired-maintenance','Maintenance Mode','⚙'):'')+(wiredStaffAccess?action('data-rune-draft-review','Rune Draft Review','✧'):'');
   const account=state.user?pageButton(['profile','My Profile','◉'])+pageButton(['profile-account','Account Security','⚙'])+pageButton(['profile-settings','Settings','⚙']):pageButton(['profile','My Profile','◉']);
   const invitations=state.user?action('data-wired-invites="received"','Staff Invitations','✉')+action('data-wired-invites="redeem"','Redeem Community Invite Code','+'):'';
@@ -18721,6 +18776,7 @@ function installWiredGlobalDrawer(){
   if(event.target.closest('[data-wired-my-reports]')){drawer.close();openMySubmittedReports();return;}
   if(event.target.closest('[data-wired-my-discipline]')){drawer.close();openWiredDisciplinaryCenter();return;}
   if(event.target.closest('[data-wired-disciplinary-appeals]')){drawer.close();openWiredDisciplinaryAppeals();return;}
+  if(event.target.closest('[data-wired-owner-audit]')){drawer.close();void openWiredOwnerModerationAudit();return;}
   const invites=event.target.closest('[data-wired-invites]');
   if(invites){drawer.close();openCommunityInvitations(invites.dataset.wiredInvites);return;}
   const action=event.target.closest('[data-wired-drawer-action]');
