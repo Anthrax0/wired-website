@@ -3316,3 +3316,13 @@ body #app > .tabs {
   :root body.wired-has-global-menu:not(.wired-inside-community):not(.wired-community-space) .topbar :is(#headerPoints,#headerLogoutBtn) {display:none!important;}
  }
 }
+
+
+/* Disciplinary attribution: administration has a logo, not a profile link. */
+body .wired-discipline-summary{display:flex;align-items:center;flex-wrap:wrap;gap:4px 6px;line-height:1.45;overflow-wrap:anywhere;}
+body .wired-discipline-actor{display:inline-flex!important;align-items:center;gap:7px;max-width:100%;min-width:0;vertical-align:middle;text-align:left;}
+body button.wired-discipline-actor,body button.wired-discipline-target{background:transparent!important;border:0!important;box-shadow:none!important;padding:2px 0!important;min-height:32px;white-space:normal;text-align:left;font-size:inherit;}
+body .wired-discipline-avatar{width:32px;height:32px;flex:0 0 32px;object-fit:contain;border-radius:50%;background:#111;}
+body .wired-discipline-actor .wired-compact-avatar{width:32px;height:32px;flex:0 0 32px;}
+body button.wired-discipline-target{font-weight:700;text-decoration:underline;text-underline-offset:2px;}
+body .wired-discipline-actor strong{overflow-wrap:anywhere;}
