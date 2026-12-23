@@ -212,4 +212,124 @@ begin
  if not found then raise insufficient_privilege using message='This appeal is not available for your review.'; end if;
  return null;
 end; $function$;
+-- Owner-only oversight. The normal community-facing responses stay masked.
+create or replace function wired_profile_moderation.can_view_owner_audit()
+returns boolean language sql stable security definer set search_path='' as $$
+ select auth.uid() is not null and exists(select 1 from public.wired_admins a where a.user_id=auth.uid() and a.role='owner')
+$$;
+revoke all on function wired_profile_moderation.can_view_owner_audit() from public,anon;
+grant execute on function wired_profile_moderation.can_view_owner_audit() to authenticated;
+create or replace function public.wired_can_view_owner_audit()
+returns boolean language sql stable security invoker set search_path='' as $$select wired_profile_moderation.can_view_owner_audit()$$;
+revoke all on function public.wired_can_view_owner_audit() from public,anon;
+grant execute on function public.wired_can_view_owner_audit() to authenticated;
+
+-- Preserve attribution for future app-staff flag resolutions. No report evidence
+-- is copied into the log; the owner can review the original case in Flag Center.
+create table if not exists wired_profile_moderation.owner_flag_audit (
+ id uuid primary key default gen_random_uuid(),
+ actor_id uuid not null,
+ actor_role text not null check(actor_role in ('owner','admin')),
+ community_id uuid,
+ target_user_id uuid,
+ report_id uuid not null,
+ source text not null check(source in ('reports','member_profile_reports')),
+ action text not null,
+ created_at timestamptz not null default now()
+);
+alter table wired_profile_moderation.owner_flag_audit enable row level security;
+revoke all on wired_profile_moderation.owner_flag_audit from public,anon,authenticated;
+create or replace function wired_profile_moderation.capture_owner_flag_audit()
+returns trigger language plpgsql security definer set search_path='' as $$
+declare actor uuid:=auth.uid(); actor_role text; item jsonb:=to_jsonb(new);
+begin
+ if actor is null or old.status is not distinct from new.status then return new;end if;
+ select role into actor_role from public.wired_admins where user_id=actor and role in ('owner','admin');
+ if actor_role is null then return new;end if;
+ insert into wired_profile_moderation.owner_flag_audit(actor_id,actor_role,community_id,target_user_id,report_id,source,action)
+ values(actor,actor_role,coalesce(item->>'community_id',item->>'reported_community_id')::uuid,coalesce(item->>'member_id',item->>'reported_author_id')::uuid,new.id,tg_table_name,'flag_'||new.status);
+ return new;
+end;$$;
+revoke all on function wired_profile_moderation.capture_owner_flag_audit() from public,anon,authenticated;
+drop trigger if exists capture_owner_flag_audit on public.member_profile_reports;
+create trigger capture_owner_flag_audit after update of status on public.member_profile_reports for each row execute function wired_profile_moderation.capture_owner_flag_audit();
+drop trigger if exists capture_owner_flag_audit on public.reports;
+create trigger capture_owner_flag_audit after update of status on public.reports for each row execute function wired_profile_moderation.capture_owner_flag_audit();
+
+-- Role snapshots for appeal decisions and flagged-message removal, whose
+-- historical rows predate the owner-only audit view.
+alter table wired_profile_moderation.disciplinary_appeals add column if not exists reviewer_is_administration boolean not null default false;
+alter table public.member_profile_reports add column if not exists remover_is_administration boolean not null default false;
+update wired_profile_moderation.disciplinary_appeals r set reviewer_is_administration=true where exists(select 1 from public.wired_admins w where w.user_id=r.reviewer_id and w.role in ('owner','admin'));
+update public.member_profile_reports r set remover_is_administration=true where exists(select 1 from public.wired_admins w where w.user_id=r.message_removed_by and w.role in ('owner','admin'));
+create or replace function wired_profile_moderation.stamp_owner_audit_actor()
+returns trigger language plpgsql security definer set search_path='' as $$
+declare key text; actor uuid; stamp boolean;
+begin
+ key:=case tg_table_name when 'disciplinary_appeals' then 'reviewer_id' else 'message_removed_by' end;
+ actor:=(to_jsonb(new)->>key)::uuid;
+ if tg_op='UPDATE' then
+  if actor is not distinct from (to_jsonb(old)->>key)::uuid then
+   if tg_table_name='disciplinary_appeals' then new.reviewer_is_administration:=old.reviewer_is_administration;
+   else new.remover_is_administration:=old.remover_is_administration;end if;
+   return new;
+  end if;
+ end if;
+ stamp:=exists(select 1 from public.wired_admins w where w.user_id=actor and w.role in ('owner','admin'));
+ if tg_table_name='disciplinary_appeals' then new.reviewer_is_administration:=stamp;
+ else new.remover_is_administration:=stamp;end if;
+ return new;
+end;$$;
+revoke all on function wired_profile_moderation.stamp_owner_audit_actor() from public,anon,authenticated;
+drop trigger if exists stamp_owner_audit_actor on wired_profile_moderation.disciplinary_appeals;
+create trigger stamp_owner_audit_actor before insert or update on wired_profile_moderation.disciplinary_appeals for each row execute function wired_profile_moderation.stamp_owner_audit_actor();
+drop trigger if exists stamp_owner_audit_actor on public.member_profile_reports;
+create trigger stamp_owner_audit_actor before insert or update on public.member_profile_reports for each row execute function wired_profile_moderation.stamp_owner_audit_actor();
+
+-- This separate owner-only API never unmasks the ordinary moderation history.
+create or replace function wired_profile_moderation.owner_moderation_audit(p_search text,p_offset integer)
+returns jsonb language plpgsql stable security definer set search_path='' as $$
+declare needle text:=left(lower(btrim(coalesce(p_search,''))),100);
+begin
+ if not wired_profile_moderation.can_view_owner_audit() then raise insufficient_privilege using message='WIRED app owner access required.';end if;
+ return (with records as (
+  select a.id::text as record_id,'moderation_actions'::text as source,a.community_id,a.actor_id,a.target_user_id,a.action,a.details,a.created_at,a.issuer_is_administration as app_actor
+  from public.moderation_actions a
+  union all
+  select w.id::text,'moderation_warnings',w.community_id,w.moderator_id,w.user_id,'issue_warning',w.reason,w.created_at,w.issuer_is_administration
+  from public.moderation_warnings w
+  where not exists(select 1 from public.moderation_actions a where a.community_id=w.community_id and a.actor_id=w.moderator_id and a.target_user_id=w.user_id and a.action='issue_warning' and a.details is not distinct from w.reason and abs(extract(epoch from a.created_at-w.created_at))<=5)
+  union all
+  select a.id::text,'disciplinary_appeals',a.community_id,a.reviewer_id,a.appellant_id,'appeal_'||a.status,a.decision_reason,a.reviewed_at,a.reviewer_is_administration
+  from wired_profile_moderation.disciplinary_appeals a where a.reviewed_at is not null
+  union all
+  select r.id::text,'member_profile_reports',r.community_id,r.message_removed_by,r.member_id,'remove_flagged_message',r.message_removal_reason,r.message_removed_at,r.remover_is_administration
+  from public.member_profile_reports r where r.message_removed_at is not null
+  union all
+  select r.id::text,'owner_flag_audit',r.community_id,r.actor_id,r.target_user_id,r.action,'Report '||r.report_id::text||' ('||r.source||')',r.created_at,true
+  from wired_profile_moderation.owner_flag_audit r
+ ), selected as (
+  select r.record_id,r.source,r.community_id,coalesce(c.name,'Global WIRED') as community_name,r.actor_id as issuer,
+   coalesce(i.username,'Former staff member') as issuer_name,i.avatar_url as issuer_avatar_url,
+   coalesce(w.role,'former staff') as issuer_current_role,false as issuer_is_administration,
+   r.target_user_id,coalesce(nullif(cp.nickname,''),t.username,'Former member') as member_name,
+   r.action,r.details,r.created_at
+  from records r
+  left join public.wired_admins w on w.user_id=r.actor_id and w.role in ('owner','admin')
+  left join public.profiles i on i.id=r.actor_id
+  left join public.profiles t on t.id=r.target_user_id
+  left join public.communities c on c.id=r.community_id
+  left join public.community_profiles cp on cp.community_id=r.community_id and cp.user_id=r.target_user_id
+  where r.actor_id is not null and (r.app_actor or w.user_id is not null)
+  and (needle='' or strpos(lower(coalesce(i.username,'')),needle)>0 or strpos(lower(coalesce(t.username,'')),needle)>0 or strpos(lower(coalesce(cp.nickname,'')),needle)>0 or strpos(lower(coalesce(c.name,'Global WIRED')),needle)>0 or strpos(lower(coalesce(r.action,'')),needle)>0 or strpos(lower(coalesce(r.details,'')),needle)>0)
+  order by r.created_at desc nulls last,r.source,r.record_id limit 21 offset greatest(0,coalesce(p_offset,0))
+ ) select coalesce(jsonb_agg(to_jsonb(selected)),'[]'::jsonb) from selected);
+end;$$;
+revoke all on function wired_profile_moderation.owner_moderation_audit(text,integer) from public,anon;
+grant execute on function wired_profile_moderation.owner_moderation_audit(text,integer) to authenticated;
+create or replace function public.wired_owner_moderation_audit(p_search text,p_offset integer)
+returns jsonb language sql stable security invoker set search_path='' as $$select wired_profile_moderation.owner_moderation_audit(p_search,p_offset)$$;
+revoke all on function public.wired_owner_moderation_audit(text,integer) from public,anon;
+grant execute on function public.wired_owner_moderation_audit(text,integer) to authenticated;
+
 commit;
