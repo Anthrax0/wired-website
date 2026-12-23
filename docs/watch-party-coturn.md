@@ -57,3 +57,11 @@ Deploy wired-turn with JWT verification enabled; the handler additionally calls 
 - Check actual bandwidth and concurrent viewer limits before public rollout.
 
 References: https://github.com/coturn/coturn/blob/master/examples/etc/turnserver.conf and https://supabase.com/docs/guides/functions/auth-headers.
+
+## Economy mode and optional Cloudflare provider
+
+Capture requests max 1280x720 at 15 FPS. Sender limits target 750 kbps video and 48 kbps audio per viewer, with direct ICE candidates enabled. Browser support varies; verify actual outgoing stats on each supported browser. The application limits are not a financial cap.
+
+Relay issuance is disabled by default. Coturn requires WIRED_TURN_ENABLED=true and its host and secret configuration. Cloudflare is an alternative provider, selected using WIRED_TURN_PROVIDER=cloudflare, with WIRED_CF_TURN_KEY_ID and WIRED_CF_TURN_KEY_SECRET stored only as server secrets. It additionally requires WIRED_CF_TURN_BUDGET_VERIFIED=true. Do not set this flag until a real independently verified spending safeguard is available and the owner approves activation. This flag is an operator gate, not an automatic budget limit. The provider's 1,000 GB monthly free tier is shared across Realtime; charges can accrue beyond it. Usage telemetry, server-side issuance quotas, monitoring, active credential revocation and an account-wide budget control remain release blockers. No provider credentials or paid resources are provisioned in this PR.
+
+Reference: https://developers.cloudflare.com/realtime/turn/generate-credentials/ and https://developers.cloudflare.com/realtime/sfu/platform/pricing/.
