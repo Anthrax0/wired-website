@@ -41,3 +41,7 @@ insert into public.moderation_actions(community_id,actor_id,target_user_id,actio
 ('10000000-0000-0000-0000-000000000001','00000000-0000-0000-0000-000000000002','00000000-0000-0000-0000-000000000003','ban_member','Fixture reason');
 insert into public.moderation_warnings(community_id,user_id,moderator_id,reason) values
 ('10000000-0000-0000-0000-000000000001','00000000-0000-0000-0000-000000000003','00000000-0000-0000-0000-000000000005','Fixture warning');
+
+create table public.member_profile_reports(id uuid primary key default gen_random_uuid(),community_id uuid,member_id uuid,status text default 'open',message_removed_by uuid,message_removed_at timestamptz,message_removal_reason text);
+create table public.reports(id uuid primary key default gen_random_uuid(),reported_community_id uuid,reported_author_id uuid,status text default 'open');
+insert into public.reports(id,reported_community_id,reported_author_id) values ('20000000-0000-0000-0000-000000000001','10000000-0000-0000-0000-000000000001','00000000-0000-0000-0000-000000000003');
