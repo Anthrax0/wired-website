@@ -2287,6 +2287,7 @@ body #view .manager-settings > .field + .hint {
 }
 
 /* Place room chrome above older theme control treatments in the important cascade. */
+@layer wired-global-header-geometry;
 @layer wired-chat-room-polish {
  :root body #view .chat-window > #wiredChatHeader {
   border:0!important;
@@ -3268,5 +3269,50 @@ body #app > .tabs {
  :root body .store-frame-preview[data-frame-preview-ready] > img {display:none!important;}
  :root body .store-frame-preview > .store-preview-avatar {
   width:calc(100% - 8px)!important;height:auto!important;aspect-ratio:1!important;margin:0!important;
+ }
+}
+
+
+/* Compact global header: geometry only; retain approved brand and theme artwork. */
+@layer wired-global-header-geometry {
+ @media(max-width:650px) {
+  :root body:not(.wired-inside-community):not(.wired-community-space) .topbar {
+   box-sizing:border-box!important;height:auto!important;min-height:60px!important;
+   padding:5px max(6px,env(safe-area-inset-right,0px)) 5px max(6px,env(safe-area-inset-left,0px))!important;
+   gap:3px!important;flex-wrap:nowrap!important;align-items:center!important;
+  }
+  :root body:not(.wired-inside-community):not(.wired-community-space) .topbar .brand {
+   flex:1 1 72px!important;min-width:72px!important;gap:0!important;min-height:44px!important;
+   justify-content:flex-start!important;
+  }
+  :root body:not(.wired-inside-community):not(.wired-community-space) .topbar .brand-icon {
+   width:clamp(44px,12vw,52px)!important;height:auto!important;aspect-ratio:1!important;object-fit:contain!important;
+  }
+  :root body:not(.wired-inside-community):not(.wired-community-space) .topbar .brand-wordmark {
+   width:clamp(30px,9vw,40px)!important;height:auto!important;object-fit:contain!important;
+  }
+  :root body:not(.wired-inside-community):not(.wired-community-space) .topbar .brand-lettering {
+   min-height:0!important;margin-bottom:3px!important;
+  }
+  :root[data-wired-theme="livewire"][data-lw-wordmark-ready] body:not(.wired-inside-community):not(.wired-community-space) .topbar .brand::before {
+   width:clamp(72px,25vw,116px)!important;height:48px!important;max-width:100%!important;background-size:contain!important;
+  }
+  :root body:not(.wired-inside-community):not(.wired-community-space) .topbar :is(.header-actions,.header-notification-stack,.header-account-stack) {
+   display:flex!important;flex-direction:row!important;align-items:center!important;gap:3px!important;min-width:0!important;
+  }
+  :root body:not(.wired-inside-community):not(.wired-community-space) .topbar .header-actions {flex:0 0 auto!important;flex-wrap:nowrap!important;justify-content:flex-end!important;}
+  :root body:not(.wired-inside-community):not(.wired-community-space) .topbar :is(#wiredGlobalMenuButton,#wiredBackButton,#notificationsBtn,#accountBtn,#installBtn,#headerLogoutBtn,#headerPoints):not([hidden]) {
+   box-sizing:border-box!important;min-height:44px!important;height:44px!important;min-width:44px!important;
+   margin:0!important;padding:0 6px!important;font-size:12px!important;line-height:1.15!important;
+   white-space:nowrap!important;flex-shrink:0!important;
+  }
+  :root body:not(.wired-inside-community):not(.wired-community-space) .topbar :is(#wiredGlobalMenuButton,#wiredBackButton,#notificationsBtn):not([hidden]) {
+   width:44px!important;max-width:44px!important;padding:0!important;
+  }
+  :root body:not(.wired-inside-community):not(.wired-community-space) .topbar #accountBtn:not([hidden]) {width:auto!important;max-width:76px!important;padding-inline:4px!important;font-size:11px!important;overflow:hidden!important;text-overflow:ellipsis!important;}
+  :root body:not(.wired-inside-community):not(.wired-community-space) .topbar:has(#installBtn:not([hidden]),#headerPoints:not([hidden]),#headerLogoutBtn:not([hidden])) {flex-wrap:wrap!important;}
+  :root body:not(.wired-inside-community):not(.wired-community-space) .topbar:has(#installBtn:not([hidden]),#headerPoints:not([hidden]),#headerLogoutBtn:not([hidden])) .header-actions {flex:0 1 auto!important;flex-wrap:wrap!important;}
+  :root body:not(.wired-inside-community):not(.wired-community-space) .topbar button[hidden] {display:none!important;}
+  :root body.wired-has-global-menu:not(.wired-inside-community):not(.wired-community-space) .topbar :is(#headerPoints,#headerLogoutBtn) {display:none!important;}
  }
 }
