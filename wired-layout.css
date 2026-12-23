@@ -3046,14 +3046,14 @@ body #app > .tabs {
 
 
 /* Native utility dialogs only; preserve specialty profile previews, artwork and full editors. */
-:root body .wired-dialog-overlay > .wired-dialog[role="dialog"]:has(> .wired-dialog-actions):not(:has(.profile-unified-card,.profile-custom-card,.community-local-profile-detail,.store-preview-profile,.equipped-profile-theme,[class*="-profile-background"])) {
+:root body .wired-dialog-overlay > .wired-dialog[role="dialog"]:not([hidden]):has(> .wired-dialog-actions):not(:has(.profile-unified-card,.profile-custom-card,.community-local-profile-detail,.store-preview-profile,.equipped-profile-theme,[class*="-profile-background"])) {
  width:min(100%,400px); min-width:0; padding:clamp(14px,4vw,20px)!important;
  background:var(--wired-surface,var(--panel,#181818))!important;
  border:1px solid var(--wired-divider,var(--line,#555))!important;
  border-image:none!important; border-radius:12px!important;
  box-shadow:0 12px 32px #0006!important;
 }
-:root body .wired-dialog-overlay > .wired-dialog[role="dialog"]:has(> .wired-dialog-actions):not(:has(.profile-unified-card,.profile-custom-card,.community-local-profile-detail,.store-preview-profile,.equipped-profile-theme,[class*="-profile-background"])) > h2,
+:root body .wired-dialog-overlay > .wired-dialog[role="dialog"]:not([hidden]):has(> .wired-dialog-actions):not(:has(.profile-unified-card,.profile-custom-card,.community-local-profile-detail,.store-preview-profile,.equipped-profile-theme,[class*="-profile-background"])) > h2,
 :root body dialog#messageActions.wired-message-actions > h2#messageActionsTitle {
  display:block; margin:0 0 10px; padding:0!important;
  font:650 1.125rem/1.35 system-ui,sans-serif!important;
@@ -3062,22 +3062,22 @@ body #app > .tabs {
  box-shadow:none!important; text-shadow:none!important; clip-path:none!important;
  text-transform:none; letter-spacing:normal;
 }
-:root body .wired-dialog-overlay > .wired-dialog[role="dialog"]:has(> .wired-dialog-actions):not(:has(.profile-unified-card,.profile-custom-card,.community-local-profile-detail,.store-preview-profile,.equipped-profile-theme,[class*="-profile-background"])) > p { margin:0 0 12px; font:400 .9375rem/1.5 system-ui,sans-serif; overflow-wrap:anywhere; }
-:root body .wired-dialog-overlay > .wired-dialog[role="dialog"]:has(> .wired-dialog-actions):not(:has(.profile-unified-card,.profile-custom-card,.community-local-profile-detail,.store-preview-profile,.equipped-profile-theme,[class*="-profile-background"])) > .wired-dialog-input {
+:root body .wired-dialog-overlay > .wired-dialog[role="dialog"]:not([hidden]):has(> .wired-dialog-actions):not(:has(.profile-unified-card,.profile-custom-card,.community-local-profile-detail,.store-preview-profile,.equipped-profile-theme,[class*="-profile-background"])) > p { margin:0 0 12px; font:400 .9375rem/1.5 system-ui,sans-serif; overflow-wrap:anywhere; }
+:root body .wired-dialog-overlay > .wired-dialog[role="dialog"]:not([hidden]):has(> .wired-dialog-actions):not(:has(.profile-unified-card,.profile-custom-card,.community-local-profile-detail,.store-preview-profile,.equipped-profile-theme,[class*="-profile-background"])) > .wired-dialog-input {
  box-sizing:border-box; width:100%; min-height:44px; min-width:0;
  font-size:16px; border-radius:6px;
 }
-:root body .wired-dialog-overlay > .wired-dialog[role="dialog"]:has(> .wired-dialog-actions):not(:has(.profile-unified-card,.profile-custom-card,.community-local-profile-detail,.store-preview-profile,.equipped-profile-theme,[class*="-profile-background"])) > .wired-dialog-actions { gap:8px; margin-block-start:16px; }
-:root body .wired-dialog-overlay > .wired-dialog[role="dialog"]:has(> .wired-dialog-actions):not(:has(.profile-unified-card,.profile-custom-card,.community-local-profile-detail,.store-preview-profile,.equipped-profile-theme,[class*="-profile-background"])) > .wired-dialog-actions > button {
+:root body .wired-dialog-overlay > .wired-dialog[role="dialog"]:not([hidden]):has(> .wired-dialog-actions):not(:has(.profile-unified-card,.profile-custom-card,.community-local-profile-detail,.store-preview-profile,.equipped-profile-theme,[class*="-profile-background"])) > .wired-dialog-actions { gap:8px; margin-block-start:16px; }
+:root body .wired-dialog-overlay > .wired-dialog[role="dialog"]:not([hidden]):has(> .wired-dialog-actions):not(:has(.profile-unified-card,.profile-custom-card,.community-local-profile-detail,.store-preview-profile,.equipped-profile-theme,[class*="-profile-background"])) > .wired-dialog-actions > button {
  min-height:44px; border-radius:7px!important; border-image:none!important;
  box-shadow:none!important; text-shadow:none!important;
  font:600 .875rem/1.4 system-ui,sans-serif!important;
 }
-:root body .wired-dialog-overlay > .wired-dialog[role="dialog"]:has(> .wired-dialog-actions):not(:has(.profile-unified-card,.profile-custom-card,.community-local-profile-detail,.store-preview-profile,.equipped-profile-theme,[class*="-profile-background"])) > .wired-dialog-actions > .wired-dialog-cancel:not(:disabled) {
+:root body .wired-dialog-overlay > .wired-dialog[role="dialog"]:not([hidden]):has(> .wired-dialog-actions):not(:has(.profile-unified-card,.profile-custom-card,.community-local-profile-detail,.store-preview-profile,.equipped-profile-theme,[class*="-profile-background"])) > .wired-dialog-actions > .wired-dialog-cancel:not(:disabled) {
  color:var(--text,#f5f5f5)!important; background:transparent!important;
  border:1px solid var(--wired-divider,var(--line,#555))!important;
 }
-:root body .wired-dialog-overlay > .wired-dialog[role="dialog"]:has(> .wired-dialog-actions):not(:has(.profile-unified-card,.profile-custom-card,.community-local-profile-detail,.store-preview-profile,.equipped-profile-theme,[class*="-profile-background"])) > .wired-dialog-actions > .wired-dialog-danger:not(:disabled) {
+:root body .wired-dialog-overlay > .wired-dialog[role="dialog"]:not([hidden]):has(> .wired-dialog-actions):not(:has(.profile-unified-card,.profile-custom-card,.community-local-profile-detail,.store-preview-profile,.equipped-profile-theme,[class*="-profile-background"])) > .wired-dialog-actions > .wired-dialog-danger:not(:disabled) {
  background:#8b202b!important; border:1px solid #f17b83!important; color:#fff!important;
 }
 :root body dialog#messageActions.wired-message-actions {
