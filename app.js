@@ -3599,14 +3599,17 @@ function openWiredMaintenanceSettings(){
 
 let wiredStaffAccess=false;
 let wiredStaffUserId=null;
+let wiredOwnerAuditAccess=false;
+const canViewOwnerAudit=()=>!!state.user?.id&&wiredOwnerAuditAccess&&wiredStaffUserId===state.user.id;
 const canManageFeaturedCommunities=()=>wiredStaffAccess&&wiredStaffUserId===state.user?.id;
 async function refreshWiredStaffAccess(){
  const userId=state.user?.id;
  if(userId){
-  const {data,error}=await sb.rpc("is_wired_staff");
+  const [{data,error},owner]=await Promise.all([sb.rpc('is_wired_staff'),sb.rpc('wired_can_view_owner_audit').catch(()=>({data:false,error:true}))]);
   if(state.user?.id!==userId)return;
   wiredStaffAccess=!error&&data===true;
- }else wiredStaffAccess=false;
+  wiredOwnerAuditAccess=wiredStaffAccess&&!owner.error&&owner.data===true;
+ }else{wiredStaffAccess=false;wiredOwnerAuditAccess=false;}
  wiredStaffUserId=userId;
  document.querySelectorAll('.tab[data-page="bugs"],.tab[data-page="features"]').forEach(tab=>tab.hidden=!wiredStaffAccess);
  if(!wiredStaffAccess&&(state.page==="bugs"||state.page==="features"))state.page="home";
@@ -9249,6 +9252,36 @@ function openWiredDisciplinaryCenter(community=null){
   catch(error){if(current())toast(errorText(error));}
   finally{busy=false;b.disabled=false;if(current())void load();}
  });
+ void load();
+}
+async function openWiredOwnerModerationAudit(){
+ const uid=state.user?.id;if(!uid||!canViewOwnerAudit())return;
+ const permission=await sb.rpc('wired_can_view_owner_audit').catch(()=>({data:false,error:true}));
+ if(state.user?.id!==uid||permission.error||permission.data!==true){toast('WIRED app owner access required.');return;}
+ const dialog=openProfileReportDialog('Administration Audit','<p class="hint">Private · App owners only. Review actual identities behind recorded WIRED owner and administrator moderation actions across communities and global flags.</p><label class="field">Search audit history<input type="search" data-owner-audit-search maxlength="100" placeholder="Administrator, member, community, or action"></label><button type="button" class="ghost" data-owner-audit-find>Search</button><p role="status">Loading audit…</p><div data-owner-audit-list></div><div class="card-actions"><button class="ghost" type="button" data-owner-audit-prev hidden>Previous</button><button class="ghost" type="button" data-owner-audit-next hidden>Next</button></div>');
+ const status=dialog.querySelector('[role="status"]'),host=dialog.querySelector('[data-owner-audit-list]'),search=dialog.querySelector('[data-owner-audit-search]'),prev=dialog.querySelector('[data-owner-audit-prev]'),next=dialog.querySelector('[data-owner-audit-next]');
+ let offset=0,busy=false,rows=[];
+ const current=()=>dialog.open&&state.user?.id===uid&&canViewOwnerAudit();
+ const clear=()=>{host.replaceChildren();rows=[];};
+ const verify=async()=>{if(!current()){clear();dialog.close();return;}const result=await sb.rpc('wired_can_view_owner_audit').catch(()=>({data:false,error:true}));if(dialog.open&&(state.user?.id!==uid||result.error||result.data!==true)){clear();dialog.close();}};
+ async function load(){
+  if(!current()||busy)return;
+  busy=true;clear();prev.disabled=next.disabled=true;status.textContent='Loading audit…';
+  try{
+   const {data,error}=await sb.rpc('wired_owner_moderation_audit',{p_search:search.value,p_offset:offset});
+   if(!current())return;if(error)throw error;
+   rows=(data||[]).slice(0,20);
+   host.innerHTML=rows.map(r=>'<article class="card"><div>'+wiredDisciplineActorMarkup(r,null)+'</div><p class="hint">'+escapeHTML(r.issuer_current_role==='owner'?'App owner':r.issuer_current_role==='admin'?'App administrator':'Former WIRED staff')+' · '+escapeHTML(r.community_name)+'</p><p><b>'+escapeHTML(String(r.action||'').replaceAll('_',' '))+'</b></p>'+(r.target_user_id?'<button type="button" class="profile-member-link wired-discipline-target" data-discipline-actor="'+escapeHTML(r.target_user_id)+'">'+escapeHTML(r.member_name)+'</button>':'')+'<p>'+escapeHTML(r.details||'')+'</p><p class="hint">'+escapeHTML(r.created_at?new Date(r.created_at).toLocaleString():'')+'</p></article>').join('')||'<p class="hint">No matching recorded actions.</p>';
+   status.textContent='Page '+(offset/20+1);prev.hidden=offset===0;next.hidden=(data||[]).length<=20;
+  }catch(e){clear();if(current())status.textContent=errorText(e);}
+  finally{busy=false;prev.disabled=next.disabled=false;}
+ }
+ const reset=()=>{if(!busy){offset=0;void load();}};
+ dialog.querySelector('[data-owner-audit-find]').onclick=reset;search.onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();reset();}};
+ prev.onclick=()=>{if(!busy&&offset>0){offset-=20;void load();}};next.onclick=()=>{if(!busy){offset+=20;void load();}};
+ const timer=setInterval(()=>void verify(),10000);
+ window.addEventListener('focus',verify);
+ dialog.addEventListener('close',()=>{clear();clearInterval(timer);window.removeEventListener('focus',verify);},{once:true});
  void load();
 }
 function openWiredDisciplinaryAppeals(){
@@ -18718,7 +18751,7 @@ function installWiredGlobalDrawer(){
   const links=[['home','Global Home','⌂'],['all-communities','Discover Communities','◈'],['chats','My Chats','▤'],['pets','Yokai Hollow','♢']];
   const feedback=(state.user?pageButton(['feature-voting','Feature Voting','✓']):'')+action('data-wired-changelog','What’s New','✧')+(state.user?action('data-wired-my-reports','My Reports','▤')+action('data-wired-my-discipline','My Disciplinary Records','▤'):'');
   const staffFeedback=wiredStaffAccess?pageButton(['features','Add Features','+'])+pageButton(['bugs','Report a Bug','!']):'';
-  const moderation=(wiredStaffAccess?action('data-wired-flag-center','Flag Center','⚑')+action('data-wired-moderation','Moderation Dashboard','◇')+action('data-wired-escalated-posts','Escalated Post Reports','!')+action('data-wired-disciplinary-appeals','Disciplinary Appeals','◇'):'');
+  const moderation=(wiredStaffAccess?action('data-wired-flag-center','Flag Center','⚑')+action('data-wired-moderation','Moderation Dashboard','◇')+action('data-wired-escalated-posts','Escalated Post Reports','!')+action('data-wired-disciplinary-appeals','Disciplinary Appeals','◇'):'')+(canViewOwnerAudit()?action('data-wired-owner-audit','Administration Audit','◇'):'');
   const administration=(state.user&&(wiredStaffAccess||state.communities.some(c=>c.owner_id===state.user.id||c.joined))?action('data-wired-community-manager','Community Manager','☷'):'')+(wiredMaintenance?.can_manage?action('data-wired-maintenance','Maintenance Mode','⚙'):'')+(wiredStaffAccess?action('data-rune-draft-review','Rune Draft Review','✧'):'');
   const account=state.user?pageButton(['profile','My Profile','◉'])+pageButton(['profile-account','Account Security','⚙'])+pageButton(['profile-settings','Settings','⚙']):pageButton(['profile','My Profile','◉']);
   const invitations=state.user?action('data-wired-invites="received"','Staff Invitations','✉')+action('data-wired-invites="redeem"','Redeem Community Invite Code','+'):'';
@@ -18743,6 +18776,7 @@ function installWiredGlobalDrawer(){
   if(event.target.closest('[data-wired-my-reports]')){drawer.close();openMySubmittedReports();return;}
   if(event.target.closest('[data-wired-my-discipline]')){drawer.close();openWiredDisciplinaryCenter();return;}
   if(event.target.closest('[data-wired-disciplinary-appeals]')){drawer.close();openWiredDisciplinaryAppeals();return;}
+  if(event.target.closest('[data-wired-owner-audit]')){drawer.close();void openWiredOwnerModerationAudit();return;}
   const invites=event.target.closest('[data-wired-invites]');
   if(invites){drawer.close();openCommunityInvitations(invites.dataset.wiredInvites);return;}
   const action=event.target.closest('[data-wired-drawer-action]');
