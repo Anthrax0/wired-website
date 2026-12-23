@@ -44,6 +44,48 @@ Deno.serve(async (req) => {
     if (memberError || !membership || !Array.isArray(membership.peers)) {
       return json({ error: "Join the live room first." }, 403);
     }
+    // Disabled unless the operator has explicitly enabled the chosen provider.
+    // This switch is NOT a billing cap: previously issued credentials can persist.
+    if (Deno.env.get("WIRED_TURN_ENABLED") !== "true") {
+      return json({ error: "Screen sharing relay is disabled." }, 503);
+    }
+    const provider = Deno.env.get("WIRED_TURN_PROVIDER") ?? "coturn";
+    if (provider === "cloudflare") {
+      // No paid usage approved: do not activate Cloudflare until an independently
+      // verified account-wide spending safeguard is in place.
+      if (Deno.env.get("WIRED_CF_TURN_BUDGET_VERIFIED") !== "true") {
+        return json({ error: "Cloudflare relay spending safeguard is not verified." }, 503);
+      }
+      const keyId = Deno.env.get("WIRED_CF_TURN_KEY_ID");
+      const keySecret = Deno.env.get("WIRED_CF_TURN_KEY_SECRET");
+      if (!keyId || !/^[a-zA-Z0-9_-]{1,128}$/.test(keyId) || !keySecret) {
+        return json({ error: "Cloudflare relay is not configured." }, 503);
+      }
+      const ttl = 3 * 3600;
+      const response = await fetch(
+        "https://rtc.live.cloudflare.com/v1/turn/keys/" + keyId + "/credentials/generate-ice-servers",
+        {
+          method: "POST",
+          headers: { Authorization: "Bearer " + keySecret, "Content-Type": "application/json" },
+          body: JSON.stringify({ ttl, customIdentifier: "wired-screen-economy" }),
+          signal: AbortSignal.timeout(6000),
+          redirect: "error",
+        },
+      );
+      if (!response.ok) return json({ error: "Cloudflare relay unavailable." }, 503);
+      const result = await response.json();
+      // Cloudflare supplies STUN as well; the client already includes STUN.
+      const servers = Array.isArray(result?.iceServers) ? result.iceServers.flatMap((s: any) => {
+        const urls = (Array.isArray(s?.urls) ? s.urls : [s?.urls]).filter(
+          (url: unknown) => typeof url === "string" && /^turns?:turn\.cloudflare\.com:\d+\?transport=(udp|tcp)$/.test(url),
+        );
+        return urls.length && typeof s.username === "string" && typeof s.credential === "string"
+          ? [{ urls, username: s.username, credential: s.credential }] : [];
+      }) : [];
+      if (!servers.length) return json({ error: "Cloudflare returned no usable relay." }, 503);
+      return json({ expiresAt: Math.floor(Date.now() / 1000) + ttl, iceServers: servers });
+    }
+    if (provider !== "coturn") return json({ error: "Unknown relay provider." }, 503);
     const secret = Deno.env.get("WIRED_TURN_SHARED_SECRET");
     const host = Deno.env.get("WIRED_TURN_HOST");
     if (!secret || secret.length < 32 || !host || !/^[a-z0-9](?:[a-z0-9.-]*[a-z0-9])?$/i.test(host)) {
