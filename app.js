@@ -19353,8 +19353,15 @@ function openWiredGroupMedia(threadId,{watchSlot=null,screenParty=null,screenAnc
  }
  function peerConnected(peer){return peer.pc.connectionState==='connected'||(['connected','completed'].includes(peer.pc.iceConnectionState)&&peer.pc.connectionState!=='failed');}
  function peerInterrupted(peer){return ['failed','disconnected'].includes(peer.pc.connectionState)||['failed','disconnected'].includes(peer.pc.iceConnectionState);}
+ let relayIceServers=null;
+ async function loadScreenRelay(){
+  const {data,error}=await sb.functions.invoke('wired-turn',{body:{thread:threadId,connection:session.connection}});
+  const servers=data?.iceServers;
+  if(error||!Array.isArray(servers)||!servers.length||!servers.every(s=>Array.isArray(s.urls)&&s.urls.length&&s.urls.every(u=>typeof u==='string'&&/^turns?:/.test(u))&&typeof s.username==='string'&&typeof s.credential==='string'))throw new Error('Screen sharing relay unavailable. Please try again later.');
+  return servers;
+ }
  async function connect(person){
-  const pc=new RTCPeerConnection({iceServers:[{urls:'stun:stun.cloudflare.com:3478'}]});
+  const pc=new RTCPeerConnection({iceServers:[{urls:'stun:stun.cloudflare.com:3478'},...(relayIceServers||[])]});
   const entry=tileFor(person.id,person.name||'WIRED member',person.user);
   const offers=session.mode==='live'?session.host===uid:session.connection<person.id;
   const peer={id:person.id,pc,ice:[],player:null,entry,offers,retryTimer:null,retries:0,restarting:false};
@@ -19485,6 +19492,11 @@ function openWiredGroupMedia(threadId,{watchSlot=null,screenParty=null,screenAnc
     return;
    }
    if(!session)throw new Error('This room has ended. Reopen the menu to start another.');
+   if(screenParty){
+    status.textContent='Connecting screen sharing relay…';
+    try{relayIceServers=await loadScreenRelay();}catch(error){if(alive()){toast(errorText(error));dialog.close();cleanup();}return;}
+    if(!alive())return;
+   }
    if(inlineScreen)dialog.dataset.screenConnected='';
    controls.replaceChildren();
    exit.textContent=session.host===uid?'End room':'Leave room';
