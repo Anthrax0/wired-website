@@ -592,6 +592,34 @@ with sync_playwright() as p:
                     assert action.bounding_box()["height"] >= 44, (theme, width, action.inner_text(), action.bounding_box(), action.evaluate("el => ({minHeight:getComputedStyle(el).minHeight, minBlockSize:getComputedStyle(el).minBlockSize, transform:getComputedStyle(el).transform})"))
                     assert action.evaluate("el => el.scrollWidth <= el.clientWidth + 1"), (theme, width)
             member_list.evaluate("el => el.remove()")
+            page.locator("#view").evaluate("""el => {
+              const grid = document.createElement('div');
+              grid.id = 'yokai-portal-test'; grid.className = 'yokai-sanctuary-choices';
+              for (const [key, title, desc, symbol, small] of [
+                ['owned','My Yokai','Visit your bonded companions','☾','5 companions'],
+                ['summon','Summon a Yokai','Explore the yokai awaiting adoption','✧','Enter the summoning chamber'],
+                ['pound','Yokai Pound','Adopt or bid on companions listed by members','⚿',''],
+                ['duels','Duel Arena','Challenge members or battle Yokai bots','⚔',''],
+                ['compendium','Search Yokai','Browse the compendium and growth stages','☷',''],
+                ['expeditions','Expeditions','Send a companion out to earn XP and points','✦','']
+              ]) {
+                const button = document.createElement('button');
+                button.className = 'yokai-sanctuary-choice'; button.dataset.yokaiView = key;
+                button.innerHTML = '<span class="yokai-choice-symbol">'+symbol+'</span><strong>'+title+'</strong><span>'+desc+'</span>'+(small?'<small>'+small+'</small>':'');
+                grid.append(button);
+              }
+              el.append(grid);
+            }""")
+            portals = page.locator("#yokai-portal-test")
+            for width in (320, 390, 650):
+                page.set_viewport_size({"width": width, "height": 844})
+                assert portals.locator("button").count() == 6
+                assert portals.evaluate("el => el.scrollWidth <= el.clientWidth + 1"), (theme, width)
+                for portal in portals.locator("button").all():
+                    box = portal.bounding_box()
+                    assert box and 44 <= box["height"] <= 190, (theme, width, portal.inner_text(), box)
+                    assert portal.evaluate("el => el.scrollWidth <= el.clientWidth + 1 && el.scrollHeight <= el.clientHeight + 1"), (theme, width, portal.inner_text())
+            portals.evaluate("el => el.remove()")
         page.set_viewport_size(viewport)
         # The layered welcome is real text and a real button, with independent art.
         page.locator("#app").evaluate("""el => el.insertAdjacentHTML('afterbegin', '<section class="hero"><div class="eyebrow">Your People</div><h1>Get <span>Connected.</span></h1><p>Find your people.</p><button id="homeExploreCommunities">Explore communities</button></section>')""")
