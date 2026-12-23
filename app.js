@@ -1602,6 +1602,7 @@ function renderProfilePage(view){
   body.querySelector("#wiredAvatarUpload").onchange=e=>uploadProfileImage(e,"avatar");
   body.querySelector("#wiredCoverUpload").onchange=e=>uploadProfileImage(e,"cover");
  }else if(page==="profile-settings"){
+  body.classList.add("wired-native-settings");
   const group=(heading)=>{
    const section=document.createElement("section");
    section.className="wired-profile-rows";
@@ -1614,7 +1615,18 @@ function renderProfilePage(view){
   void mountCommunityChatSettings(group("Community Chat Permissions"));
   mountWiredAppAudioSetting(group("Audio"));
  }else if(page==="profile-account"){
+  body.classList.add("wired-native-account");
   body.innerHTML=profileAccountForms()+'<button class="ghost" id="accountLogoutBtn" type="button">Log Out</button>';
+  // Use expandable account rows without replacing forms or changing auth handlers.
+  for(const [id,label] of [["usernameForm","User ID"],["emailForm","Email address"],["passwordForm","Change password"]]){
+   const form=body.querySelector("#"+id);
+   const details=document.createElement("details");
+   details.className="wired-account-row";
+   const summary=document.createElement("summary");
+   summary.innerHTML=profilePageRow(label);
+   form.before(details);
+   details.append(summary,form);
+  }
   body.querySelector("#accountLogoutBtn").onclick=()=>{if(state.user)void logout().catch(error=>toast(errorText(error)));};
   body.querySelector("#usernameForm").onsubmit=saveUsername;
   body.querySelector("#emailForm").onsubmit=saveEmail;
