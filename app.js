@@ -3560,6 +3560,34 @@ async function refreshWiredMaintenance(){
  }catch(error){console.warn("Maintenance status unavailable",error);}
 }
 
+function openWiredTurnUsage(){
+ if(!canManageFeaturedCommunities())return;
+ const user=state.user.id;
+ if(document.querySelector('dialog[data-wired-turn-dashboard]'))return;
+ const dialog=document.createElement('dialog');dialog.dataset.wiredTurnDashboard='';dialog.className='wired-dialog';
+ dialog.innerHTML='<header class="dialog-header"><h2>Screen Sharing Usage</h2><button type="button" class="ghost" data-close aria-label="Close">×</button></header><p class="meta">Economy mode · 720p / 15 FPS</p><p data-status role="status">Loading relay status…</p><p data-usage></p><progress max="1000" value="0" hidden aria-label="Reported TURN egress in GB"></progress><p class="meta">800 GB precautionary threshold. Analytics may be delayed, excludes other Realtime products and is not a guaranteed billing cap.</p><button type="button" class="ghost" data-refresh>Refresh</button>';
+ document.body.append(dialog);dialog.showModal();
+ dialog.querySelector('[data-close]').onclick=()=>dialog.close();
+ dialog.addEventListener('close',()=>dialog.remove(),{once:true});
+ const status=dialog.querySelector('[data-status]'),usage=dialog.querySelector('[data-usage]'),progress=dialog.querySelector('progress'),refresh=dialog.querySelector('[data-refresh]');
+ async function load(){
+  if(refresh.disabled||state.user?.id!==user||!canManageFeaturedCommunities())return;
+  refresh.disabled=true;status.textContent='Checking relay status…';usage.textContent='';progress.hidden=true;
+  try{
+   const {data,error}=await sb.functions.invoke('wired-turn',{body:{action:'usage'}});
+   if(!dialog.open||state.user?.id!==user||!canManageFeaturedCommunities())return;
+   if(error||!data)throw Error('Relay status is unavailable.');
+   status.textContent=!data.enabled?'Relay disabled':data.provider==='cloudflare'&&!data.budgetVerified?'Relay locked: spending safeguard unverified':data.provider==='cloudflare'&&(!data.usage||data.usage.blocked)?'New Cloudflare credentials blocked':'Relay configured';
+   if(!data.usage){usage.textContent='No verified Cloudflare usage reading. New Cloudflare credentials are blocked.';return;}
+   const gb=data.usage.bytes/1e9;
+   if(!Number.isFinite(gb)||gb<0)throw Error('Invalid usage reading.');
+   usage.textContent=gb.toLocaleString(undefined,{maximumFractionDigits:2})+' GB reported account TURN egress since '+data.usage.from+' (UTC).';
+   progress.value=Math.min(1000,gb);progress.hidden=false;
+  }catch{if(dialog.open){status.textContent='Relay status unavailable';usage.textContent='No verified reading. Refresh to retry.';}}
+  finally{refresh.disabled=false;}
+ }
+ refresh.onclick=()=>void load();void load();
+}
 function openWiredMaintenanceSettings(){
  if(!wiredMaintenance?.can_manage||!state.user)return;
  const userId=state.user.id;
@@ -18708,7 +18736,7 @@ function installWiredGlobalDrawer(){
   const feedback=(state.user?pageButton(['feature-voting','Feature Voting','✓']):'')+action('data-wired-changelog','What’s New','✧')+(state.user?action('data-wired-my-reports','My Reports','▤')+action('data-wired-my-discipline','My Disciplinary Records','▤'):'');
   const staffFeedback=wiredStaffAccess?pageButton(['features','Add Features','+'])+pageButton(['bugs','Report a Bug','!']):'';
   const moderation=(wiredStaffAccess?action('data-wired-flag-center','Flag Center','⚑')+action('data-wired-moderation','Moderation Dashboard','◇')+action('data-wired-escalated-posts','Escalated Post Reports','!')+action('data-wired-disciplinary-appeals','Disciplinary Appeals','◇'):'');
-  const administration=(state.user&&(wiredStaffAccess||state.communities.some(c=>c.owner_id===state.user.id||c.joined))?action('data-wired-community-manager','Community Manager','☷'):'')+(wiredMaintenance?.can_manage?action('data-wired-maintenance','Maintenance Mode','⚙'):'')+(wiredStaffAccess?action('data-rune-draft-review','Rune Draft Review','✧'):'');
+  const administration=(state.user&&(wiredStaffAccess||state.communities.some(c=>c.owner_id===state.user.id||c.joined))?action('data-wired-community-manager','Community Manager','☷'):'')+(wiredMaintenance?.can_manage?action('data-wired-maintenance','Maintenance Mode','⚙'):'')+(wiredStaffAccess?action('data-rune-draft-review','Rune Draft Review','✧')+action('data-wired-turn-usage','Screen Sharing Usage','▥'):'');
   const account=state.user?pageButton(['profile','My Profile','◉'])+pageButton(['profile-account','Account Security','⚙'])+pageButton(['profile-settings','Settings','⚙']):pageButton(['profile','My Profile','◉']);
   const invitations=state.user?action('data-wired-invites="received"','Staff Invitations','✉')+action('data-wired-invites="redeem"','Redeem Community Invite Code','+'):'';
   const customization=(state.user?pageButton(['profile-edit','Edit Profile','◉']):'')+pageButton(['store','Store','▣']);
@@ -18725,6 +18753,7 @@ function installWiredGlobalDrawer(){
   if(event.target.closest('[data-wired-community-manager]')){drawer.close();void openGlobalCommunityManager();return;}
    if(event.target.closest('[data-wired-maintenance]')){drawer.close();openWiredMaintenanceSettings();return;}
   if(event.target.closest('[data-wired-changelog]')){drawer.close();openWiredChangelog(button);return;}
+  if(event.target.closest('[data-wired-turn-usage]')){drawer.close();openWiredTurnUsage();return;}
   if(event.target.closest('[data-rune-draft-review]')){drawer.close();void openRuneDraftReview();return;}
   if(event.target.closest('[data-wired-flag-center]')){drawer.close();openFlagCenter();return;}
   if(event.target.closest('[data-wired-moderation]')){drawer.close();openMemberProfileReports();return;}
