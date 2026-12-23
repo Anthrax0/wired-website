@@ -3248,3 +3248,25 @@ body #app > .tabs {
  }
 }
 }
+
+
+/* Store-only frame sizing. All artwork is uniformly contained, never stretched. */
+@layer wired-store-frame-geometry {
+ :root body .store-frame-preview {
+  display:grid!important;place-items:center!important;position:relative!important;
+  box-sizing:border-box!important;flex:none!important;aspect-ratio:1!important;
+  width:min(76px,100%)!important;height:auto!important;max-height:100%!important;
+  padding:0!important;margin:0!important;border:0!important;background:transparent!important;box-shadow:none!important;
+ }
+ :root body .wired-theme-set-piece .store-frame-preview {width:min(54px,100%)!important;}
+ :root body .store-purchase-icon .store-frame-preview {width:min(76px,100%)!important;}
+ :root body .store-frame-preview > :is(img,canvas) {
+  display:block!important;width:100%!important;height:100%!important;max-width:100%!important;max-height:100%!important;
+  object-fit:contain!important;aspect-ratio:1!important;padding:0!important;margin:0!important;border:0!important;
+  background:transparent!important;box-shadow:none!important;
+ }
+ :root body .store-frame-preview[data-frame-preview-ready] > img {display:none!important;}
+ :root body .store-frame-preview > .store-preview-avatar {
+  width:calc(100% - 8px)!important;height:auto!important;aspect-ratio:1!important;margin:0!important;
+ }
+}
