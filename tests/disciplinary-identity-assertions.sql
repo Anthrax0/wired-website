@@ -40,3 +40,35 @@ do $$begin
 end $$;
 reset role;
 select 'Disciplinary identity fixture passed' as result;
+
+-- Owner audit is distinct from normal masked history.
+insert into public.profiles values ('00000000-0000-0000-0000-000000000006','Current Admin','current-admin.png');
+insert into public.wired_admins values ('00000000-0000-0000-0000-000000000006','admin');
+select set_config('request.jwt.claim.sub','00000000-0000-0000-0000-000000000006',false);
+update public.reports set status='resolved' where id='20000000-0000-0000-0000-000000000001';
+set role authenticated;
+do $$begin
+ if public.wired_can_view_owner_audit() then raise exception 'admin incorrectly authorized for owner audit';end if;
+ begin perform public.wired_owner_moderation_audit('',0);raise exception 'admin retrieved owner audit';exception when insufficient_privilege then null;end;
+end $$;
+select set_config('request.jwt.claim.sub','00000000-0000-0000-0000-000000000002',false);
+do $$begin
+ begin perform public.wired_owner_moderation_audit('',0);raise exception 'community staff retrieved owner audit';exception when insufficient_privilege then null;end;
+end $$;
+select set_config('request.jwt.claim.sub','00000000-0000-0000-0000-000000000003',false);
+do $$begin
+ begin perform public.wired_owner_moderation_audit('',0);raise exception 'member retrieved owner audit';exception when insufficient_privilege then null;end;
+end $$;
+select set_config('request.jwt.claim.sub','00000000-0000-0000-0000-000000000005',false);
+do $$
+declare rows jsonb;
+begin
+ if not public.wired_can_view_owner_audit() then raise exception 'owner denied audit';end if;
+ rows:=public.wired_owner_moderation_audit('',0);
+ if not exists(select 1 from jsonb_array_elements(rows) x where x->>'issuer_name'='Private Admin' and x->>'issuer_avatar_url'='private-admin.png' and x->>'action'='issue_strike') then raise exception 'historical admin identity missing';end if;
+ if not exists(select 1 from jsonb_array_elements(rows) x where x->>'issuer_name'='Private Owner' and x->>'action'='mute_member') then raise exception 'owner action missing';end if;
+ if not exists(select 1 from jsonb_array_elements(rows) x where x->>'issuer_name'='Current Admin' and x->>'action'='flag_resolved') then raise exception 'flag resolution attribution missing';end if;
+ if exists(select 1 from jsonb_array_elements(rows) x where x->>'issuer_name'='Community Leader') then raise exception 'non-app staff action incorrectly included';end if;
+end $$;
+reset role;
+select 'Owner-only audit assertions passed' as result;
