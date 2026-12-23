@@ -2157,6 +2157,7 @@ function openReportEscalation(source,id,community,onSuccess){
    const {error}=await sb.rpc('wired_escalate_report',{p_source:source,p_report:id,p_community:community.id,p_explanation:explanation});
    if(error)throw error;
    if(dialog.open)dialog.close();
+   wiredFlagsChanged();
    if(state.user?.id===user){toast('Report escalated to WIRED administration.');await onSuccess?.();}
   }catch(e){if(dialog.open&&state.user?.id===user)status.textContent=errorText(e);}
   finally{submit.disabled=false;}
@@ -2171,6 +2172,61 @@ async function showReportEscalationDetails(source,id){
   openProfileReportDialog('Escalation Details',row?'<p class="hint">'+escapeHTML(new Date(row.escalated_at).toLocaleString())+'</p><h3>Escalation explanation</h3><p style="white-space:pre-wrap;overflow-wrap:anywhere">'+escapeHTML(row.explanation)+'</p>':'<p>No manual escalation explanation is available. This report may have been routed automatically.</p>');
  }catch(e){if(state.user?.id===user)toast(errorText(e));}
 }
+// The count follows the same authorized scope as the Flag Center itself.
+const wiredFlagBadgeJobs=new Map();
+function wiredFlagBadgeTargets(scope,user){
+ if(!user||state.user?.id!==user)return [];
+ if(scope==='global'){
+  const menu=$('wiredGlobalMenu');
+  return wiredStaffAccess&&wiredStaffUserId===user&&menu?.open?[...menu.querySelectorAll('[data-wired-flag-center]')]:[];
+ }
+ if(state.activeCommunity?.id!==scope||state.page!=='community'||!['owner','mod'].includes(state.activeCommunityRole))return [];
+ return [...document.querySelectorAll('[data-wired-flag-scope]')].filter(button=>button.dataset.wiredFlagScope===scope&&button.getClientRects().length>0);
+}
+function paintWiredFlagBadge(scope,user,count){
+ for(const button of wiredFlagBadgeTargets(scope,user)){
+  let badge=button.querySelector('[data-wired-flag-unresolved]');
+  if(!badge){badge=document.createElement('span');badge.className='notification-count';badge.dataset.wiredFlagUnresolved='';button.append(badge);}
+  badge.hidden=count===null||count===0;
+  badge.textContent=count===null?'':String(count);
+  button.setAttribute('aria-label',count===null?'Flag Center, unresolved count unavailable':'Flag Center, '+count+' unresolved '+(count===1?'flag':'flags'));
+ }
+}
+function refreshWiredFlagBadges(force=false){
+ const user=state.user?.id;
+ if(!user||document.hidden)return;
+ const scopes=['global',state.activeCommunity?.id].filter(Boolean);
+ for(const scope of new Set(scopes)){
+  if(!wiredFlagBadgeTargets(scope,user).length)continue;
+  const key=user+':'+scope;
+  const existing=wiredFlagBadgeJobs.get(key);
+  if(existing){if(force)existing.again=true;continue;}
+  const job={again:false};wiredFlagBadgeJobs.set(key,job);
+  const current=()=>wiredFlagBadgeTargets(scope,user).length>0;
+  void (async()=>{
+   try{
+    const seen=new Set();
+    for(let offset=0;current();offset+=20){
+     const {data,error}=await sb.rpc('wired_flag_center',{p_community:scope==='global'?null:scope,p_status:'open',p_category:'',p_days:0,p_offset:offset});
+     if(!current())return;
+     if(error||!Array.isArray(data)||data.length>21)throw Error('Flag count unavailable');
+     for(const row of data.slice(0,20)){
+      if(!row.source||!row.report_id)throw Error('Invalid flag row');
+      seen.add(row.source+':'+row.report_id);
+     }
+     if(data.length<=20)break;
+    }
+    if(current()&&!job.again)paintWiredFlagBadge(scope,user,seen.size);
+   }catch{if(current()&&!job.again)paintWiredFlagBadge(scope,user,null);}
+   finally{wiredFlagBadgeJobs.delete(key);if(job.again&&current())refreshWiredFlagBadges();}
+  })();
+ }
+}
+function wiredFlagsChanged(){refreshWiredFlagBadges(true);}
+window.addEventListener('focus',()=>refreshWiredFlagBadges(true));
+document.addEventListener('visibilitychange',()=>{if(!document.hidden)refreshWiredFlagBadges(true);});
+document.addEventListener('toggle',event=>{if(event.target.closest?.('#wiredGlobalMenu,#communitySidebar,#communityDrawer'))refreshWiredFlagBadges();},true);
+setInterval(()=>refreshWiredFlagBadges(),15000);
 function openFlagCenter(community=null){
  const user=state.user?.id;if(!user||(!community&&!wiredStaffAccess))return;
  const dialog=openProfileReportDialog(community?'Community Flag Center':'WIRED Flag Center','<div class="wired-flag-filters"><label class="field">Status<select name="status"><option value="open">Pending review</option><option value="resolved">Resolved</option></select></label><label class="field">Category<select name="category"><option value="">All categories</option>'+WIRED_FLAG_CATEGORIES.map(c=>'<option>'+escapeHTML(c)+'</option>').join('')+'</select></label><label class="field">Date<select name="days"><option value="0">All dates</option><option value="1">Last 24 hours</option><option value="7">Last 7 days</option><option value="30">Last 30 days</option></select></label></div><p role="status"></p><div data-flag-center-list></div><div class="card-actions"><button class="ghost" type="button" data-flag-prev hidden>Previous</button><button class="ghost" type="button" data-flag-next hidden>Next</button><button class="ghost" type="button" data-flag-refresh>Refresh</button></div>');
@@ -2212,6 +2268,7 @@ function openFlagCenter(community=null){
   try{
    const {data,error}=await sb.from(r.source).update({status:'resolved'}).eq('id',r.report_id).eq('status','open').select('id').maybeSingle();
    if(error)throw error;if(!data)throw new Error('Flag unavailable or already resolved.');
+   wiredFlagsChanged();
    if(current()){toast('Flag resolved.');void load();}
   }catch(e){if(current())status.textContent=errorText(e);}
   finally{button.disabled=false;}
@@ -2242,6 +2299,7 @@ function openCommunityPostFlag(post, subject='Post'){
    const {error}=await sb.from("reports").insert({reporter_id:reporter,target_type:"post",target_id:post.id,reason,screenshot_data});
    if(error)throw error;
    if(dialog.open)dialog.close();
+   wiredFlagsChanged();
    if(state.user?.id===reporter)toast(subject+" flagged for review.");
   }catch(error){if(dialog.open&&state.user?.id===reporter)status.textContent=errorText(error);}
   finally{submit.disabled=false;}
@@ -9270,7 +9328,7 @@ function communityManagerGroups(community,role=state.activeCommunityRole,curator
  return groups;
 }
 function communityManagerLinks(community,dashboard=false){
- return communityManagerGroups(community).map(([label,items])=>'<div class="'+(dashboard?'card':'community-side-group')+'"><h3>'+escapeHTML(label)+'</h3><div class="'+(dashboard?'manager-grid':'')+'">'+items.filter(([key])=>!dashboard||key!=='overview').map(([key,title])=>'<button type="button" class="'+(dashboard?'manager-tile ghost':'')+'" data-community-manager-tool="'+key+'" '+(!dashboard&&key==='overview'&&state.managerOpen?'aria-current="page"':'')+'>'+escapeHTML(title)+'</button>').join('')+'</div></div>').join('');
+ return communityManagerGroups(community).map(([label,items])=>'<div class="'+(dashboard?'card':'community-side-group')+'"><h3>'+escapeHTML(label)+'</h3><div class="'+(dashboard?'manager-grid':'')+'">'+items.filter(([key])=>!dashboard||key!=='overview').map(([key,title])=>'<button type="button" class="'+(dashboard?'manager-tile ghost':'')+'" data-community-manager-tool="'+key+'" '+(key==='flags'?'data-wired-flag-scope="'+escapeHTML(community.id)+'" ':'')+(!dashboard&&key==='overview'&&state.managerOpen?'aria-current="page"':'')+'>'+escapeHTML(title)+'</button>').join('')+'</div></div>').join('');
 }
 document.addEventListener('click',async event=>{
  const button=event.target.closest?.('[data-community-manager-tool]');
@@ -9370,6 +9428,7 @@ function updateCommunitySidebar(){
  if(sidebar.dataset.markup!==html||!sidebar.firstChild){
   sidebar.dataset.markup=html;
   sidebar.innerHTML=drawer.innerHTML=html;
+  queueMicrotask(()=>refreshWiredFlagBadges());
  }
  updateNotificationBell();
 }
@@ -9644,6 +9703,7 @@ $('communitySwitcher').addEventListener('change',event=>{
 communityMenuTriggers.forEach(trigger=>trigger.addEventListener('click',()=>{
  $('communityMenu').showModal();
  trigger.setAttribute('aria-expanded','true');
+ refreshWiredFlagBadges();
 }));
 $('communityMenu').addEventListener('close',()=>communityMenuTriggers.forEach(trigger=>trigger.setAttribute('aria-expanded','false')));
 $('communityMenu').addEventListener('click',event=>{if(event.target===$('communityMenu'))$('communityMenu').close();});
@@ -18689,38 +18749,6 @@ function installWiredGlobalDrawer(){
  const drawer=document.createElement('dialog');drawer.id='wiredGlobalMenu';drawer.setAttribute('aria-label','WIRED navigation');
  drawer.style.cssText='margin:0 auto 0 0;height:100%;max-height:100%;width:min(320px,85vw);max-width:85vw;border-radius:0;overflow:auto';
  document.body.append(drawer);
- let flagCountTimer=null,flagCountEpoch=0,flagCountBusy=false;
- async function refreshFlagCenterBadge(){
-  const user=state.user?.id,epoch=flagCountEpoch;
-  const flagButton=drawer.querySelector('[data-wired-flag-center]');
-  if(!drawer.open||!user||!wiredStaffAccess||wiredStaffUserId!==user||!flagButton||flagCountBusy)return;
-  let badge=flagButton.querySelector('[data-wired-flag-unresolved]');
-  if(!badge){badge=document.createElement('span');badge.className='notification-count';badge.dataset.wiredFlagUnresolved='';badge.hidden=true;flagButton.append(badge);}
-  const current=()=>drawer.open&&epoch===flagCountEpoch&&state.user?.id===user&&wiredStaffAccess&&wiredStaffUserId===user&&badge.isConnected;
-  flagCountBusy=true;
-  try{
-   // Use the same authorized, unfiltered global pending list as Flag Center.
-   // The RPC returns 21 rows: 20 displayed plus one pagination sentinel.
-   const seen=new Set();
-   for(let offset=0;current();offset+=20){
-    const {data,error}=await sb.rpc('wired_flag_center',{p_community:null,p_status:'open',p_category:'',p_days:0,p_offset:offset});
-    if(!current())return;
-    if(error||!Array.isArray(data)||data.length>21)throw Error('Flag count unavailable');
-    for(const row of data.slice(0,20)){
-     if(!row.source||!row.report_id)throw Error('Invalid flag row');
-     seen.add(row.source+':'+row.report_id);
-    }
-    if(data.length<=20)break;
-   }
-   if(!current())return;
-   const count=seen.size;
-   badge.textContent=String(count);
-   badge.hidden=count===0;
-   flagButton.setAttribute('aria-label','Flag Center, '+count+' unresolved '+(count===1?'flag':'flags'));
-  }catch{
-   if(current()){badge.hidden=true;flagButton.setAttribute('aria-label','Flag Center, unresolved count unavailable');}
-  }finally{if(epoch===flagCountEpoch)flagCountBusy=false;}
- }
  function open(){
   if(drawer.open||document.querySelector('dialog[open]'))return;
   const pageButton=([key,label,icon])=>'<button type="button" data-wired-drawer-page="'+key+'" '+(state.page===key?'aria-current="page"':'')+'><span class="wired-drawer-icon" aria-hidden="true">'+icon+'</span>'+label+'</button>';
@@ -18736,11 +18764,10 @@ function installWiredGlobalDrawer(){
   const points=state.user?action('data-wired-drawer-action="headerPoints"','Points History · '+Number(state.globalStoreBalance||0).toLocaleString()+' points','◈'):'';
   drawer.innerHTML='<header class="wired-drawer-header"><button class="wired-global-menu-brand" type="button" data-wired-drawer-page="home" aria-label="WIRED — Global Home">WIRED</button><form method="dialog"><button class="ghost" aria-label="Close navigation">×</button></form></header><nav class="community-side-links wired-drawer-scroll" aria-label="Global navigation">'+wiredDrawerGroup('global','account','Account',account+points,true)+wiredDrawerGroup('global','navigation','Social',(state.user?action('data-wired-universal-search','Search WIRED','⌕'):'')+links.map(pageButton).join('')+invitations,true)+wiredDrawerGroup('global','customization','Customization',customization)+wiredDrawerGroup('global','feedback','Support &amp; Updates',feedback)+wiredDrawerGroup('global','moderation','Staff Tools',moderation+staffFeedback)+wiredDrawerGroup('global','administration','Community &amp; Administration',administration)+'</nav>';
   updateWiredChatBadges();drawer.showModal();button.setAttribute('aria-expanded','true');
-  flagCountEpoch++;flagCountBusy=false;
-  if(wiredStaffAccess){void refreshFlagCenterBadge();clearInterval(flagCountTimer);flagCountTimer=setInterval(()=>void refreshFlagCenterBadge(),30000);}
+  refreshWiredFlagBadges();
  }
  button.addEventListener('click',open);
- drawer.addEventListener('close',()=>{button.setAttribute('aria-expanded','false');flagCountEpoch++;flagCountBusy=false;clearInterval(flagCountTimer);flagCountTimer=null;});
+ drawer.addEventListener('close',()=>button.setAttribute('aria-expanded','false'));
  drawer.addEventListener('click',event=>{
   const target=event.target.closest('[data-wired-drawer-page]');
   if(target){drawer.close();if(target.dataset.wiredDrawerPage==='home'){goGlobalHome();return;}nav(target.dataset.wiredDrawerPage,{forceGlobal:true});return;}
