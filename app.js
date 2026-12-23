@@ -2136,6 +2136,7 @@ function openExtendedFlag(kind,id,label){
    if(!dialog.open||state.user?.id!==user)return;
    const {error}=await sb.rpc('wired_submit_extended_flag',{p_kind:kind,p_id:id,p_reason:reason,p_screenshot:screenshot});
    if(error)throw error;
+   wiredFlagsChanged();
    if(dialog.open)dialog.close();if(state.user?.id===user)toast('Flag submitted. Track it in My Reports.');
   }catch(e){if(dialog.open&&state.user?.id===user)status.textContent=e.code==='23505'?'You already have an open flag for this content.':errorText(e);}
   finally{button.disabled=false;}
@@ -2345,6 +2346,7 @@ function openMemberProfileFlag(member, community) {
    });
    if (error) throw error;
    dialog.close();
+   wiredFlagsChanged();
    toast('Profile report submitted.');
   } catch (error) {
    status.textContent = error.code === '23505' ? 'You already have an open report for this profile and violation type.' : errorText(error);
@@ -2478,6 +2480,7 @@ function openEscalatedPostReports(){
    const result=remove?await sb.rpc('moderate_remove_community_post',{p_community_id:button.dataset.community,p_post_id:button.dataset.post,p_report_id:button.dataset.escalatedRemove}):await sb.from('reports').update({status:'resolved'}).eq('id',button.dataset.escalatedResolve).eq('app_review_only',true).eq('status','open').select('id').maybeSingle();
    if(result.error)throw result.error;
    if(!remove&&!result.data)throw new Error('Report no longer available.');
+   wiredFlagsChanged();
    if(current()){toast(remove?'Post removed.':'Report resolved.');void load();}
   }catch(e){if(current())status.textContent=errorText(e);}
   finally{button.disabled=false;}
@@ -2598,6 +2601,7 @@ function openMemberProfileReports(community = null) {
     if (error) throw error;
     toast(data ? 'Report resolved.' : 'This report is no longer open.');
    }
+   wiredFlagsChanged();
    page = 0;
    await load();
   } catch (error) {
@@ -10125,6 +10129,7 @@ function openCuratorTools(community){
   try{
    const {error}=await sb.rpc('review_community_post_flags',{p_community_id:community.id,p_report_id:button.dataset.curatorResolve});
    if(error)throw error;
+   wiredFlagsChanged();
    await load();
   }catch(error){status.textContent=errorText(error);}
   finally{button.disabled=false;}
@@ -11747,7 +11752,7 @@ async function setMemberBanned(userId,banned){
  }catch(error){toast(errorText(error));}
 }
 async function resolveCommunityReport(reportId){
- try{const {error}=await sb.from('reports').update({status:'resolved'}).eq('id',reportId);if(error)throw error;await logModerationAction('resolve_report',null,'Report '+reportId+' resolved');toast('Report resolved.');await openCommunity(state.activeCommunity.id);}catch(e){toast(errorText(e));}
+ try{const {error}=await sb.from('reports').update({status:'resolved'}).eq('id',reportId);if(error)throw error;wiredFlagsChanged();await logModerationAction('resolve_report',null,'Report '+reportId+' resolved');toast('Report resolved.');await openCommunity(state.activeCommunity.id);}catch(e){toast(errorText(e));}
 }
 async function removeReportedPost(reportId,postId){
  await moderateRemovePost(postId,reportId);
@@ -11827,6 +11832,7 @@ async function moderateRemovePost(postId,reportId=null){
    p_community_id:community.id,p_post_id:postId,p_report_id:reportId
   });
   if(error)throw error;
+  wiredFlagsChanged();
   toast(reportId?'Post removed and report resolved.':'Post removed.');
   const isCurrent=()=>state.page==='community'&&state.activeCommunity===community;
   if(!isCurrent())return;
@@ -14766,7 +14772,7 @@ body > #wiredWatchParty[data-watch-mini] .wired-watch-mini-hit{z-index:14}
    event.preventDefault();if(submit.disabled||state.user?.id!==user)return;
    const reason=flagReasonValue(form);if(!reason)return;
    submit.disabled=true;feedback.textContent='Sending report…';
-   try{const {error}=await sb.rpc('wired_submit_extended_flag',{p_kind:kind,p_id:session,p_reason:reason,p_screenshot:null});if(error)throw error;dialog.close();toast('Watch Party reported to WIRED administrators.');if(valid())setWatchPartyOpen(false);}
+   try{const {error}=await sb.rpc('wired_submit_extended_flag',{p_kind:kind,p_id:session,p_reason:reason,p_screenshot:null});if(error)throw error;wiredFlagsChanged();dialog.close();toast('Watch Party reported to WIRED administrators.');if(valid())setWatchPartyOpen(false);}
    catch(error){if(dialog.open)feedback.textContent=error.code==='23505'?'You already reported this party content.':errorText(error);}
    finally{submit.disabled=false;}
   };
@@ -16906,6 +16912,7 @@ function openChatMessageFlag(message){
    const {error} = await sb.from('member_profile_reports').insert({message_id:id, reason, screenshot_data});
    if (error) throw error;
    if (dialog.open) dialog.close();
+   wiredFlagsChanged();
    if (state.user?.id === reporter) toast(subject+' flagged for review.');
   } catch (error) {
    if (!dialog.open || state.user?.id !== reporter) return;
