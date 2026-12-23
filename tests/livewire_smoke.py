@@ -589,7 +589,7 @@ with sync_playwright() as p:
                 page.set_viewport_size({"width": width, "height": 844})
                 assert member_list.evaluate("el => el.scrollWidth <= el.clientWidth + 1"), (theme, width)
                 for action in member_list.locator("button").all():
-                    assert action.bounding_box()["height"] >= 44, (theme, width)
+                    assert action.bounding_box()["height"] >= 44, (theme, width, action.inner_text(), action.bounding_box(), action.evaluate("el => ({minHeight:getComputedStyle(el).minHeight, minBlockSize:getComputedStyle(el).minBlockSize, transform:getComputedStyle(el).transform})"))
                     assert action.evaluate("el => el.scrollWidth <= el.clientWidth + 1"), (theme, width)
             member_list.evaluate("el => el.remove()")
         page.set_viewport_size(viewport)
