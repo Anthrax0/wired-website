@@ -2943,3 +2943,103 @@ body #app > .tabs {
  :root body #view #wiredNotificationFeed .notification-columns .section-head { gap:8px; }
  :root body #view #wiredNotificationFeed .notification-columns .section-head h3 { margin:0;font-size:14px; }
 }
+
+
+/* Community timeline: preserve content, interactions and the community palette.
+   Higher specificity prevents theme utility panels from boxing every post again. */
+:root body #view .community-feed:has(> .wired-feed-heading > #communityFeedTitle) {
+ --feed-gutter:clamp(12px,3vw,20px);
+ --feed-rule:var(--wired-divider,var(--line,#383838));
+ min-width:0; border:0!important; border-image:none!important;
+ border-radius:0!important; box-shadow:none!important; background:transparent!important;
+}
+:root body #view .community-feed:has(> .wired-feed-heading > #communityFeedTitle) > .wired-feed-heading {
+ padding-block:8px; margin:0;
+ background:transparent!important; border:0!important;
+ border-bottom:1px solid var(--feed-rule)!important; box-shadow:none!important;
+}
+:root body #view .community-feed:has(> .wired-feed-heading > #communityFeedTitle) > .wired-feed-heading h2 {
+ margin:0; font:650 1.1rem/1.35 system-ui,sans-serif;
+}
+:root body #view .community-feed:has(> .wired-feed-heading > #communityFeedTitle) > .community-feed-tools {
+ display:flex; flex-wrap:wrap; gap:4px 12px; padding-block:2px;
+ background:transparent!important; border:0!important;
+ border-bottom:1px solid var(--feed-rule)!important; box-shadow:none!important;
+}
+:root body #view .community-feed:has(> .wired-feed-heading > #communityFeedTitle) > .community-feed-tools > button:not(:disabled) {
+ min-height:44px; padding-inline:4px; background:transparent!important;
+ border:0!important; border-radius:0!important; box-shadow:none!important;
+ font:500 .85rem/1.35 system-ui,sans-serif;
+}
+:root body #view .community-feed:has(> .wired-feed-heading > #communityFeedTitle) :is(.community-feed-posts,.community-pinned-posts) { min-width:0; display:grid; gap:0; }
+:root body #view .community-feed:has(> .wired-feed-heading > #communityFeedTitle) :is(.community-feed-posts,.community-pinned-posts) > article.post[data-community-post] {
+ width:100%; min-width:0; margin:0!important; padding:14px var(--feed-gutter)!important;
+ background:var(--ta-local-panel,var(--wired-surface,var(--panel,#181818)))!important;
+ border:0!important; border-image:none!important; border-bottom:1px solid var(--feed-rule)!important;
+ border-radius:0!important; box-shadow:none!important; box-sizing:border-box;
+}
+:root body #view .community-feed:has(> .wired-feed-heading > #communityFeedTitle) .community-pinned-posts > article.post[data-community-post] {
+ border-inline-start:3px solid var(--community-accent,var(--ta-local-accent,#b94b55))!important;
+}
+:root body #view .community-feed:has(> .wired-feed-heading > #communityFeedTitle) .community-pinned-posts > .wired-community-section-heading {
+ padding-block:6px; margin:8px 0 0; box-shadow:none!important;
+}
+:root body #view .community-feed:has(> .wired-feed-heading > #communityFeedTitle) :is(.community-feed-posts,.community-pinned-posts) > article.post[data-community-post] .post-author-row { margin-bottom:8px; gap:8px; }
+:root body #view .community-feed:has(> .wired-feed-heading > #communityFeedTitle) :is(.community-feed-posts,.community-pinned-posts) > article.post[data-community-post] .post-author-row .post-author { min-height:44px; gap:8px; }
+:root body #view .community-feed:has(> .wired-feed-heading > #communityFeedTitle) :is(.community-feed-posts,.community-pinned-posts) > article.post[data-community-post] .post-author-row .post-author-avatar { width:36px; height:36px; flex:0 0 36px; }
+:root body #view .community-feed:has(> .wired-feed-heading > #communityFeedTitle) :is(.community-feed-posts,.community-pinned-posts) > article.post[data-community-post] .wired-post-author-copy { display:flex!important; flex-direction:column; gap:2px; min-width:0; }
+:root body #view .community-feed:has(> .wired-feed-heading > #communityFeedTitle) :is(.community-feed-posts,.community-pinned-posts) > article.post[data-community-post] .wired-post-author-copy > strong {
+ font:650 .9rem/1.3 system-ui,sans-serif; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;
+}
+:root body #view .community-feed:has(> .wired-feed-heading > #communityFeedTitle) :is(.community-feed-posts,.community-pinned-posts) > article.post[data-community-post] .wired-post-author-copy > small {
+ font:400 .72rem/1.35 system-ui,sans-serif; color:var(--ta-local-muted,var(--muted,#bfc0c7));
+}
+:root body #view .community-feed:has(> .wired-feed-heading > #communityFeedTitle) :is(.community-feed-posts,.community-pinned-posts) > article.post[data-community-post] > .wired-post-title {
+ margin:4px 0 8px; padding:0!important; font:650 1.08rem/1.35 system-ui,sans-serif;
+ background:transparent!important; border:0!important; box-shadow:none!important; clip-path:none!important; overflow-wrap:anywhere;
+}
+:root body #view .community-feed:has(> .wired-feed-heading > #communityFeedTitle) :is(.community-feed-posts,.community-pinned-posts) > article.post[data-community-post] > .wired-post-body {
+ font:400 .9375rem/1.55 system-ui,sans-serif; margin:0 0 10px; overflow-wrap:anywhere; white-space:pre-wrap;
+}
+:root body #view .community-feed:has(> .wired-feed-heading > #communityFeedTitle) :is(.community-feed-posts,.community-pinned-posts) > article.post[data-community-post] > .wired-post-images {
+ margin:10px 0; min-width:0; max-width:100%; border-radius:6px;
+}
+:root body #view .community-feed:has(> .wired-feed-heading > #communityFeedTitle) :is(.community-feed-posts,.community-pinned-posts) > article.post[data-community-post] > .community-post-footer {
+ display:flex; flex-direction:column; align-items:stretch; gap:0; margin:8px 0 0;
+ border:0!important; box-shadow:none!important;
+}
+:root body #view .community-feed:has(> .wired-feed-heading > #communityFeedTitle) :is(.community-feed-posts,.community-pinned-posts) > article.post[data-community-post] .community-post-footer :is(.post-reactions,.community-post-actions) {
+ display:flex; flex-wrap:wrap; align-items:center; gap:2px 6px; margin:0; min-width:0;
+}
+:root body #view .community-feed:has(> .wired-feed-heading > #communityFeedTitle) :is(.community-feed-posts,.community-pinned-posts) > article.post[data-community-post] .post-reactions .reaction {
+ min-height:44px; padding:6px 9px; font-size:13px; white-space:nowrap;
+ border-radius:8px; box-shadow:none!important;
+}
+:root body #view .community-feed:has(> .wired-feed-heading > #communityFeedTitle) :is(.community-feed-posts,.community-pinned-posts) > article.post[data-community-post] .post-reactions .reaction:not(.selected) {
+ background:transparent!important; border-color:transparent!important;
+}
+:root body #view .community-feed:has(> .wired-feed-heading > #communityFeedTitle) :is(.community-feed-posts,.community-pinned-posts) > article.post[data-community-post] .post-reactions .reaction.selected {
+ border:1px solid var(--community-accent,var(--bright,#ddd))!important;
+}
+:root body #view .community-feed:has(> .wired-feed-heading > #communityFeedTitle) :is(.community-feed-posts,.community-pinned-posts) > article.post[data-community-post] .community-post-actions > button {
+ min-height:44px; padding:4px 6px; font:500 .8rem/1.35 system-ui,sans-serif;
+ background:transparent!important; border:0!important; box-shadow:none!important;
+}
+:root body #view .community-feed:has(> .wired-feed-heading > #communityFeedTitle) :is(.community-feed-posts,.community-pinned-posts) > article.post[data-community-post] > .comment-section {
+ margin:2px 0 0; padding:10px 0 0!important;
+ background:transparent!important; border:0!important; border-top:1px solid var(--feed-rule)!important;
+ border-radius:0!important; box-shadow:none!important;
+}
+:root body #view .community-feed:has(> .wired-feed-heading > #communityFeedTitle) :is(.community-feed-posts,.community-pinned-posts) > article.post[data-community-post] > .comment-section > .comment-disclosure > summary {
+ inset-block-start:10px; min-height:44px; border:0!important;
+ background:transparent!important; box-shadow:none!important;
+}
+:root body #view .community-feed:has(> .wired-feed-heading > #communityFeedTitle) :is(.community-feed-posts,.community-pinned-posts) > article.post[data-community-post] > .comment-section .profile-comment-list > .empty {
+ background:transparent!important; border:0!important; padding:4px 0!important; box-shadow:none!important; font-size:.8rem;
+}
+:root body #view .community-feed:has(> .wired-feed-heading > #communityFeedTitle) :is(.community-feed-posts,.community-pinned-posts) > article.post[data-community-post] :is(button,summary):focus-visible { outline:2px solid var(--bright,#eee); outline-offset:-2px; }
+@media(max-width:380px) {
+ :root body #view .community-feed:has(> .wired-feed-heading > #communityFeedTitle) :is(.community-feed-posts,.community-pinned-posts) > article.post[data-community-post] .post-reactions { gap:2px; }
+ :root body #view .community-feed:has(> .wired-feed-heading > #communityFeedTitle) :is(.community-feed-posts,.community-pinned-posts) > article.post[data-community-post] .post-reactions .reaction { padding-inline:6px; }
+ :root body #view .community-feed:has(> .wired-feed-heading > #communityFeedTitle) :is(.community-feed-posts,.community-pinned-posts) > article.post[data-community-post] .community-post-actions { gap:2px; }
+}
