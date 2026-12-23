@@ -2809,3 +2809,71 @@ body #app > .tabs {
   padding: 0 0 14px;
   border-bottom: 1px solid var(--wired-divider,var(--line,#383838));
 }
+
+
+/* Account and Settings: simple native-style rows, preserving explicit saves. */
+:root body #view #profilePageBody:is(.wired-native-settings,.wired-native-account) {
+ display:block; min-width:0; padding:0 clamp(12px,4vw,20px) !important;
+ background:transparent !important; border:0 !important; border-radius:0 !important; box-shadow:none !important;
+}
+:root body #view #profilePageBody.wired-native-settings > .wired-profile-rows {
+ margin:0; padding:16px 0 !important; overflow:visible;
+ background:transparent !important; border:0 !important;
+ border-bottom:1px solid var(--wired-divider,var(--line,#383838)) !important;
+ border-radius:0 !important; box-shadow:none !important;
+}
+:root body #view #profilePageBody.wired-native-settings > .wired-profile-rows > h3 {
+ margin:0 0 12px; padding:0;
+ font:600 1rem/1.35 system-ui,sans-serif;
+}
+:root body #view #profilePageBody:is(.wired-native-settings,.wired-native-account) .settings-form {
+ display:grid; grid-template-columns:minmax(0,1fr); gap:10px; min-width:0;
+ padding:12px 0; margin:0; border:0; background:transparent; box-shadow:none;
+}
+:root body #view #profilePageBody:is(.wired-native-settings,.wired-native-account) .settings-form > h3 {
+ margin:0; font:600 .875rem/1.35 system-ui,sans-serif;
+}
+:root body #view #profilePageBody.wired-native-settings .wired-profile-rows > section > h3 { font-size:.875rem; font-weight:500; margin:0 0 6px; }
+:root body #view #profilePageBody:is(.wired-native-settings,.wired-native-account) .settings-form :is(.field,.hint) {
+ min-width:0; margin:0; overflow-wrap:anywhere;
+}
+:root body #view #profilePageBody:is(.wired-native-settings,.wired-native-account) .settings-form .field { font-size:.875rem; }
+:root body #view #profilePageBody:is(.wired-native-settings,.wired-native-account) .settings-form :is(input:not([type=checkbox],[type=radio],[type=range]),select) {
+ width:100%; min-height:44px; box-sizing:border-box; font-size:16px;
+}
+:root body #view #profilePageBody:is(.wired-native-settings,.wired-native-account) .settings-form > button { justify-self:end; min-height:44px; max-width:100%; white-space:normal; }
+:root body #view #profilePageBody.wired-native-settings .settings-form + .settings-form { border-top:1px solid var(--wired-divider,var(--line,#383838)); }
+:root body #view #profilePageBody.wired-native-settings .settings-form > label:has(>input[type=checkbox]) {
+ display:flex; align-items:center; gap:10px; min-height:44px;
+}
+:root body #view #profilePageBody.wired-native-settings .settings-form > label > input[type=checkbox] { flex:none; width:20px; height:20px; }
+:root body #view #profilePageBody.wired-native-settings .profile-audio-visibility { min-height:44px; }
+:root body #view #profilePageBody.wired-native-account > .wired-account-row,
+:root body #view #profilePageBody.wired-native-settings .wired-profile-rows > section > details.card {
+ margin:0; padding:0 !important; min-width:0;
+ background:transparent !important; border:0 !important;
+ border-bottom:1px solid var(--wired-divider,var(--line,#383838)) !important;
+ border-radius:0 !important; box-shadow:none !important;
+}
+:root body #view #profilePageBody.wired-native-account .wired-account-row > summary,
+:root body #view #profilePageBody.wired-native-settings .wired-profile-rows > section > details.card > summary {
+ display:flex; align-items:center; justify-content:space-between; gap:12px;
+ min-height:52px; padding:8px 0; cursor:pointer; list-style:none; font-weight:500;
+}
+:root body #view #profilePageBody:is(.wired-native-settings,.wired-native-account) summary::-webkit-details-marker { display:none; }
+:root body #view #profilePageBody.wired-native-account .wired-account-row > summary > span:first-child { min-width:0; overflow-wrap:anywhere; }
+:root body #view #profilePageBody.wired-native-account .wired-account-row > summary strong { font-weight:500; }
+:root body #view #profilePageBody.wired-native-account .wired-account-row > summary .wired-profile-chevron { font-size:1.4rem; flex:none; }
+:root body #view #profilePageBody.wired-native-account .wired-account-row[open] > summary .wired-profile-chevron { transform:rotate(90deg); }
+:root body #view #profilePageBody.wired-native-settings .wired-profile-rows > section > details.card > summary::after {
+ content:"›"; font-size:1.4rem; flex:none;
+}
+:root body #view #profilePageBody.wired-native-settings .wired-profile-rows > section > details.card[open] > summary::after { transform:rotate(90deg); }
+:root body #view #profilePageBody.wired-native-settings .wired-profile-rows > section > details.card > summary > span > span:last-child { min-width:0; overflow-wrap:anywhere; }
+:root body #view #profilePageBody:is(.wired-native-settings,.wired-native-account) summary:focus-visible { outline:2px solid var(--bright,#eee); outline-offset:-2px; }
+:root body #view #profilePageBody.wired-native-account > #settingsStatus { margin:12px 0; overflow-wrap:anywhere; }
+:root body #view #profilePageBody.wired-native-account > #accountLogoutBtn {
+ width:100%; min-height:48px; margin:8px 0 16px;
+ color:#ff8994 !important; border:1px solid var(--wired-divider,var(--line,#383838)) !important;
+ background:transparent !important; box-shadow:none !important;
+}
