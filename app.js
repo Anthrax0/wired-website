@@ -14283,6 +14283,7 @@ function mountWiredWatchParty(){
     <button type="button" class="ghost small" data-entry-back>‹ Back</button>
     <button type="button" data-entry-provider="youtube"><strong>YouTube</strong><small>Videos and music</small></button>
     <button type="button" data-entry-provider="hyperbeam"><strong>Shared browser</strong><small>Streaming services and websites</small></button>
+    ${['group','community'].includes(partyThread?.kind)?'<button type="button" data-entry-provider="screen"><strong>Screen sharing</strong><small>Broadcast or watch a member’s screen</small></button>':''}
    </div>
   </section>
   <div data-watch-recovery hidden role="group" aria-label="Playback connection"><span data-watch-recovery-label role="status" aria-live="polite"></span><button type="button" class="ghost small" data-watch-reconnect>Reconnect</button></div>
@@ -15508,6 +15509,14 @@ body > #wiredWatchParty[data-watch-mini] .wired-watch-mini-hit{z-index:14}
   entryBusy=true;
   try{
    const provider=button.dataset.entryProvider,mode=entryMode;
+   if(provider==='screen'){
+    if(!['group','community'].includes(partyThread?.kind))return;
+    if(panel.hasAttribute('data-watch-active')||browser.hasRoom()||joined){toast('Close the current Watch Party before starting or joining a screen stream.');return;}
+    if(document.querySelector('dialog[data-group-media-room]')){toast('Close the current live room first.');return;}
+    setWatchPartyOpen(false);
+    openWiredGroupMedia(thread,{screenParty:mode});
+    return;
+   }
    finishPartyEntry();
    if(provider==='youtube'){
     await (selectSource('youtube')||startYouTubePolling()||refresh());
@@ -19151,7 +19160,7 @@ function mountWiredGroupMediaButton(thread){
  menu.prepend(button);
 }
 
-function openWiredGroupMedia(threadId,{watchSlot=null}={}){
+function openWiredGroupMedia(threadId,{watchSlot=null,screenParty=null}={}){
  const uid=state.user?.id;
  if(!uid||state.activeThread!==threadId)return;
  if(wiredCallStarting||wiredCallDialog?.open){toast('End your direct call before joining a live room.');return;}
@@ -19159,12 +19168,13 @@ function openWiredGroupMedia(threadId,{watchSlot=null}={}){
  const dialog=document.createElement('dialog');
  dialog.className='wired-dialog';
  dialog.dataset.groupMediaRoom='';
- dialog.setAttribute('aria-label',watchSlot?'Watch party voice chat':'Group voice and livestream');
+ dialog.setAttribute('aria-label',screenParty?'Watch Party screen sharing':watchSlot?'Watch party voice chat':'Group voice and livestream');
  dialog.innerHTML='<h2>Group Voice &amp; Live</h2><p role="status">Checking for a room…</p>'+
   '<div data-room-media></div><div class="card-actions" data-room-controls></div>'+
   '<button type="button" class="ghost" data-exit-room>Close</button>';
  const status=dialog.querySelector('[role="status"]'),media=dialog.querySelector('[data-room-media]');
  const controls=dialog.querySelector('[data-room-controls]'),exit=dialog.querySelector('[data-exit-room]');
+ if(screenParty)dialog.querySelector('h2').textContent='Screen sharing';
  if(watchSlot){
   dialog.querySelector('h2').textContent='Watch party voice chat';
   dialog.style.cssText='position:relative;inset:auto;width:100%;max-width:100%;max-height:none;margin:6px 0;padding:10px;background:#090909;color:#fff;border:1px solid #22d3ee;border-radius:10px';
@@ -19431,7 +19441,16 @@ function openWiredGroupMedia(threadId,{watchSlot=null}={}){
    if(Audio&&!voiceContext){try{voiceContext=new Audio();void voiceContext.resume().catch(()=>{});}catch{}}
    if(voiceContext&&speakerTimer===null)speakerTimer=setInterval(updateSpeakers,180);
    if(!window.RTCPeerConnection)throw new Error('Live rooms are unavailable in this browser.');
-   if(publishing){
+   if(publishing&&screenParty&&mode==='live'){
+    if(!navigator.mediaDevices?.getDisplayMedia)throw new Error('This browser cannot share its screen. You can still watch another member’s stream.');
+    status.textContent='Choose a screen, window or tab to share…';
+    stream=await navigator.mediaDevices.getDisplayMedia({video:true,audio:true});
+    if(!alive()){stream.getTracks().forEach(track=>track.stop());return;}
+    const displayTrack=stream.getVideoTracks()[0];
+    if(!displayTrack||displayTrack.readyState!=='live')throw new Error('No screen was selected.');
+    screenStream=stream;sharing=true;
+    displayTrack.addEventListener('ended',()=>{if(alive()){dialog.close();cleanup();}},{once:true});
+   }else if(publishing){
     if(!navigator.mediaDevices?.getUserMedia)throw new Error('This browser cannot access your microphone or camera.');
     status.textContent='Requesting media permission…';
     stream=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:true,noiseSuppression:true,autoGainControl:true},video:mode==='live'});
@@ -19446,14 +19465,15 @@ function openWiredGroupMedia(threadId,{watchSlot=null}={}){
    if(!session)throw new Error('This room has ended. Reopen the menu to start another.');
    controls.replaceChildren();
    exit.textContent=session.host===uid?'End room':'Leave room';
-   if(!watchSlot)button('Minimize',minimize);
+   if(!watchSlot&&!screenParty)button('Minimize',minimize);
    if(watchSlot)button('Reconnect voice',()=>{lastRecovery=-Infinity;recoverRoom();if(voiceContext?.state==='suspended')void voiceContext.resume().catch(()=>{});for(const entry of tiles.values())if(entry.player&&!entry.self)void entry.player.play().catch(()=>{});});
    if(stream){
     const self=tileFor('self','You',uid);watchSpeaker(self,stream);
     const audio=stream.getAudioTracks()[0];
     if(audio){
-     micControl=button(audio.enabled?'Mute mic':'Unmute mic',event=>{
-      audio.enabled=!audio.enabled;event.currentTarget.textContent=audio.enabled?'Mute mic':'Unmute mic';paintBar();
+     const audioLabel=screenParty?'shared audio':'mic';
+     micControl=button(audio.enabled?'Mute '+audioLabel:'Unmute '+audioLabel,event=>{
+      audio.enabled=!audio.enabled;event.currentTarget.textContent=(audio.enabled?'Mute ':'Unmute ')+audioLabel;paintBar();
      });
      if(watchSlot){
       const modeButton=button('Push-to-talk',()=>{release();pushToTalk=!pushToTalk;audio.enabled=false;try{localStorage.setItem(pttKey,pushToTalk?'on':'off');}catch{}paint();});
@@ -19476,7 +19496,8 @@ function openWiredGroupMedia(threadId,{watchSlot=null}={}){
     if(mode==='live'){
      hostPreview=addPlayer(true,'Your livestream preview',self);
      hostPreview.muted=true;hostPreview.srcObject=stream;
-     cameraTrack=stream.getVideoTracks()[0];
+     cameraTrack=screenParty?null:stream.getVideoTracks()[0];
+     if(screenParty)button('Stop sharing',()=>{dialog.close();cleanup();});
      const cameraButton=cameraTrack?button('Camera off',event=>{
       if(sharing)return;cameraTrack.enabled=!cameraTrack.enabled;
       event.currentTarget.textContent=cameraTrack.enabled?'Camera off':'Camera on';
@@ -19525,7 +19546,7 @@ function openWiredGroupMedia(threadId,{watchSlot=null}={}){
    void poll();
   }catch(error){
    stream?.getTracks().forEach(track=>track.stop());
-   stream=null;
+   stream=null;screenStream=null;sharing=false;
    if(alive()){
     status.textContent=errorText(error);
     controls.querySelectorAll('button').forEach(control=>control.disabled=false);
@@ -19538,6 +19559,24 @@ function openWiredGroupMedia(threadId,{watchSlot=null}={}){
  if(watchSlot){watchSlot.append(dialog);dialog.show();}else{document.body.append(dialog);dialog.showModal();}
  void request('status').then(room=>{
   if(!alive())return;
+  if(screenParty){
+   if(room?.mode==='voice'){status.textContent='A group voice room is active. End it before starting a screen stream.';return;}
+   if(room?.mode==='live'){
+    status.textContent='A livestream is active in this chat.';
+    if(room.host===uid){
+     if(!navigator.mediaDevices?.getDisplayMedia){status.textContent='This browser cannot share its screen.';return;}
+     button('Resume screen sharing',()=>void enter('join','live',room.host));
+    }else button('Watch livestream',()=>void enter('join','live',room.host));
+   }else if(screenParty==='join'){
+    status.textContent='No live screen stream is active in this chat. Start a new Watch Party to share your screen.';
+   }else if(!navigator.mediaDevices?.getDisplayMedia){
+    status.textContent='Screen sharing is unavailable in this browser. You can still watch another member’s stream.';
+   }else{
+    status.textContent='Share a screen, window or browser tab with this chat. Only selected content and available shared audio are broadcast.';
+    button('Share your screen',()=>void enter('start','live'));
+   }
+   return;
+  }
   if(room){
    if(watchSlot&&room.mode!=='voice'){status.textContent='A livestream is already active in this chat. Voice chat is unavailable until it ends.';return;}
    status.textContent=room.mode==='live'?'A livestream is running.':'A group voice chat is open.';
