@@ -534,6 +534,9 @@ with sync_playwright() as p:
             frame = drawer.bounding_box()
             assert bounds and frame and bounds["x"] >= frame["x"] - 1 and bounds["x"] + bounds["width"] <= frame["x"] + frame["width"] + 1, (theme, bounds, frame)
             assert bounds["height"] >= 44 and long_item.evaluate("el => el.scrollWidth <= el.clientWidth + 1"), theme
+            icon = long_item.locator(".wired-drawer-icon")
+            assert abs(icon.bounding_box()["width"] - 20) < 1, (theme, icon.bounding_box())
+            assert abs(icon.bounding_box()["height"] - 20) < 1, (theme, icon.bounding_box())
             drawer.evaluate("el => {el.querySelector('#long-drawer-test').remove();el.close()}")
             # Ordinary form controls share touch geometry, retain native semantics.
             page.locator("#view").evaluate("""el => el.insertAdjacentHTML('beforeend',
