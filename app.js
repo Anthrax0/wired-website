@@ -4699,13 +4699,12 @@ function storeCosmeticType(item){
  return family+'-'+kind;
 }
 function storeItemArt(item){
- const art=storeItemArtRaw(item);
- if(!item||item.theme_set)return art;
+ if(!item||item.theme_set)return storeItemArtRaw(item);
  const type=storeCosmeticType(item);
- if(!/-frame$|^frame$/.test(type))return art;
- // Every illustrated frame uses the same shop-only visible-art fitting path.
+ if(!/-frame$|^frame$/.test(type))return storeItemArtRaw(item);
+ // Resolve legacy illustrated frames directly instead of invoking the old CSS artwork renderer.
  const legacy=/^(emo-kitty|glitched|thorn-garden)-frame$/.exec(type);
- const frame=legacy?'<img class="store-cosmetic-image" src="assets/profile/'+legacy[1]+'/frame.webp" alt="" loading="lazy">':art;
+ const frame=legacy?'<img class="store-cosmetic-image" src="assets/profile/'+legacy[1]+'/frame.webp" alt="" loading="lazy">':storeItemArtRaw(item);
  return '<span class="store-frame-preview" aria-label="'+escapeHTML(item.name||'Profile frame')+'">'+frame+'</span>';
 }
 function storeItemArtRaw(item){
