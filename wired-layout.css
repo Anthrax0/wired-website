@@ -3108,3 +3108,41 @@ body #app > .tabs {
 @media(max-width:600px) {
  :root body dialog#messageActions.wired-message-actions { border-radius:14px 14px 0 0!important; padding-bottom:max(14px,env(safe-area-inset-bottom,0px))!important; }
 }
+
+
+/* Shared navigation rhythm: standardize utility typography and icon slots,
+   while retaining each theme's colors, icon silhouettes and artwork. */
+:root {
+ --wired-ui-font: system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;
+ --wired-nav-text-size: 0.875rem;
+ --wired-nav-icon-size: 20px;
+ --wired-nav-row-min: 44px;
+ --wired-nav-gap: 10px;
+}
+:root body :is(#wiredGlobalMenu,#communityMenu,#communitySidebar,#communityDrawer) .wired-drawer-items > button:not(.wired-global-menu-brand) {
+ box-sizing:border-box;
+ display:flex!important;align-items:center!important;justify-content:flex-start!important;
+ min-block-size:var(--wired-nav-row-min)!important;
+ gap:var(--wired-nav-gap)!important;
+ padding:8px 10px!important;
+ text-align:start;white-space:normal;overflow-wrap:anywhere;
+ font:550 var(--wired-nav-text-size)/1.4 var(--wired-ui-font)!important;
+ letter-spacing:normal!important;text-transform:none!important;
+}
+:root body :is(#wiredGlobalMenu,#communityMenu,#communitySidebar,#communityDrawer) .wired-drawer-items > button[aria-current="page"] {
+ font-weight:700!important;
+}
+:root body :is(#wiredGlobalMenu,#communityMenu,#communitySidebar,#communityDrawer) .wired-drawer-items > button > :is(.wired-drawer-icon,svg) {
+ box-sizing:border-box;flex:0 0 var(--wired-nav-icon-size)!important;
+ inline-size:var(--wired-nav-icon-size)!important;min-inline-size:var(--wired-nav-icon-size)!important;
+ block-size:var(--wired-nav-icon-size)!important;
+ display:grid!important;place-items:center;text-align:center;
+}
+:root body :is(#wiredGlobalMenu,#communityMenu,#communitySidebar,#communityDrawer) .wired-drawer-group > summary {
+ gap:var(--wired-nav-gap)!important;
+ min-block-size:var(--wired-nav-row-min)!important;
+ line-height:1.35!important;
+}
+:root body :is(#wiredGlobalMenu,#communityMenu,#communitySidebar,#communityDrawer) .wired-drawer-items > button:focus-visible {
+ outline:2px solid currentColor;outline-offset:-2px;
+}
