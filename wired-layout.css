@@ -3146,3 +3146,67 @@ body #app > .tabs {
 :root body :is(#wiredGlobalMenu,#communityMenu,#communitySidebar,#communityDrawer) .wired-drawer-items > button:focus-visible {
  outline:2px solid currentColor;outline-offset:-2px;
 }
+
+
+/* Member directory rows, independent of profile cosmetics and community cover art. */
+:root body #view .people-grid {
+ display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,340px),1fr));
+ column-gap:20px;row-gap:0;margin:12px 0 20px;min-width:0;
+}
+:root body #view .people-grid > .people-card {
+ display:flex;align-items:center;flex-direction:row;flex-wrap:wrap;gap:8px 12px;
+ min-width:0;max-width:100%;box-sizing:border-box;
+ padding:10px 0!important;margin:0!important;
+ background:transparent!important;border:0!important;border-bottom:1px solid var(--wired-divider,var(--wired-border,#555))!important;
+ border-image:none!important;border-radius:0!important;box-shadow:none!important;
+}
+:root body #view .people-grid > .people-card > .people-person {
+ flex:1 1 150px;min-width:0;display:flex!important;align-items:center;gap:10px;
+ box-sizing:border-box;min-height:44px!important;min-block-size:44px!important;padding:4px!important;text-align:start;
+ background:transparent!important;border:0!important;box-shadow:none!important;
+}
+:root body #view .people-grid .people-person > .profile-avatar {
+ width:42px;height:42px;flex:0 0 42px;
+}
+:root body #view .people-grid .people-person > span:last-child {
+ flex:1;min-width:0;gap:2px;
+}
+:root body #view .people-grid .people-person b,
+:root body #view #discoverPeopleResults .wired-home-result-copy > strong {
+ font:650 .9375rem/1.3 var(--wired-ui-font,system-ui,sans-serif)!important;
+ overflow-wrap:anywhere;text-transform:none;
+}
+:root body #view .people-grid .people-person small,
+:root body #view #discoverPeopleResults .wired-home-result-copy > small {
+ font:400 .8125rem/1.35 var(--wired-ui-font,system-ui,sans-serif)!important;
+ max-width:100%;overflow:hidden;text-overflow:ellipsis;
+}
+:root body #view .people-grid .people-actions {
+ display:flex;flex:1 1 auto;flex-wrap:wrap;justify-content:flex-end;
+ gap:6px;margin:0;min-width:0;max-width:100%;
+}
+:root body #view .people-grid .people-actions > button,
+:root body #view .people-request > button,
+:root body #view #discoverPeopleResults .wired-home-result > button[data-directory-follow] {
+ box-sizing:border-box;min-height:44px!important;min-block-size:44px!important;max-width:100%;min-width:0;white-space:normal;overflow-wrap:anywhere;
+ padding:8px 12px!important;
+ font:600 .8125rem/1.35 var(--wired-ui-font,system-ui,sans-serif)!important;
+ border-radius:7px!important;box-shadow:none!important;
+}
+:root body #view .people-request {flex-wrap:wrap;gap:8px;}
+:root body #view .people-request > span {flex:1 1 100px;min-width:0;overflow-wrap:anywhere;}
+:root body #view #discoverPeopleResults .wired-home-result {
+ min-width:0;gap:8px;padding-block:4px;
+}
+:root body #view #discoverPeopleResults .wired-home-result-link {
+ min-width:0;min-height:58px;gap:10px;padding:4px!important;
+ background:transparent!important;box-shadow:none!important;border:0!important;
+}
+:root body #view #discoverPeopleResults .wired-home-result-link > .wired-compact-avatar {
+ width:42px;height:42px;flex:0 0 42px;
+}
+@media(max-width:620px) {
+ :root body #view .people-grid {grid-template-columns:minmax(0,1fr);}
+ :root body #view .people-grid .people-actions {width:auto;flex:1 1 100%;}
+ :root body #view .people-grid .people-actions > button {flex:1 1 100px;}
+}
