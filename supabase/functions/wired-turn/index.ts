@@ -10,6 +10,37 @@ const headers = {
 const json = (body: unknown, status = 200) => Response.json(body, { status, headers });
 const uuid = /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
 
+// Conservative issuance threshold, not an invoice cap. Analytics can lag.
+const STOP_BYTES = 800_000_000_000;
+async function turnUsage() {
+  const account = Deno.env.get("WIRED_CF_ACCOUNT_ID");
+  const token = Deno.env.get("WIRED_CF_ANALYTICS_TOKEN");
+  if (!account || !/^[a-f0-9]{32}$/i.test(account) || !token) throw new Error("Analytics not configured.");
+  const now = new Date();
+  const from = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), 1)).toISOString().slice(0, 10);
+  const to = now.toISOString().slice(0, 10);
+  // Aggregate across every TURN key in the account; do not group by user or key.
+  const query = `{ viewer { accounts(filter: { accountTag: "${account}" }) {
+    callsTurnUsageAdaptiveGroups(limit: 1, filter: { date_geq: "${from}", date_leq: "${to}" }) {
+      sum { egressBytes }
+    }
+  } } }`;
+  const response = await fetch("https://api.cloudflare.com/client/v4/graphql", {
+    method: "POST", headers: { Authorization: "Bearer " + token, "Content-Type": "application/json" },
+    body: JSON.stringify({ query }), signal: AbortSignal.timeout(6000), redirect: "error",
+  });
+  if (!response.ok) throw new Error("Analytics request failed.");
+  const data = await response.json();
+  const accounts = data?.data?.viewer?.accounts;
+  const groups = accounts?.[0]?.callsTurnUsageAdaptiveGroups;
+  // An empty or malformed result is not proof of zero traffic.
+  if (data?.errors?.length || !Array.isArray(accounts) || accounts.length !== 1 ||
+      !Array.isArray(groups) || groups.length !== 1) throw new Error("Analytics unavailable.");
+  const bytes = groups[0]?.sum?.egressBytes;
+  if (typeof bytes !== "number" || !Number.isFinite(bytes) || bytes < 0) throw new Error("Invalid usage.");
+  return { bytes, thresholdBytes: STOP_BYTES, from, to, checkedAt: new Date().toISOString(), blocked: bytes >= STOP_BYTES };
+}
+
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response(null, { status: 204, headers });
   if (req.method !== "POST") return json({ error: "Method not allowed." }, 405);
@@ -17,8 +48,9 @@ Deno.serve(async (req) => {
   if (!jwt) return json({ error: "Sign in to use screen sharing." }, 401);
   const body = await req.json().catch(() => null);
   const thread = body?.thread, connection = body?.connection;
-  if (typeof thread !== "string" || !uuid.test(thread) ||
-      typeof connection !== "string" || !uuid.test(connection)) {
+  const staffUsage = body?.action === "usage";
+  if (!staffUsage && (typeof thread !== "string" || !uuid.test(thread) ||
+      typeof connection !== "string" || !uuid.test(connection))) {
     return json({ error: "Invalid live room." }, 400);
   }
   try {
@@ -31,6 +63,20 @@ Deno.serve(async (req) => {
     });
     const { data: auth, error: authError } = await client.auth.getUser(jwt);
     if (authError || !auth.user) return json({ error: "Sign in to use screen sharing." }, 401);
+
+    if (staffUsage) {
+      const { data: staff, error: staffError } = await client.rpc("is_wired_staff");
+      if (staffError || staff !== true) return json({ error: "Staff access required." }, 403);
+      const enabled = Deno.env.get("WIRED_TURN_ENABLED") === "true";
+      const provider = Deno.env.get("WIRED_TURN_PROVIDER") ?? "coturn";
+      const budgetVerified = Deno.env.get("WIRED_CF_TURN_BUDGET_VERIFIED") === "true";
+      try {
+        const usage = await turnUsage();
+        return json({ enabled, provider, budgetVerified, usage, thresholdBytes: STOP_BYTES });
+      } catch {
+        return json({ enabled, provider, budgetVerified, usage: null, thresholdBytes: STOP_BYTES });
+      }
+    }
 
     // Use the existing authenticated RPC; it checks active membership, blocking,
     // and that the connection belongs to this caller. Never expose poll results.
@@ -61,6 +107,8 @@ Deno.serve(async (req) => {
       if (!keyId || !/^[a-zA-Z0-9_-]{1,128}$/.test(keyId) || !keySecret) {
         return json({ error: "Cloudflare relay is not configured." }, 503);
       }
+      const usage = await turnUsage().catch(() => null);
+      if (!usage || usage.blocked) return json({ error: "Screen sharing relay usage limit reached or usage unavailable." }, 503);
       const ttl = 3 * 3600;
       const response = await fetch(
         "https://rtc.live.cloudflare.com/v1/turn/keys/" + keyId + "/credentials/generate-ice-servers",
