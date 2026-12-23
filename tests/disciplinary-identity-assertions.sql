@@ -37,6 +37,9 @@ end $$;
 select set_config('request.jwt.claim.sub','00000000-0000-0000-0000-000000000004',false);
 do $$begin
  begin perform public.wired_disciplinary_history('10000000-0000-0000-0000-000000000001',null,'warnings',40);raise exception 'outsider allowed staff history';exception when insufficient_privilege then null;end;
+ begin perform public.wired_disciplinary_history('10000000-0000-0000-0000-000000000001','00000000-0000-0000-0000-000000000003','warnings',40);raise exception 'outsider allowed another member warning history';exception when insufficient_privilege then null;end;
+ begin perform public.wired_disciplinary_history('10000000-0000-0000-0000-000000000001',null,null,40);raise exception 'null history kind accepted';exception when insufficient_privilege then null;end;
+ begin perform public.wired_disciplinary_history(null,null,'warnings',40);raise exception 'null community accepted';exception when insufficient_privilege then null;end;
 end $$;
 reset role;
 select 'Disciplinary identity fixture passed' as result;
