@@ -2877,3 +2877,69 @@ body #app > .tabs {
  color:#ff8994 !important; border:1px solid var(--wired-divider,var(--line,#383838)) !important;
  background:transparent !important; box-shadow:none !important;
 }
+
+
+/* Notification inbox: quiet, compact rows; keep swipe actions and group semantics. */
+:root body #view #wiredNotificationFeed { min-width:0; --notification-accent:var(--community-accent,var(--wired-live,#e44a55)); }
+:root body #view #wiredNotificationFeed .notification-columns > section { min-width:0; }
+:root body #view #wiredNotificationFeed .notification-list { gap:0; min-width:0; }
+:root body #view #wiredNotificationFeed .notification-item,
+:root body #view #wiredNotificationFeed .notification-item.unread {
+ width:100%; min-width:0; padding:0!important; margin:0!important;
+ background:transparent!important; border:0!important;
+ border-bottom:1px solid var(--wired-divider,var(--line,#393939))!important;
+ border-image:none!important; border-radius:0!important; box-shadow:none!important;
+}
+:root body #view #wiredNotificationFeed .notification-open,
+:root body #view #wiredNotificationFeed .notification-item.unread .notification-open.notification-swipe {
+ display:flex; align-items:flex-start; gap:10px; min-height:64px; width:100%;
+ padding:10px 8px!important; border:0!important; border-radius:0!important;
+ background:var(--wired-surface,var(--panel,#171717))!important;
+ box-shadow:none!important; text-shadow:none; text-align:left;
+}
+:root body #view #wiredNotificationFeed .notification-open[aria-pressed="true"] {
+ box-shadow:inset 3px 0 var(--notification-accent)!important;
+}
+:root body #view #wiredNotificationFeed .notification-avatar { width:36px;height:36px;flex:0 0 36px; }
+:root body #view #wiredNotificationFeed .notification-copy { min-width:0; flex:1; font-size:14px; line-height:1.4; overflow-wrap:anywhere; }
+:root body #view #wiredNotificationFeed .notification-copy strong { font-weight:650; }
+:root body #view #wiredNotificationFeed .notification-copy time { margin-top:4px; font:400 11px/1.4 system-ui,sans-serif; }
+:root body #view #wiredNotificationFeed .notification-excerpt:not(.notification-community),
+:root body #view #wiredNotificationFeed .notification-community > span:last-child {
+ display:-webkit-box; -webkit-box-orient:vertical; -webkit-line-clamp:2;
+ overflow:hidden; white-space:normal; overflow-wrap:anywhere; font-size:13px; line-height:1.4;
+}
+:root body #view #wiredNotificationFeed .notification-excerpt { margin-top:4px; }
+:root body #view #wiredNotificationFeed .notification-kind { font:500 10px/1.4 system-ui,sans-serif; letter-spacing:0; max-width:76px; overflow-wrap:anywhere; }
+:root body #view #wiredNotificationFeed .notification-unread-dot {
+ display:block; width:8px; height:8px; flex:0 0 8px; margin-top:6px;
+ background:var(--notification-accent)!important; border-radius:50%;
+}
+:root body #view #wiredNotificationFeed .wired-notification-group { margin-block:14px 0; }
+:root body #view #wiredNotificationFeed .wired-notification-group-heading {
+ display:flex; align-items:center; justify-content:space-between; gap:8px;
+ padding:5px 8px; color:var(--muted,#bfc0c7);
+}
+:root body #view #wiredNotificationFeed .wired-notification-group-heading h4 { margin:0; font:600 12px/1.4 system-ui,sans-serif; }
+:root body #view #wiredNotificationFeed .wired-notification-group-heading > span { font:500 11px/1.4 system-ui,sans-serif; }
+:root body #view #wiredNotificationFeed .wired-notification-selection { gap:6px; margin-bottom:8px; }
+:root body #view #wiredNotificationFeed :is(.wired-notification-selection,.section-head,.chat-request-actions) > button { min-height:44px; font-size:12px; white-space:normal; }
+:root body #view #wiredNotificationFeed .chat-request-actions { padding:0 8px 10px 54px; gap:6px; flex-wrap:wrap; }
+:root body #view #wiredNotificationFeed .chat-request-status { padding:0 8px 10px 54px; }
+:root body #view #wiredNotificationFeed .notification-swipe-delete { min-height:44px; }
+:root body #view #wiredNotificationFeed .notification-open:focus-visible { outline:2px solid var(--bright,#eee);outline-offset:-3px; }
+:root body #view #wiredNotificationFeed .notification-list > .empty { padding:16px 8px!important; background:transparent!important; border:0!important; box-shadow:none!important; }
+:root body #view #wiredNotificationFeed [data-older-notifications] { min-height:44px; margin-top:10px; }
+@media(max-width:650px) {
+ :root body #view #wiredNotificationFeed .wired-notification-switch { gap:0; margin-bottom:12px; border-bottom:1px solid var(--wired-divider,var(--line,#393939)); }
+ :root body #view #wiredNotificationFeed .wired-notification-switch > button {
+  background:transparent!important; border:0!important; border-radius:0!important; box-shadow:none!important; min-height:44px;
+ }
+ :root body #view #wiredNotificationFeed .wired-notification-switch > button[aria-pressed="true"] {
+  box-shadow:inset 0 -2px var(--notification-accent)!important; font-weight:700;
+ }
+ :root body #view #wiredNotificationFeed .notification-columns { grid-template-columns:minmax(0,1fr); }
+ :root body #view #wiredNotificationFeed .notification-kind { display:none; }
+ :root body #view #wiredNotificationFeed .notification-columns .section-head { gap:8px; }
+ :root body #view #wiredNotificationFeed .notification-columns .section-head h3 { margin:0;font-size:14px; }
+}
