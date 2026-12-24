@@ -3325,3 +3325,58 @@ body #app > .tabs > .tab {
   :root body.wired-has-global-menu:not(.wired-inside-community):not(.wired-community-space) .topbar :is(#headerPoints,#headerLogoutBtn) {display:none!important;}
  }
 }
+
+
+
+/* Native Watch Party screen stream: keep chat and composer in the normal flow. */
+:root body #view .chat-window > dialog[data-watch-screen-inline][open] {
+ position:relative!important;inset:auto!important;box-sizing:border-box;
+ display:flex!important;flex-direction:column;flex:0 1 auto;gap:5px;
+ width:100%!important;max-width:100%!important;min-width:0;
+ max-height:48%;min-height:0;margin:0!important;padding:6px 9px!important;
+ overflow:auto;overscroll-behavior:contain;border:0;border-bottom:1px solid var(--border,#555);
+ border-radius:0;background:var(--surface,#141414);color:var(--text,#fff);
+}
+:root body #view dialog[data-watch-screen-inline] [data-screen-heading]{
+ display:flex;align-items:center;gap:6px;flex:0 0 auto;
+}
+:root body #view dialog[data-watch-screen-inline] [data-screen-heading] h2{
+ flex:1 1 auto;font-size:1rem;margin:0;min-width:0;
+}
+:root body #view dialog[data-watch-screen-inline] [role="status"]{
+ font-size:.8rem;margin:0;overflow-wrap:anywhere;
+}
+:root body #view dialog[data-watch-screen-inline] [data-room-media]{
+ display:block!important;min-height:0;
+}
+:root body #view dialog[data-watch-screen-inline] [data-room-media] > section:not([data-screen-video-tile]){
+ display:none!important;
+}
+:root body #view dialog[data-watch-screen-inline] [data-screen-video-tile]{
+ background:transparent!important;border:0!important;padding:0!important;
+}
+:root body #view dialog[data-watch-screen-inline] [data-screen-video-tile] > :not(video):not([data-screen-pip]){
+ display:none!important;
+}
+:root body #view dialog[data-watch-screen-inline] video{
+ display:block;object-fit:contain;background:#000;width:100%!important;
+ height:auto;max-height:min(24dvh,220px)!important;margin:0!important;
+}
+:root body #view dialog[data-watch-screen-inline] [data-room-controls]{
+ display:flex;flex:0 0 auto;gap:5px;flex-wrap:wrap;margin:0;
+}
+:root body #view dialog[data-watch-screen-inline] button{
+ min-height:44px;white-space:normal;
+}
+:root body #view dialog[data-watch-screen-inline][data-screen-collapsed] [data-room-media]{
+ display:none!important;
+}
+:root body #view .chat-window:has(> dialog[data-watch-screen-inline][open]) > .chat-log{
+ flex:1 1 0!important;min-height:0!important;overflow-y:auto!important;
+}
+:root body #view .chat-window.chat-keyboard-open > dialog[data-watch-screen-inline][open]{
+ flex:0 1 auto;max-height:28%;
+}
+:root body #view .chat-window.chat-keyboard-open > dialog[data-watch-screen-inline] [data-room-media]{
+ display:none!important;
+}
