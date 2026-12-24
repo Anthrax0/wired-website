@@ -1,0 +1,64 @@
+/* Small-screen browsing: keep artwork intact and let content lead. */
+@layer wired-browse-polish {
+ @media (max-width: 600px) {
+  :root body #view:has(> .wired-shop-heading) .wired-shop-home {
+   min-width: 0 !important;
+  }
+  :root body #view:has(> .wired-shop-heading) .wired-shop-shelf {
+   min-width: 0 !important;
+   margin-block: 0 !important;
+   padding-block: 12px !important;
+  }
+  :root body #view:has(> .wired-shop-heading) .wired-shop-shelf-head {
+   display: flex !important;
+   align-items: center !important;
+   justify-content: space-between !important;
+   gap: 8px !important;
+   min-width: 0 !important;
+  }
+  :root body #view:has(> .wired-shop-heading) .wired-shop-shelf-head h3 {
+   min-width: 0 !important;
+   overflow-wrap: anywhere !important;
+  }
+  :root body #view:has(> .wired-shop-heading) .wired-shop-shelf-head button {
+   min-height: 44px !important;
+   flex-shrink: 0 !important;
+  }
+  :root body #view:has(> .wired-shop-heading) .wired-shop-shelf-track {
+   max-width: 100% !important;
+   overscroll-behavior-inline: contain;
+   scroll-padding-inline: 4px;
+  }
+  :root body #view .wired-community-overview .community-home-latest-grid {
+   display: grid !important;
+   grid-template-columns: minmax(0, 1fr) !important;
+   gap: 0 !important;
+   margin-block: 6px 14px !important;
+  }
+  :root body #view .wired-community-overview .community-home-latest-grid .community-home-post {
+   display: flex !important;
+   align-items: center !important;
+   gap: 10px !important;
+   min-width: 0 !important;
+   min-height: 68px !important;
+   padding: 8px 4px !important;
+   border: 0 !important;
+   border-block-end: 1px solid var(--community-rule, var(--wired-divider, #555)) !important;
+   border-radius: 0 !important;
+   box-shadow: none !important;
+   text-align: start !important;
+  }
+  :root body #view .wired-community-overview .community-home-latest-grid .community-home-post > img {
+   flex: none !important;
+   width: 56px !important;
+   height: 56px !important;
+   object-fit: cover !important;
+   border-radius: 6px !important;
+  }
+  :root body #view .wired-community-overview .community-home-latest-grid .community-home-post > span {
+   min-width: 0 !important;
+   padding: 0 !important;
+   overflow-wrap: anywhere !important;
+  }
+ }
+}
