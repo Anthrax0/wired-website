@@ -228,3 +228,97 @@
     outline: 2px solid var(--community-readable-accent,#ff525c) !important; outline-offset: -2px !important;
   }
 }
+
+/* Phone-first Store and Yokai navigation. Cosmetic art and companion visuals
+   are deliberately excluded; only navigation and shopping chrome are styled. */
+@layer wired-browse-polish {
+  :root[data-wired-theme="livewire"] body #view:has(> .wired-shop-heading) > .wired-shop-heading,
+  :root[data-wired-theme="livewire"] body #view:has(> .wired-shop-heading) > .wired-shop-heading > .section-head {
+    background: transparent !important; border: 0 !important; border-image: none !important;
+    border-radius: 0 !important; box-shadow: none !important; padding: 6px 0 !important;
+    margin: 0 !important; min-width: 0 !important;
+  }
+  :root[data-wired-theme="livewire"] body #view:has(> .wired-shop-heading) .wired-shop-heading h2 {
+    font: 650 1.2rem/1.3 system-ui,sans-serif !important; letter-spacing: normal !important;
+    text-transform: none !important; text-shadow: none !important;
+  }
+  :root[data-wired-theme="livewire"] body #view:has(> .wired-shop-heading) .store-wallet-history {
+    background: #202226 !important; border: 0 !important; border-image: none !important;
+    border-radius: 8px !important; box-shadow: none !important; min-height: 44px !important;
+  }
+  :root[data-wired-theme="livewire"] body #view:has(> .wired-shop-heading) :is(.wired-shop-tabs,.wired-shop-mode,.wired-shop-filters):not([hidden]) {
+    display: flex !important; flex-wrap: wrap !important; gap: 4px !important;
+    min-width: 0 !important; max-width: 100% !important; padding: 0 !important;
+    background: transparent !important; border: 0 !important; border-image: none !important;
+    border-bottom: 1px solid var(--wired-shell-line,#ffffff19) !important;
+    border-radius: 0 !important; box-shadow: none !important;
+  }
+  :root[data-wired-theme="livewire"] body #view:has(> .wired-shop-heading) :is(.wired-shop-tabs,.wired-shop-mode,.wired-shop-filters) > button {
+    min-height: 44px !important; min-width: 44px !important; max-width: 100% !important;
+    padding: 8px 10px !important; background: transparent !important; border: 0 !important;
+    border-bottom: 2px solid transparent !important; border-image: none !important;
+    border-radius: 0 !important; box-shadow: none !important; text-shadow: none !important;
+    font: 550 .85rem/1.3 system-ui,sans-serif !important; text-transform: none !important;
+    letter-spacing: normal !important; white-space: normal !important;
+    color: var(--lw-muted,#bec1c8) !important; -webkit-text-fill-color: currentColor !important;
+  }
+  :root[data-wired-theme="livewire"] body #view:has(> .wired-shop-heading) :is(.wired-shop-tabs,.wired-shop-mode,.wired-shop-filters) > button:is([aria-pressed="true"],[aria-current="page"],.active) {
+    color: var(--lw-ink,#f2f3f5) !important; border-bottom-color: var(--lw-accent,#ff525c) !important;
+  }
+  :root[data-wired-theme="livewire"] body #view:has(> .wired-shop-heading) .wired-shop-shelf-head h3 {
+    background: none !important; border: 0 !important; box-shadow: none !important;
+    font: 650 1rem/1.3 system-ui,sans-serif !important; letter-spacing: normal !important;
+    text-transform: none !important; text-shadow: none !important;
+  }
+  :root[data-wired-theme="livewire"] body #view:has(> .wired-shop-heading) .wired-shop-shelf-head > button {
+    min-height: 44px !important; background: none !important; border: 0 !important;
+    border-image: none !important; box-shadow: none !important; text-shadow: none !important;
+    color: var(--lw-accent,#ff525c) !important; font: 600 .85rem/1.3 system-ui,sans-serif !important;
+    -webkit-text-fill-color: currentColor !important; text-transform: none !important;
+  }
+  @media (max-width: 650px) {
+    :root[data-wired-theme="livewire"] body #view:has(> .wired-shop-heading) .wired-shop-tabs {
+      flex-wrap: nowrap !important; overflow-x: auto !important; overscroll-behavior-inline: contain;
+      justify-content: flex-start !important; scroll-padding-inline: 8px;
+    }
+    :root[data-wired-theme="livewire"] body #view:has(> .wired-shop-heading) .wired-shop-tabs > button {
+      flex: 0 0 auto !important; white-space: nowrap !important;
+    }
+    :root[data-wired-theme="livewire"] body #view .yokai-sanctuary-choices {
+      display: grid !important; grid-template-columns: minmax(0,1fr) !important;
+      gap: 0 !important; margin: 8px 0 16px !important; padding: 0 !important; min-width: 0 !important;
+    }
+    :root[data-wired-theme="livewire"] body #view .yokai-sanctuary-choices > button.yokai-sanctuary-choice[data-yokai-view]:not([hidden]) {
+      box-sizing: border-box !important; display: grid !important;
+      grid-template-columns: 40px minmax(0,1fr) !important;
+      grid-template-rows: auto auto !important; align-content: center !important; align-items: center !important;
+      justify-items: start !important; gap: 4px 12px !important; text-align: start !important;
+      min-width: 0 !important; width: 100% !important; min-height: 76px !important; min-block-size: 76px !important;
+      height: auto !important; padding: 12px 6px !important; margin: 0 !important;
+      background: transparent !important; border: 0 !important; border-image: none !important;
+      border-bottom: 1px solid var(--wired-shell-line,#ffffff19) !important;
+      border-radius: 0 !important; box-shadow: none !important; transform: none !important;
+    }
+    :root[data-wired-theme="livewire"] body #view .yokai-sanctuary-choice::before,
+    :root[data-wired-theme="livewire"] body #view .yokai-sanctuary-choice::after {
+      content: none !important; display: none !important;
+    }
+    :root[data-wired-theme="livewire"] body #view .yokai-sanctuary-choice > .yokai-choice-symbol {
+      grid-column: 1 !important; grid-row: 1 / 4 !important; align-self: center !important;
+      margin: 0 !important; color: var(--lw-accent,#ff525c) !important;
+    }
+    :root[data-wired-theme="livewire"] body #view .yokai-sanctuary-choice > :is(strong,small,span:not(.yokai-choice-symbol)) {
+      grid-column: 2 !important; min-width: 0 !important; text-align: start !important; overflow-wrap: anywhere !important;
+    }
+    :root[data-wired-theme="livewire"] body #view .yokai-sanctuary-choice > strong {
+      font: 650 1rem/1.3 system-ui,sans-serif !important; color: var(--lw-ink,#f2f3f5) !important;
+    }
+    :root[data-wired-theme="livewire"] body #view .yokai-sanctuary-choice > :is(small,span:not(.yokai-choice-symbol)) {
+      font: 400 .8rem/1.35 system-ui,sans-serif !important; color: var(--lw-muted,#bec1c8) !important;
+    }
+    :root[data-wired-theme="livewire"] body #view .yokai-sanctuary-choice:focus-visible,
+    :root[data-wired-theme="livewire"] body #view:has(> .wired-shop-heading) :is(.wired-shop-tabs,.wired-shop-mode,.wired-shop-filters) > button:focus-visible {
+      outline: 2px solid var(--lw-accent,#ff525c) !important; outline-offset: -2px !important;
+    }
+  }
+}
