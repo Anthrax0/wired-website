@@ -4401,7 +4401,7 @@ function renderWiredHome(view){
     '<button type="button" class="ghost small wired-home-directory" id="viewAllCommunities">View All Communities →</button></section>'+
   '<section id="wiredHomeWatchTogether" aria-labelledby="wiredHomeWatchHeading"><h2 id="wiredHomeWatchHeading">Watch Together</h2><div class="wired-watch-navigation" role="group" aria-label="Watch Together navigation"><button type="button" class="primary small" data-watch-tree="live" aria-pressed="true">Live Now</button><button type="button" class="ghost small" data-watch-tree="schedule" aria-pressed="false">Movie Nights</button><button type="button" class="ghost small" data-watch-tree="theaters" aria-pressed="false">Theaters</button></div>'+
   '<section id="wiredHomeWatchParties"><div class="wired-watch-actions"><button type="button" class="primary small" data-watch-directory-create>Start a Global Watch Party</button><button type="button" class="ghost small" data-watch-directory-refresh>Refresh</button></div><div data-watch-directory-list aria-live="polite"><p class="hint">Finding live parties…</p></div></section>'+
-  '<section id="wiredHomeWatchSchedule" hidden><div class="wired-community-section-heading"><h3>Upcoming Movie Nights</h3><button type="button" class="ghost small" data-watch-schedule-refresh>Refresh</button></div><div data-watch-schedule-list aria-live="polite"><p class="hint">Finding upcoming parties…</p></div></section>'+
+  '<section id="wiredHomeWatchSchedule" hidden><div class="wired-community-section-heading"><h3>Upcoming Movie Nights</h3></div><div class="wired-watch-actions"><button type="button" class="primary small" data-watch-schedule-create hidden>+ Schedule Movie Night</button><button type="button" class="ghost small" data-watch-schedule-refresh>Refresh</button></div><div data-watch-schedule-list aria-live="polite"><p class="hint">Finding upcoming parties…</p></div></section>'+
   '<section id="wiredHomeTheaters" hidden><h3>Browse Theaters</h3><div data-theater-genres></div><div data-theater-rooms hidden><div class="card-actions"><button type="button" class="ghost small" data-theater-back>‹ Categories</button><button type="button" class="primary small" data-theater-create>Start a theater</button></div><h3 data-theater-title></h3><div data-theater-list aria-live="polite"></div></div></section></section>'+
    '<section id="wiredHomeMembers"><div class="wired-community-section-heading"><h2>Discover Members</h2></div>'+
     '<div id="discoverPeopleResults" aria-live="polite"></div>'+
@@ -4481,18 +4481,54 @@ function mountHomeTheaters(panel,userId){
   };
  };
 }
+function openHomeMovieNightScheduler(userId,manageable,refresh){
+ if(state.user?.id!==userId||state.page!=='home'||document.querySelector('dialog[data-movie-night-scheduler]'))return;
+ const communities=manageable();if(!communities.length)return;
+ const dialog=openProfileReportDialog('Schedule Movie Night',`
+ <form data-movie-night-form>
+  <label class="field">Community<select name="community" required>${communities.map(c=>'<option value="'+escapeHTML(c.id)+'">'+escapeHTML(c.name)+'</option>').join('')}</select></label>
+  <label class="field">Movie night title<input name="title" maxlength="120" required placeholder="Movie or event name"></label>
+  <label class="field">Description (optional)<textarea name="description" maxlength="3000" rows="3" placeholder="What are you watching?"></textarea></label>
+  <label class="field">Show movie night on<select name="placement"><option value="community">Community only</option><option value="global">Global Home &amp; community</option></select></label>
+  <p class="hint">Global Home lists the event for eligible community members. This does not change who can join the party.</p>
+  <label class="field">Date and time (local)<input name="starts" type="datetime-local" required></label>
+  <p class="hint">Members can RSVP and receive a reminder 15 minutes before the movie night.</p>
+  <p role="status" aria-live="polite"></p><button type="submit" class="primary">Schedule Movie Night</button>
+ </form>`);
+ dialog.dataset.movieNightScheduler='';
+ const form=dialog.querySelector('form'),submit=form.querySelector('[type="submit"]'),status=form.querySelector('[role="status"]');
+ const local=new Date(Date.now()+60000);local.setMinutes(local.getMinutes()-local.getTimezoneOffset());form.elements.starts.min=local.toISOString().slice(0,16);
+ const current=()=>dialog.open&&state.user?.id===userId&&state.page==='home';
+ form.onsubmit=async event=>{
+  event.preventDefault();if(!current()||submit.disabled)return;
+  const fields=new FormData(form),cid=String(fields.get('community')||''),title=String(fields.get('title')||'').trim(),description=String(fields.get('description')||''),date=new Date(fields.get('starts'));
+  if(!manageable().some(c=>c.id===cid)){status.textContent='You no longer have permission to schedule events in that community.';return;}
+  if(!title||title.length>120||description.length>3000){status.textContent='Enter a valid title and description.';return;}
+  if(!Number.isFinite(date.getTime())||date.getTime()<=Date.now()){status.textContent='Choose a future date and time.';return;}
+  submit.disabled=true;status.textContent='Scheduling…';
+  try{
+   const {error}=await sb.from('community_events').insert({community_id:cid,title,description,category:'watch-party',starts_at:date.toISOString(),show_on_global_home:fields.get('placement')==='global'});
+   if(error)throw error;
+   if(current()){dialog.close();toast('Movie night scheduled.');void refresh();}
+  }catch(error){if(current())status.textContent=errorText(error);}
+  finally{submit.disabled=false;}
+ };
+}
 function mountHomeWatchSchedule(panel,userId,communities){
  if(!panel)return;
  const list=panel.querySelector('[data-watch-schedule-list]'),refresh=panel.querySelector('[data-watch-schedule-refresh]');
  const valid=()=>panel.isConnected&&state.page==='home'&&state.user?.id===userId;
  const names=new Map(communities.map(c=>[c.id,c.name]));
- let loading=false;
+ let loading=false,reloadPending=false;
+ const create=panel.querySelector('[data-watch-schedule-create]');
+ const manageable=()=>state.communities.filter(c=>directoryCommunityIsJoined(c,userId)&&(c.owner_id===userId||['owner','mod'].includes(c.role)));
+ if(create){create.hidden=!manageable().length;create.onclick=()=>{if(valid())openHomeMovieNightScheduler(userId,manageable,load);};}
  async function load(){
-  if(!valid()||loading)return;
+  if(!valid())return;if(loading){reloadPending=true;return;}
   if(!names.size){list.textContent='Join a community to discover its scheduled movie nights.';return;}
   loading=true;refresh.disabled=true;
   try{
-   const {data,error}=await sb.from('community_events').select('id,community_id,title,starts_at').in('community_id',[...names.keys()]).eq('category','watch-party').is('cancelled_at',null).gte('starts_at',new Date().toISOString()).order('starts_at').limit(12);
+   const {data,error}=await sb.from('community_events').select('id,community_id,title,starts_at').in('community_id',[...names.keys()]).eq('category','watch-party').eq('show_on_global_home',true).is('cancelled_at',null).gte('starts_at',new Date().toISOString()).order('starts_at').limit(12);
    if(error)throw error;if(!valid())return;
    const rows=data||[],ids=rows.map(e=>e.id);
    const response=ids.length?await sb.from('community_event_rsvps').select('event_id,status').eq('user_id',userId).in('event_id',ids):{data:[],error:null};
@@ -4523,7 +4559,7 @@ function mountHomeWatchSchedule(panel,userId,communities){
     card.append(actions);list.append(card);
    }
   }catch(e){if(valid())list.textContent='Upcoming movie nights unavailable. Tap Refresh to retry.';}
-  finally{loading=false;refresh.disabled=false;}
+  finally{loading=false;refresh.disabled=false;if(reloadPending){reloadPending=false;void load();}}
  }
  refresh.onclick=()=>void load();void load();
 }
@@ -4573,16 +4609,22 @@ function mountHomeWatchDirectory(panel,userId){
  }
  panel.querySelector('[data-watch-directory-create]').onclick=()=>{
   if(!valid()||joining)return;
-  const dialog=openProfileReportDialog('Start a Global Watch Party','<form><label class="field">Party name<input name="partyName" required maxlength="80" placeholder="Name your watch party"></label><p class="hint">Any eligible WIRED member can join your public party. Choose YouTube or Hyperbeam once your room opens.</p><p role="status"></p><button type="submit" class="primary">Create Watch Party</button></form>');
+  const dialog=openProfileReportDialog('Start a Global Watch Party','<form><label class="field">Party name<input name="partyName" required maxlength="80" placeholder="Name your watch party"></label><label class="field">Who can join?<select name="visibility"><option value="public">Public — listed globally</option><option value="private" disabled>Private — invite or approved request (pending server update)</option></select></label><p class="hint" data-party-visibility-hint>Any eligible WIRED member can join a public party. Private parties require an invitation or host approval.</p><p role="status"></p><button type="submit" class="primary">Create Watch Party</button></form>');
   const form=dialog.querySelector('form'),submit=form.querySelector('[type="submit"]'),status=form.querySelector('[role="status"]');
+  const privateOption=form.elements.visibility.querySelector('option[value="private"]');
+  void sb.rpc('wired_private_watch_access',{p_thread:'00000000-0000-0000-0000-000000000000',p_action:'inspect'}).then(({error})=>{
+   if(!error&&dialog.open&&valid()){privateOption.disabled=false;privateOption.textContent='Private — invite or approved request';}
+  }).catch(()=>{});
   form.onsubmit=async event=>{
    event.preventDefault();
    if(!valid()||joining||submit.disabled)return;
    const name=form.elements.partyName.value.trim();
+   const visibility=form.elements.visibility.value;
+   if(!['public','private'].includes(visibility))return;
    if(!name){status.textContent='Enter a party name.';return;}
    joining=true;submit.disabled=true;status.textContent='Creating watch party…';
    try{
-    const {data:id,error}=await sb.rpc('create_member_chat_room',{p_scope:null,p_name:name});
+    const {data:id,error}=visibility==='private'?await sb.rpc('wired_create_private_watch_party',{p_name:name}):await sb.rpc('create_member_chat_room',{p_scope:null,p_name:name});
     if(error)throw error;
     dialog.close();
     if(!valid())return;
@@ -10600,7 +10642,20 @@ async function openSharedWatchParty(){
     target=state.threads.find(t=>t.id===thread&&!t.direct_archived);
    }
   }
-  if(!target){consume();nav('home');toast('This Watch Party is unavailable or requires chat access.');return true;}
+  if(!target){
+   const {data:access,error:accessError}=await sb.rpc('wired_private_watch_access',{p_thread:thread,p_action:'inspect'});
+   if(!current())return true;
+   if(!accessError&&access?.status==='private'){
+    if(await wiredDialog('Request permission to join this private Watch Party? The host must approve you before you can enter.',{heading:'Private Watch Party',acceptLabel:'Request to join',danger:false})&&current()){
+     const {data:result,error}=await sb.rpc('wired_private_watch_access',{p_thread:thread,p_action:'request'});
+     if(error)throw error;if(!current())return true;
+     toast(result?.status==='pending'?'Join request sent. Reopen this link after host approval.':'This request is no longer available.');
+    }
+   }else if(!accessError&&access?.status==='pending')toast('Your request is awaiting host approval.');
+   else if(!accessError&&access?.status==='declined')toast('Your request was declined.');
+   else toast('This Watch Party is unavailable or requires chat access.');
+   consume();nav('home');return true;
+  }
   const community=target.community_id||target.communityId;
   if(community)await openCommunity(community,'chats',{restoreThreadId:thread});
   else if(isGlobalThread(target)){
@@ -11471,7 +11526,7 @@ function renderCommunity(){
   html+='<section class="wired-guidelines"><h2>Community Guidelines</h2><p>'+escapeHTML(c.rules||'Be respectful, stay on topic, and help keep this community welcoming for everyone.')+'</p></section>';
  }
  const memberDirectory=joined&&activeTab==='members'&&!state.managerOpen?'<section id="communityMemberDirectory" class="community-directory" aria-label="Community members">'+communityDirectoryMarkup()+'</section>':'';
- if(joined&&!state.managerOpen&&activeTab==='events')html+='<section id="communityEventsPanel"><h2>Community Events</h2><div data-event-list role="status">Loading events…</div>'+(manager?'<form data-event-form><label class="field">Event title<input name="title" required maxlength="120"></label><label class="field">Description<textarea name="description" maxlength="3000"></textarea></label><label class="field">Category<select name="category"><option value="general">General</option><option value="watch-party">Watch Party</option><option value="gaming">Gaming</option><option value="contest">Contest</option><option value="community-meetup">Community Meetup</option><option value="creative">Creative</option><option value="other">Other</option></select></label><label class="field">Cover image (optional, up to 5 MB)<input name="cover" type="file" accept="image/jpeg,image/png,image/webp,image/gif"></label><label class="field">Date and time (local)<input name="starts" type="datetime-local" required></label><label class="field" data-event-repeat>Repeat<select name="repeat"><option value="none">Does not repeat</option><option value="daily">Daily</option><option value="weekly">Weekly</option><option value="biweekly">Every two weeks</option></select></label><label class="field" data-event-repeat>Number of occurrences (2–8 if repeating)<input name="occurrences" type="number" min="2" max="8" value="4"></label><p class="hint" data-event-edit-hint hidden>Editing this occurrence only. Existing cover is retained.</p><button class="primary" type="submit">Create event</button> <button type="button" class="ghost" data-exit-event-edit hidden>Cancel editing</button></form>':'')+'</section>';
+ if(joined&&!state.managerOpen&&activeTab==='events')html+='<section id="communityEventsPanel"><h2>Community Events</h2><div data-event-list role="status">Loading events…</div>'+(manager?'<form data-event-form><label class="field">Event title<input name="title" required maxlength="120"></label><label class="field">Description<textarea name="description" maxlength="3000"></textarea></label><label class="field">Category<select name="category"><option value="general">General</option><option value="watch-party">Watch Party</option><option value="gaming">Gaming</option><option value="contest">Contest</option><option value="community-meetup">Community Meetup</option><option value="creative">Creative</option><option value="other">Other</option></select></label><label class="field" data-event-placement hidden>Show movie night on<select name="placement"><option value="community">Community only</option><option value="global">Global Home &amp; community</option></select></label><label class="field">Cover image (optional, up to 5 MB)<input name="cover" type="file" accept="image/jpeg,image/png,image/webp,image/gif"></label><label class="field">Date and time (local)<input name="starts" type="datetime-local" required></label><label class="field" data-event-repeat>Repeat<select name="repeat"><option value="none">Does not repeat</option><option value="daily">Daily</option><option value="weekly">Weekly</option><option value="biweekly">Every two weeks</option></select></label><label class="field" data-event-repeat>Number of occurrences (2–8 if repeating)<input name="occurrences" type="number" min="2" max="8" value="4"></label><p class="hint" data-event-edit-hint hidden>Editing this occurrence only. Existing cover is retained.</p><button class="primary" type="submit">Create event</button> <button type="button" class="ghost" data-exit-event-edit hidden>Cancel editing</button></form>':'')+'</section>';
  if(joined&&!state.managerOpen&&activeTab==='settings'){
   html+='<section id="communityMemberSettings"><h2>Community Settings</h2></section>';
  }
@@ -14352,6 +14407,49 @@ function showWiredWatchReturn(user,thread,route,source,title){
  };
  entry.timer=setInterval(()=>{if(state.user?.id!==user)clearWiredWatchReturn();},1000);
 }
+async function openPrivateWatchRequests(thread){
+ const uid=state.user?.id;if(!uid||state.activeThread!==thread)return;
+ const dialog=openProfileReportDialog('Private Watch Party requests','<p class="hint">Only approved requests and invitations can grant access.</p><div data-private-watch-requests role="status">Loading…</div><button type="button" class="ghost" data-private-watch-refresh>Refresh</button>');
+ const list=dialog.querySelector('[data-private-watch-requests]'),refresh=dialog.querySelector('[data-private-watch-refresh]');
+ const current=()=>dialog.open&&state.user?.id===uid&&state.activeThread===thread;
+ let busy=false;
+ async function load(){
+  if(busy||!current())return;busy=true;refresh.disabled=true;
+  try{
+   const {data,error}=await sb.rpc('wired_private_watch_access',{p_thread:thread,p_action:'list'});
+   if(error)throw error;if(!current())return;
+   if(data?.status!=='host'){list.textContent='This room is no longer available for review.';return;}
+   list.replaceChildren();
+   if(!data.requests?.length){list.textContent='No pending requests.';return;}
+   for(const request of data.requests){
+    const row=document.createElement('div');row.className='card-actions';
+    const label=document.createElement('strong');label.textContent=request.username||'WIRED member';row.append(label);
+    for(const [action,title] of [['approve','Approve'],['decline','Decline']]){
+     const button=document.createElement('button');button.type='button';button.className=action==='approve'?'primary':'ghost';button.textContent=title;
+     button.onclick=async()=>{
+      if(!current()||busy)return;busy=true;row.querySelectorAll('button').forEach(b=>b.disabled=true);
+      try{const {error}=await sb.rpc('wired_private_watch_access',{p_thread:thread,p_action:action,p_requester:request.id});if(error)throw error;if(current())toast(action==='approve'?'Request approved.':'Request declined.');}
+      catch(error){if(current())toast(errorText(error));}
+      finally{busy=false;if(current())void load();}
+     };row.append(button);
+    }list.append(row);
+   }
+  }catch(error){if(current())list.textContent=errorText(error);}
+  finally{busy=false;refresh.disabled=false;}
+ }
+ refresh.onclick=()=>void load();await load();
+}
+function mountPrivateWatchRequestButton(thread){
+ if(!thread||thread.kind!=='group'||thread.community_id||thread.room_listed!==false||thread.created_by!==state.user?.id)return;
+ const uid=state.user.id,menu=wiredChatMediaMenu();if(!menu||menu.querySelector('[data-private-watch-review]'))return;
+ void sb.rpc('wired_private_watch_access',{p_thread:thread.id,p_action:'list'}).then(({data,error})=>{
+  if(error||data?.status!=='host'||state.user?.id!==uid||state.activeThread!==thread.id||!menu.isConnected||menu.querySelector('[data-private-watch-review]'))return;
+  const b=document.createElement('button');b.type='button';b.className='ghost small';b.dataset.privateWatchReview='';
+  b.textContent='Join requests'+(data.requests?.length?' ('+data.requests.length+')':'');
+  b.onclick=()=>{menu.closest('details')?.removeAttribute('open');void openPrivateWatchRequests(thread.id);};
+  menu.prepend(b);
+ }).catch(()=>{});
+}
 function mountWiredWatchParty(){
  const thread=state.activeThread,user=state.user?.id,header=document.querySelector('.chat-window-header');
  if(!thread||!user||!header)return;
@@ -14371,6 +14469,7 @@ function mountWiredWatchParty(){
   ?{userId:user,page:'community',communityId:state.activeCommunity.id,communitySection:'chats',communityThreadId:thread}
   :{userId:user,page:'chats',threadId:thread,globalChatSection:state.globalChatSection};
  const partyThread=state.threads.find(item=>item.id===thread);
+ mountPrivateWatchRequestButton(partyThread);
  const partyTitle=partyThread?.room_name||partyThread?.public_chat_name||partyThread?.title||'Conversation';
  if(wiredWatchReturn?.user===user&&wiredWatchReturn.thread===thread)clearWiredWatchReturn();
  const panel=document.createElement('section');panel.id='wiredWatchParty';panel.className='card';
@@ -18907,8 +19006,10 @@ async function bindCommunityEvents(cid){
  const monthOf=date=>new Date(date.getFullYear(),date.getMonth(),1);
  let month=monthOf(new Date()),selectedDay=null,filter='upcoming',events=[],attending=new Map(),counts=new Map(),covers=new Map(),rsvpError=false,generation=0,editing=null;
  const categories={general:'General','watch-party':'Watch Party',gaming:'Gaming',contest:'Contest','community-meetup':'Community Meetup',creative:'Creative',other:'Other'};
- function resetEventEditor(){editing=null;if(!form)return;form.reset();form.querySelector('[type="submit"]').textContent='Create event';form.querySelector('[data-exit-event-edit]').hidden=true;form.querySelector('[data-event-edit-hint]').hidden=true;form.querySelectorAll('[data-event-repeat]').forEach(el=>el.hidden=false);form.elements.cover.disabled=false;form.elements.cover.closest('label').hidden=false;}
- function editEvent(event){if(!form||!event||event.cancelled_at||Date.parse(event.starts_at)<=Date.now())return;editing=event.id;form.elements.title.value=event.title;form.elements.description.value=event.description||'';form.elements.category.value=event.category||'general';const local=new Date(event.starts_at);local.setMinutes(local.getMinutes()-local.getTimezoneOffset());form.elements.starts.value=local.toISOString().slice(0,16);form.elements.cover.value='';form.elements.cover.disabled=true;form.elements.cover.closest('label').hidden=true;form.querySelectorAll('[data-event-repeat]').forEach(el=>el.hidden=true);form.querySelector('[data-event-edit-hint]').hidden=false;form.querySelector('[data-exit-event-edit]').hidden=false;form.querySelector('[type="submit"]').textContent='Save changes';form.scrollIntoView({block:'start'});form.elements.title.focus();}
+ const syncPlacement=()=>{if(!form)return;const watch=form.elements.category.value==='watch-party';form.querySelector('[data-event-placement]').hidden=!watch;form.elements.placement.disabled=!watch;};
+ form?.elements.category.addEventListener('change',syncPlacement);syncPlacement();
+ function resetEventEditor(){editing=null;if(!form)return;form.reset();syncPlacement();form.querySelector('[type="submit"]').textContent='Create event';form.querySelector('[data-exit-event-edit]').hidden=true;form.querySelector('[data-event-edit-hint]').hidden=true;form.querySelectorAll('[data-event-repeat]').forEach(el=>el.hidden=false);form.elements.cover.disabled=false;form.elements.cover.closest('label').hidden=false;}
+ function editEvent(event){if(!form||!event||event.cancelled_at||Date.parse(event.starts_at)<=Date.now())return;editing=event.id;form.elements.title.value=event.title;form.elements.description.value=event.description||'';form.elements.category.value=event.category||'general';form.elements.placement.value=event.show_on_global_home?'global':'community';syncPlacement();const local=new Date(event.starts_at);local.setMinutes(local.getMinutes()-local.getTimezoneOffset());form.elements.starts.value=local.toISOString().slice(0,16);form.elements.cover.value='';form.elements.cover.disabled=true;form.elements.cover.closest('label').hidden=true;form.querySelectorAll('[data-event-repeat]').forEach(el=>el.hidden=true);form.querySelector('[data-event-edit-hint]').hidden=false;form.querySelector('[data-exit-event-edit]').hidden=false;form.querySelector('[type="submit"]').textContent='Save changes';form.scrollIntoView({block:'start'});form.elements.title.focus();}
  form?.querySelector('[data-exit-event-edit]')?.addEventListener('click',resetEventEditor);
  const calendar=document.createElement('div');calendar.className='community-event-calendar';list.before(calendar);
  const controls=document.createElement('div');controls.className='card';controls.style.margin='10px 0';controls.innerHTML='<label class="field">Show events<select data-event-filter><option value="upcoming">Upcoming this month</option><option value="all">All this month</option><option value="rsvp">My RSVPs this month</option></select></label><label class="field">Category<select data-event-category><option value="">All categories</option>'+Object.entries(categories).map(([key,label])=>'<option value="'+key+'">'+label+'</option>').join('')+'</select></label><button type="button" class="ghost small" data-event-clear>Show all days</button><p class="hint" data-event-selection></p>';calendar.after(controls);
@@ -18926,14 +19027,14 @@ async function bindCommunityEvents(cid){
   list.innerHTML=warning+visible.map(e=>{
    const upcoming=!e.cancelled_at&&Date.parse(e.starts_at)>now,status=attending.get(e.id),stats=counts.get(e.id),cover=covers.get(e.cover_path);
    const actions=!rsvpError&&upcoming?'<div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:10px">'+['going','interested'].map(choice=>'<button type="button" class="'+(status===choice?'primary':'ghost')+' small" data-rsvp="'+escapeHTML(e.id)+'" data-rsvp-choice="'+choice+'" aria-pressed="'+(status===choice)+'">'+(choice==='going'?'Going':'Interested')+(status===choice?' ✓':'')+'</button>').join('')+(status?'<button type="button" class="ghost small" data-rsvp="'+escapeHTML(e.id)+'" data-rsvp-choice="withdraw">Withdraw</button>':'')+'</div>':'';
-   return '<article class="card" style="margin:10px 0;padding:12px" tabindex="-1" data-calendar-event="'+escapeHTML(e.id)+'">'+(cover?'<img loading="lazy" alt="" src="'+escapeHTML(cover)+'" style="width:100%;aspect-ratio:16/9;object-fit:cover;border-radius:8px;margin-bottom:8px">':'')+'<div><small class="hint">'+escapeHTML(categories[e.category]||'General')+' · '+(e.cancelled_at?'Cancelled':upcoming?(status==='going'?'Going · Reminder 15 minutes before':status==='interested'?'Interested · No reminder':'Upcoming event'):'Past event')+(e.series_count>1?' · '+e.series_position+'/'+e.series_count+' recurring dates':'')+'</small><h3>'+escapeHTML(e.title)+'</h3><p class="hint">'+escapeHTML(new Date(e.starts_at).toLocaleString())+' · Local time</p><p style="white-space:pre-wrap;overflow-wrap:anywhere">'+escapeHTML(e.description||'')+'</p>'+(stats?'<p class="hint">'+Number(stats.going)+' Going · '+Number(stats.interested)+' Interested</p>':'')+'</div>'+actions+(form&&upcoming?' <button type="button" class="ghost small" data-edit-event="'+escapeHTML(e.id)+'">Edit event</button> <button type="button" class="ghost small" data-cancel-event="'+escapeHTML(e.id)+'">Cancel event</button>':'')+'</article>';
+   return '<article class="card" style="margin:10px 0;padding:12px" tabindex="-1" data-calendar-event="'+escapeHTML(e.id)+'">'+(cover?'<img loading="lazy" alt="" src="'+escapeHTML(cover)+'" style="width:100%;aspect-ratio:16/9;object-fit:cover;border-radius:8px;margin-bottom:8px">':'')+'<div><small class="hint">'+escapeHTML(categories[e.category]||'General')+(e.category==='watch-party'?(e.show_on_global_home?' · Global Home':' · Community only'):'')+' · '+(e.cancelled_at?'Cancelled':upcoming?(status==='going'?'Going · Reminder 15 minutes before':status==='interested'?'Interested · No reminder':'Upcoming event'):'Past event')+(e.series_count>1?' · '+e.series_position+'/'+e.series_count+' recurring dates':'')+'</small><h3>'+escapeHTML(e.title)+'</h3><p class="hint">'+escapeHTML(new Date(e.starts_at).toLocaleString())+' · Local time</p><p style="white-space:pre-wrap;overflow-wrap:anywhere">'+escapeHTML(e.description||'')+'</p>'+(stats?'<p class="hint">'+Number(stats.going)+' Going · '+Number(stats.interested)+' Interested</p>':'')+'</div>'+actions+(form&&upcoming?' <button type="button" class="ghost small" data-edit-event="'+escapeHTML(e.id)+'">Edit event</button> <button type="button" class="ghost small" data-cancel-event="'+escapeHTML(e.id)+'">Cancel event</button>':'')+'</article>';
   }).join('')+(visible.length?'':'<p class="hint">'+(filter==='rsvp'?'No RSVPs in this selection.':'No events in this selection.')+'</p>');
  }
  async function load(){
   const seq=++generation,from=new Date(month),until=new Date(month.getFullYear(),month.getMonth()+1,1);
   list.textContent='Loading events…';events=[];attending=new Map();counts=new Map();covers=new Map();renderCalendar();
   try{
-   const {data,error}=await sb.from('community_events').select('id,title,description,starts_at,category,cover_path,cancelled_at,series_id,series_count,series_position,repeat_frequency').eq('community_id',cid).gte('starts_at',from.toISOString()).lt('starts_at',until.toISOString()).order('starts_at').limit(200);
+   const {data,error}=await sb.from('community_events').select('id,title,description,starts_at,category,cover_path,cancelled_at,series_id,series_count,series_position,repeat_frequency,show_on_global_home').eq('community_id',cid).gte('starts_at',from.toISOString()).lt('starts_at',until.toISOString()).order('starts_at').limit(200);
    if(!current()||seq!==generation)return;if(error)throw error;
    const ids=(data||[]).map(e=>e.id),paths=[...new Set((data||[]).map(e=>e.cover_path).filter(Boolean))];
    const [response,totals,images]=await Promise.all([ids.length?sb.from('community_event_rsvps').select('event_id,status').eq('user_id',uid).in('event_id',ids):{data:[],error:null},ids.length?sb.rpc('event_attendance_counts',{p_ids:ids}):{data:[],error:null},paths.length?sb.storage.from('event-covers').createSignedUrls(paths,3600):{data:[],error:null}]);
@@ -18957,12 +19058,12 @@ async function bindCommunityEvents(cid){
   let uploadedPath=null,published=false;const editingId=editing;
   try{const f=new FormData(form),date=new Date(f.get('starts'));if(!Number.isFinite(date.getTime())||date<=new Date())throw new Error('Choose a future date.');
    const title=String(f.get('title')).trim();if(!title)throw new Error('Enter an event title.');
-   const file=f.get('cover'),category=String(f.get('category')||'general'),description=String(f.get('description')||'');
-   if(editingId){const {data,error}=await sb.from('community_events').update({title,description,category,starts_at:date.toISOString()}).eq('id',editingId).eq('community_id',cid).select('id');if(error)throw error;if(!data?.length)throw new Error('Event was not updated. It may have started or been cancelled.');if(current()){resetEventEditor();month=monthOf(date);selectedDay=date.getDate();filter='upcoming';selector.value=filter;categoryFilter.value='';await load();toast('Event updated. RSVP members are notified if the time changes.');}return;}
+   const file=f.get('cover'),category=String(f.get('category')||'general'),description=String(f.get('description')||''),show_on_global_home=category==='watch-party'&&f.get('placement')==='global';
+   if(editingId){const {data,error}=await sb.from('community_events').update({title,description,category,starts_at:date.toISOString(),show_on_global_home}).eq('id',editingId).eq('community_id',cid).select('id');if(error)throw error;if(!data?.length)throw new Error('Event was not updated. It may have started or been cancelled.');if(current()){resetEventEditor();month=monthOf(date);selectedDay=date.getDate();filter='upcoming';selector.value=filter;categoryFilter.value='';await load();toast('Event updated. RSVP members are notified if the time changes.');}return;}
    if(file instanceof File&&file.size){if(file.size>5*1024*1024)throw new Error('Cover image must be 5 MB or smaller.');const ext=communityImageExtension(file),path=uid+'/'+cid+'/'+crypto.randomUUID()+'.'+ext;const {error}=await sb.storage.from('event-covers').upload(path,file,{contentType:file.type,upsert:false});if(error)throw error;uploadedPath=path;}
    if(!current())throw new Error('Event creation interrupted.');
    const repeat=String(f.get('repeat')||'none'),steps={daily:1,weekly:7,biweekly:14};const count=repeat==='none'?1:Number(f.get('occurrences'));if(repeat!=='none'&&(!steps[repeat]||!Number.isInteger(count)||count<2||count>8))throw new Error('Choose 2 to 8 recurring dates.');
-   const series=count>1?crypto.randomUUID():null,rows=Array.from({length:count},(_,i)=>{const occurrence=new Date(date);if(i)occurrence.setDate(occurrence.getDate()+i*steps[repeat]);return {community_id:cid,title,description,starts_at:occurrence.toISOString(),category,cover_path:uploadedPath,series_id:series,series_count:count,series_position:i+1,repeat_frequency:repeat};});
+   const series=count>1?crypto.randomUUID():null,rows=Array.from({length:count},(_,i)=>{const occurrence=new Date(date);if(i)occurrence.setDate(occurrence.getDate()+i*steps[repeat]);return {community_id:cid,title,description,starts_at:occurrence.toISOString(),category,show_on_global_home,cover_path:uploadedPath,series_id:series,series_count:count,series_position:i+1,repeat_frequency:repeat};});
    const {error}=await sb.from('community_events').insert(rows);if(error)throw error;published=true;
    if(current()){resetEventEditor();month=monthOf(date);selectedDay=date.getDate();filter='upcoming';selector.value=filter;categoryFilter.value='';await load();toast(count>1?count+' recurring events created.':'Event created.');}
   }catch(e){if(uploadedPath&&!published)await sb.storage.from('event-covers').remove([uploadedPath]).catch(()=>{});if(current())toast(errorText(e));}finally{b.disabled=false;}

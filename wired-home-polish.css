@@ -593,3 +593,11 @@
   opacity:.7!important; outline:2px solid var(--lw-accent,#ff525c)!important; outline-offset:-2px!important;
  }
 }
+
+@layer wired-home-polish {
+ :root body #wiredHomeWatchSchedule .wired-watch-actions {display:flex!important;align-items:center!important;gap:12px!important;flex-wrap:wrap!important;margin:0 0 8px!important;}
+ :root body #wiredHomeWatchSchedule [data-watch-schedule-create][hidden] {display:none!important;}
+ :root body #wiredHomeWatchSchedule .wired-watch-actions button {min-height:44px!important;}
+ :root body dialog[data-movie-night-scheduler] {max-width:min(440px,calc(100vw - 24px))!important;max-height:85dvh!important;overflow:auto!important;}
+ :root body dialog[data-movie-night-scheduler] :is(input,select,textarea) {font-size:16px!important;min-height:44px!important;max-width:100%!important;}
+}
