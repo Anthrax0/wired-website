@@ -169,7 +169,6 @@
     background: transparent !important; border: 0 !important; border-image: none !important; box-shadow: none !important;
     text-shadow: none !important; min-height: 60px !important;
   }
-  :root[data-wired-theme="livewire"] body #view:has(> .wired-home-search) #wiredHomeMembers .wired-home-result-copy > small:last-child {display: none !important;}
   :root[data-wired-theme="livewire"] body #view:has(> .wired-home-search) #wiredHomeMembers button[data-directory-follow] {
     background: #24262b !important; border: 0 !important; border-image: none !important;
     border-radius: 8px !important; box-shadow: none !important; text-shadow: none !important;
@@ -189,5 +188,40 @@
   }
   :root[data-wired-theme="livewire"] body #view:has(> .wired-home-search) button:focus-visible {
     outline: 2px solid var(--lw-accent,#ff525c) !important; outline-offset: 2px !important;
+  }
+}
+
+/* Practical navigation and list treatment; preserve member artwork. */
+@layer wired-home-polish {
+  :root[data-wired-theme="livewire"] body[data-wired-app-shell]:not(.wired-community-space,.wired-inside-community) #view > .section-head:not(.has-room-artwork) {
+    background: transparent !important; border: 0 !important; border-image: none !important;
+    border-radius: 0 !important; box-shadow: none !important;
+  }
+  :root[data-wired-theme="livewire"] body[data-wired-app-shell]:not(.wired-community-space,.wired-inside-community) #view :is(.wired-profile-page,.wired-all-communities) > .section-head > h2 {
+    background: none !important; border: 0 !important; border-image: none !important;
+    padding: 0 !important; min-height: 0 !important; height: auto !important;
+    box-shadow: none !important; text-shadow: none !important; color: var(--lw-ink,#f2f3f5) !important;
+    -webkit-text-fill-color: currentColor !important; font: 650 1.15rem/1.3 system-ui,sans-serif !important;
+    text-transform: none !important; letter-spacing: normal !important;
+  }
+  :root[data-wired-theme="livewire"] body[data-wired-app-shell] #view [data-profile-page="profile-menu"] #profilePageBody,
+  :root[data-wired-theme="livewire"] body[data-wired-app-shell] #view #profilePageBody:is(.wired-native-account,.wired-native-settings),
+  :root[data-wired-theme="livewire"] body[data-wired-app-shell] #view #profilePageBody > .wired-profile-rows {
+    background: transparent !important; border: 0 !important; border-image: none !important;
+    box-shadow: none !important; border-radius: 0 !important;
+  }
+  :root[data-wired-theme="livewire"] body[data-wired-app-shell] #view #profilePageBody > .wired-profile-rows > h3 {
+    padding: 8px 0 !important; background: none !important; border: 0 !important;
+    font: 600 .85rem/1.4 system-ui,sans-serif !important; color: var(--lw-muted,#bec1c8) !important;
+    letter-spacing: normal !important; text-transform: none !important; text-shadow: none !important;
+  }
+  :root[data-wired-theme="livewire"] body[data-wired-app-shell] #view #profilePageBody .wired-profile-row {
+    background: transparent !important; border: 0 !important; border-bottom: 1px solid var(--wired-shell-line,#ffffff19) !important;
+    border-image: none !important; border-radius: 0 !important; box-shadow: none !important;
+    text-shadow: none !important; min-height: 48px !important; text-transform: none !important;
+  }
+  :root[data-wired-theme="livewire"] body #view:has(> .wired-home-search) :is(#wiredHomeFeatured,#wiredHomeShortcuts,#wiredHomeCommunityResults) .amino-community-card {cursor: pointer;}
+  :root[data-wired-theme="livewire"] body[data-wired-app-shell] #view #profilePageBody :is(button,summary,select,input):focus-visible {
+    outline: 2px solid var(--lw-accent,#ff525c) !important; outline-offset: -2px !important;
   }
 }
