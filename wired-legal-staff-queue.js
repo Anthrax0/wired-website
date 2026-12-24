@@ -10,23 +10,25 @@ export function mountWiredLegalQueue(root,client){
  for(const [value,label] of [["open","Unresolved"],["new","New"],["reviewing","Under review"],["resolved","Resolved"],["all","All reports"]]){
  const opt=node("option",label);opt.value=value;filter.append(opt);}
  const refresh=node("button","Refresh");refresh.type="button";
+ const counts=node("p");counts.setAttribute("aria-live","polite");
  const message=node("p");message.setAttribute("role","status");
  const list=node("section"),detail=node("section");
  detail.setAttribute("aria-label","Report details");
  const prev=node("button","Previous"),next=node("button","Next");
  prev.type=next.type="button";
- root.replaceChildren(title,hint,filter,refresh,message,list,prev,next,detail);
+ root.replaceChildren(title,hint,counts,filter,refresh,message,list,prev,next,detail);
  const labels={support:"Support / legal inquiry",abuse:"Safety & abuse",intimate:"Intimate image removal",copyright:"Copyright",privacy:"Privacy / account data",security:"Security vulnerability"};
  const statusLabels={new:"New",reviewing:"Under review",resolved:"Resolved"};
  let offset=0,active=true,sequence=0,viewSequence=0,selected=null;
  function clearDetail(){viewSequence++;selected=null;detail.replaceChildren();}
- function fail(){clearDetail();list.replaceChildren();prev.disabled=next.disabled=true;message.textContent="Unable to access reports. Verify your WIRED staff permissions and two-factor session, or try again.";}
+ function fail(){counts.textContent='';clearDetail();list.replaceChildren();prev.disabled=next.disabled=true;message.textContent="Unable to access reports. Verify your WIRED staff permissions and two-factor session, or try again.";}
  async function load(){
- const token=++sequence;clearDetail();list.replaceChildren();prev.disabled=next.disabled=true;message.textContent="Loading reports…";
+ const token=++sequence;clearDetail();counts.textContent='';list.replaceChildren();prev.disabled=next.disabled=true;message.textContent="Loading reports…";
  try{
  const {data,error}=await client.rpc("wired_legal_staff_list",{p_status:filter.value,p_offset:offset});
  if(!active||token!==sequence)return;
  if(error||!Array.isArray(data)){fail();return;}
+ void client.rpc('wired_legal_staff_counts').then(({data:totals,error:countError})=>{if(!active||token!==sequence)return;if(!countError&&totals&&['unresolved','new','priority'].every(k=>Number.isSafeInteger(totals[k])&&totals[k]>=0))counts.textContent=totals.unresolved+' unresolved · '+totals.new+' new · '+totals.priority+' priority';}).catch(()=>{});
  message.textContent=data.length?"Showing "+(offset+1)+"–"+(offset+data.length):"No reports in this view.";
  for(const row of data){
  const article=node("article");article.className="settings-form";const heading=node("h3",labels[row.category]||"Report");
