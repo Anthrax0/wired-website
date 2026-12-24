@@ -193,6 +193,36 @@ with sync_playwright() as p:
             assert page.locator('.community-chat-switcher [aria-pressed="true"]').evaluate("el => getComputedStyle(el).borderBottomColor")=='rgb(137, 85, 221)'
             assert page.locator('#communitySharedFolder [data-gallery-upload]').bounding_box()['height']>=44
             assert page.evaluate('document.documentElement.scrollWidth <= innerWidth')
+            # Expedition controls belong to each care sheet, with a single shared daily allowance.
+            source=(root/'app.js').read_text()
+            expedition_js=source[source.index('const yokaiExpeditionPending=new Map();'):source.index('function renderPetParadise(')]
+            page.set_content(native_shell + '<article class="pet-card" data-owned-yokai="a"></article><article class="pet-card" data-owned-yokai="b"></article></section></main></body></html>')
+            page.evaluate("""code=>{
+              const state={user:{id:'owner'},page:'pets',yokaiSanctuaryView:'owned'};
+              const pets=[{id:'a',nickname:'A'},{id:'b',nickname:'B'}];
+              let active=null,used=false;
+              window.expeditionCalls=[];
+              const sb={rpc:async (name,args)=>{
+                expeditionCalls.push(args);
+                if(args.p_action==='start'){active={id:'trip',pet_id:args.p_pet,ready_at:new Date(Date.now()-1000).toISOString(),xp:6,points:3};used=true;}
+                if(args.p_action==='claim'){active=null;return {data:{xp:6,points:3}};}
+                return {data:{active,can_start:!used,server_time:new Date().toISOString()}};
+              }};
+              const escapeHTML=String,yokaiCompanionName=name=>name,yokaiRechargeLabel=()=>'',updateYokaiCareFilter=()=>{},toast=()=>{},errorText=String;
+              const loadPetParadise=async()=>{},loadGlobalStore=async()=>{},renderPetParadise=()=>{window.expeditionClaimed=true;};
+              new Function('state','pets','sb','escapeHTML','yokaiCompanionName','yokaiRechargeLabel','updateYokaiCareFilter','toast','errorText','loadPetParadise','loadGlobalStore','renderPetParadise',code+';document.querySelectorAll("[data-owned-yokai]").forEach((card,i)=>card.innerHTML=yokaiExpeditionCareMarkup(pets[i]));bindYokaiCareExpeditions(document.querySelector("#view"),pets);')(state,pets,sb,escapeHTML,yokaiCompanionName,yokaiRechargeLabel,updateYokaiCareFilter,toast,errorText,loadPetParadise,loadGlobalStore,renderPetParadise);
+            }""",expedition_js)
+            first=page.locator('[data-care-expedition="a"]')
+            second=page.locator('[data-care-expedition="b"]')
+            second.locator('select').select_option('120')
+            second.get_by_role('button',name='Start expedition').click()
+            second.get_by_role('button',name='Claim rewards').wait_for()
+            assert first.get_by_role('button',name='Start expedition').count()==0
+            assert 'B is on an expedition' in first.inner_text()
+            assert page.evaluate('expeditionCalls.filter(x=>x.p_action==="start")')==[{'p_action':'start','p_pet':'b','p_minutes':120}]
+            second.get_by_role('button',name='Claim rewards').click()
+            page.wait_for_function('window.expeditionClaimed===true')
+            assert page.evaluate('expeditionCalls.filter(x=>x.p_action==="claim")')==[{'p_action':'claim','p_expedition':'trip'}]
             # Community home uses the same section and navigation treatment as global Home.
             page.set_content(shell.replace('<body>', '<body class="wired-community-space" data-wired-app-shell style="--community-accent:#d85a64;--community-readable-accent:#ed8a91;--community-rule:#444">') + '</section></main></body></html>')
             render_home_posts(page)
