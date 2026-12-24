@@ -3347,7 +3347,10 @@ body #app > .tabs > .tab {
  font-size:.8rem;margin:0;overflow-wrap:anywhere;
 }
 :root body #view dialog[data-watch-screen-inline] [data-room-media]{
- display:block!important;min-height:0;
+ display:block!important;flex:1 1 auto;min-height:0;overflow:auto;position:relative;
+}
+:root body #view dialog[data-watch-screen-inline] [data-room-controls]{
+ position:relative;z-index:2;flex-shrink:0!important;background:inherit;
 }
 :root body #view dialog[data-watch-screen-inline] [data-room-media] > section:not([data-screen-video-tile]){
  display:none!important;
