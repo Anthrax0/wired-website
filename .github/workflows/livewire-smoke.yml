@@ -2,12 +2,14 @@ name: Livewire browser smoke tests
 on:
   pull_request:
     paths:
+      - 'index.html'
       - 'wired-livewire.css'
       - 'wired-appearance.js'
       - 'wired-social.css'
       - 'app.js'
       - 'assets/**'
       - 'tests/livewire_smoke.py'
+      - 'tests/inbox_mobile_layout.py'
       - '.github/workflows/livewire-smoke.yml'
   workflow_dispatch:
 concurrency:
@@ -30,6 +32,7 @@ jobs:
       - run: pip install playwright==1.51.0
       - run: python -m playwright install --with-deps chromium webkit
       - run: python tests/livewire_smoke.py
+      - run: python tests/inbox_mobile_layout.py
       - uses: actions/upload-artifact@v4
         if: always()
         with:

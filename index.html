@@ -272,6 +272,13 @@
     body #view .wired-inbox .inbox-conversation-open:is(:hover,:focus-visible) { border-color:var(--neon-pink,#51f4ff); background:#000000; }
     .wired-inbox .inbox-chat-options { min-width:32px; }
     .wired-inbox .inbox-chat-options summary { min-width:36px; }
+    @media (max-width:600px) {
+      /* Keep conversation rows compact while leaving the options target easy to tap. */
+      body #view .wired-inbox .inbox-conversation { padding-block:2px; }
+      body #view .wired-inbox .inbox-conversation-open { min-height:56px; padding:4px; gap:8px; }
+      body #view .wired-inbox .inbox-chat-options > summary { min-width:44px; min-height:44px; }
+      body #view .wired-inbox .inbox-conversation-open > .inbox-unread { flex-shrink:0; }
+    }
     .inbox-request-item { display:grid; gap:3px; margin-bottom:10px; padding:8px 0; border-bottom:1px solid var(--wired-divider,var(--neon-pink,#51f4ff)); }
   </style>
   <style>
