@@ -52,6 +52,16 @@ with sync_playwright() as p:
             assert second['y'] >= first['y'] + first['height'] - 1, (name, width, 'rows overlap')
             assert page.locator('.community-home-post img').bounding_box()['width'] == 56
             assert page.locator('[data-community-home-post="2"]').is_visible()
+            # Local member directory retains avatars and accessible follow actions.
+            page.set_content(shell.replace('<body>', '<body class="wired-community-space" style="--community-panel:#151619;--community-rule:#444;--community-readable-accent:#f2b4d0">') + """<section id="communityMemberDirectory" class="community-directory"><details open class="community-directory-activity"><summary>Who’s online</summary><div data-directory-online><strong class="community-directory-online-count">Members online (1)</strong><div class="community-directory-online-list"><button data-directory-profile="a"><span class="member-avatar">A</span><span class="community-directory-name">Member</span></button></div></div></details><h2>All Members (1)</h2><h3>Leaders</h3><ul><li><button class="community-directory-profile" data-directory-profile="a"><span class="member-avatar">A</span><span class="community-directory-name"><strong>VeryLongMemberNameThatNeedsToWrap</strong><small>Owner</small></span></button><button class="ghost small community-directory-follow">Follow</button></li></ul></section>""" + '</section></main></body></html>')
+            directory = page.locator('#communityMemberDirectory')
+            assert directory.evaluate("el => getComputedStyle(el).borderImageSource") == 'none'
+            assert directory.locator('h3').evaluate("el => getComputedStyle(el).backgroundImage") == 'none'
+            assert directory.locator('summary').bounding_box()['height'] >= 44
+            assert directory.locator('.community-directory-follow').bounding_box()['height'] >= 44
+            assert directory.locator('li .member-avatar').is_visible()
+            assert directory.locator('li small').inner_text() == 'Owner'
+            assert page.evaluate('document.documentElement.scrollWidth <= innerWidth'), (name, width, 'member directory overflow')
             page.close()
         browser.close()
         print(name, 'mobile Store and community fixtures passed')
