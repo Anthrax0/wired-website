@@ -26,7 +26,7 @@ with sync_playwright() as p:
    assert page.locator('#wiredHomeFeaturedHeading').evaluate("el => getComputedStyle(el).backgroundImage") == 'none'
    # Exercise the real Home card class structure and shared signed-in navigation.
    page.evaluate("""() => {
-     document.body.insertAdjacentHTML('afterbegin','<header class="topbar"><a class="brand" href="#">WIRED</a><button id="notificationsBtn">Notifications</button></header>');
+     document.body.insertAdjacentHTML('afterbegin','<header class="topbar"><a class="brand" href="#">WIRED</a><div class="header-actions"><div class="header-notification-stack"><button id="notificationsBtn" aria-label="Global notifications"><span class="wired-notification-icon" aria-hidden="true">♢</span></button></div></div></header>');
      document.querySelector('#app').insertAdjacentHTML('afterbegin','<nav class="tabs" aria-label="Main navigation"><button class="tab active" data-page="home">Home</button><button class="tab" data-page="chats">Chats</button><button class="tab" data-page="pets">Yokai</button><button class="tab" data-page="store">Store</button><button class="tab" data-page="profile">Me</button></nav>');
      document.body.insertAdjacentHTML('beforeend','<footer>WIRED</footer>');
      const card='<article class="amino-community-card" style="--community-cover:url(assets/wired-livewire-w.webp)"><div class="amino-card-shade"></div><div class="amino-community-icon"><span>W</span></div><span class="amino-category">Community</span><div class="amino-card-content"><h3>A community with a long name</h3><p>A long description for the test community</p><div class="amino-card-actions"><button class="amino-enter" data-open-community="test">Enter Community</button><span class="amino-status">Joined</span></div></div><button class="ghost" aria-label="Hold and drag to reorder community; use arrow keys to move" style="position:absolute;bottom:5px;right:5px;z-index:5">⠿</button></article>';
@@ -44,7 +44,11 @@ with sync_playwright() as p:
    assert action.bounding_box()['height']>=44 and handle.bounding_box()['height']>=44
    a,h=action.bounding_box(),handle.bounding_box()
    assert a['x']+a['width']<=h['x']+1 or a['y']+a['height']<=h['y']+1 or h['y']+h['height']<=a['y']+1, (engine,width,a,h)
-   assert page.evaluate('document.documentElement.scrollWidth <= innerWidth'), (engine,width,'card overflow')
+   geometry=page.evaluate("""() => ({viewport:innerWidth,document:document.documentElement.scrollWidth,body:document.body.scrollWidth,shelf:document.querySelector('#wiredHomeShortcuts .amino-community-grid').clientWidth,overflow:[...document.querySelectorAll('body,header,main,#view,#wiredHomeShortcuts,#wiredHomeDiscovery,.amino-community-grid,.tabs')].filter(el=>el.getBoundingClientRect().right>innerWidth+1).map(el=>[el.id||el.className,el.getBoundingClientRect().right])})""")
+   assert geometry['document']<=geometry['viewport'], (engine,width,geometry)
+   assert card.locator('.amino-card-content').evaluate("el => getComputedStyle(el).backgroundColor") == 'rgb(32, 34, 38)'
+   assert card.evaluate("el => getComputedStyle(el).backgroundImage.includes('wired-livewire-w.webp')")
+
    # Card body and explicit action open the same community; drag handles do not.
    source=(root/'app.js').read_text()
    start=source.index('function openHomeCommunity(event){')

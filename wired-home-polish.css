@@ -225,3 +225,49 @@
     outline: 2px solid var(--lw-accent,#ff525c) !important; outline-offset: -2px !important;
   }
 }
+
+/* Amino-inspired shelves: artwork above a clear caption, not text over stacked
+   gradients. Keep horizontal scrolling local to the shelf on narrow WebKit. */
+@layer wired-home-polish {
+  :root[data-wired-theme="livewire"] body[data-wired-app-shell]:not(.wired-community-space,.wired-inside-community) :is(.topbar,#app) {
+    box-sizing: border-box !important; max-width: 100% !important; min-width: 0 !important;
+  }
+  :root body #view:has(> .wired-home-search) {
+    box-sizing: border-box !important; width: 100% !important; max-width: min(100%,1000px) !important; min-width: 0 !important;
+  }
+  :root body #view:has(> .wired-home-search) :is(#wiredHomeFeatured,#wiredHomeShortcuts,#wiredHomeDiscovery,#wiredHomeCommunities,#wiredHomeCommunityResults) {
+    box-sizing: border-box !important; max-width: 100% !important; min-width: 0 !important;
+  }
+  :root body #view:has(> .wired-home-search) :is(#wiredHomeFeatured,#wiredHomeShortcuts,#wiredHomeCommunityResults) > .amino-community-grid {
+    box-sizing: border-box !important; width: 100% !important; max-width: 100% !important;
+    min-width: 0 !important; contain: inline-size; overflow-x: auto !important; overflow-y: hidden !important;
+    justify-content: flex-start !important; scroll-snap-type: x proximity;
+  }
+  :root[data-wired-theme="livewire"] body #view:has(> .wired-home-search) :is(#wiredHomeFeatured,#wiredHomeShortcuts,#wiredHomeCommunityResults) .amino-community-card {
+    box-sizing: border-box !important; flex: 0 0 clamp(128px,37vw,164px) !important;
+    max-width: 100% !important; min-width: 0 !important; aspect-ratio: auto !important;
+    padding: 64px 0 0 !important; background: var(--community-cover,none) center top / cover no-repeat, var(--lw-card-icon-fallback,none) center top / cover no-repeat, #202226 !important;
+    scroll-snap-align: start;
+  }
+  :root[data-wired-theme="livewire"] body #view:has(> .wired-home-search) :is(#wiredHomeFeatured,#wiredHomeShortcuts,#wiredHomeCommunityResults) .amino-community-card::before,
+  :root[data-wired-theme="livewire"] body #view:has(> .wired-home-search) :is(#wiredHomeFeatured,#wiredHomeShortcuts,#wiredHomeCommunityResults) .amino-card-shade {
+    background: none !important; box-shadow: none !important;
+  }
+  :root[data-wired-theme="livewire"] body #view:has(> .wired-home-search) :is(#wiredHomeFeatured,#wiredHomeShortcuts,#wiredHomeCommunityResults) .amino-card-content {
+    box-sizing: border-box !important; width: 100% !important; min-width: 0 !important;
+    background: #202226 !important; padding: 9px 9px 4px !important; margin-top: auto !important;
+    border: 0 !important; border-radius: 0 !important; box-shadow: none !important;
+  }
+  :root[data-wired-theme="livewire"] body #view:has(> .wired-home-search) :is(#wiredHomeFeatured,#wiredHomeShortcuts,#wiredHomeCommunityResults) .amino-card-content :is(h3,p,.amino-status) {
+    text-shadow: none !important;
+  }
+  :root[data-wired-theme="livewire"] body #view:has(> .wired-home-search) :is(#wiredHomeFeatured,#wiredHomeShortcuts,#wiredHomeCommunityResults) .amino-card-actions {
+    min-width: 0 !important; display: flex !important; flex-wrap: wrap !important; align-items: center !important;
+  }
+  :root[data-wired-theme="livewire"] body #view:has(> .wired-home-search) :is(#wiredHomeFeatured,#wiredHomeShortcuts,#wiredHomeCommunityResults) :is(.amino-enter,.amino-join) {
+    flex: 0 1 auto !important; min-width: 44px !important; color: #fff !important;
+  }
+  :root[data-wired-theme="livewire"] body #view:has(> .wired-home-search) :is(#wiredHomeFeatured,#wiredHomeShortcuts,#wiredHomeCommunityResults) .amino-status {
+    color: #bfc3cb !important; font: 500 .7rem/1.25 system-ui,sans-serif !important; overflow-wrap: anywhere;
+  }
+}
