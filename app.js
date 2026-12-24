@@ -18425,7 +18425,7 @@ async function savePassword(e){
  status.textContent=error?error.message:"Password updated successfully.";
  if(!error){$("settingsPassword").value="";$("settingsPasswordConfirm").value="";}
 }
-async function logout(){closeWiredLegalQueue();document.dispatchEvent(new Event('wired-stop-live-media'));clearWiredWatchReturn();if(state.realtimeChannel){await sb.removeChannel(state.realtimeChannel);state.realtimeChannel=null;}if(state.notificationChannel){await sb.removeChannel(state.notificationChannel);state.notificationChannel=null;}await sb.auth.signOut();wiredTermsApprovedUser=null;wiredTermsCheck=null;clearWiredTermsDialog();state.user=null;state.profile=null;state.communities=[];state.threads=[];toast("Logged out.");nav("home")}
+async function logout(){closeWiredLegalQueue();document.dispatchEvent(new Event('wired-stop-live-media'));clearWiredWatchReturn();if(state.realtimeChannel){await sb.removeChannel(state.realtimeChannel);state.realtimeChannel=null;}if(state.notificationChannel){await sb.removeChannel(state.notificationChannel);state.notificationChannel=null;}const {error:signOutError}=await sb.auth.signOut();if(signOutError)throw signOutError;wiredTermsApprovedUser=null;wiredTermsCheck=null;clearWiredTermsDialog();state.user=null;state.profile=null;state.communities=[];state.threads=[];toast("Logged out.");nav("home")}
 sb.auth.onAuthStateChange((event,session)=>{
  if(wiredLegalDialog)closeWiredLegalQueue();
  if(WIRED_EXISTING_TERMS_GATE_ENABLED&&event!=='INITIAL_SESSION'&&state.user?.id!==session?.user?.id){wiredTermsApprovedUser=null;wiredTermsCheck=null;clearWiredTermsDialog();}
@@ -18541,7 +18541,7 @@ function isWiredInboxRoute(route){
  return route?.page==='chats'&&!route.threadId&&!['direct','groups'].includes(route.globalChatSection);
 }
 function saveWiredRoute(replaceInboxCommunityEntry=false){
- if(wiredRestoringRoute||wiredBackBusy)return;
+ if(wiredTermsBlocked()||wiredRestoringRoute||wiredBackBusy)return;
  const community=state.page==='community',communityProfileId=community?state.communityProfileId:null;
  const route={
   userId:state.user?.id||null,
