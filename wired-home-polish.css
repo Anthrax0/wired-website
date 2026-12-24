@@ -152,7 +152,7 @@
     text-align: left !important; white-space: normal !important;
   }
   :root[data-wired-theme="livewire"] body #view:has(> .wired-home-search) #wiredHomeShortcuts .amino-card-actions {
-    padding: 0 38px 0 0 !important; gap: 0 !important;
+    padding: 0 46px 0 0 !important; gap: 0 !important;
   }
   :root[data-wired-theme="livewire"] body #view:has(> .wired-home-search) #wiredHomeShortcuts .amino-community-card:has(button[aria-label^="Hold and drag"]) {
     min-height: 164px !important;
