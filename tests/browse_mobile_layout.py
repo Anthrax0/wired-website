@@ -191,6 +191,44 @@ with sync_playwright() as p:
             assert featured.first.locator('.wired-post-images').bounding_box()['y']<featured.first.locator('.wired-home-post-content').bounding_box()['y']
             assert overview.locator('.wired-community-section-heading button').first.bounding_box()['height'] >= 44
             assert page.evaluate('document.documentElement.scrollWidth <= innerWidth'), (name, width, 'community home overflow')
+            # Actual post menu: compact dropdown, member actions, role-scoped staff actions.
+            page.set_content(native_shell.replace('<body data-wired-app-shell>','<body data-wired-app-shell class="wired-community-space">') + '<div class="community-main"><article class="post"><div class="post-author-row" style="display:flex"><span>Author</span></div></article></div></section></main></body></html>')
+            menu_code=source[source.index('function communityPostActions(post){'):source.index('\nfunction openOwnCommunityPostAction(',source.index('function communityPostActions(post){'))]
+            page.evaluate("""code => {
+              const state={user:{id:'viewer'},page:'community',activeCommunity:{id:'c',owner_id:'viewer'},activeCommunityRole:'member',canFeatureCommunityPosts:false,communityPostCollections:{saved:new Map(),featured:new Map()}};
+              const post={id:'p',author_id:'author'};
+              const communityContentPermissionEnabled=()=>state.activeCommunityRole==='owner';
+              const activeCommunityFeature=()=>false;
+              const sb={from:()=>({select(){return this},eq(){return this},maybeSingle:async()=>({data:{role:'member'},error:null})})};
+              const toggleCommunityPostCollection=async b=>state.communityPostCollections.saved.set(b.dataset.postId,true);
+              const create=new Function('state','communityContentPermissionEnabled','activeCommunityFeature','sb','toggleCommunityPostCollection',code+';return {communityPostActions,bindCommunityPostOptions};');
+              const api=create(state,communityContentPermissionEnabled,activeCommunityFeature,sb,toggleCommunityPostCollection);
+              const row=document.querySelector('.post-author-row');
+              row.insertAdjacentHTML('beforeend',api.communityPostActions(post));
+              api.bindCommunityPostOptions(row.querySelector('[data-post-dropdown]'),post);
+              window.promoteForFixture=()=>{state.activeCommunityRole='owner';state.canFeatureCommunityPosts=true;};
+            }""",menu_code)
+            dropdown=page.locator('[data-post-dropdown]')
+            assert not dropdown.locator('.wired-post-dropdown-panel').is_visible()
+            dropdown.locator('summary').click()
+            assert dropdown.get_by_role('button',name='Flag post').is_visible()
+            assert dropdown.get_by_role('button',name='Save to favorites').is_visible()
+            assert dropdown.get_by_role('button',name='Repost',exact=True).is_visible()
+            assert dropdown.get_by_role('button',name='Ban member').count()==0
+            assert dropdown.locator('summary').bounding_box()['height']>=44
+            dropdown.get_by_role('button',name='Save to favorites').click()
+            dropdown.locator('summary').click()
+            dropdown.get_by_role('button',name='Remove from favorites').wait_for()
+            page.keyboard.press('Escape')
+            assert not dropdown.locator('.wired-post-dropdown-panel').is_visible()
+            page.evaluate('promoteForFixture()')
+            dropdown.locator('summary').click()
+            dropdown.get_by_role('button',name='Issue warning').wait_for()
+            for title in ('Disable post','Issue strike','Ban member','Feature post'):
+                assert dropdown.get_by_role('button',name=title,exact=True).count()==1
+            panel=dropdown.locator('.wired-post-dropdown-panel').bounding_box()
+            assert panel['x']>=0 and panel['x']+panel['width']<=width+1
+            page.keyboard.press('Escape')
             # Global directory matches the community list, without industrial frames.
             page.set_content(shell + """<div class="section-head wired-member-directory-heading"><h2>All Global Members</h2></div><label class="field">Search members<input id="globalDirectorySearch" type="search" placeholder="Search username or User ID"></label><button class="ghost" id="globalMembersBack">← Back to Home</button><div class="people-grid"><article class="card global-member-card"><button class="discover-person-result global-member-profile" data-global-member="a"><span class="profile-avatar wired-presence-avatar">A</span><span><b>Member with a very long display name</b><small>@member</small><small>WIRED Owner</small><small>Member bio</small></span><span class="discover-person-open">View profile →</span></button><div class="global-member-actions"><button class="ghost" data-directory-follow="a">Unfollow</button><button class="ghost" data-directory-chat="a">Chat</button></div></article></div>""" + '</section></main></body></html>')
             member = page.locator('.global-member-card')
