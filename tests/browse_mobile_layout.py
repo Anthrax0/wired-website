@@ -30,11 +30,18 @@ store = """<div class="store-heading wired-shop-heading"><h2>WIRED Store</h2></d
 <div class="wired-shop-content"><div class="wired-shop-home"><section class="wired-shop-shelf"><div class="wired-shop-shelf-head">
 <h3>Profile Frames</h3><button type="button" data-store-section="profile">See all ›</button></div>
 <div class="wired-shop-shelf-track"><button type="button" class="wired-shop-shelf-item"><div class="store-item-art">Artwork</div><strong>Frame</strong></button></div></section></div></div>"""
-community = """<section class="wired-community-overview"><section class="community-home-posts"><div class="wired-community-section-heading"><h2>Latest Posts</h2><button>View all</button></div>
-<div class="community-home-post-grid community-home-latest-grid">
-<button class="ghost community-home-post" data-community-home-post="1"><img alt="" src="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='56' height='56'%3E%3C/svg%3E"><span><strong>Post with a long title that can wrap naturally on a small screen</strong><small>Member name</small></span></button>
-<button class="ghost community-home-post" data-community-home-post="2"><span><strong>Another post</strong><small>Member</small></span></button>
-</div></section></section>"""
+source = (root / 'app.js').read_text()
+home_posts_js = source[source.index('function communityHomePosts('):source.index('\nfunction renderCommunityOverview(')]
+post_media_js = source[source.index('function communityPostMediaMarkup('):source.index("\ndocument.addEventListener('click'",source.index('function communityPostMediaMarkup(')))]
+def render_home_posts(page):
+    page.evaluate("""code => {
+      const escapeHTML=x=>String(x).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('"','&quot;');
+      const accountPresenceMarkup=()=>'',communityPostActions=()=>'<details class="community-post-options"><summary aria-label="Post options">⋯</summary></details>';
+      const communityPostImages=p=>p.metadata?.media_urls||[],isCommunityWiki=p=>p.kind==='wiki';
+      const posts=[{id:'1',title:'Post with a long title that can wrap naturally on a small screen',body:'This is an actual post excerpt.',authorName:'Member name',author_id:'a',created_at:'2026-12-24T12:00:00Z',metadata:{media_urls:['https://example.invalid/a.png','https://example.invalid/b.png','https://example.invalid/c.png']},reaction_counts:{like:4},comments:[{}]},{id:'2',title:'Another post',body:'Text-only post',authorName:'Member',author_id:'b',created_at:'2026-12-24T11:00:00Z'}];
+      const render=new Function('escapeHTML','accountPresenceMarkup','communityPostActions','communityPostImages','isCommunityWiki',code+';return communityHomePosts;')(escapeHTML,accountPresenceMarkup,communityPostActions,communityPostImages,isCommunityWiki);
+      document.querySelector('#view').innerHTML='<section class="wired-community-overview"><section class="community-home-about"><h2>About</h2><p>Community description</p></section>'+render(posts.slice(0,1),'Featured Posts','featured')+render(posts,'Latest Posts','latest')+'</section>';
+    }""",post_media_js+'\n'+home_posts_js)
 with sync_playwright() as p:
     for name in ('chromium', 'webkit'):
         browser = getattr(p, name).launch()
@@ -44,14 +51,21 @@ with sync_playwright() as p:
             assert page.evaluate('document.documentElement.scrollWidth <= innerWidth'), (name, width, 'store overflow')
             assert page.locator('.wired-shop-shelf-head button').bounding_box()['height'] >= 44
             assert page.locator('.store-item-art').is_visible()
-            page.set_content(shell + community + '</section></main></body></html>')
-            assert page.evaluate('document.documentElement.scrollWidth <= innerWidth'), (name, width, 'community overflow')
-            rows = page.locator('.community-home-latest-grid .community-home-post')
-            first, second = rows.nth(0).bounding_box(), rows.nth(1).bounding_box()
-            assert first['height'] >= 68 and second['height'] >= 68
-            assert second['y'] >= first['y'] + first['height'] - 1, (name, width, 'rows overlap')
-            assert page.locator('.community-home-post img').bounding_box()['width'] == 56
-            assert page.locator('[data-community-home-post="2"]').is_visible()
+            page.set_content(shell.replace('<body>', '<body class="wired-community-space" style="--community-rule:#444;--community-readable-accent:#f2b4d0">') + '</section></main></body></html>')
+            render_home_posts(page)
+            assert page.evaluate('document.documentElement.scrollWidth <= innerWidth'), (name,width,'community overflow')
+            rows=page.locator('.community-home-posts').last.locator('.wired-home-social-post')
+            first,second=rows.nth(0).bounding_box(),rows.nth(1).bounding_box()
+            assert second['y']>=first['y']+first['height']-1
+            assert rows.first.locator('.post-author-avatar').bounding_box()['width']==42
+            assert rows.first.locator('.wired-home-post-content').inner_text().find('actual post excerpt')>=0
+            assert rows.first.locator('.wired-post-images').bounding_box()['width']>=first['width']*.9
+            assert rows.first.locator('.wired-post-images button').count()==3
+            assert rows.last.locator('.wired-post-images').count()==0
+            for button in rows.first.locator('.wired-home-post-toolbar button').all():
+                assert button.bounding_box()['height']>=44
+            assert rows.first.locator('[data-react-post]').inner_text()=='4'
+            assert rows.first.locator('[aria-label="Open post, 1 comments"]').count()==1
             # Local member directory retains avatars and accessible follow actions.
             page.set_content(shell.replace('<body>', '<body class="wired-community-space" style="--community-panel:#151619;--community-rule:#444;--community-readable-accent:#f2b4d0">') + """<section id="communityMemberDirectory" class="community-directory"><details open class="community-directory-activity"><summary>Who’s online</summary><div data-directory-online><strong class="community-directory-online-count">Members online (1)</strong><div class="community-directory-online-list"><button data-directory-profile="a"><span class="member-avatar">A</span><span class="community-directory-name">Member</span></button></div></div></details><h2>All Members (1)</h2><h3>Leaders</h3><ul><li><button class="community-directory-profile" data-directory-profile="a"><span class="member-avatar">A</span><span class="community-directory-name"><strong>VeryLongMemberNameThatNeedsToWrap</strong><small>Owner</small></span></button><button class="ghost small community-directory-follow">Follow</button></li></ul></section>""" + '</section></main></body></html>')
             directory = page.locator('#communityMemberDirectory')
@@ -90,14 +104,15 @@ with sync_playwright() as p:
             assert choices.first.locator('small').is_visible()
             assert page.evaluate('document.documentElement.scrollWidth <= innerWidth'), (name, width, 'Yokai menu overflow')
             # Community home uses the same section and navigation treatment as global Home.
-            page.set_content(shell.replace('<body>', '<body class="wired-community-space" data-wired-app-shell style="--community-accent:#d85a64;--community-readable-accent:#ed8a91;--community-rule:#444">') + """<section class="wired-community-overview"><section class="community-home-about"><h2>About</h2><p>Community description</p></section><section class="community-home-posts"><div class="wired-community-section-heading"><h2>Featured Posts</h2><button class="ghost small">View all</button></div><div class="community-home-post-grid"><button class="ghost community-home-post"><img alt="" src="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='56' height='56'%3E%3C/svg%3E"><span><strong>Featured post</strong><small>Member</small></span></button></div></section><section class="community-home-posts"><div class="wired-community-section-heading"><h2>Latest Posts</h2><button class="ghost small">View all</button></div><div class="community-home-post-grid community-home-latest-grid"><button class="ghost community-home-post"><span><strong>Latest post with a long title</strong><small>Member</small></span></button></div></section></section>""" + '</section></main></body></html>')
+            page.set_content(shell.replace('<body>', '<body class="wired-community-space" data-wired-app-shell style="--community-accent:#d85a64;--community-readable-accent:#ed8a91;--community-rule:#444">') + '</section></main></body></html>')
+            render_home_posts(page)
             overview = page.locator('.wired-community-overview')
             for section in overview.locator('.community-home-about,.community-home-posts').all():
                 assert section.evaluate("el => getComputedStyle(el).borderImageSource") == 'none'
                 assert section.evaluate("el => getComputedStyle(el).backgroundImage") == 'none'
             for heading in overview.locator('h2').all():
                 assert heading.evaluate("el => getComputedStyle(el).textTransform") == 'none'
-            assert overview.locator('.community-home-post img').bounding_box()['width'] == 56
+            assert overview.locator('.wired-home-social-post').count() == 3
             assert overview.locator('.wired-community-section-heading button').first.bounding_box()['height'] >= 44
             assert page.evaluate('document.documentElement.scrollWidth <= innerWidth'), (name, width, 'community home overflow')
             # Global directory matches the community list, without industrial frames.
