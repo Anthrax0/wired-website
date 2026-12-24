@@ -8457,6 +8457,7 @@ function directoryCommunityIsJoined(community,userId){
 var wiredCommunityOpening=null;
 function render(){
  if(wiredCommunityOpening&&state.page==='community'&&state.activeCommunity?.id===wiredCommunityOpening.id&&state.user?.id===wiredCommunityOpening.userId)return;
+ document.body.toggleAttribute("data-wired-app-shell",!!state.user);
  updateCommunityNavigation();
  const hero=document.querySelector("#app > .hero");
  if(hero){
