@@ -100,6 +100,17 @@ with sync_playwright() as p:
             assert overview.locator('.community-home-post img').bounding_box()['width'] == 56
             assert overview.locator('.wired-community-section-heading button').first.bounding_box()['height'] >= 44
             assert page.evaluate('document.documentElement.scrollWidth <= innerWidth'), (name, width, 'community home overflow')
+            # Global directory matches the community list, without industrial frames.
+            page.set_content(shell + """<div class="section-head wired-member-directory-heading"><h2>All Global Members</h2></div><label class="field">Search members<input id="globalDirectorySearch" type="search" placeholder="Search username or User ID"></label><button class="ghost" id="globalMembersBack">← Back to Home</button><div class="people-grid"><article class="card global-member-card"><button class="discover-person-result global-member-profile" data-global-member="a"><span class="profile-avatar wired-presence-avatar">A</span><span><b>Member with a very long display name</b><small>@member</small><small>WIRED Owner</small><small>Member bio</small></span><span class="discover-person-open">View profile →</span></button><div class="global-member-actions"><button class="ghost" data-directory-follow="a">Unfollow</button><button class="ghost" data-directory-chat="a">Chat</button></div></article></div>""" + '</section></main></body></html>')
+            member = page.locator('.global-member-card')
+            assert member.evaluate("el => getComputedStyle(el).borderImageSource") == 'none'
+            assert member.evaluate("el => getComputedStyle(el).backgroundImage") == 'none'
+            assert member.locator('.profile-avatar').bounding_box()['width'] == 48
+            assert page.locator('#globalDirectorySearch').bounding_box()['height'] >= 44
+            assert page.locator('#globalDirectorySearch').evaluate("el => getComputedStyle(el).fontSize") == '16px'
+            for action in member.locator('.global-member-actions button').all():
+                assert action.bounding_box()['height'] >= 44
+            assert page.evaluate('document.documentElement.scrollWidth <= innerWidth'), (name, width, 'global member directory overflow')
             page.close()
         browser.close()
         print(name, 'mobile Store and community fixtures passed')
