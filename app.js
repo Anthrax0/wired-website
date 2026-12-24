@@ -10735,7 +10735,16 @@ function bindCommunityPostOptions(menu,post,onChange=()=>{}){
  const current=()=>state.page==='community'&&state.activeCommunity===community&&state.user?.id===uid;
  const list=menu.querySelector('.wired-post-option-list'),status=menu.querySelector('[role="status"]');
  let allowed=false,busy=false;
- const draw=()=>{list.innerHTML=communityPostOptionItems(post,allowed).map(([action,label])=>'<button type="button" class="'+(['delete','disable','ban','strike'].includes(action)?'chat-delete':'ghost')+'" data-post-menu-action="'+action+'">'+label+'</button>').join('');};
+ const position=()=>{
+  if(!menu.open)return;
+  const panel=menu.querySelector('.wired-post-dropdown-panel');
+  panel.style.removeProperty('--post-menu-shift');panel.style.removeProperty('--post-menu-lift');
+  const box=panel.getBoundingClientRect(),anchor=menu.getBoundingClientRect();
+  const dx=Math.max(0,8-box.left)-Math.max(0,box.right-innerWidth+8);
+  const dy=box.bottom>innerHeight-8&&anchor.top>box.height+8?-box.height-anchor.height:0;
+  panel.style.setProperty('--post-menu-shift',dx+'px');panel.style.setProperty('--post-menu-lift',dy+'px');
+ };
+ const draw=()=>{list.innerHTML=communityPostOptionItems(post,allowed).map(([action,label])=>'<button type="button" class="'+(['delete','disable','ban','strike'].includes(action)?'chat-delete':'ghost')+'" data-post-menu-action="'+action+'">'+label+'</button>').join('');position();};
  menu.addEventListener('toggle',()=>{
  if(!menu.open||!current())return;
  document.querySelectorAll('[data-post-dropdown][open]').forEach(other=>{if(other!==menu)other.open=false;});
