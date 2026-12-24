@@ -4607,16 +4607,22 @@ function mountHomeWatchDirectory(panel,userId){
  }
  panel.querySelector('[data-watch-directory-create]').onclick=()=>{
   if(!valid()||joining)return;
-  const dialog=openProfileReportDialog('Start a Global Watch Party','<form><label class="field">Party name<input name="partyName" required maxlength="80" placeholder="Name your watch party"></label><p class="hint">Any eligible WIRED member can join your public party. Choose YouTube or Hyperbeam once your room opens.</p><p role="status"></p><button type="submit" class="primary">Create Watch Party</button></form>');
+  const dialog=openProfileReportDialog('Start a Global Watch Party','<form><label class="field">Party name<input name="partyName" required maxlength="80" placeholder="Name your watch party"></label><label class="field">Who can join?<select name="visibility"><option value="public">Public — listed globally</option><option value="private" disabled>Private — invite or approved request (pending server update)</option></select></label><p class="hint" data-party-visibility-hint>Any eligible WIRED member can join a public party. Private parties require an invitation or host approval.</p><p role="status"></p><button type="submit" class="primary">Create Watch Party</button></form>');
   const form=dialog.querySelector('form'),submit=form.querySelector('[type="submit"]'),status=form.querySelector('[role="status"]');
+  const privateOption=form.elements.visibility.querySelector('option[value="private"]');
+  void sb.rpc('wired_private_watch_access',{p_thread:'00000000-0000-0000-0000-000000000000',p_action:'inspect'}).then(({error})=>{
+   if(!error&&dialog.open&&valid()){privateOption.disabled=false;privateOption.textContent='Private — invite or approved request';}
+  }).catch(()=>{});
   form.onsubmit=async event=>{
    event.preventDefault();
    if(!valid()||joining||submit.disabled)return;
    const name=form.elements.partyName.value.trim();
+   const visibility=form.elements.visibility.value;
+   if(!['public','private'].includes(visibility))return;
    if(!name){status.textContent='Enter a party name.';return;}
    joining=true;submit.disabled=true;status.textContent='Creating watch party…';
    try{
-    const {data:id,error}=await sb.rpc('create_member_chat_room',{p_scope:null,p_name:name});
+    const {data:id,error}=visibility==='private'?await sb.rpc('wired_create_private_watch_party',{p_name:name}):await sb.rpc('create_member_chat_room',{p_scope:null,p_name:name});
     if(error)throw error;
     dialog.close();
     if(!valid())return;
@@ -10634,7 +10640,20 @@ async function openSharedWatchParty(){
     target=state.threads.find(t=>t.id===thread&&!t.direct_archived);
    }
   }
-  if(!target){consume();nav('home');toast('This Watch Party is unavailable or requires chat access.');return true;}
+  if(!target){
+   const {data:access,error:accessError}=await sb.rpc('wired_private_watch_access',{p_thread:thread,p_action:'inspect'});
+   if(!current())return true;
+   if(!accessError&&access?.status==='private'){
+    if(await wiredDialog('Request permission to join this private Watch Party? The host must approve you before you can enter.',{heading:'Private Watch Party',acceptLabel:'Request to join',danger:false})&&current()){
+     const {data:result,error}=await sb.rpc('wired_private_watch_access',{p_thread:thread,p_action:'request'});
+     if(error)throw error;if(!current())return true;
+     toast(result?.status==='pending'?'Join request sent. Reopen this link after host approval.':'This request is no longer available.');
+    }
+   }else if(!accessError&&access?.status==='pending')toast('Your request is awaiting host approval.');
+   else if(!accessError&&access?.status==='declined')toast('Your request was declined.');
+   else toast('This Watch Party is unavailable or requires chat access.');
+   consume();nav('home');return true;
+  }
   const community=target.community_id||target.communityId;
   if(community)await openCommunity(community,'chats',{restoreThreadId:thread});
   else if(isGlobalThread(target)){
@@ -14386,6 +14405,49 @@ function showWiredWatchReturn(user,thread,route,source,title){
  };
  entry.timer=setInterval(()=>{if(state.user?.id!==user)clearWiredWatchReturn();},1000);
 }
+async function openPrivateWatchRequests(thread){
+ const uid=state.user?.id;if(!uid||state.activeThread!==thread)return;
+ const dialog=openProfileReportDialog('Private Watch Party requests','<p class="hint">Only approved requests and invitations can grant access.</p><div data-private-watch-requests role="status">Loading…</div><button type="button" class="ghost" data-private-watch-refresh>Refresh</button>');
+ const list=dialog.querySelector('[data-private-watch-requests]'),refresh=dialog.querySelector('[data-private-watch-refresh]');
+ const current=()=>dialog.open&&state.user?.id===uid&&state.activeThread===thread;
+ let busy=false;
+ async function load(){
+  if(busy||!current())return;busy=true;refresh.disabled=true;
+  try{
+   const {data,error}=await sb.rpc('wired_private_watch_access',{p_thread:thread,p_action:'list'});
+   if(error)throw error;if(!current())return;
+   if(data?.status!=='host'){list.textContent='This room is no longer available for review.';return;}
+   list.replaceChildren();
+   if(!data.requests?.length){list.textContent='No pending requests.';return;}
+   for(const request of data.requests){
+    const row=document.createElement('div');row.className='card-actions';
+    const label=document.createElement('strong');label.textContent=request.username||'WIRED member';row.append(label);
+    for(const [action,title] of [['approve','Approve'],['decline','Decline']]){
+     const button=document.createElement('button');button.type='button';button.className=action==='approve'?'primary':'ghost';button.textContent=title;
+     button.onclick=async()=>{
+      if(!current()||busy)return;busy=true;row.querySelectorAll('button').forEach(b=>b.disabled=true);
+      try{const {error}=await sb.rpc('wired_private_watch_access',{p_thread:thread,p_action:action,p_requester:request.id});if(error)throw error;if(current())toast(action==='approve'?'Request approved.':'Request declined.');}
+      catch(error){if(current())toast(errorText(error));}
+      finally{busy=false;if(current())void load();}
+     };row.append(button);
+    }list.append(row);
+   }
+  }catch(error){if(current())list.textContent=errorText(error);}
+  finally{busy=false;refresh.disabled=false;}
+ }
+ refresh.onclick=()=>void load();await load();
+}
+function mountPrivateWatchRequestButton(thread){
+ if(!thread||thread.kind!=='group'||thread.community_id||thread.room_listed!==false||thread.created_by!==state.user?.id)return;
+ const uid=state.user.id,menu=wiredChatMediaMenu();if(!menu||menu.querySelector('[data-private-watch-review]'))return;
+ void sb.rpc('wired_private_watch_access',{p_thread:thread.id,p_action:'list'}).then(({data,error})=>{
+  if(error||data?.status!=='host'||state.user?.id!==uid||state.activeThread!==thread.id||!menu.isConnected||menu.querySelector('[data-private-watch-review]'))return;
+  const b=document.createElement('button');b.type='button';b.className='ghost small';b.dataset.privateWatchReview='';
+  b.textContent='Join requests'+(data.requests?.length?' ('+data.requests.length+')':'');
+  b.onclick=()=>{menu.closest('details')?.removeAttribute('open');void openPrivateWatchRequests(thread.id);};
+  menu.prepend(b);
+ }).catch(()=>{});
+}
 function mountWiredWatchParty(){
  const thread=state.activeThread,user=state.user?.id,header=document.querySelector('.chat-window-header');
  if(!thread||!user||!header)return;
@@ -14405,6 +14467,7 @@ function mountWiredWatchParty(){
   ?{userId:user,page:'community',communityId:state.activeCommunity.id,communitySection:'chats',communityThreadId:thread}
   :{userId:user,page:'chats',threadId:thread,globalChatSection:state.globalChatSection};
  const partyThread=state.threads.find(item=>item.id===thread);
+ mountPrivateWatchRequestButton(partyThread);
  const partyTitle=partyThread?.room_name||partyThread?.public_chat_name||partyThread?.title||'Conversation';
  if(wiredWatchReturn?.user===user&&wiredWatchReturn.thread===thread)clearWiredWatchReturn();
  const panel=document.createElement('section');panel.id='wiredWatchParty';panel.className='card';
