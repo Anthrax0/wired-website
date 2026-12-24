@@ -1,0 +1,26 @@
+name: Global Home mobile layout
+on:
+  pull_request:
+    paths:
+      - 'index.html'
+      - 'styles.css'
+      - 'wired-layout.css'
+      - 'wired-social.css'
+      - 'wired-livewire.css'
+      - 'wired-home-polish.css'
+      - 'tests/home_mobile_layout.py'
+      - '.github/workflows/home-mobile-layout.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  browser:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: pip install playwright==1.51.0
+      - run: python -m playwright install --with-deps chromium webkit
+      - run: python tests/home_mobile_layout.py

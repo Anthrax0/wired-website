@@ -8,9 +8,15 @@
   "theme_color": "#10100f",
   "icons": [
     {
-      "src": "assets/wired-livewire-w.webp?v=brand-20261222",
-      "sizes": "1336x1162",
-      "type": "image/webp",
+      "src": "assets/brand/livewire-icon-192-20261224.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "assets/brand/livewire-icon-512-20261224.png",
+      "sizes": "512x512",
+      "type": "image/png",
       "purpose": "any"
     }
   ]
