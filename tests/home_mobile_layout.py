@@ -24,6 +24,27 @@ with sync_playwright() as p:
     el=page.locator(sel); assert el.is_visible() and el.bounding_box()['height']>=44,(engine,width,sel,el.bounding_box())
    assert page.locator('#wiredHomeFeaturedHeading').evaluate("el => getComputedStyle(el).borderImageSource") == 'none'
    assert page.locator('#wiredHomeFeaturedHeading').evaluate("el => getComputedStyle(el).backgroundImage") == 'none'
+   # Exercise the real Home card class structure and shared signed-in navigation.
+   page.evaluate("""() => {
+     document.body.insertAdjacentHTML('afterbegin','<header class="topbar"><a class="brand" href="#">WIRED</a><button id="notificationsBtn">Notifications</button></header>');
+     document.querySelector('#app').insertAdjacentHTML('afterbegin','<nav class="tabs" aria-label="Main navigation"><button class="tab active" data-page="home">Home</button><button class="tab" data-page="chats">Chats</button><button class="tab" data-page="pets">Yokai</button><button class="tab" data-page="store">Store</button><button class="tab" data-page="profile">Me</button></nav>');
+     document.body.insertAdjacentHTML('beforeend','<footer>WIRED</footer>');
+     const card='<article class="amino-community-card" style="--community-cover:url(assets/wired-livewire-w.webp)"><div class="amino-card-shade"></div><div class="amino-community-icon"><span>W</span></div><span class="amino-category">Community</span><div class="amino-card-content"><h3>A community with a long name</h3><p>A long description for the test community</p><div class="amino-card-actions"><button class="amino-enter" data-open-community="test">Enter Community</button><span class="amino-status">Joined</span></div></div><button class="ghost" aria-label="Hold and drag to reorder community; use arrow keys to move" style="position:absolute;bottom:5px;right:5px;z-index:5">⠿</button></article>';
+     document.querySelector('#wiredHomeShortcuts').insertAdjacentHTML('beforeend','<div class="amino-community-grid">'+card.repeat(5)+'</div>');
+   }""")
+   assert not page.locator('footer').is_visible()
+   assert page.locator('.topbar').evaluate("el => getComputedStyle(el).backgroundImage") == 'none'
+   assert page.locator('#app > .tabs').evaluate("el => getComputedStyle(el).backgroundImage") == 'none'
+   shelf=page.locator('#wiredHomeShortcuts .amino-community-grid')
+   assert shelf.evaluate('el => el.scrollWidth > el.clientWidth'), (engine,width)
+   card=shelf.locator('.amino-community-card').first
+   assert card.evaluate("el => getComputedStyle(el).borderImageSource") == 'none'
+   action=card.locator('[data-open-community]')
+   handle=card.locator('[aria-label^="Hold and drag"]')
+   assert action.bounding_box()['height']>=44 and handle.bounding_box()['height']>=44
+   a,h=action.bounding_box(),handle.bounding_box()
+   assert a['x']+a['width']<=h['x']+1 or a['y']+a['height']<=h['y']+1 or h['y']+h['height']<=a['y']+1, (engine,width,a,h)
+   assert page.evaluate('document.documentElement.scrollWidth <= innerWidth'), (engine,width,'card overflow')
    page.locator('#openWiredHomeSearch').click()
    assert page.locator('[data-watch-tree]').count()==3
    page.close()
