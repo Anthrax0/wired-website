@@ -77,6 +77,25 @@ with sync_playwright() as p:
             assert directory.locator('li .member-avatar').is_visible()
             assert directory.locator('li small').inner_text() == 'Owner'
             assert page.evaluate('document.documentElement.scrollWidth <= innerWidth'), (name, width, 'member directory overflow')
+            # Verify actual directory renderer places featured members first, without dropping normal listings.
+            source=(root/'app.js').read_text()
+            directory_js=source[source.index('function communityDirectoryRows('):source.index('async function refreshCommunityDirectory(')]
+            result=page.evaluate("""code=>{
+              const state={user:{id:'viewer'},activeCommunity:{id:'community'},communityMemberLevels:{}};
+              const communityDirectoryResult={communityId:'community',userId:'viewer',page:0,memberCount:2,recentCount:2,rows:[{user_id:'a',username:'Featured member',role:'member',on_page:true,featured_at:'2026-12-24T12:00:00Z'},{user_id:'b',username:'Other member',role:'member',on_page:true}]};
+              const escapeHTML=x=>String(x),communityAvatarWithBadge=()=>'<span class="member-avatar">M</span>',aiBotBadge=()=>'';
+              const render=new Function('state','communityDirectoryResult','escapeHTML','communityAvatarWithBadge','aiBotBadge',code+';return communityDirectoryMarkup;')(state,communityDirectoryResult,escapeHTML,communityAvatarWithBadge,aiBotBadge);
+              const host=document.querySelector('#communityMemberDirectory');
+              host.innerHTML=render();
+              const featured=host.querySelector('.wired-featured-members');
+              const first=host.firstElementChild===featured;
+              const profiles=Array.from(featured.querySelectorAll('[data-directory-profile]')).map(el=>el.dataset.directoryProfile);
+              const normal=host.querySelectorAll('[data-directory-profile="a"]').length===2;
+              communityDirectoryResult.rows[0].featured_at=null;
+              host.innerHTML=render();
+              return {first,profiles,normal,empty:!host.querySelector('.wired-featured-members')};
+            }""",directory_js)
+            assert result=={'first':True,'profiles':['a'],'normal':True,'empty':True},result
             # Feed chrome is plain, with usable reaction controls and media intact.
             page.set_content(shell.replace('<body>', '<body class="wired-community-space" style="--community-panel:#151619;--community-rule:#444;--community-readable-accent:#f2b4d0">') + """<section class="community-feed"><div class="wired-feed-heading wired-community-section-heading"><h2 id="communityFeedTitle">Latest Posts</h2><button class="primary small">New post</button></div><nav class="community-feed-tools"><button>Topics</button><button>Leaderboard</button><button>Check in</button></nav><div class="community-feed-posts"><article class="card post" data-community-post="test"><div class="post-author-row"><button class="post-author"><span class="post-author-avatar">A</span><span class="wired-post-author-copy"><strong>Member</strong><small>Today</small></span></button><details class="community-post-options"><summary>⋯</summary></details></div><h3 class="wired-post-title">A post title</h3><p class="wired-post-body">Post body text</p><footer class="community-post-footer"><div class="post-reactions"><button class="reaction">Like 1</button><button class="reaction selected">Love 2</button></div><div class="community-post-actions"><button class="ghost small">Share post</button><button class="ghost small">Save post</button></div></footer><section class="profile-comments comment-section"><h4>Comments</h4><div class="profile-comment-list"><article class="profile-comment"><p>Comment text</p><button class="profile-comment-reply">Reply</button></article></div></section></article></div><div class="wiki-library"><button class="wiki-tile"><span class="wiki-cover">Wiki artwork</span><strong>Wiki entry</strong></button></div></section>""" + '</section></main></body></html>')
             feed = page.locator('.community-feed')
