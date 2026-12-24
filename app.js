@@ -2157,7 +2157,7 @@ function openReportEscalation(source,id,community,onSuccess){
    const {error}=await sb.rpc('wired_escalate_report',{p_source:source,p_report:id,p_community:community.id,p_explanation:explanation});
    if(error)throw error;
    if(dialog.open)dialog.close();
-   if(state.user?.id===user){toast('Report escalated to WIRED administration.');await onSuccess?.();}
+   if(state.user?.id===user){toast('Report escalated to WIRED administration.');void refreshFlagCenterBadges();await onSuccess?.();}
   }catch(e){if(dialog.open&&state.user?.id===user)status.textContent=errorText(e);}
   finally{submit.disabled=false;}
  };
@@ -2171,6 +2171,58 @@ async function showReportEscalationDetails(source,id){
   openProfileReportDialog('Escalation Details',row?'<p class="hint">'+escapeHTML(new Date(row.escalated_at).toLocaleString())+'</p><h3>Escalation explanation</h3><p style="white-space:pre-wrap;overflow-wrap:anywhere">'+escapeHTML(row.explanation)+'</p>':'<p>No manual escalation explanation is available. This report may have been routed automatically.</p>');
  }catch(e){if(state.user?.id===user)toast(errorText(e));}
 }
+// Count the same unresolved flags the authorized Flag Center can actually review.
+const flagBadgeRequests=new Map();
+function flagBadgeMarkup(){return '<span class="notification-count wired-flag-count" data-flag-count hidden aria-live="polite"></span>';}
+function flagBadgeScope(button){
+ if(!state.user?.id)return undefined;
+ if(button.matches('[data-wired-flag-center]'))return wiredStaffAccess?null:undefined;
+ if(button.matches('[data-community-manager-tool="flags"],[data-wired-community-flag-center]')&&state.page==='community'&&['owner','mod'].includes(state.activeCommunityRole))return state.activeCommunity?.id;
+ return undefined;
+}
+async function refreshFlagCenterBadges(){
+ const user=state.user?.id;if(!user||document.hidden)return;
+ const buttons=[...document.querySelectorAll('[data-wired-flag-center],[data-community-manager-tool="flags"],[data-wired-community-flag-center]')];
+ const scopes=new Set();
+ for(const button of buttons){
+  const scope=flagBadgeScope(button);
+  let badge=button.querySelector('[data-flag-count]');
+  if(scope===undefined){if(badge){badge.hidden=true;badge.textContent='';}continue;}
+  if(!badge){button.insertAdjacentHTML('beforeend',flagBadgeMarkup());badge=button.querySelector('[data-flag-count]');}
+  scopes.add(scope);
+ }
+ for(const scope of scopes){
+  const key=user+':'+(scope||'global');
+  if(flagBadgeRequests.has(key))continue;
+  const request={};flagBadgeRequests.set(key,request);
+  const stillAuthorized=()=>state.user?.id===user&&(scope===null?wiredStaffAccess:state.page==='community'&&state.activeCommunity?.id===scope&&['owner','mod'].includes(state.activeCommunityRole));
+  void (async()=>{
+   try{
+    let total=0,offset=0;
+    while(stillAuthorized()){
+     const {data,error}=await sb.rpc('wired_flag_center',{p_community:scope,p_status:'open',p_category:'',p_days:0,p_offset:offset}).select('report_id,source');
+     if(error)throw error;
+     if(!Array.isArray(data))throw new Error('Flag count unavailable');
+     total+=Math.min(data.length,20);
+     if(data.length<=20)break;
+     offset+=20;
+    }
+    if(!stillAuthorized())return;
+    document.querySelectorAll('[data-wired-flag-center],[data-community-manager-tool="flags"],[data-wired-community-flag-center]').forEach(button=>{
+     if(flagBadgeScope(button)!==scope)return;
+     let badge=button.querySelector('[data-flag-count]');
+     if(!badge){button.insertAdjacentHTML('beforeend',flagBadgeMarkup());badge=button.querySelector('[data-flag-count]');}
+     badge.textContent=String(total);badge.hidden=false;
+     badge.setAttribute('aria-label',total+' unresolved flags');
+    });
+   }catch(error){console.warn('Flag count refresh unavailable',error);}
+   finally{if(flagBadgeRequests.get(key)===request)flagBadgeRequests.delete(key);}
+  })();
+ }
+}
+window.setInterval(()=>void refreshFlagCenterBadges(),15000);
+document.addEventListener('visibilitychange',()=>{if(!document.hidden)void refreshFlagCenterBadges();});
+
 function openFlagCenter(community=null){
  const user=state.user?.id;if(!user||(!community&&!wiredStaffAccess))return;
  const dialog=openProfileReportDialog(community?'Community Flag Center':'WIRED Flag Center','<div class="wired-flag-filters"><label class="field">Status<select name="status"><option value="open">Pending review</option><option value="resolved">Resolved</option></select></label><label class="field">Category<select name="category"><option value="">All categories</option>'+WIRED_FLAG_CATEGORIES.map(c=>'<option>'+escapeHTML(c)+'</option>').join('')+'</select></label><label class="field">Date<select name="days"><option value="0">All dates</option><option value="1">Last 24 hours</option><option value="7">Last 7 days</option><option value="30">Last 30 days</option></select></label></div><p role="status"></p><div data-flag-center-list></div><div class="card-actions"><button class="ghost" type="button" data-flag-prev hidden>Previous</button><button class="ghost" type="button" data-flag-next hidden>Next</button><button class="ghost" type="button" data-flag-refresh>Refresh</button></div>');
@@ -2212,7 +2264,7 @@ function openFlagCenter(community=null){
   try{
    const {data,error}=await sb.from(r.source).update({status:'resolved'}).eq('id',r.report_id).eq('status','open').select('id').maybeSingle();
    if(error)throw error;if(!data)throw new Error('Flag unavailable or already resolved.');
-   if(current()){toast('Flag resolved.');void load();}
+   if(current()){toast('Flag resolved.');void refreshFlagCenterBadges();void load();}
   }catch(e){if(current())status.textContent=errorText(e);}
   finally{button.disabled=false;}
  };
@@ -3625,6 +3677,7 @@ function updateCommunityNavigation(){
  const accountButton=$("accountBtn");if(accountButton)accountButton.textContent=state.user?"My account":"Log in";updateNotificationBell();
  const inside=state.page==='community'&&!!state.activeCommunity;
  updateCommunitySidebar();
+ void refreshFlagCenterBadges();
  const labels={home:inside?'Community Home':'Home',chats:inside?'Community Chats':'Chats',profile:inside?'Community Profile':'Me'};
  for(const [page,label] of Object.entries(labels)){
   const button=document.querySelector('.tab[data-page="'+page+'"]');if(!button)continue;
@@ -9274,7 +9327,7 @@ function communityManagerGroups(community,role=state.activeCommunityRole,curator
  return groups;
 }
 function communityManagerLinks(community,dashboard=false){
- return communityManagerGroups(community).map(([label,items])=>'<div class="'+(dashboard?'card':'community-side-group')+'"><h3>'+escapeHTML(label)+'</h3><div class="'+(dashboard?'manager-grid':'')+'">'+items.filter(([key])=>!dashboard||key!=='overview').map(([key,title])=>'<button type="button" class="'+(dashboard?'manager-tile ghost':'')+'" data-community-manager-tool="'+key+'" '+(!dashboard&&key==='overview'&&state.managerOpen?'aria-current="page"':'')+'>'+escapeHTML(title)+'</button>').join('')+'</div></div>').join('');
+ return communityManagerGroups(community).map(([label,items])=>'<div class="'+(dashboard?'card':'community-side-group')+'"><h3>'+escapeHTML(label)+'</h3><div class="'+(dashboard?'manager-grid':'')+'">'+items.filter(([key])=>!dashboard||key!=='overview').map(([key,title])=>'<button type="button" class="'+(dashboard?'manager-tile ghost':'')+'" data-community-manager-tool="'+key+'" '+(!dashboard&&key==='overview'&&state.managerOpen?'aria-current="page"':'')+'>'+escapeHTML(title)+(key==='flags'?flagBadgeMarkup():'')+'</button>').join('')+'</div></div>').join('');
 }
 document.addEventListener('click',async event=>{
  const button=event.target.closest?.('[data-community-manager-tool]');
@@ -18699,12 +18752,12 @@ function installWiredGlobalDrawer(){
   const action=(attribute,label,icon)=>'<button type="button" '+attribute+'><span class="wired-drawer-icon" aria-hidden="true">'+icon+'</span>'+label+'</button>';
   const feedback=(state.user?pageButton(['feature-voting','Feature Voting','✓']):'')+action('data-wired-changelog','What’s New','✧')+(state.user?action('data-wired-my-reports','My Reports','▤')+action('data-wired-my-discipline','My Disciplinary Records','▤'):'');
   const staffFeedback=wiredStaffAccess?pageButton(['features','Add Features','+'])+pageButton(['bugs','Report a Bug','!']):'';
-  const moderation=(wiredStaffAccess?action('data-wired-flag-center','Flag Center','⚑')+action('data-wired-escalated-posts','Escalated Post Reports','!')+action('data-wired-disciplinary-appeals','Disciplinary Appeals','◇'):'');
+  const moderation=(wiredStaffAccess?action('data-wired-flag-center','Flag Center'+flagBadgeMarkup(),'⚑')+action('data-wired-escalated-posts','Escalated Post Reports','!')+action('data-wired-disciplinary-appeals','Disciplinary Appeals','◇'):'');
   const communityTools=(state.user&&(wiredStaffAccess||state.communities.some(c=>c.owner_id===state.user.id||c.joined))?action('data-wired-community-manager','Community Manager','☷'):'');
   const administration=(wiredMaintenance?.can_manage?action('data-wired-maintenance','Maintenance Mode','⚙'):'')+(wiredStaffAccess?action('data-rune-draft-review','Rune Draft Review','✧'):'');
   const invitations=state.user?action('data-wired-invites="received"','Staff Invitations','✉')+action('data-wired-invites="redeem"','Redeem Community Invite Code','+'):'';
   drawer.innerHTML='<header class="wired-drawer-header"><button class="wired-global-menu-brand" type="button" data-wired-drawer-page="home" aria-label="WIRED — Global Home">WIRED</button><form method="dialog"><button class="ghost" aria-label="Close navigation">×</button></form></header><nav class="community-side-links wired-drawer-scroll" aria-label="Global navigation">'+'<div class="wired-drawer-primary" data-drawer-section="customization"><div class="wired-drawer-items"></div></div>'+wiredDrawerGroup('global','community-tools','Community Tools',invitations+communityTools)+wiredDrawerGroup('global','feedback','Support &amp; Updates',feedback)+wiredDrawerGroup('global','moderation','Staff Tools',moderation+staffFeedback+administration)+'</nav>';
-  updateWiredChatBadges();drawer.showModal();button.setAttribute('aria-expanded','true');
+  updateWiredChatBadges();drawer.showModal();button.setAttribute('aria-expanded','true');void refreshFlagCenterBadges();
  }
  button.addEventListener('click',open);
  drawer.addEventListener('close',()=>button.setAttribute('aria-expanded','false'));
