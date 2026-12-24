@@ -64,7 +64,8 @@ with sync_playwright() as p:
             assert rows.last.locator('.wired-post-images').count()==0
             for button in rows.first.locator('.wired-home-post-toolbar button').all():
                 assert button.bounding_box()['height']>=44
-            assert rows.first.locator('[data-react-post]').inner_text()=='4'
+            assert rows.first.locator('[data-react-post] > span').text_content().strip()=='4'
+            assert rows.first.locator('[data-react-post]').get_attribute('aria-label')=='Like post, 4 reactions'
             assert rows.first.locator('[aria-label="Open post, 1 comments"]').count()==1
             # Local member directory retains avatars and accessible follow actions.
             page.set_content(shell.replace('<body>', '<body class="wired-community-space" style="--community-panel:#151619;--community-rule:#444;--community-readable-accent:#f2b4d0">') + """<section id="communityMemberDirectory" class="community-directory"><details open class="community-directory-activity"><summary>Who’s online</summary><div data-directory-online><strong class="community-directory-online-count">Members online (1)</strong><div class="community-directory-online-list"><button data-directory-profile="a"><span class="member-avatar">A</span><span class="community-directory-name">Member</span></button></div></div></details><h2>All Members (1)</h2><h3>Leaders</h3><ul><li><button class="community-directory-profile" data-directory-profile="a"><span class="member-avatar">A</span><span class="community-directory-name"><strong>VeryLongMemberNameThatNeedsToWrap</strong><small>Owner</small></span></button><button class="ghost small community-directory-follow">Follow</button></li></ul></section>""" + '</section></main></body></html>')
