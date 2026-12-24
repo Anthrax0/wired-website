@@ -4401,7 +4401,7 @@ function renderWiredHome(view){
     '<button type="button" class="ghost small wired-home-directory" id="viewAllCommunities">View All Communities →</button></section>'+
   '<section id="wiredHomeWatchTogether" aria-labelledby="wiredHomeWatchHeading"><h2 id="wiredHomeWatchHeading">Watch Together</h2><div class="wired-watch-navigation" role="group" aria-label="Watch Together navigation"><button type="button" class="primary small" data-watch-tree="live" aria-pressed="true">Live Now</button><button type="button" class="ghost small" data-watch-tree="schedule" aria-pressed="false">Movie Nights</button><button type="button" class="ghost small" data-watch-tree="theaters" aria-pressed="false">Theaters</button></div>'+
   '<section id="wiredHomeWatchParties"><div class="wired-watch-actions"><button type="button" class="primary small" data-watch-directory-create>Start a Global Watch Party</button><button type="button" class="ghost small" data-watch-directory-refresh>Refresh</button></div><div data-watch-directory-list aria-live="polite"><p class="hint">Finding live parties…</p></div></section>'+
-  '<section id="wiredHomeWatchSchedule" hidden><div class="wired-community-section-heading"><h3>Upcoming Movie Nights</h3><button type="button" class="ghost small" data-watch-schedule-refresh>Refresh</button></div><div data-watch-schedule-list aria-live="polite"><p class="hint">Finding upcoming parties…</p></div></section>'+
+  '<section id="wiredHomeWatchSchedule" hidden><div class="wired-community-section-heading"><h3>Upcoming Movie Nights</h3></div><div class="wired-watch-actions"><button type="button" class="primary small" data-watch-schedule-create hidden>+ Schedule Movie Night</button><button type="button" class="ghost small" data-watch-schedule-refresh>Refresh</button></div><div data-watch-schedule-list aria-live="polite"><p class="hint">Finding upcoming parties…</p></div></section>'+
   '<section id="wiredHomeTheaters" hidden><h3>Browse Theaters</h3><div data-theater-genres></div><div data-theater-rooms hidden><div class="card-actions"><button type="button" class="ghost small" data-theater-back>‹ Categories</button><button type="button" class="primary small" data-theater-create>Start a theater</button></div><h3 data-theater-title></h3><div data-theater-list aria-live="polite"></div></div></section></section>'+
    '<section id="wiredHomeMembers"><div class="wired-community-section-heading"><h2>Discover Members</h2></div>'+
     '<div id="discoverPeopleResults" aria-live="polite"></div>'+
@@ -4481,14 +4481,48 @@ function mountHomeTheaters(panel,userId){
   };
  };
 }
+function openHomeMovieNightScheduler(userId,manageable,refresh){
+ if(state.user?.id!==userId||state.page!=='home'||document.querySelector('dialog[data-movie-night-scheduler]'))return;
+ const communities=manageable();if(!communities.length)return;
+ const dialog=openProfileReportDialog('Schedule Movie Night',`
+ <form data-movie-night-form>
+  <label class="field">Community<select name="community" required>${communities.map(c=>'<option value="'+escapeHTML(c.id)+'">'+escapeHTML(c.name)+'</option>').join('')}</select></label>
+  <label class="field">Movie night title<input name="title" maxlength="120" required placeholder="Movie or event name"></label>
+  <label class="field">Description (optional)<textarea name="description" maxlength="3000" rows="3" placeholder="What are you watching?"></textarea></label>
+  <label class="field">Date and time (local)<input name="starts" type="datetime-local" required></label>
+  <p class="hint">Members can RSVP and receive a reminder 15 minutes before the movie night.</p>
+  <p role="status" aria-live="polite"></p><button type="submit" class="primary">Schedule Movie Night</button>
+ </form>`);
+ dialog.dataset.movieNightScheduler='';
+ const form=dialog.querySelector('form'),submit=form.querySelector('[type="submit"]'),status=form.querySelector('[role="status"]');
+ const local=new Date(Date.now()+60000);local.setMinutes(local.getMinutes()-local.getTimezoneOffset());form.elements.starts.min=local.toISOString().slice(0,16);
+ const current=()=>dialog.open&&state.user?.id===userId&&state.page==='home';
+ form.onsubmit=async event=>{
+  event.preventDefault();if(!current()||submit.disabled)return;
+  const fields=new FormData(form),cid=String(fields.get('community')||''),title=String(fields.get('title')||'').trim(),description=String(fields.get('description')||''),date=new Date(fields.get('starts'));
+  if(!manageable().some(c=>c.id===cid)){status.textContent='You no longer have permission to schedule events in that community.';return;}
+  if(!title||title.length>120||description.length>3000){status.textContent='Enter a valid title and description.';return;}
+  if(!Number.isFinite(date.getTime())||date.getTime()<=Date.now()){status.textContent='Choose a future date and time.';return;}
+  submit.disabled=true;status.textContent='Scheduling…';
+  try{
+   const {error}=await sb.from('community_events').insert({community_id:cid,title,description,category:'watch-party',starts_at:date.toISOString()});
+   if(error)throw error;
+   if(current()){dialog.close();toast('Movie night scheduled.');void refresh();}
+  }catch(error){if(current())status.textContent=errorText(error);}
+  finally{submit.disabled=false;}
+ };
+}
 function mountHomeWatchSchedule(panel,userId,communities){
  if(!panel)return;
  const list=panel.querySelector('[data-watch-schedule-list]'),refresh=panel.querySelector('[data-watch-schedule-refresh]');
  const valid=()=>panel.isConnected&&state.page==='home'&&state.user?.id===userId;
  const names=new Map(communities.map(c=>[c.id,c.name]));
- let loading=false;
+ let loading=false,reloadPending=false;
+ const create=panel.querySelector('[data-watch-schedule-create]');
+ const manageable=()=>state.communities.filter(c=>directoryCommunityIsJoined(c,userId)&&(c.owner_id===userId||['owner','mod'].includes(c.role)));
+ if(create){create.hidden=!manageable().length;create.onclick=()=>{if(valid())openHomeMovieNightScheduler(userId,manageable,load);};}
  async function load(){
-  if(!valid()||loading)return;
+  if(!valid())return;if(loading){reloadPending=true;return;}
   if(!names.size){list.textContent='Join a community to discover its scheduled movie nights.';return;}
   loading=true;refresh.disabled=true;
   try{
@@ -4523,7 +4557,7 @@ function mountHomeWatchSchedule(panel,userId,communities){
     card.append(actions);list.append(card);
    }
   }catch(e){if(valid())list.textContent='Upcoming movie nights unavailable. Tap Refresh to retry.';}
-  finally{loading=false;refresh.disabled=false;}
+  finally{loading=false;refresh.disabled=false;if(reloadPending){reloadPending=false;void load();}}
  }
  refresh.onclick=()=>void load();void load();
 }
