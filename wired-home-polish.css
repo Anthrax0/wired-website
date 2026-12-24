@@ -772,3 +772,70 @@
   outline:2px solid var(--community-readable-accent,var(--lw-accent,#ff525c))!important;outline-offset:2px!important;
  }
 }
+
+/* Community tabs use the same content-first layout as Home. Preserve room artwork,
+   member cosmetics, custom community background and accent colors. */
+@layer wired-home-polish {
+ :root body.wired-community-space #view .community-main > :is(#communityChatList,#communitySharedFolder,#communityEventsPanel,#communityNotificationList,#communityMemberSettings,.community-feed,.community-directory,.wired-guidelines,.manager-panel) {
+  min-width:0!important;max-width:100%!important;padding:0!important;margin:0!important;
+  background:transparent!important;border:0!important;border-image:none!important;border-radius:0!important;box-shadow:none!important;
+ }
+ :root body.wired-community-space #view .community-main :is(#communityChatList,#communitySharedFolder,#communityEventsPanel,#communityNotificationList,#communityMemberSettings,.community-feed,.community-directory,.wired-guidelines,.manager-panel,#communityPostEditor) :is(.section-head,.wired-community-section-heading,.wired-feed-heading,.manager-heading) {
+  display:flex!important;align-items:center!important;justify-content:space-between!important;flex-wrap:wrap!important;gap:8px!important;
+  padding:0!important;margin:0 0 10px!important;min-height:0!important;background:transparent!important;border:0!important;border-image:none!important;box-shadow:none!important;
+ }
+ :root body.wired-community-space #view .community-main :is(#communityChatList,#communitySharedFolder,#communityEventsPanel,#communityNotificationList,#communityMemberSettings,.community-feed,.community-directory,.wired-guidelines,.manager-panel,#communityPostEditor) :is(.section-head h2,.section-head h3,.wired-community-section-heading h2,.wired-feed-heading h2,.manager-heading h2),
+ :root body.wired-community-space #view .community-main > :is(#communitySharedFolder,#communityEventsPanel,#communityMemberSettings,.community-directory,.wired-guidelines,section) > h2 {
+  font:650 1.05rem/1.35 system-ui,sans-serif!important;color:var(--community-text,var(--lw-ink,#f2f3f5))!important;
+  -webkit-text-fill-color:currentColor!important;text-transform:none!important;letter-spacing:normal!important;background:none!important;
+  border:0!important;border-image:none!important;border-radius:0!important;box-shadow:none!important;text-shadow:none!important;
+  padding:0!important;margin:0!important;min-height:0!important;height:auto!important;width:auto!important;clip-path:none!important;
+ }
+ :root body.wired-community-space #view .community-main :is(#communityChatList,#communitySharedFolder,#communityEventsPanel,#communityNotificationList,#communityMemberSettings,.community-feed,.community-directory,.wired-guidelines,.manager-panel,#communityPostEditor) :is(h2,h3):not(.post *):before,
+ :root body.wired-community-space #view .community-main :is(#communityChatList,#communitySharedFolder,#communityEventsPanel,#communityNotificationList,#communityMemberSettings,.community-feed,.community-directory,.wired-guidelines,.manager-panel,#communityPostEditor) :is(h2,h3):not(.post *):after {content:none!important;display:none!important;}
+ :root body.wired-community-space #view #communityChatList .community-chat-switcher {
+  display:flex!important;gap:12px!important;margin:0 0 8px!important;padding:0!important;background:transparent!important;border:0!important;border-bottom:1px solid var(--community-rule,#ffffff24)!important;border-image:none!important;box-shadow:none!important;
+ }
+ :root body.wired-community-space #view #communityChatList .community-chat-switcher button {
+  flex:1 1 0!important;min-height:44px!important;padding:8px 4px!important;background:transparent!important;
+  border:0!important;border-bottom:2px solid transparent!important;border-image:none!important;border-radius:0!important;box-shadow:none!important;text-shadow:none!important;
+  font:600 .9rem/1.3 system-ui,sans-serif!important;color:inherit!important;
+ }
+ :root body.wired-community-space #view #communityChatList .community-chat-switcher button[aria-pressed="true"] {
+  border-bottom-color:var(--community-accent,#ff525c)!important;color:var(--community-readable-accent,#ff525c)!important;
+ }
+ :root body.wired-community-space #view #communityChatList button.community-chat-row:not([style*="background"],.has-room-artwork),
+ :root body.wired-community-space #view #communityChatList .wired-room-bar:not([style*="background"],.has-room-artwork) {
+  min-height:64px!important;padding:10px 4px!important;margin:0!important;background:transparent!important;
+  border:0!important;border-bottom:1px solid var(--community-rule,#ffffff24)!important;border-image:none!important;border-radius:0!important;box-shadow:none!important;text-shadow:none!important;
+ }
+ :root body.wired-community-space #view #communityChatList .community-chat-row-copy strong {font:650 .95rem/1.35 system-ui,sans-serif!important;}
+ :root body.wired-community-space #view #communityChatList .community-chat-row-copy small {font:400 .8rem/1.35 system-ui,sans-serif!important;opacity:.8;}
+ :root body.wired-community-space #view #communityChatList :is(.wired-room-directory,.wired-public-chat-options) {
+  margin:8px 0!important;padding:0!important;background:transparent!important;border:0!important;border-image:none!important;box-shadow:none!important;
+ }
+ :root body.wired-community-space #view #communityChatList :is(.wired-room-directory,.wired-public-chat-options) > summary {
+  min-height:44px!important;padding:10px 0!important;margin:0!important;
+  font:600 .9rem/1.35 system-ui,sans-serif!important;color:var(--community-readable-accent,#ff525c)!important;
+  background:transparent!important;border:0!important;border-bottom:1px solid var(--community-rule,#ffffff24)!important;border-image:none!important;box-shadow:none!important;text-shadow:none!important;
+ }
+ :root body.wired-community-space #view #communityChatList .wired-room-directory-tools {
+  display:flex!important;align-items:center!important;justify-content:space-between!important;flex-wrap:wrap!important;gap:8px!important;margin:8px 0!important;
+ }
+ :root body.wired-community-space #view #communityChatList .wired-room-directory-tools .field {display:inline-flex!important;align-items:center!important;gap:6px!important;min-width:0!important;max-width:100%!important;margin:0!important;font:500 .8rem/1.35 system-ui,sans-serif!important;}
+ :root body.wired-community-space #view :is(#communityChatList,#communitySharedFolder,#communityEventsPanel,#communityNotificationList,#communityMemberSettings,#communityPostEditor) :is(button.primary,button.ghost):not(.community-chat-row,.wired-room-bar,.has-room-artwork,[style*="background"]) {
+  min-height:44px!important;border:1px solid var(--community-rule,#ffffff24)!important;border-image:none!important;border-radius:8px!important;box-shadow:none!important;text-shadow:none!important;
+  font:600 .875rem/1.35 system-ui,sans-serif!important;text-transform:none!important;letter-spacing:normal!important;
+ }
+ :root body.wired-community-space #view #communityChatList .community-chat-switcher button {border:0!important;border-bottom:2px solid transparent!important;border-radius:0!important;}
+ :root body.wired-community-space #view #communityChatList .community-chat-switcher button[aria-pressed="true"] {border-bottom-color:var(--community-accent,#ff525c)!important;}
+ :root body.wired-community-space #view :is(#communityChatList,#communitySharedFolder,#communityEventsPanel,#communityMemberSettings,#communityPostEditor) .field :is(input:not([type=checkbox],[type=radio],[type=range],[type=color]),select,textarea) {
+  box-sizing:border-box!important;min-height:44px!important;max-width:100%!important;border:1px solid var(--community-rule,#ffffff24)!important;border-image:none!important;border-radius:8px!important;box-shadow:none!important;
+  font:400 1rem/1.35 system-ui,sans-serif!important;text-transform:none!important;letter-spacing:normal!important;
+ }
+ :root body.wired-community-space #view #communitySharedFolder [data-gallery-album] {margin:0!important;}
+ :root body.wired-community-space #view .community-main :is(#communityChatList,#communitySharedFolder,#communityEventsPanel,#communityNotificationList,#communityMemberSettings,#communityPostEditor) [role="status"] {font:400 .875rem/1.4 system-ui,sans-serif!important;margin:8px 0!important;}
+ :root body.wired-community-space #view .community-main :is(#communityChatList,#communitySharedFolder,#communityEventsPanel,#communityNotificationList,#communityMemberSettings,#communityPostEditor) :is(button,summary,input,select,textarea):focus-visible {
+  outline:2px solid var(--community-readable-accent,#ff525c)!important;outline-offset:2px!important;
+ }
+}
