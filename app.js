@@ -14389,7 +14389,7 @@ function mountWiredWatchParty(){
     <button type="button" class="ghost small" data-entry-back>‹ Back</button>
     <button type="button" data-entry-provider="youtube"><strong>YouTube</strong><small>Videos and music</small></button>
     <button type="button" data-entry-provider="hyperbeam"><strong>Shared browser</strong><small>Streaming services and websites</small></button>
-    ${['group','community'].includes(partyThread?.kind)?'<button type="button" data-entry-provider="screen"><strong>Screen sharing</strong><small>Broadcast or watch a member’s screen</small></button>':''}
+    ${['group','community'].includes(partyThread?.kind)?'<button type="button" data-entry-provider="screen"><strong>Screen sharing (beta)</strong><small>Direct connection · supported browsers</small></button>':''}
    </div>
   </section>
   <div data-watch-recovery hidden role="group" aria-label="Playback connection"><span data-watch-recovery-label role="status" aria-live="polite"></span><button type="button" class="ghost small" data-watch-reconnect>Reconnect</button></div>
@@ -19566,7 +19566,7 @@ function openWiredGroupMedia(threadId,{watchSlot=null,screenParty=null,screenAnc
    }
    const interrupted=[...peers.values()].some(peerInterrupted);
    const exhausted=[...peers.values()].some(peer=>peer.offers&&peer.retries>=3&&!peerConnected(peer));
-   status.textContent=exhausted?'A peer connection failed — try reconnecting voice':interrupted?'Connection interrupted — reconnecting…':session.mode==='live'?
+   status.textContent=exhausted?(screenParty?'Direct connection failed — try another network or Shared Browser.':'A peer connection failed — try reconnecting voice'):interrupted?'Connection interrupted — reconnecting…':session.mode==='live'?
     (session.host===uid?'Live · '+visible.length+' watching':'Watching livestream'):
     (visible.length+1)+' in voice chat';
   }catch(error){
