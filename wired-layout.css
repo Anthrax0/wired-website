@@ -3219,6 +3219,11 @@ body #app > .tabs > .tab {
 
 /* Yokai Hollow: compact mobile navigation only, preserving portal art and theme paint. */
 @layer wired-yokai-portal-geometry {
+@media(min-width:651px) {
+ :root body #view .yokai-sanctuary-choices > button.yokai-sanctuary-choice[data-yokai-view]:not([hidden]) {
+  min-height:160px!important;
+ }
+}
 @media(max-width:650px) {
  :root body #view .yokai-sanctuary-choices {
   gap:10px!important;margin:14px 0 18px;padding:3px 3px 8px!important;
