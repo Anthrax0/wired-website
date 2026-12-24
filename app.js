@@ -10401,7 +10401,7 @@ function openCommunityWiki(entries,id,onPostChange){
   dialog.dataset.wikiId=post.id;
   const likes=Number(post.reaction_counts?.like)||0;
   dialog.innerHTML='<header class="wiki-reader-nav"><button class="ghost small" type="button" data-wiki-close autofocus>← Back</button>'+
-   '<button class="ghost small" type="button" data-wiki-share>Share</button><button class="ghost small" type="button" data-wiki-repost>Repost</button>'+communityPostActions(post)+'</header>'+
+   communityPostActions(post)+'</header>'+
    '<div class="wiki-reader-content"><header class="wiki-reader-hero">'+wikiCoverMarkup(post)+
    '<h2 id="communityWikiTitle">'+escapeHTML(title)+'</h2><p>By '+escapeHTML(post.authorName||post.username||'WIRED member')+'</p></header>'+
    '<section class="wiki-reader-about"><h3>About</h3><div class="wiki-reader-body">'+
@@ -10410,9 +10410,9 @@ function openCommunityWiki(entries,id,onPostChange){
    '</div></section><section class="wiki-reader-about" data-wiki-related></section><div class="wiki-reader-comments">'+profileCommentsMarkup(post.author_id,post.comments,'post')+'</div></div>'+
    '<footer class="wiki-reader-actions">'+(post.author_id&&post.author_id!==userId?'<button class="ghost small" type="button" data-wiki-gift>Send gift</button>':'')+
    '<button class="ghost small" type="button" data-wiki-like aria-pressed="'+!!liked+'">♡ Like · '+likes+'</button>'+
-   '<button class="ghost small" type="button" data-wiki-save '+(saved?'aria-pressed="'+saved.has(post.id)+'"':'disabled')+'>'+
-   (saved?.has(post.id)?'Unsave':'Save')+'</button>'+
+
    '<button type="button" class="ghost small" data-wiki-pin hidden disabled>Pin to profile</button><button type="button" class="ghost small" data-wiki-copy hidden disabled>Create editable copy</button><button class="ghost small" type="button" data-wiki-next '+(selected+1>=entries.length?'disabled':'')+'>Next entry →</button></footer>';
+  bindCommunityPostOptions(dialog.querySelector('[data-post-dropdown]'),post,action=>{if(['disable','delete'].includes(action))dialog.close();else if(dialog.open)draw();onPostChange?.();});
   bindCommunityPostComments(dialog.querySelector('.profile-comments'),post,async ()=>{
    const posts=await loadCommunityFeed(communityId);
    const updated=posts.find(item=>item.id===post.id);
@@ -10455,7 +10455,7 @@ function openCommunityWiki(entries,id,onPostChange){
    }
    return;
   }
-  if(button.hasAttribute('data-open-post-options')){openCommunityPostOptions(post,action=>{if(['disable','delete'].includes(action))dialog.close();else if(dialog.open)draw();onPostChange?.();});return;}
+  if(button.closest('[data-post-dropdown]'))return;
   if(button.hasAttribute('data-flag-post')){openCommunityPostFlag(post);return;}
   if(button.dataset.ownPostAction){
    openOwnCommunityPostAction(post,button.dataset.ownPostAction,editing=>{
@@ -10548,11 +10548,7 @@ function openCommunityWiki(entries,id,onPostChange){
   if(!dialog.isConnected)return;
   if(collection.error)throw collection.error;
   saved=collection.saved;
-  const button=dialog.querySelector('[data-wiki-save]');
-  const isSaved=saved.has(entries[selected].id);
-  button.disabled=false;
-  button.setAttribute('aria-pressed',String(isSaved));
-  button.textContent=isSaved?'Unsave':'Save';
+  if(state.activeCommunity?.id===communityId&&state.user?.id===userId&&state.communityPostCollections)Object.assign(state.communityPostCollections,collection);
  }).catch(error=>console.warn('Wiki save status unavailable',error));
 }
 
@@ -10710,12 +10706,15 @@ async function revealCommunityHomePost(community,postId,section){
 
 function communityPostActions(post){
  if(!state.user?.id||!state.activeCommunityRole)return '';
- return '<button type="button" class="ghost community-post-menu-trigger" data-open-post-options aria-label="Post options" aria-haspopup="dialog">⋯</button>';
+ return '<details class="wired-post-dropdown" data-post-dropdown><summary aria-label="Post options">⋯</summary><div class="wired-post-dropdown-panel"><div class="wired-post-option-list"></div><p data-post-option-status role="status" hidden></p></div></details>';
 }
 function communityPostOptionItems(post,canSanction=false){
  const own=post.author_id===state.user?.id,collections=state.communityPostCollections;
  const feature=state.canFeatureCommunityPosts&&collections&&!collections.loading&&!collections.error;
  const items=own?[['edit','Edit post'],['delete','Delete post']]:[['flag','Flag post']];
+ if(collections&&!collections.loading&&!collections.error)items.push(['favorite',collections.saved.has(post.id)?'Remove from favorites':'Save to favorites']);
+ if(!post.repostSource)items.push(['repost','Repost']);
+ items.push(['share','Share post']);
  if(feature){
   const active=activeCommunityFeature(collections.featured.get(post.id));
   items.push(['feature',active?'Change feature duration':'Feature post']);
@@ -10729,32 +10728,43 @@ function communityPostOptionItems(post,canSanction=false){
  }
  return items;
 }
-function openCommunityPostOptions(post,onChange=()=>{}){
+function bindCommunityPostOptions(menu,post,onChange=()=>{}){
  const community=state.activeCommunity,uid=state.user?.id;
- if(!community||!uid||!state.activeCommunityRole||document.querySelector('dialog[data-post-options-sheet]'))return;
+ if(!menu||menu.dataset.bound||!community||!uid||!state.activeCommunityRole)return;
+ menu.dataset.bound='true';
  const current=()=>state.page==='community'&&state.activeCommunity===community&&state.user?.id===uid;
- const dialog=openProfileReportDialog('Post options','<div class="wired-post-option-list"></div><p data-post-option-status role="status"></p>');
- dialog.dataset.postOptionsSheet='';
- const list=dialog.querySelector('.wired-post-option-list'),status=dialog.querySelector('[role="status"]');
+ const list=menu.querySelector('.wired-post-option-list'),status=menu.querySelector('[role="status"]');
  let allowed=false,busy=false;
  const draw=()=>{list.innerHTML=communityPostOptionItems(post,allowed).map(([action,label])=>'<button type="button" class="'+(['delete','disable','ban','strike'].includes(action)?'chat-delete':'ghost')+'" data-post-menu-action="'+action+'">'+label+'</button>').join('');};
- draw();
+ menu.addEventListener('toggle',()=>{
+ if(!menu.open||!current())return;
+ document.querySelectorAll('[data-post-dropdown][open]').forEach(other=>{if(other!==menu)other.open=false;});
+ allowed=false;status.hidden=true;draw();
  const sanctions=['warnings','strikes','bans'].some(key=>communityContentPermissionEnabled(key));
  if(sanctions&&post.author_id&&post.author_id!==uid&&post.author_id!==community.owner_id){
-  status.textContent='Checking member permissions…';
+  status.hidden=false;status.textContent='Checking member permissions…';
   void sb.from('community_members').select('role').eq('community_id',community.id).eq('user_id',post.author_id).maybeSingle().then(({data,error})=>{
-   if(!dialog.open||!current())return;
+   if(!menu.open||!menu.isConnected||!current())return;
    allowed=!error&&!!data?.role&&data.role!=='owner'&&(data.role!=='mod'||uid===community.owner_id);
-   status.textContent=error?'Member moderation unavailable.':'';draw();
-  }).catch(()=>{if(dialog.open)status.textContent='Member moderation unavailable.';});
+   status.hidden=!error;status.textContent=error?'Member moderation unavailable.':'';draw();
+  }).catch(()=>{if(menu.open){status.hidden=false;status.textContent='Member moderation unavailable.';}});
  }
+ });
+ draw();
  list.onclick=async event=>{
   const button=event.target.closest('[data-post-menu-action]');if(!button||busy||!current())return;
   const action=button.dataset.postMenuAction;
   if(!communityPostOptionItems(post,allowed).some(([key])=>key===action))return;
-  busy=true;dialog.close();
-  if(!current())return;
+  busy=true;menu.open=false;
+  if(!current()){busy=false;return;}
   try{
+   if(action==='favorite'){
+    const collections=state.communityPostCollections;if(!collections||collections.loading||collections.error)return;
+    button.dataset.postCollection='saved';button.dataset.postId=post.id;button.setAttribute('aria-pressed',String(collections.saved.has(post.id)));
+    await toggleCommunityPostCollection(button);if(current())await onChange('favorite');return;
+   }
+   if(action==='repost')return await openCommunityRepost(community.id,post);
+   if(action==='share')return await shareCommunityPost(community.id,post,isCommunityWiki(post)?'wiki':'post');
    if(action==='edit'||action==='delete')return openOwnCommunityPostAction(post,action,editing=>onChange(editing?'edit':'delete'));
    if(action==='flag')return openCommunityPostFlag(post);
    if(action==='feature')return openCommunityFeatureSettings(post.id,state.communityPostCollections,community,uid);
@@ -10776,8 +10786,11 @@ function openCommunityPostOptions(post,onChange=()=>{}){
    if(action==='strike')await strikeCommunityMember(community,post.author_id);
    if(action==='ban')await setMemberBanned(post.author_id,true);
   }catch(error){toast(errorText(error));}
+  finally{busy=false;}
  };
 }
+document.addEventListener('click',event=>{document.querySelectorAll('[data-post-dropdown][open]').forEach(menu=>{if(!menu.contains(event.target))menu.open=false;});});
+document.addEventListener('keydown',event=>{if(event.key==='Escape'){const menu=document.querySelector('[data-post-dropdown][open]');if(menu){event.preventDefault();menu.open=false;menu.querySelector('summary')?.focus();}}});
 
 function openOwnCommunityPostAction(post,action,onSuccess){
  const community=state.activeCommunity,author=state.user?.id;
@@ -10920,7 +10933,7 @@ function bindProfileFeedCard(card,post,cid,refresh){
  card.querySelectorAll('[data-quiz-submit]').forEach(form=>bindQuizPlay(form,refresh,post));
  each('[data-quiz-rankings]',()=>void openQuizRankings(post.id));
  each('[data-quiz-retake]',()=>{delete state.quizResults[post.id];void refresh();});
- each('[data-open-post-options]',()=>openCommunityPostOptions(post,()=>refresh()));
+ card.querySelectorAll('[data-post-dropdown]').forEach(menu=>bindCommunityPostOptions(menu,post,()=>refresh()));
  each('[data-flag-post]',()=>openCommunityPostFlag(post));
  each('[data-own-post-action]',b=>openOwnCommunityPostAction(post,b.dataset.ownPostAction,()=>void refresh()));
  each('[data-share-community-post]',()=>void shareCommunityPost(cid,post,'post').catch(error=>toast(errorText(error))));
@@ -10963,10 +10976,7 @@ function renderPostCard(p){
  const icons={like:'👍',love:'❤️',laugh:'😂',wow:'😮',support:'🤝'};
  const reactions=Object.keys(icons).map(r=>'<button type="button" aria-label="React '+r+'" class="reaction '+(p.my_reactions?.includes(r)?'selected':'')+'" data-react-post="'+escapeHTML(p.id)+'" data-reaction="'+r+'">'+icons[r]+' '+(p.reaction_counts?.[r]||0)+'</button>').join('');
  const collections=state.communityPostCollections;
- const actions='<div class="community-post-actions"><button type="button" class="ghost small" data-share-community-post>Share post</button>'+(!p.repostSource?'<button type="button" class="ghost small" data-repost-community-post>Repost</button>':'')+
-  (collections&&!collections.loading&&!collections.error?
-  '<button type="button" class="ghost small" data-post-collection="saved" data-post-id="'+escapeHTML(p.id)+'" aria-pressed="'+collections.saved.has(p.id)+'">'+(collections.saved.has(p.id)?'Unsave':'Save post')+'</button>'+
-  '':'')+'</div>';
+ const actions='';
  const name=escapeHTML(p.authorName||p.username||'WIRED member');
  const avatar='<span class="post-author-avatar wired-presence-avatar">'+(p.authorAvatar?
   '<img src="'+escapeHTML(p.authorAvatar)+'" alt="" loading="lazy">':'W')+accountPresenceMarkup(p.author_id)+'</span>';
@@ -11648,10 +11658,10 @@ function renderCommunity(){
  v.querySelectorAll('[data-vote-post]').forEach(b=>b.addEventListener('click',()=>voteOnPost(b.dataset.votePost,Number(b.dataset.voteOption),b)));v.querySelectorAll('[data-multi-poll]').forEach(form=>form.addEventListener('submit',e=>{e.preventDefault();const choices=Array.from(form.querySelectorAll('input[name="poll-choice"]:checked'),input=>Number(input.value));if(!choices.length){toast('Choose at least one answer.');return;}const button=form.querySelector('button[type="submit"]');if(button)void voteOnPost(form.dataset.multiPoll,choices,button);}));v.querySelectorAll('[data-quiz-submit]').forEach(bindQuizPlay);v.querySelectorAll('[data-quiz-rankings]').forEach(button=>button.addEventListener('click',()=>openQuizRankings(button.dataset.quizRankings)));v.querySelectorAll('[data-quiz-retake]').forEach(b=>b.addEventListener('click',()=>{delete state.quizResults[b.dataset.quizRetake];renderCommunity();}));
  loadCommunityLocalProfile();
  v.querySelectorAll('[data-react-post]').forEach(b=>b.addEventListener('click',()=>togglePostReaction(b.dataset.reactPost,b.dataset.reaction,b)));
- v.querySelectorAll('[data-community-post] [data-open-post-options]').forEach(button=>button.addEventListener('click',()=>{
-  const post=state.posts.find(item=>item.id===button.closest('[data-community-post]').dataset.communityPost);
-  if(post)openCommunityPostOptions(post);
- }));
+ v.querySelectorAll('[data-community-post] [data-post-dropdown]').forEach(menu=>{
+  const post=state.posts.find(item=>item.id===menu.closest('[data-community-post]').dataset.communityPost);
+  if(post)bindCommunityPostOptions(menu,post);
+ });
  v.querySelectorAll('[data-community-post] [data-flag-post]').forEach(button=>button.addEventListener('click',()=>{
   const post=state.posts.find(item=>item.id===button.closest('[data-community-post]').dataset.communityPost);
   if(post)openCommunityPostFlag(post);
