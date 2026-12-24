@@ -130,6 +130,50 @@ with sync_playwright() as p:
             page.set_content(native_shell + '<div class="section-head"><h2>Create a Community</h2></div><div class="card form-card"><form id="communityForm"><label class="field">Name<input required></label><button class="primary">Create community</button></form></div></section></main></body></html>')
             assert page.locator('.section-head h2').evaluate("el => getComputedStyle(el).borderImageSource")=='none'
             assert page.locator('#communityForm input').bounding_box()['height']>=44
+            # Real post options renderer: role and target protection, not merely hidden CSS.
+            page.set_content(native_shell.replace('<body data-wired-app-shell>','<body data-wired-app-shell class="wired-community-space" style="--community-readable-accent:#bfa3ff;--community-accent:#8955dd">') + '<div class="community-main"></div></section></main></body></html>')
+            menu_js=source[source.index('function communityPostActions('):source.index('\nfunction openOwnCommunityPostAction(')]
+            page.evaluate("""code => {
+              const state={user:{id:'staff'},page:'community',activeCommunityRole:'mod',activeCommunity:{id:'c',owner_id:'owner'},canFeatureCommunityPosts:true,communityPostCollections:{featured:new Map()}};
+              const post={id:'post',author_id:'member'};
+              let role='member',permissions=new Set(['content_moderation','warnings','strikes','bans']);
+              const communityContentPermissionEnabled=key=>permissions.has(key);
+              const activeCommunityFeature=value=>!!value;
+              const sb={from:()=>({select(){return this},eq(){return this},maybeSingle:async()=>({data:{role},error:null})})};
+              const openProfileReportDialog=(title,html)=>{const d=document.createElement('dialog');d.innerHTML='<h2>'+title+'</h2>'+html+'<button data-profile-report-close>Close</button>';document.body.append(d);d.showModal();d.addEventListener('close',()=>d.remove(),{once:true});return d;};
+              const hide=async(c,id,action)=>{window.modCall=[c.id,id,action];return true;};
+              new Function('state','communityContentPermissionEnabled','activeCommunityFeature','sb','openProfileReportDialog','changeCommunityPostVisibility','post','codeRole',code+';window.menuItems=(sanction)=>communityPostOptionItems(post,sanction).map(x=>x[0]);window.setFeature=()=>state.communityPostCollections.featured.set(post.id,{});window.openOptions=()=>openCommunityPostOptions(post);document.querySelector(".community-main").innerHTML=communityPostActions(post);')(state,communityContentPermissionEnabled,activeCommunityFeature,sb,openProfileReportDialog,hide,post,role);
+              window.limitPermissions=()=>{permissions=new Set();state.canFeatureCommunityPosts=false;};
+              window.setTargetRole=value=>{role=value;};
+            }""",menu_js)
+            assert page.locator('[data-open-post-options]').bounding_box()['height']>=44
+            assert page.evaluate('menuItems(false)')==['flag','feature','disable']
+            page.evaluate('setFeature();openOptions()')
+            sheet=page.locator('dialog[data-post-options-sheet]')
+            sheet.locator('[data-post-menu-action="ban"]').wait_for(state='visible')
+            assert sheet.locator('[data-post-menu-action="unfeature"]').is_visible()
+            assert sheet.locator('[data-post-menu-action="strike"]').is_visible()
+            assert sheet.locator('[data-post-menu-action="warning"]').is_visible()
+            assert sheet.locator('[data-post-menu-action="disable"]').bounding_box()['height']>=44
+            assert sheet.evaluate("el => getComputedStyle(el).borderImageSource")=='none'
+            sheet.locator('[data-post-menu-action="disable"]').click()
+            assert page.evaluate('modCall')==['c','post','hide']
+            sheet.wait_for(state='detached')
+            page.evaluate('setTargetRole("mod");openOptions()')
+            sheet.locator('[data-post-option-status]').wait_for(state='attached')
+            page.wait_for_function("document.querySelector('[data-post-option-status]').textContent===''",timeout=5000)
+            assert sheet.locator('[data-post-menu-action="ban"]').count()==0
+            page.evaluate('document.querySelector("dialog[data-post-options-sheet]").close()')
+            sheet.wait_for(state='detached')
+            page.evaluate('limitPermissions()')
+            assert page.evaluate('menuItems(true)')==['flag']
+            # Community chats and photos use flat headings and underlined tabs.
+            page.set_content(native_shell.replace('<body data-wired-app-shell>','<body data-wired-app-shell class="wired-community-space" style="--community-accent:#8955dd;--community-readable-accent:#bfa3ff;--community-rule:#444">') + """<div class="community-main"><section id="communityChatList"><div class="wired-community-section-heading"><h2>Community Chats</h2></div><div class="community-chat-switcher"><button class="ghost" aria-pressed="false">My Chats</button><button class="ghost" aria-pressed="true">Public Rooms</button></div><button class="ghost community-chat-row">Public chat</button><details class="wired-room-directory" open><summary>Browse member rooms</summary><div class="wired-room-directory-tools"><button class="primary small" data-room-create>Create chat room</button><label class="field">Sort rooms<select data-room-sort><option>Newest</option></select></label></div></details></section><section id="communitySharedFolder"><div class="section-head"><h2>Photos</h2><button class="primary small" data-gallery-upload>Upload</button></div><label class="field">Album<select data-gallery-album><option>All photos</option></select></label></section></div>""" + '</section></main></body></html>')
+            for selector in ('#communityChatList h2','#communitySharedFolder h2','#communitySharedFolder','.community-chat-switcher','.community-chat-row','.wired-room-directory'):
+                assert page.locator(selector).evaluate("el => getComputedStyle(el).borderImageSource")=='none', (name,width,selector)
+            assert page.locator('.community-chat-switcher [aria-pressed="true"]').evaluate("el => getComputedStyle(el).borderBottomColor")=='rgb(137, 85, 221)'
+            assert page.locator('#communitySharedFolder [data-gallery-upload]').bounding_box()['height']>=44
+            assert page.evaluate('document.documentElement.scrollWidth <= innerWidth')
             # Community home uses the same section and navigation treatment as global Home.
             page.set_content(shell.replace('<body>', '<body class="wired-community-space" data-wired-app-shell style="--community-accent:#d85a64;--community-readable-accent:#ed8a91;--community-rule:#444">') + '</section></main></body></html>')
             render_home_posts(page)
