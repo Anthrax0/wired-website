@@ -2630,6 +2630,10 @@ body.wired-has-global-menu #app > .tabs :is([data-page="features"], [data-page="
 body #app > .tabs {
   grid-template-columns: repeat(5, minmax(0, 1fr)) !important;
 }
+/* Clear the old two-row placements at every viewport width. */
+body #app > .tabs > .tab {
+  grid-area: auto;
+}
 
 
 /* Native profile controls: compact content hierarchy, not stacked button cards.
