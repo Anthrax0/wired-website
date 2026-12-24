@@ -915,3 +915,19 @@
  :root body #view #communityMemberDirectory .wired-featured-members > h3 {font:650 1.05rem/1.35 system-ui,sans-serif!important;color:var(--community-readable-accent,var(--lw-ink,#f2f3f5))!important;background:none!important;border:0!important;border-image:none!important;box-shadow:none!important;text-shadow:none!important;padding:0!important;margin:0 0 8px!important;text-transform:none!important;letter-spacing:normal!important;min-height:0!important;}
  :root body #view #communityMemberDirectory .wired-featured-members > ul {margin:0!important;padding:0!important;}
 }
+
+/* Expeditions are a care action, not a separate destination or decorative card. */
+@layer wired-home-polish {
+ :root body[data-wired-app-shell] #view .pet-card .wired-yokai-expedition {
+  display:grid!important;gap:6px!important;margin:12px 0 0!important;padding:12px 0 0!important;
+  border:0!important;border-top:1px solid var(--wired-shell-line,#ffffff24)!important;
+  background:transparent!important;box-shadow:none!important;min-width:0!important;
+ }
+ :root body[data-wired-app-shell] #view .wired-yokai-expedition h4 {font:650 .95rem/1.35 system-ui,sans-serif!important;margin:0!important;padding:0!important;color:inherit!important;background:none!important;border:0!important;box-shadow:none!important;text-transform:none!important;}
+ :root body[data-wired-app-shell] #view .wired-yokai-expedition [role="status"] {font:400 .8rem/1.4 system-ui,sans-serif!important;margin:0!important;overflow-wrap:anywhere!important;}
+ :root body[data-wired-app-shell] #view .wired-yokai-expedition form {display:flex!important;align-items:end!important;flex-wrap:wrap!important;gap:8px!important;margin:0!important;padding:0!important;}
+ :root body[data-wired-app-shell] #view .wired-yokai-expedition .field {flex:1 1 180px!important;min-width:0!important;max-width:100%!important;gap:4px!important;margin:0!important;}
+ :root body[data-wired-app-shell] #view .wired-yokai-expedition :is(select,button) {min-height:44px!important;max-width:100%!important;border:1px solid var(--wired-shell-line,#ffffff24)!important;border-image:none!important;border-radius:8px!important;box-shadow:none!important;text-shadow:none!important;text-transform:none!important;letter-spacing:normal!important;}
+ :root body[data-wired-app-shell] #view .wired-yokai-expedition select {width:100%!important;font:400 1rem/1.35 system-ui,sans-serif!important;}
+ :root body[data-wired-app-shell] #view .wired-yokai-expedition button {font:600 .875rem/1.35 system-ui,sans-serif!important;}
+}
