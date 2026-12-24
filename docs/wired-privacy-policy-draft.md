@@ -35,7 +35,7 @@ WIRED is intended for individuals aged 18 or older. Report suspected underage us
 Use reasonable administrative and technical safeguards appropriate to the data and risks. No service can guarantee complete security. Verify implemented safeguards, incident-response procedures, and breach-notification obligations before release.
 
 ## Updates and contact
-Notify users of material changes as required by law and provide the current policy through registration and settings. Privacy requests and inquiries: [verified WIRED privacy contact or functioning public intake URL]. Effective date: [date this policy takes effect]. Last updated: December 24, 2026.
+Notify users of material changes as required by law and provide the current policy through registration and settings. Privacy requests and inquiries: WIREDAdministration@gmail.com. Effective date: [date this policy takes effect]. Last updated: December 24, 2026.
 
 ## Internal release checks — not public policy text
 Confirm legal identity disclosures required in applicable jurisdictions without unnecessarily publishing the owner's personal information; map all processors and data categories; check age assurance, consent and analytics; document retention and erasure; validate export/access/correction/deletion; review breach response, children’s privacy, state and international applicability; link functioning public contact and safety routes. This document is a working draft and must not be displayed as an effective policy or accepted by members until reviewed.
