@@ -89,6 +89,17 @@ with sync_playwright() as p:
             assert choices.first.evaluate("el => getComputedStyle(el).borderImageSource") == 'none'
             assert choices.first.locator('small').is_visible()
             assert page.evaluate('document.documentElement.scrollWidth <= innerWidth'), (name, width, 'Yokai menu overflow')
+            # Community home uses the same section and navigation treatment as global Home.
+            page.set_content(shell.replace('<body>', '<body class="wired-community-space" data-wired-app-shell style="--community-accent:#d85a64;--community-readable-accent:#ed8a91;--community-rule:#444">') + """<section class="wired-community-overview"><section class="community-home-about"><h2>About</h2><p>Community description</p></section><section class="community-home-posts"><div class="wired-community-section-heading"><h2>Featured Posts</h2><button class="ghost small">View all</button></div><div class="community-home-post-grid"><button class="ghost community-home-post"><img alt="" src="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='56' height='56'%3E%3C/svg%3E"><span><strong>Featured post</strong><small>Member</small></span></button></div></section><section class="community-home-posts"><div class="wired-community-section-heading"><h2>Latest Posts</h2><button class="ghost small">View all</button></div><div class="community-home-post-grid community-home-latest-grid"><button class="ghost community-home-post"><span><strong>Latest post with a long title</strong><small>Member</small></span></button></div></section></section>""" + '</section></main></body></html>')
+            overview = page.locator('.wired-community-overview')
+            for section in overview.locator('.community-home-about,.community-home-posts').all():
+                assert section.evaluate("el => getComputedStyle(el).borderImageSource") == 'none'
+                assert section.evaluate("el => getComputedStyle(el).backgroundImage") == 'none'
+            for heading in overview.locator('h2').all():
+                assert heading.evaluate("el => getComputedStyle(el).textTransform") == 'none'
+            assert overview.locator('.community-home-post img').bounding_box()['width'] == 56
+            assert overview.locator('.wired-community-section-heading button').first.bounding_box()['height'] >= 44
+            assert page.evaluate('document.documentElement.scrollWidth <= innerWidth'), (name, width, 'community home overflow')
             page.close()
         browser.close()
         print(name, 'mobile Store and community fixtures passed')
