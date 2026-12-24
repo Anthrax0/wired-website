@@ -4298,30 +4298,78 @@ function homeCommunityOrder(items,userId){
  return items.slice().sort((a,b)=>(rank.get(String(a.id))??Infinity)-(rank.get(String(b.id))??Infinity));
 }
 function bindHomeCommunityOrder(grid,userId){
- if(!grid)return;
+ if(!grid||!userId||grid.dataset.communityOrderBound)return;
+ grid.dataset.communityOrderBound='true';
  const cards=()=>Array.from(grid.querySelectorAll(':scope > .amino-community-card'));
  const save=()=>{try{localStorage.setItem('wired:community-order:'+userId,JSON.stringify(cards().map(c=>c.querySelector('[data-open-community]').dataset.openCommunity)));}catch{toast('Community order could not be saved.');}};
- let drag=null,timer=null,suppressUntil=0;
- grid.querySelectorAll('.amino-community-card').forEach(card=>{
-  const handle=document.createElement('button');handle.type='button';handle.className='ghost';handle.textContent='⠿';handle.setAttribute('aria-label','Hold and drag to reorder community; use arrow keys to move');handle.style.cssText='position:absolute;bottom:5px;right:5px;z-index:5;touch-action:none;min-width:36px;min-height:36px;padding:3px;cursor:grab';card.append(handle);
-  handle.addEventListener('keydown',e=>{if(!['ArrowLeft','ArrowRight','ArrowUp','ArrowDown'].includes(e.key))return;e.preventDefault();const list=cards(),i=list.indexOf(card),j=i+(['ArrowLeft','ArrowUp'].includes(e.key)?-1:1);if(list[j]){grid.insertBefore(card,j<i?list[j]:list[j].nextSibling);save();handle.focus();}});
-  card.addEventListener('pointerdown',e=>{
-   if(!e.isPrimary||e.button!==0||e.target.closest('[data-open-community]'))return;
-   const startX=e.clientX,startY=e.clientY,id=e.pointerId;
-   drag={card,id,startX,startY,active:false,original:cards()};
-   timer=setTimeout(()=>{if(!drag||drag.id!==id)return;drag.active=true;card.style.opacity='.65';card.style.outline='2px solid var(--neon-cyan,#51f4ff)';card.setPointerCapture(id);},350);
+ let drag=null,frame=0,suppressUntil=0;
+ const moveTo=(card,target)=>{
+  const list=cards(),from=list.indexOf(card),to=list.indexOf(target);
+  if(from<0||to<0||from===to)return;
+  grid.insertBefore(card,to<from?target:target.nextSibling);
+ };
+ const dropAt=(x,y)=>{
+  if(!drag?.active)return;
+  const list=cards(),from=list.indexOf(drag.card);
+  const target=list.find(c=>{
+   if(c===drag.card)return false;
+   const r=c.getBoundingClientRect();
+   return x>=r.left&&x<=r.right&&y>=r.top&&y<=r.bottom;
   });
-  card.addEventListener('contextmenu',e=>{if(drag)e.preventDefault();});
+  if(!target)return;
+  const r=target.getBoundingClientRect(),horizontal=grid.scrollWidth>grid.clientWidth+2;
+  const to=list.indexOf(target),axis=horizontal?x:y,mid=horizontal?r.left+r.width/2:r.top+r.height/2;
+  if((to>from&&axis>=mid)||(to<from&&axis<=mid))moveTo(drag.card,target);
+ };
+ const autoScroll=()=>{
+  frame=0;if(!drag?.active||!grid.isConnected)return;
+  const r=grid.getBoundingClientRect();
+  const edge=36,dx=grid.scrollWidth>grid.clientWidth+2?(drag.x>r.right-edge?8:drag.x<r.left+edge?-8:0):0;
+  const viewport=window.visualViewport;
+  const top=viewport?.offsetTop||0,bottom=top+(viewport?.height||innerHeight);
+  const dy=dx?0:drag.y>bottom-56?8:drag.y<top+56?-8:0;
+  if(dx)grid.scrollLeft+=dx;
+  if(dy)window.scrollBy(0,dy);
+  if(dx||dy)dropAt(drag.x,drag.y);
+  frame=requestAnimationFrame(autoScroll);
+ };
+ cards().forEach(card=>{
+  const handle=document.createElement('button');handle.type='button';handle.className='ghost wired-community-reorder-handle';handle.textContent='⠿';handle.setAttribute('aria-label','Hold and drag to reorder community; use arrow keys to move');handle.style.cssText='position:absolute;bottom:5px;right:5px;z-index:5;touch-action:none;user-select:none;-webkit-user-select:none;min-width:44px;min-height:44px;padding:3px;cursor:grab';card.append(handle);
+  handle.addEventListener('keydown',e=>{
+   if(!['ArrowLeft','ArrowRight','ArrowUp','ArrowDown'].includes(e.key))return;
+   e.preventDefault();const list=cards(),i=list.indexOf(card),j=i+(['ArrowLeft','ArrowUp'].includes(e.key)?-1:1);
+   if(list[j]){moveTo(card,list[j]);save();handle.focus({preventScroll:true});handle.scrollIntoView({block:'nearest',inline:'nearest'});}
+  });
+  handle.addEventListener('pointerdown',e=>{
+   if(!e.isPrimary||e.button!==0||drag)return;
+   e.preventDefault();
+   drag={card,id:e.pointerId,startX:e.clientX,startY:e.clientY,x:e.clientX,y:e.clientY,active:false,original:cards()};
+   // Capture on the stable grid, not the card that is moved in the DOM.
+   try{grid.setPointerCapture(e.pointerId);}catch{}
+  });
+  handle.addEventListener('contextmenu',e=>e.preventDefault());
+  handle.addEventListener('click',e=>{e.preventDefault();e.stopPropagation();});
  });
  grid.addEventListener('pointermove',e=>{
   if(!drag||e.pointerId!==drag.id)return;
-  if(!drag.active){if(Math.hypot(e.clientX-drag.startX,e.clientY-drag.startY)>10){clearTimeout(timer);drag=null;}return;}
+  drag.x=e.clientX;drag.y=e.clientY;
+  if(!drag.active){
+   if(Math.hypot(e.clientX-drag.startX,e.clientY-drag.startY)<4)return;
+   drag.active=true;drag.card.classList.add('wired-community-dragging');
+   frame=requestAnimationFrame(autoScroll);
+  }
   if(e.cancelable)e.preventDefault();
-  const target=cards().find(c=>{if(c===drag.card)return false;const r=c.getBoundingClientRect();return e.clientX>=r.left&&e.clientX<=r.right&&e.clientY>=r.top&&e.clientY<=r.bottom;});
-  if(target){const list=cards();grid.insertBefore(drag.card,list.indexOf(target)<list.indexOf(drag.card)?target:target.nextSibling);}
+  dropAt(e.clientX,e.clientY);
  },{passive:false});
- const finish=e=>{if(!drag||e.pointerId!==drag.id)return;clearTimeout(timer);const d=drag;drag=null;if(d.active){d.card.style.opacity='';d.card.style.outline='';if(e.type==='pointercancel')d.original.forEach(c=>grid.append(c));else save();suppressUntil=Date.now()+500;}};
- grid.addEventListener('pointerup',finish);grid.addEventListener('pointercancel',finish);
+ const finish=e=>{
+  if(!drag||e.pointerId!==drag.id)return;
+  const d=drag;drag=null;cancelAnimationFrame(frame);frame=0;
+  d.card.classList.remove('wired-community-dragging');
+  if(e.type!=='pointerup'){if(d.active)d.original.forEach(c=>grid.append(c));}
+  else if(d.active){save();suppressUntil=Date.now()+350;}
+  try{if(grid.hasPointerCapture(d.id))grid.releasePointerCapture(d.id);}catch{}
+ };
+ grid.addEventListener('pointerup',finish);grid.addEventListener('pointercancel',finish);grid.addEventListener('lostpointercapture',finish);
  grid.addEventListener('click',e=>{if(Date.now()<suppressUntil){e.preventDefault();e.stopPropagation();}},true);
 }
 function renderWiredHome(view){
