@@ -120,6 +120,16 @@ with sync_playwright() as p:
             for cls in ('wired-profile-page','manager-panel','wired-all-communities','wired-inbox'):
                 page.set_content(native_shell + '<section class="'+cls+'"><div class="section-head"><h2>Page heading</h2></div></section></section></main></body></html>')
                 assert page.locator('.section-head h2').evaluate("el => getComputedStyle(el).borderImageSource")=='none', (name,width,cls)
+            # Remaining utility pages use the same restrained headings, touch controls and forms.
+            for section_id,section_class in (('communityEventsPanel',''),('communitySharedFolder',''),('communityMemberSettings',''),('','bug-report-page'),('','global-chat-section')):
+                page.set_content(native_shell + '<section id="'+section_id+'" class="'+section_class+'"><h2>Section title</h2><form class="bug-report-form"><label class="field">Name<input type="text"></label><label class="field">Category<select><option>General</option></select></label><button class="primary">Save</button></form></section></section></main></body></html>')
+                for control in page.locator('form :is(input,select,button)').all():
+                    assert control.bounding_box()['height']>=44
+                    assert control.evaluate("el => getComputedStyle(el).borderImageSource")=='none', (name,width,section_id,section_class)
+                assert page.evaluate('document.documentElement.scrollWidth <= innerWidth'), (name,width,section_id,section_class)
+            page.set_content(native_shell + '<div class="section-head"><h2>Create a Community</h2></div><div class="card form-card"><form id="communityForm"><label class="field">Name<input required></label><button class="primary">Create community</button></form></div></section></main></body></html>')
+            assert page.locator('.section-head h2').evaluate("el => getComputedStyle(el).borderImageSource")=='none'
+            assert page.locator('#communityForm input').bounding_box()['height']>=44
             # Community home uses the same section and navigation treatment as global Home.
             page.set_content(shell.replace('<body>', '<body class="wired-community-space" data-wired-app-shell style="--community-accent:#d85a64;--community-readable-accent:#ed8a91;--community-rule:#444">') + '</section></main></body></html>')
             render_home_posts(page)
