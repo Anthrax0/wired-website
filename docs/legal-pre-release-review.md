@@ -1,0 +1,15 @@
+# Legal and safety pre-release review — December 24, 2026
+
+Status: draft source review, NOT launch approval.
+
+## Verified external resources
+Official sources reviewed: FBI IC3 (ic3.gov), UK Report Fraud and Scotland 101 guidance (reportfraud.police.uk), Australia ReportCyber (cyber.gov.au/submit-a-report), NZ Police fraud/scam/cyber page, Garda cybercrime guidance, Singapore Police Force reporting, Germany Onlinewache, France Service Public cybercrime guidance, Europol national directory, INTERPOL local police guidance, US 988 Lifeline, Canada 988, Samaritans UK/Ireland, Lifeline Australia, Find A Helpline, NCMEC CyberTipline. Canada and India cybercrime portals reached but interactive forms could not be independently exercised. No actual crime reports or crisis calls were submitted. The Ireland and New Zealand links were made more specific. SMS links added to US/Canada and Australia crisis resources. Verify every link from an actual mobile browser before release.
+
+## Remaining release blockers
+- Finalize governing jurisdiction, liability cap, designated DMCA agent contact if seeking safe harbor, privacy policy effective date and required operator identification disclosures. Confirm November 18 creation date against reliable evidence; never backdate acceptance. Counsel review required.
+- Remove public draft language only after approval; assign a new immutable version and update every acceptance reference. The current draft version must not be treated as published terms.
+- FTC guidance: covered platforms must have an effective nonconsensual intimate image notice/removal process and remove qualifying material and known identical copies within 48 hours of a valid request. The enforcement deadline was May 19, 2026. This is a current compliance issue, not merely an optional future feature; verify applicability immediately. See https://www.ftc.gov/business-guidance/resources/complying-take-it-down-act and https://www.ftc.gov/news-events/news/press-releases/2026/05/ftc-begins-enforcing-take-it-down-act.
+- Finalize actual privacy data map, retention, deletion, rights request handling and notification obligations. Verify administration mailbox and appropriate secure evidence handling.
+- Configure and test legal intake gateway, CAPTCHA, abuse throttling, deduplication, response and notification delivery, human staff MFA and backup coverage; ensure urgent requests cannot be lost. Current UI is email draft only and staff queue disabled.
+- Test database SQL on isolated environment, not production; run advisors and permission matrix for all member/staff/bot roles. Existing-member UI is not server-side enforcement; cover direct API, RLS, storage, realtime and all alternate auth paths. Do not fabricate acceptance for existing or automated accounts.
+- Reconcile branch with current main; run browser tests including iPhone/Android layouts and sign-in/registration flows; verify service-worker cache behavior. No end-to-end testing or production deployment performed in this review.
