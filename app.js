@@ -4323,7 +4323,7 @@ function bindHomeCommunityOrder(grid,userId){
   if((to>from&&axis>=mid)||(to<from&&axis<=mid))moveTo(drag.card,target);
  };
  const autoScroll=()=>{
-  frame=0;if(!drag?.active||!grid.isConnected)return;
+  frame=0;if(!drag?.active)return;if(!grid.isConnected){finish();return;}
   const r=grid.getBoundingClientRect();
   const edge=36,dx=grid.scrollWidth>grid.clientWidth+2?(drag.x>r.right-edge?8:drag.x<r.left+edge?-8:0):0;
   const viewport=window.visualViewport;
@@ -4334,43 +4334,82 @@ function bindHomeCommunityOrder(grid,userId){
   if(dx||dy)dropAt(drag.x,drag.y);
   frame=requestAnimationFrame(autoScroll);
  };
+ const holdMs=350,slop=9;
+ const findCard=target=>{const card=target?.closest?.('.amino-community-card');return card?.parentElement===grid?card:null;};
+ const finish=(commit=false)=>{
+  if(!drag)return;
+  const d=drag;drag=null;clearTimeout(d.timer);cancelAnimationFrame(frame);frame=0;
+  d.card.classList.remove('wired-community-dragging');grid.removeAttribute('data-community-drag-active');
+  if(d.active){
+   if(commit)save();else d.original.forEach(card=>grid.append(card));
+   suppressUntil=Date.now()+450;
+  }
+  if(d.kind==='pointer')try{if(grid.hasPointerCapture(d.id))grid.releasePointerCapture(d.id);}catch{}
+ };
+ const begin=(card,kind,id,x,y)=>{
+  if(!card||drag)return;
+  suppressUntil=0;
+  const d={card,kind,id,startX:x,startY:y,x,y,active:false,original:cards(),timer:0};
+  drag=d;
+  d.timer=setTimeout(()=>{
+   if(drag!==d||!grid.isConnected||!d.card.isConnected){if(drag===d)finish();return;}
+   d.active=true;d.card.classList.add('wired-community-dragging');grid.dataset.communityDragActive='';
+   if(kind==='pointer')try{grid.setPointerCapture(id);}catch{}
+   frame=requestAnimationFrame(autoScroll);
+  },holdMs);
+ };
+ const track=(kind,id,x,y,event)=>{
+  if(!drag||drag.kind!==kind||drag.id!==id)return;
+  drag.x=x;drag.y=y;
+  if(!drag.active){
+   if(Math.hypot(x-drag.startX,y-drag.startY)>slop)finish();
+   return;
+  }
+  if(event.cancelable)event.preventDefault();
+  dropAt(x,y);
+ };
  cards().forEach(card=>{
-  const handle=document.createElement('button');handle.type='button';handle.className='ghost wired-community-reorder-handle';handle.textContent='⠿';handle.setAttribute('aria-label','Hold and drag to reorder community; use arrow keys to move');handle.style.cssText='position:absolute;bottom:5px;right:5px;z-index:5;touch-action:none;user-select:none;-webkit-user-select:none;min-width:44px;min-height:44px;padding:3px;cursor:grab';card.append(handle);
-  handle.addEventListener('keydown',e=>{
+  card.dataset.communityReorderCard='';
+  const open=card.querySelector('[data-open-community]');if(!open)return;
+  open.setAttribute('aria-description','Hold anywhere on this card to reorder, or use arrow keys while focused.');
+  open.addEventListener('keydown',e=>{
    if(!['ArrowLeft','ArrowRight','ArrowUp','ArrowDown'].includes(e.key))return;
    e.preventDefault();const list=cards(),i=list.indexOf(card),j=i+(['ArrowLeft','ArrowUp'].includes(e.key)?-1:1);
-   if(list[j]){moveTo(card,list[j]);save();handle.focus({preventScroll:true});handle.scrollIntoView({block:'nearest',inline:'nearest'});}
+   if(list[j]){moveTo(card,list[j]);save();open.focus({preventScroll:true});open.scrollIntoView({block:'nearest',inline:'nearest'});}
   });
-  handle.addEventListener('pointerdown',e=>{
-   if(!e.isPrimary||e.button!==0||drag)return;
-   e.preventDefault();
-   drag={card,id:e.pointerId,startX:e.clientX,startY:e.clientY,x:e.clientX,y:e.clientY,active:false,original:cards()};
-   // Capture on the stable grid, not the card that is moved in the DOM.
-   try{grid.setPointerCapture(e.pointerId);}catch{}
-  });
-  handle.addEventListener('contextmenu',e=>e.preventDefault());
-  handle.addEventListener('click',e=>{e.preventDefault();e.stopPropagation();});
  });
- grid.addEventListener('pointermove',e=>{
-  if(!drag||e.pointerId!==drag.id)return;
-  drag.x=e.clientX;drag.y=e.clientY;
-  if(!drag.active){
-   if(Math.hypot(e.clientX-drag.startX,e.clientY-drag.startY)<4)return;
-   drag.active=true;drag.card.classList.add('wired-community-dragging');
-   frame=requestAnimationFrame(autoScroll);
-  }
-  if(e.cancelable)e.preventDefault();
-  dropAt(e.clientX,e.clientY);
+ // Use touch events on phones: let the browser scroll normally before the hold,
+ // then cancel touchmove only after activation. Changing touch-action during
+ // an existing pointer gesture cannot reliably stop native scrolling on iOS.
+ grid.addEventListener('touchstart',e=>{
+  if(e.touches.length!==1){finish();return;}
+  const t=e.changedTouches[0];if(t)begin(findCard(e.target),'touch',t.identifier,t.clientX,t.clientY);
+ },{passive:true});
+ grid.addEventListener('touchmove',e=>{
+  if(drag?.kind!=='touch')return;
+  if(e.touches.length!==1){finish();return;}
+  const t=Array.from(e.touches).find(t=>t.identifier===drag.id);
+  if(t)track('touch',t.identifier,t.clientX,t.clientY,e);
  },{passive:false});
- const finish=e=>{
-  if(!drag||e.pointerId!==drag.id)return;
-  const d=drag;drag=null;cancelAnimationFrame(frame);frame=0;
-  d.card.classList.remove('wired-community-dragging');
-  if(e.type!=='pointerup'){if(d.active)d.original.forEach(c=>grid.append(c));}
-  else if(d.active){save();suppressUntil=Date.now()+350;}
-  try{if(grid.hasPointerCapture(d.id))grid.releasePointerCapture(d.id);}catch{}
- };
- grid.addEventListener('pointerup',finish);grid.addEventListener('pointercancel',finish);grid.addEventListener('lostpointercapture',finish);
+ grid.addEventListener('touchend',e=>{
+  if(drag?.kind!=='touch'||!Array.from(e.changedTouches).some(t=>t.identifier===drag.id))return;
+  if(drag.active&&e.cancelable)e.preventDefault();
+  finish(true);
+ },{passive:false});
+ grid.addEventListener('touchcancel',()=>{if(drag?.kind==='touch')finish();});
+ grid.addEventListener('pointerdown',e=>{
+  if(e.pointerType==='touch'||!e.isPrimary||e.button!==0)return;
+  begin(findCard(e.target),'pointer',e.pointerId,e.clientX,e.clientY);
+ });
+ grid.addEventListener('pointermove',e=>track('pointer',e.pointerId,e.clientX,e.clientY,e),{passive:false});
+ grid.addEventListener('pointerleave',e=>{if(drag?.kind==='pointer'&&drag.id===e.pointerId&&!drag.active)finish();});
+ grid.addEventListener('pointerup',e=>{if(drag?.kind==='pointer'&&drag.id===e.pointerId)finish(true);});
+ grid.addEventListener('pointercancel',e=>{if(drag?.kind==='pointer'&&drag.id===e.pointerId)finish();});
+ grid.addEventListener('lostpointercapture',e=>{if(drag?.kind==='pointer'&&drag.id===e.pointerId)finish();});
+ grid.addEventListener('scroll',()=>{if(drag&&!drag.active)finish();},{passive:true});
+ grid.addEventListener('contextmenu',e=>{if(findCard(e.target))e.preventDefault();});
+ grid.addEventListener('dragstart',e=>{if(findCard(e.target))e.preventDefault();});
+
  grid.addEventListener('click',e=>{if(Date.now()<suppressUntil){e.preventDefault();e.stopPropagation();}},true);
 }
 function renderWiredHome(view){
