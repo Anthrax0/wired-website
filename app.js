@@ -11077,7 +11077,7 @@ function communityHomePosts(posts,title,destination){
  const visible=destination==='latest'?posts:posts.slice(0,3);
  return '<section class="community-home-posts"><div class="wired-community-section-heading"><h2>'+escapeHTML(title)+'</h2>'+
   '<button type="button" class="ghost small" data-community-destination="'+destination+'">View all</button></div>'+
-  '<div class="wired-home-social-feed">'+visible.map(post=>{
+  '<div class="wired-home-social-feed'+(destination==='featured'?' wired-home-featured-feed':' wired-home-latest-feed')+'">'+visible.map(post=>{
    const name=escapeHTML(post.authorName||post.username||'WIRED member');
    const id=escapeHTML(post.id),open=' data-community-home-post="'+id+'" data-home-feed="'+destination+'"';
    const identity='<span class="post-author-avatar wired-presence-avatar">'+(post.authorAvatar?'<img src="'+escapeHTML(post.authorAvatar)+'" alt="" loading="lazy" decoding="async">':'W')+accountPresenceMarkup(post.author_id)+'</span><span class="wired-post-author-copy"><strong>'+name+'</strong><small>'+escapeHTML(new Date(post.created_at).toLocaleString())+'</small></span>';
