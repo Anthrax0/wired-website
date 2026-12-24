@@ -11019,6 +11019,7 @@ function communityDirectoryMarkup(){
  const levels=new Map(Object.entries(state.communityMemberLevels||{}).map(([id,points])=>[id,{communityPoints:Number(points)||0}]));
  const leaders=rows.filter(member=>['owner','mod'].includes(member.role)).sort((a,b)=>Number(b.role==='owner')-Number(a.role==='owner'));
  const recent=rows.filter(member=>member.on_page);
+ const featured=rows.filter(member=>member.featured_at).sort((a,b)=>Date.parse(b.featured_at)-Date.parse(a.featured_at)||String(a.user_id).localeCompare(String(b.user_id)));
  const {page,memberCount,recentCount}=communityDirectoryResult;
  const last=Math.max(0,Math.ceil(recentCount/30)-1);
  const paging=last?'<div class="section-head"><button type="button" class="ghost" data-directory-page="prev" '+(page===0?'disabled':'')+'>← Previous</button><span>Page '+(page+1)+' of '+(last+1)+'</span><button type="button" class="ghost" data-directory-page="next" '+(page===last?'disabled':'')+'>Next →</button></div>':'';
@@ -11032,7 +11033,7 @@ function communityDirectoryMarkup(){
    (member.user_id===state.user.id?'':'<button type="button" class="ghost small community-directory-follow" data-directory-follow="'+id+'">'+
     (member.following?'Unfollow':'Follow')+'</button>')+'</li>';
  }).join('')+'</ul>':'';
- return '<details class="community-directory-activity" open><summary>Who’s online</summary>'+
+ return (featured.length?'<section class="wired-featured-members" aria-label="Featured Members">'+group('Featured Members',featured)+'</section>':'')+'<details class="community-directory-activity" open><summary>Who’s online</summary>'+
   '<div data-directory-online>'+communityDirectoryOnlineMarkup(rows,levels)+'</div></details>'+
   '<h2>All Members ('+memberCount+')</h2>'+group('Leaders',leaders)+group('Recently Joined',recent)+paging+
   (rows.length?'':'<p class="hint">No members yet.</p>');
@@ -11047,7 +11048,13 @@ async function refreshCommunityDirectory(community,periodic=false,requestedPage)
  communityDirectoryRequest=request;
  let data,error;
  try{
-  ({data,error}=await sb.rpc('get_community_member_directory_page',{p_community_id:community.id,p_page:requestedPage??current?.page??0}));
+  const [directory,features]=await Promise.all([sb.rpc('get_community_member_directory_page',{p_community_id:community.id,p_page:requestedPage??current?.page??0}),sb.rpc('wired_featured_community_members',{p_community_id:community.id,p_action:'list'}).catch(()=>({error:true}))]);
+  ({data,error}=directory);
+  if(!error&&Array.isArray(data?.rows)&&!features.error&&Array.isArray(features.data?.rows)){
+   const merged=new Map(data.rows.map(row=>[row.user_id,row]));
+   for(const featured of features.data.rows){const original=merged.get(featured.user_id);merged.set(featured.user_id,original?{...original,featured_at:featured.featured_at}:featured);}
+   data.rows=[...merged.values()];
+  }
  }catch(failure){error=failure;}
  if(!error&&Array.isArray(data?.rows)&&communityDirectoryRequest===request){
   const ids=[...new Set(data.rows.map(member=>member.user_id).filter(Boolean))];
@@ -11079,7 +11086,7 @@ async function refreshCommunityDirectory(community,periodic=false,requestedPage)
   const updated=rows.map(member=>({...member,following:previousById.get(member.user_id)?.following??member.following}));
   const rosterChanged=result.page!==current?.page||result.memberCount!==current?.memberCount||result.recentCount!==current?.recentCount||updated.length!==previous.length||updated.some((member,index)=>{
    const old=previous[index];
-   return !old||['user_id','role','username','avatar_url','on_page','is_test_bot','online'].some(key=>member[key]!==old[key]);
+   return !old||['user_id','role','username','avatar_url','on_page','is_test_bot','online','featured_at'].some(key=>member[key]!==old[key]);
   });
   communityDirectoryResult={...result,rows:updated};
   if(rosterChanged){directory.innerHTML=communityDirectoryMarkup();return;}
@@ -11127,9 +11134,7 @@ async function handleCommunityDirectoryClick(event,community){
   if(state.activeCommunity!==community)return;
   const currentMember=communityDirectoryRows()?.find(row=>row.user_id===member.user_id);
   if(currentMember)currentMember.following=following;
-  const currentButton=Array.from($('communityMemberDirectory')?.querySelectorAll('[data-directory-follow]')||[])
-   .find(candidate=>candidate.dataset.directoryFollow===member.user_id);
-  if(currentButton)currentButton.textContent=following?'Unfollow':'Follow';
+  Array.from($('communityMemberDirectory')?.querySelectorAll('[data-directory-follow]')||[]).filter(candidate=>candidate.dataset.directoryFollow===member.user_id).forEach(currentButton=>{currentButton.textContent=following?'Unfollow':'Follow';});
  }catch(error){toast(errorText(error));}
  finally{button.disabled=false;}
 }
@@ -12781,8 +12786,8 @@ async function submitQuiz(event,id,onRefresh,profilePost){
 }
 
 function openMemberModeration(panel,community,userId,name){
- const trigger=panel.querySelector('#communityMemberModeration');
- const current=()=>panel.isConnected&&state.page==='community'&&state.activeCommunity?.id===community.id;
+ const trigger=panel.querySelector('#communityMemberModeration'),actor=state.user?.id;
+ const current=()=>panel.isConnected&&state.page==='community'&&state.activeCommunity?.id===community.id&&state.user?.id===actor;
  if(!current()||$('memberModerationDialog'))return;
  const dialog=document.createElement('dialog');
  dialog.id='memberModerationDialog';
@@ -12800,6 +12805,7 @@ function openMemberModeration(panel,community,userId,name){
   if(action==='strike')void strikeCommunityMember(community,userId);
   if(action==='warning')void warnCommunityMember(community,userId);
   if(action==='ban'||action==='unban')void setMemberBanned(userId,action==='ban');
+  if(action==='feature-member'||action==='unfeature-member')void changeCommunityFeaturedMember(community,userId,action==='feature-member');
  },{once:true});
  dialog.addEventListener('click',event=>{if(event.target===dialog)dialog.close();});
  document.body.append(dialog);
@@ -12821,6 +12827,15 @@ function openMemberModeration(panel,community,userId,name){
   }catch(error){history.textContent=errorText(error);}
  });
  if(userId===state.user?.id)return;
+ if(state.canFeatureCommunityPosts){
+  void sb.rpc('wired_featured_community_members',{p_community_id:community.id,p_action:'status',p_user_id:userId}).then(({data,error})=>{
+   if(error||!dialog.open||!current()||typeof data?.featured!=='boolean')return;
+   const button=document.createElement('button');button.type='button';button.className='ghost';
+   button.textContent=data.featured?'Unfeature member':'Feature member';button.dataset.featureMember=String(!data.featured);
+   button.onclick=()=>{action=data.featured?'unfeature-member':'feature-member';dialog.close();};
+   dialog.querySelector('.member-moderation-actions').prepend(button);
+  }).catch(()=>{});
+ }
  void (async()=>{
   try{
    const [membership,banStatus,visibility]=await Promise.all([
@@ -12847,6 +12862,18 @@ function openMemberModeration(panel,community,userId,name){
    if(dialog.open&&current())toast(errorText(error));
   }
  })();
+}
+async function changeCommunityFeaturedMember(community,userId,feature){
+ const actor=state.user?.id;
+ const current=()=>state.page==='community'&&state.activeCommunity?.id===community.id&&state.user?.id===actor&&state.canFeatureCommunityPosts;
+ if(!current())return;
+ try{
+  const {data,error}=await sb.rpc('wired_featured_community_members',{p_community_id:community.id,p_action:feature?'feature':'unfeature',p_user_id:userId});
+  if(error)throw error;if(!current())return;
+  if(data?.featured!==feature)throw new Error('Featured member change was not confirmed.');
+  toast(feature?'Member featured.':'Member unfeatured.');
+  if(state.communityTab==='members'&&!$('closeLocalProfile'))await refreshCommunityDirectory(community,false);
+ }catch(error){if(current())toast(errorText(error));}
 }
 async function changeCommunityProfileVisibility(community,userId,hide){
  const actor = state.user?.id;
@@ -13333,7 +13360,7 @@ async function openCommunityMemberProfile(userId,cid=state.activeCommunity?.id,s
   const theme=profileThemeClass(cosmetics.theme);
   const panel=document.createElement('section');panel.className='card profile-unified-card community-local-profile-detail '+(cosmetics.theme?'equipped-profile-theme ':'')+theme+' '+profileBackgroundClass(cosmetics.background);
   const own=userId===uid&&!preview;
-  const canModerate=!preview&&!own&&(['owner','mod'].includes(state.activeCommunityRole)||curatorProfileStaff);
+  const canModerate=!preview&&!own&&(['owner','mod'].includes(state.activeCommunityRole)||curatorProfileStaff||state.canFeatureCommunityPosts);
   const target=membership.data;
   const canManageTitles=staff&&!titleRows.error&&!!target&&!target.banned&&(!target.banned_until||Date.parse(target.banned_until)<=Date.now());
   const titles=titleRows.data||[];
