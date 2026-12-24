@@ -104,5 +104,26 @@ with sync_playwright() as p:
    assert page.evaluate('savedOrder()')==['b','c','a'], (engine,width,'touch reorder')
    page.locator('[data-open-community="a"]').locator('..').locator('.wired-community-reorder-handle').press('ArrowLeft')
    assert page.evaluate('savedOrder()')==['b','a','c'], (engine,width,'keyboard reorder')
+   # Home scheduling submits to the existing community event system, not a separate calendar.
+   page.set_content(html)
+   source=(root/'app.js').read_text()
+   scheduler=source[source.index('function openHomeMovieNightScheduler('):source.index('function mountHomeWatchSchedule(')]
+   page.evaluate("""code => {
+     const state={user:{id:'owner'},page:'home'};
+     window.movieNightRows=[];window.movieNightRefreshed=false;
+     const sb={from:table=>({insert:async row=>{movieNightRows.push({table,row});return {error:null};}})};
+     const openProfileReportDialog=(title,markup)=>{const dialog=document.createElement('dialog');dialog.innerHTML='<h2>'+title+'</h2>'+markup;document.body.append(dialog);dialog.showModal();return dialog;};
+     const escapeHTML=value=>String(value).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('"','&quot;');
+     new Function('state','sb','openProfileReportDialog','escapeHTML','toast','errorText',code+';openHomeMovieNightScheduler("owner",()=>[{id:"community-a",name:"Community A"}],()=>{window.movieNightRefreshed=true;});')(state,sb,openProfileReportDialog,escapeHTML,()=>{},e=>String(e));
+   }""",scheduler)
+   dialog=page.locator('dialog[data-movie-night-scheduler]')
+   assert dialog.locator('select[name=community] option').count()==1
+   dialog.locator('input[name=title]').fill('Movie Night')
+   dialog.locator('textarea[name=description]').fill('Watch together')
+   future=page.evaluate("""() => {const date=new Date(Date.now()+86400000);date.setMinutes(date.getMinutes()-date.getTimezoneOffset());return date.toISOString().slice(0,16);}""")
+   dialog.locator('input[name=starts]').fill(future)
+   dialog.get_by_role('button',name='Schedule Movie Night').click()
+   page.wait_for_function('window.movieNightRefreshed')
+   assert page.evaluate('movieNightRows.length===1 && movieNightRows[0].table==="community_events" && movieNightRows[0].row.category==="watch-party" && movieNightRows[0].row.community_id==="community-a"')
    page.close()
   browser.close();print(engine,'passed at 320, 390, and 430px')
