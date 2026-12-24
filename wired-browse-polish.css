@@ -136,3 +136,95 @@
     min-height: 44px !important;
   }
 }
+
+/* Content-first Livewire feed. Scope to community content, not equipped profiles,
+   media, polls, quizzes, or moderation controls. */
+@layer wired-browse-polish {
+  :root[data-wired-theme="livewire"] body.wired-community-space #view .community-feed {
+    background: var(--community-panel,#151619) !important; border: 0 !important;
+    border-image: none !important; border-radius: 0 !important; box-shadow: none !important;
+    padding: 10px !important; min-width: 0 !important;
+  }
+  :root[data-wired-theme="livewire"] body.wired-community-space #view .community-feed > .wired-feed-heading {
+    display: flex !important; align-items: center !important; justify-content: space-between !important;
+    gap: 8px !important; padding: 0 0 6px !important; background: transparent !important;
+    border: 0 !important; border-image: none !important; box-shadow: none !important;
+  }
+  :root[data-wired-theme="livewire"] body.wired-community-space #view .community-feed :is(#communityFeedTitle,.community-pinned-posts > .wired-community-section-heading > h3) {
+    background: transparent !important; border: 0 !important; border-image: none !important;
+    box-shadow: none !important; text-shadow: none !important; padding: 0 !important;
+    min-height: 0 !important; height: auto !important; margin: 0 !important;
+    color: var(--community-readable-accent,#f2f3f5) !important; -webkit-text-fill-color: currentColor !important;
+    font: 650 1.1rem/1.35 system-ui,sans-serif !important; text-transform: none !important; letter-spacing: normal !important;
+  }
+  :root[data-wired-theme="livewire"] body.wired-community-space #view .community-feed #communityFeedTitle::before,
+  :root[data-wired-theme="livewire"] body.wired-community-space #view .community-feed #communityFeedTitle::after {
+    content: none !important; display: none !important;
+  }
+  :root[data-wired-theme="livewire"] body.wired-community-space #view .community-feed :is(.community-feed-tools,.community-feed-posts,.community-pinned-posts),
+  :root[data-wired-theme="livewire"] body.wired-community-space #view .community-local-profile-detail:not(.equipped-profile-theme,[class*="-theme"],[class*="-profile-background"],[data-profile-background]:not([data-profile-background=""]),[style*="background"]) .wired-profile-post-feed {
+    min-width: 0 !important; gap: 0 !important; background: transparent !important;
+    border: 0 !important; border-image: none !important; box-shadow: none !important;
+  }
+  :root[data-wired-theme="livewire"] body.wired-community-space #view .community-feed-tools {
+    display: flex !important; flex-wrap: wrap !important; padding: 0 0 6px !important;
+    border-bottom: 1px solid var(--community-rule,#ffffff20) !important;
+  }
+  :root[data-wired-theme="livewire"] body.wired-community-space #view .community-feed-tools > button {
+    min-height: 44px !important; padding: 6px 10px !important; background: transparent !important;
+    border: 0 !important; border-image: none !important; box-shadow: none !important; text-shadow: none !important;
+    font: 600 .85rem/1.3 system-ui,sans-serif !important; text-transform: none !important;
+  }
+  :root[data-wired-theme="livewire"] body.wired-community-space #view :is(.community-feed,.community-local-profile-detail:not(.equipped-profile-theme,[class*="-theme"],[class*="-profile-background"],[data-profile-background]:not([data-profile-background=""]),[style*="background"]) .wired-profile-post-feed) article.post[data-community-post] {
+    box-sizing: border-box !important; min-width: 0 !important; max-width: 100% !important;
+    background: transparent !important; border: 0 !important; border-image: none !important;
+    border-bottom: 1px solid var(--community-rule,#ffffff20) !important;
+    border-radius: 0 !important; box-shadow: none !important; margin: 0 !important; padding: 14px 2px !important;
+  }
+  :root[data-wired-theme="livewire"] body.wired-community-space #view :is(.community-feed,.community-local-profile-detail:not(.equipped-profile-theme,[class*="-theme"],[class*="-profile-background"],[data-profile-background]:not([data-profile-background=""]),[style*="background"]) .wired-profile-post-feed) article.post[data-community-post] :is(.post-author-row,.community-post-footer,.community-post-actions,.post-reactions) {
+    background: transparent !important; border: 0 !important; border-image: none !important;
+    box-shadow: none !important; min-width: 0 !important; max-width: 100% !important;
+  }
+  :root[data-wired-theme="livewire"] body.wired-community-space #view :is(.community-feed,.community-local-profile-detail:not(.equipped-profile-theme,[class*="-theme"],[class*="-profile-background"],[data-profile-background]:not([data-profile-background=""]),[style*="background"]) .wired-profile-post-feed) article.post[data-community-post] :is(.community-post-actions,.post-reactions) {
+    display: flex !important; flex-wrap: wrap !important; gap: 2px 6px !important;
+  }
+  :root[data-wired-theme="livewire"] body.wired-community-space #view :is(.community-feed,.community-local-profile-detail:not(.equipped-profile-theme,[class*="-theme"],[class*="-profile-background"],[data-profile-background]:not([data-profile-background=""]),[style*="background"]) .wired-profile-post-feed) article.post[data-community-post] :is(.community-post-actions > button,.post-reactions > button:not(.selected),.community-post-options > summary,.profile-comment-reply,.comment-disclosure > summary) {
+    background: transparent !important; border: 0 !important; border-image: none !important;
+    border-radius: 6px !important; box-shadow: none !important; text-shadow: none !important;
+    min-height: 44px !important; min-width: 44px !important; padding: 6px 8px !important;
+    font: 500 .85rem/1.3 system-ui,sans-serif !important; text-transform: none !important; letter-spacing: normal !important;
+  }
+  :root[data-wired-theme="livewire"] body.wired-community-space #view .community-feed .post-reactions > button.selected {
+    min-height: 44px !important; min-width: 44px !important;
+  }
+  :root[data-wired-theme="livewire"] body.wired-community-space #view .community-feed article.post[data-community-post] :is(.wired-post-title,.wired-post-body) {
+    overflow-wrap: anywhere !important; text-shadow: none !important; letter-spacing: normal !important;
+  }
+  :root[data-wired-theme="livewire"] body.wired-community-space #view .community-feed article.post[data-community-post] .wired-post-title {
+    font: 650 1.1rem/1.4 system-ui,sans-serif !important; text-transform: none !important;
+    background: none !important; border: 0 !important; box-shadow: none !important;
+  }
+  :root[data-wired-theme="livewire"] body.wired-community-space #view .community-feed article.post[data-community-post] .profile-comments {
+    margin-top: 8px !important; padding-top: 8px !important; border: 0 !important;
+    border-top: 1px solid var(--community-rule,#ffffff20) !important;
+    background: transparent !important; box-shadow: none !important;
+  }
+  :root[data-wired-theme="livewire"] body.wired-community-space #view .community-feed article.post[data-community-post] .profile-comment {
+    background: transparent !important; border: 0 !important; border-top: 1px solid var(--community-rule,#ffffff20) !important;
+    border-radius: 0 !important; box-shadow: none !important; min-width: 0 !important;
+  }
+  :root[data-wired-theme="livewire"] body.wired-community-space #view .community-feed article.post[data-community-post] .profile-comment-reply-item {
+    border-inline-start: 2px solid var(--community-rule,#ffffff20) !important;
+  }
+  :root[data-wired-theme="livewire"] body.wired-community-space #view .community-feed .wiki-library .wiki-tile {
+    background: var(--community-surface,#202226) !important; border: 0 !important; border-image: none !important;
+    border-radius: 8px !important; box-shadow: none !important; min-width: 0 !important;
+  }
+  :root[data-wired-theme="livewire"] body.wired-community-space #view .community-feed .wiki-library .wiki-tile strong {
+    font: 600 .9rem/1.35 system-ui,sans-serif !important; text-transform: none !important;
+    text-shadow: none !important; letter-spacing: normal !important;
+  }
+  :root[data-wired-theme="livewire"] body.wired-community-space #view .community-feed :is(button,summary):focus-visible {
+    outline: 2px solid var(--community-readable-accent,#ff525c) !important; outline-offset: -2px !important;
+  }
+}
