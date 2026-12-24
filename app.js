@@ -3294,7 +3294,7 @@ function renderPeople(){
  const q=state.peopleQuery.trim().toLowerCase();const results=(state.peopleSearchResults||state.people).filter(p=>[p.username,p.display_name].some(n=>String(n||"").toLowerCase().includes(q.replace(/^@/,""))));
  const personCard=p=>{const fr=[...state.incomingRequests,...state.outgoingRequests,...state.friends].find(x=>x.sender_id===p.id||x.recipient_id===p.id);const isFollowing=state.peopleFollowing?.has(p.id);const avatar=p.avatar_url?'<img loading="lazy" decoding="async" src="'+escapeHTML(p.avatar_url)+'" alt="">':'W';return '<article class="card people-card"><button class="people-person" data-person="'+escapeHTML(p.id)+'"><span class="profile-avatar wired-presence-avatar">'+avatar+accountPresenceMarkup(p.id)+'</span><span><b>'+escapeHTML(p.display_name||p.username||'WIRED member')+'</b><small>@'+escapeHTML(p.username||'')+'</small>'+aiBotBadge(p)+'<small>'+escapeHTML(p.bio||'WIRED member')+'</small></span></button><div class="people-actions"><button class="ghost" data-follow="'+escapeHTML(p.id)+'">'+(isFollowing?'Following':'＋ Follow')+'</button><button class="ghost" data-friend="'+escapeHTML(p.id)+'">'+(fr?.status==='accepted'?'Friends':fr?.status==='pending'?(fr.sender_id===state.user.id?'Requested':'Accept request'):'Add friend')+'</button></div></article>';};
  const list=(rows,empty,allowResponse=false)=>rows.length?rows.map(x=>'<div class="people-request"><span>'+escapeHTML(x.person?.username||'WIRED member')+'</span>'+(allowResponse&&x.status==='pending'?'<button class="ghost" data-accept="'+x.id+'">Accept</button><button class="ghost" data-decline="'+x.id+'">Decline</button>':'')+'</div>').join(''):'<div class="empty">'+empty+'</div>';
- const v=$('view');v.innerHTML='<div class="section-head"><h2>Global Members</h2><p>Find and connect with WIRED members everywhere.</p></div><label class="field">Search profiles<input id="peopleSearch" type="search" value="'+escapeHTML(state.peopleQuery)+'" placeholder="Search username or User ID"></label><div class="people-grid">'+results.map(personCard).join('')+'</div><div class="section-head"><h2>Friend Requests</h2></div><div class="card"><h3>Incoming</h3>'+list(state.incomingRequests,'No incoming requests.',true)+'<h3>Sent</h3>'+list(state.outgoingRequests,'No pending requests sent.')+'</div><div class="section-head"><h2>Your Friends</h2></div><div class="card">'+(state.friends.length?state.friends.map(x=>'<div class="people-request"><span>'+escapeHTML(x.person?.username||'WIRED member')+'</span><button class="ghost" data-chat="'+escapeHTML(x.person?.username||'')+'">Message</button></div>').join(''):'<div class="empty">Your accepted friends will appear here.</div>')+'</div>';
+ const v=$('view');v.innerHTML='<div class="section-head"><h2>Global Members</h2></div><label class="field">Search profiles<input id="peopleSearch" type="search" value="'+escapeHTML(state.peopleQuery)+'" placeholder="Search username or User ID"></label><div class="people-grid">'+results.map(personCard).join('')+'</div><div class="section-head"><h2>Friend Requests</h2></div><div class="card"><h3>Incoming</h3>'+list(state.incomingRequests,'No incoming requests.',true)+'<h3>Sent</h3>'+list(state.outgoingRequests,'No pending requests sent.')+'</div><div class="section-head"><h2>Your Friends</h2></div><div class="card">'+(state.friends.length?state.friends.map(x=>'<div class="people-request"><span>'+escapeHTML(x.person?.username||'WIRED member')+'</span><button class="ghost" data-chat="'+escapeHTML(x.person?.username||'')+'">Message</button></div>').join(''):'<div class="empty">Your accepted friends will appear here.</div>')+'</div>';
  $('peopleSearch')?.addEventListener('input',e=>{state.peopleQuery=e.target.value;renderPeople();const el=$('peopleSearch');el?.focus();el?.setSelectionRange(state.peopleQuery.length,state.peopleQuery.length);});
  v.querySelectorAll('[data-person]').forEach(b=>b.addEventListener('click',()=>openMemberProfile(b.dataset.person)));
  v.querySelectorAll('[data-follow]').forEach(b=>b.addEventListener('click',()=>toggleFollow(b.dataset.follow)));
@@ -5824,7 +5824,7 @@ function updateYokaiCareFilter(){
   const section=filter.closest('.pet-section');
   let shown=0;
   section.querySelectorAll('[data-owned-yokai]').forEach(card=>{
-    card.hidden=filter.checked&&yokaiCareReadyCount(card.dataset.ownedYokai)===0;
+    card.hidden=filter.checked&&yokaiCareReadyCount(card.dataset.ownedYokai)===0&&!card.querySelector('[data-expedition-active]');
     if(!card.hidden)shown++;
   });
   section.querySelectorAll('.yokai-rarity-group').forEach(group=>{
@@ -7751,74 +7751,96 @@ function sortOwnedYokai(pets, order) {
   });
 }
 
-function bindYokaiExpeditions(panel,pets){
- const owner=state.user.id,body=panel.querySelector('[data-expedition-body]'),status=panel.querySelector('[role="status"]');
- const current=()=>panel.isConnected&&state.user?.id===owner;
+// All care sheets share the account's single daily expedition allowance.
+const yokaiExpeditionPending=new Map();
+function yokaiExpeditionCareMarkup(pet){
+ return '<section class="wired-yokai-expedition" data-care-expedition="'+escapeHTML(pet.id)+'"><h4>Expedition</h4><p class="hint" role="status">Loading expedition…</p><div data-expedition-body></div></section>';
+}
+function bindYokaiCareExpeditions(view,pets){
+ const owner=state.user?.id,panels=[...view.querySelectorAll('[data-care-expedition]')];
+ if(!owner||!panels.length)return;
+ const current=()=>state.user?.id===owner&&state.page==='pets'&&state.yokaiSanctuaryView==='owned'&&panels[0].isConnected;
  let busy=false;
- const rpc=async (action,args={})=>{
-  const {data,error}=await sb.rpc('yokai_expedition',{p_action:action,...args});
-  if(error)throw error;
-  return data;
- };
- const name=pet=>yokaiCompanionName(pet?.nickname,pet?.pet_species?.name)||'Yokai';
+ const rpc=async(action,args={})=>{const {data,error}=await sb.rpc('yokai_expedition',{p_action:action,...args});if(error)throw error;return data;};
  function display(data){
-  const expedition=data.active;
-  if(expedition){
-   const pet=pets.find(p=>p.id===expedition.pet_id);
-   const localReady=Date.now()+Math.max(0,Date.parse(expedition.ready_at)-Date.parse(data.server_time));
-   body.innerHTML='<div class="yokai-expedition-companion">'+yokaiCompanionPortrait(pet)+
-    '<p><strong>'+escapeHTML(name(pet))+'</strong> · '+Number(expedition.xp)+' base XP · '+Number(expedition.points)+' points</p></div>'+
-    '<button type="button" class="primary" data-expedition-claim="'+escapeHTML(expedition.id)+'" data-ready-at="'+new Date(localReady).toISOString()+'"></button>';
-   updateYokaiExpeditionCountdown();
-  }else if(!data.can_start){
-   body.innerHTML='<p>Today’s expedition is complete. You can start another after midnight UTC.</p>';
-  }else if(!pets.length){
-   body.innerHTML='<p>Adopt a companion in Yokai Hollow to start an expedition.</p>';
-  }else{
-   body.innerHTML='<form>'+yokaiCompanionPicker(pets,{name:'pet',label:'Companion',selected:pets[0].id,showLevel:true})+
-    '<label class="field">Expedition length<select name="minutes"><option value="30">30 minutes · 3 base XP · 2 points</option><option value="120">2 hours · 6 base XP · 3 points</option><option value="480">8 hours · 10 base XP · 5 points</option></select></label><button type="submit" class="primary">Start expedition</button></form>';
+  const active=data.active,pet=pets.find(p=>String(p.id)===String(active?.pet_id));
+  const name=pet?yokaiCompanionName(pet.nickname,pet.pet_species?.name):'Another Yokai';
+  for(const panel of panels){
+   const id=panel.dataset.careExpedition,body=panel.querySelector('[data-expedition-body]'),status=panel.querySelector('[role="status"]');
+   status.textContent='';
+   const onExpedition=!!active&&String(active.pet_id)===id;
+   panel.toggleAttribute('data-expedition-active',onExpedition);
+   if(onExpedition){
+    const remaining=Math.max(0,Date.parse(active.ready_at)-Date.parse(data.server_time));
+    const localReady=Date.now()+remaining;
+    status.textContent='On expedition · '+Number(active.xp)+' base XP · '+Number(active.points)+' points';
+    body.innerHTML='<button type="button" class="primary" data-expedition-claim="'+escapeHTML(active.id)+'" data-ready-at="'+new Date(localReady).toISOString()+'"></button>';
+   }else if(active){
+    status.textContent=name+' is on an expedition.';
+    body.replaceChildren();
+   }else if(!data.can_start){
+    status.textContent='Daily expedition used. Resets at midnight UTC.';
+    body.replaceChildren();
+   }else{
+    status.textContent='One expedition per account per UTC day.';
+    body.innerHTML='<form data-care-expedition-form><label class="field"><span>Duration</span><select name="minutes" aria-label="Expedition duration"><option value="30">30 min · 3 base XP · 2 points</option><option value="120">2 hours · 6 base XP · 3 points</option><option value="480">8 hours · 10 base XP · 5 points</option></select></label><button type="submit" class="primary">Start expedition</button></form>';
+   }
   }
+  updateYokaiExpeditionCountdown();updateYokaiCareFilter();
  }
  async function run(action,args={}){
   if(busy||!current())return;
   busy=true;
-  status.textContent=action==='status'?'Loading expeditions…':action==='start'?'Starting expedition…':'Claiming rewards…';
+  for(const panel of panels){panel.querySelectorAll('button,select').forEach(el=>el.disabled=true);panel.querySelector('[role="status"]').textContent=action==='status'?'Loading expedition…':action==='start'?'Starting expedition…':'Claiming rewards…';}
   try{
-   let data=await rpc(action,args);
+   const previous=yokaiExpeditionPending.get(owner);
+   if(previous)await previous.catch(()=>{});
    if(!current())return;
-   if(action==='claim'){
-    status.textContent='Claimed '+Number(data.xp)+' XP and '+Number(data.points)+' WIRED points.';
-    body.replaceChildren();
-    void Promise.allSettled([loadPetParadise(),loadGlobalStore()]);
-    data=await rpc('status');
-   }else status.textContent='';
+   if(action!=='status'&&previous){display(await rpc('status'));return;}
+   let data;
+   if(action==='status')data=await rpc('status');
+   else {
+    const pending=rpc(action,args);yokaiExpeditionPending.set(owner,pending);
+    try{data=await pending;}finally{if(yokaiExpeditionPending.get(owner)===pending)yokaiExpeditionPending.delete(owner);}
+   }
+   if(action==='claim'&&state.user?.id===owner){
+    toast('Claimed '+Number(data.xp)+' XP and '+Number(data.points)+' WIRED points.');
+    await Promise.allSettled([loadPetParadise(),loadGlobalStore()]);
+    if(current()){renderPetParadise();return;}
+   }
+   if(!current())return;
+   if(action==='claim')data=await rpc('status');
    if(current())display(data);
   }catch(error){
    if(!current())return;
-   status.textContent+=(status.textContent.startsWith('Claimed')?' Could not refresh: ':' ')+errorText(error);
-   if(!body.firstChild)body.innerHTML='<button type="button" class="ghost" data-expedition-retry>Retry</button>';
+   for(const panel of panels){
+    panel.querySelector('[role="status"]').textContent=errorText(error);
+    panel.querySelector('[data-expedition-body]').innerHTML='<button type="button" class="ghost" data-expedition-retry>Retry</button>';
+   }
   }finally{busy=false;}
  }
- panel.addEventListener('submit',event=>{
-  event.preventDefault();
-  const form=new FormData(event.target);
-  void run('start',{p_pet:form.get('pet'),p_minutes:Number(form.get('minutes'))});
- });
- panel.addEventListener('click',event=>{
-  const claim=event.target.closest('[data-expedition-claim]');
-  if(claim&&!claim.disabled)void run('claim',{p_expedition:claim.dataset.expeditionClaim});
-  if(event.target.closest('[data-expedition-retry]'))void run('status');
- });
+ for(const panel of panels){
+  panel.addEventListener('submit',event=>{
+   if(!event.target.matches('[data-care-expedition-form]'))return;
+   event.preventDefault();
+   const minutes=Number(new FormData(event.target).get('minutes'));
+   if([30,120,480].includes(minutes))void run('start',{p_pet:panel.dataset.careExpedition,p_minutes:minutes});
+  });
+  panel.addEventListener('click',event=>{
+   const claim=event.target.closest('[data-expedition-claim]');
+   if(claim&&!claim.disabled)void run('claim',{p_expedition:claim.dataset.expeditionClaim});
+   if(event.target.closest('[data-expedition-retry]'))void run('status');
+  });
+ }
  void run('status');
 }
-
 function updateYokaiExpeditionCountdown(){
- const button=document.querySelector('[data-expedition-claim]');
- if(!button)return;
- const remaining=yokaiRechargeLabel(button.dataset.readyAt);
- button.disabled=Boolean(remaining);
- const label=remaining?'Ready in '+remaining:'Claim rewards';
- if(button.textContent!==label)button.textContent=label;
+ for(const button of document.querySelectorAll('[data-expedition-claim]')){
+  const remaining=yokaiRechargeLabel(button.dataset.readyAt);
+  const label=remaining?'Ready in '+remaining:'Claim rewards';
+  button.disabled=Boolean(remaining)||yokaiExpeditionPending.has(state.user?.id);
+  if(button.textContent!==label)button.textContent=label;
+ }
 }
 
 function renderPetParadise(ownedSortOverride){
@@ -7833,6 +7855,7 @@ function renderPetParadise(ownedSortOverride){
   const companionCountLabel=wiredStaffAccess?pets.length+' companions, unlimited capacity':pets.length+' of '+YOKAI_OWNERSHIP_LIMIT+' companions';
   const listingCompanion=pets.find(pet=>pet.id===state.yokaiListingCompanionId)||pets[0];
   const rarityLabel=r=>({common:"Common",uncommon:"Uncommon",rare:"Rare",epic:"Epic",legendary:"Legendary",mythical:"Mythical"}[String(r||"").toLowerCase()]||r);
+  if(state.yokaiSanctuaryView==='expeditions'){state.yokaiSanctuaryView='owned';saveWiredRoute();}
   const sanctuaryView=state.yokaiSanctuaryView||'home';
   const sortKey='wired:ownedYokaiSort:'+state.user.id;
   const sortOptions=[['rarity','Rarity'],['level','Level (highest first)'],['name','Name (A–Z)']];
@@ -7849,12 +7872,12 @@ function renderPetParadise(ownedSortOverride){
     const displayName=eternal?(species.fourth_evolved_name||("Eternal "+(species.third_evolved_name||species.name||"Yokai"))):ascendant?(species.third_evolved_name||("Ascendant "+(species.evolved_name||species.name||"Yokai"))):evolved?(species.evolved_name||("Awakened "+(species.name||"Yokai"))):(species.name||"WIRED spirit");
     const portraitUrl=yokaiPortraitUrl(species.name,species.slug,level);
     const backgroundSku=state.yokaiBackgrounds?.[p.id]?.sku;
-    return '<article data-owned-yokai="'+escapeHTML(p.id)+'" class="pet-card pet-rarity-'+escapeHTML(species.rarity||"common")+'"><div class="pet-card-top"><div class="yokai-card-classification"><span class="pet-rarity">'+rarityLabel(species.rarity||"common")+'</span>'+yokaiTestSubjectBadge(p)+'</div><div class="yokai-card-controls"><span class="pet-level">LVL '+level+'</span>'+ownedYokaiActions(p)+'</div></div><label class="yokai-invite-switch"><span>Allow Invites to Duels</span><input type="checkbox" role="switch" data-duel-invites="'+escapeHTML(p.id)+'"'+(p.allow_duel_invites?' checked':'')+'><span class="yokai-invite-track" aria-hidden="true"></span></label><div class="pet-creature yokai-owned-art yokai-motion yokai-'+escapeHTML(species.slug||"spirit")+(evolved?" yokai-awakened":"")+yokaiBackgroundClass(backgroundSku)+'"'+yokaiBackgroundStyle(backgroundSku)+'><img class="yokai-portrait-image" src="'+portraitUrl+'" alt="'+escapeHTML(yokaiTypeName(displayName))+' gothic anime portrait">' + yokaiAccessoryOverlay((state.petEquipment||[]).filter(x=>x.pet_id===p.id),p) + '</div><h3>'+escapeHTML(yokaiCompanionName(p.nickname,species.name))+'</h3><p class="pet-species">'+escapeHTML(yokaiTypeName(displayName))+(eternal?' <span class="yokai-evolved-tag">✵ ETERNAL</span>':ascendant?' <span class="yokai-evolved-tag">✺ ASCENDANT</span>':evolved?' <span class="yokai-evolved-tag">✦ AWAKENED</span>':'')+'</p><button type="button" class="ghost small yokai-care-shortcut" data-yokai-care-summary="'+escapeHTML(p.id)+'">'+yokaiCareReadyLabel(p.id)+'</button>'+yokaiXpProgressMarkup(p,level)+(eternal?'<p class="yokai-evolution-note">✵ '+escapeHTML(species.fourth_evolution_description||"Your yokai has transcended!")+'</p>':ascendant?'<p class="yokai-evolution-note">✺ '+escapeHTML(species.third_evolution_description||"Your yokai has ascended!")+' Next transcendence: level 90.</p>':evolved?'<p class="yokai-evolution-note">✦ '+escapeHTML(species.evolution_description||"Your yokai has awakened!")+' Next ascension: level 45. Transcendence at level 90.</p>':'<p class="yokai-evolution-note">Next awakening: '+escapeHTML(yokaiTypeName(species.evolved_name||"Awakened form"))+' at level '+Number(species.evolution_level||15)+'. Ascension at level 45, transcendence at level 90.</p>')+'<p class="yokai-evolution-note">As your yokai grows, each awakening unlocks one additional skill.</p>'+petStat("Happiness",p.happiness,"🖤")+petStat("Fullness",p.hunger,"🥩")+petStat("Energy",p.energy,"⚡")+yokaiBondMarkup(p)+yokaiCareSkillsMarkup(p,eternal?4:ascendant?3:evolved?2:1)+yokaiEvolutionReplayMarkup(p)+'<div class="pet-actions" data-yokai-basic-care>'+yokaiCareButtonsMarkup(p)+'</div><p class="pet-footnote">Your yokai never gets sick or loses progress while you are away.</p></article>';
+    return '<article data-owned-yokai="'+escapeHTML(p.id)+'" class="pet-card pet-rarity-'+escapeHTML(species.rarity||"common")+'"><div class="pet-card-top"><div class="yokai-card-classification"><span class="pet-rarity">'+rarityLabel(species.rarity||"common")+'</span>'+yokaiTestSubjectBadge(p)+'</div><div class="yokai-card-controls"><span class="pet-level">LVL '+level+'</span>'+ownedYokaiActions(p)+'</div></div><label class="yokai-invite-switch"><span>Allow Invites to Duels</span><input type="checkbox" role="switch" data-duel-invites="'+escapeHTML(p.id)+'"'+(p.allow_duel_invites?' checked':'')+'><span class="yokai-invite-track" aria-hidden="true"></span></label><div class="pet-creature yokai-owned-art yokai-motion yokai-'+escapeHTML(species.slug||"spirit")+(evolved?" yokai-awakened":"")+yokaiBackgroundClass(backgroundSku)+'"'+yokaiBackgroundStyle(backgroundSku)+'><img class="yokai-portrait-image" src="'+portraitUrl+'" alt="'+escapeHTML(yokaiTypeName(displayName))+' gothic anime portrait">' + yokaiAccessoryOverlay((state.petEquipment||[]).filter(x=>x.pet_id===p.id),p) + '</div><h3>'+escapeHTML(yokaiCompanionName(p.nickname,species.name))+'</h3><p class="pet-species">'+escapeHTML(yokaiTypeName(displayName))+(eternal?' <span class="yokai-evolved-tag">✵ ETERNAL</span>':ascendant?' <span class="yokai-evolved-tag">✺ ASCENDANT</span>':evolved?' <span class="yokai-evolved-tag">✦ AWAKENED</span>':'')+'</p><button type="button" class="ghost small yokai-care-shortcut" data-yokai-care-summary="'+escapeHTML(p.id)+'">'+yokaiCareReadyLabel(p.id)+'</button>'+yokaiXpProgressMarkup(p,level)+(eternal?'<p class="yokai-evolution-note">✵ '+escapeHTML(species.fourth_evolution_description||"Your yokai has transcended!")+'</p>':ascendant?'<p class="yokai-evolution-note">✺ '+escapeHTML(species.third_evolution_description||"Your yokai has ascended!")+' Next transcendence: level 90.</p>':evolved?'<p class="yokai-evolution-note">✦ '+escapeHTML(species.evolution_description||"Your yokai has awakened!")+' Next ascension: level 45. Transcendence at level 90.</p>':'<p class="yokai-evolution-note">Next awakening: '+escapeHTML(yokaiTypeName(species.evolved_name||"Awakened form"))+' at level '+Number(species.evolution_level||15)+'. Ascension at level 45, transcendence at level 90.</p>')+'<p class="yokai-evolution-note">As your yokai grows, each awakening unlocks one additional skill.</p>'+petStat("Happiness",p.happiness,"🖤")+petStat("Fullness",p.hunger,"🥩")+petStat("Energy",p.energy,"⚡")+yokaiBondMarkup(p)+yokaiCareSkillsMarkup(p,eternal?4:ascendant?3:evolved?2:1)+yokaiEvolutionReplayMarkup(p)+'<div class="pet-actions" data-yokai-basic-care>'+yokaiCareButtonsMarkup(p)+'</div>'+yokaiExpeditionCareMarkup(p)+'<p class="pet-footnote">Your yokai never gets sick or loses progress while you are away.</p></article>';
   };
   const petCards=sanctuaryView!=='owned'?'':sortOrder==='rarity'
     ?groupYokaiByRarity(pets).map(([rarity,group])=>group.length?'<section class="yokai-rarity-group"><h3 class="yokai-rarity-heading">'+rarityLabel(rarity)+' <span>('+group.length+')</span></h3><div class="pet-collection">'+group.map(renderPetCard).join("")+'</div></section>':'').join('')
     :'<div class="pet-collection">'+sortOwnedYokai(pets,sortOrder).map(renderPetCard).join("")+'</div>';
-  const sortControl=pets.length>1?'<label class="field">Sort by<select data-owned-yokai-sort>'+sortOptions.map(([value,label])=>'<option value="'+value+'"'+(value===sortOrder?' selected':'')+'>'+label+'</option>').join('')+'</select></label>':'';
+  const sortControl=pets.length>1?'<label class="field wired-yokai-sort"><span>Sort</span><select aria-label="Sort Yokai" data-owned-yokai-sort>'+sortOptions.map(([value,label])=>'<option value="'+value+'"'+(value===sortOrder?' selected':'')+'>'+label+'</option>').join('')+'</select></label>':'';
   const collapsedRarities=new Set();
   if(sanctuaryView==='summon'){
     try{
@@ -7866,14 +7889,14 @@ function renderPetParadise(ownedSortOverride){
     const freeCommon=first&&p.rarity==="common";
     return '<article class="pet-adopt-card pet-rarity-'+escapeHTML(p.rarity)+'"><div class="pet-adopt-art yokai-motion yokai-'+escapeHTML(p.slug||"spirit")+'"><img class="yokai-portrait-image" loading="lazy" decoding="async" src="'+yokaiPortraitUrl(p.name,p.slug,false)+'" alt="'+escapeHTML(yokaiTypeName(p.name))+' gothic anime portrait"></div><span class="pet-rarity">'+rarityLabel(p.rarity)+'</span><h3>'+escapeHTML(yokaiTypeName(p.name))+'</h3><p>'+escapeHTML(p.description)+'</p><div class="yokai-personality">☠ '+escapeHTML(p.personality||"A one-of-a-kind spirit.")+'</div><div class="yokai-ability"><b>✧ '+escapeHTML(p.ability_name||"Spirit Bond")+'</b><span>'+escapeHTML(p.ability_description||"A unique yokai gift.")+'</span></div><small class="yokai-evolution-note">Awakens into '+escapeHTML(yokaiTypeName(p.evolved_name||"an elder spirit"))+' at level '+Number(p.evolution_level||5)+'.</small><button class="primary" data-pet-adopt="'+escapeHTML(p.slug)+'"'+(atLimit?' disabled':'')+'>'+(atLimit?"Companion limit reached":freeCommon?"Adopt for free":Number(p.adoption_cost)?"Adopt · "+Number(p.adoption_cost)+" pts":"Adopt for free")+'</button></article>';
   },rarityLabel,collapsedRarities):'';
-  const hero='<section class="pet-hero"><div><span class="pet-kicker">WHERE MORTALS DARE NOT TREAD</span><h2>Yokai Hollow <span>☾</span></h2><p>Care for your companions and discover what lies beyond the veil.</p></div><button type="button" class="pet-hero-count" data-yokai-view="owned" aria-label="My Yokai, '+companionCountLabel+'"><b>'+companionCount+'</b><span>'+ (wiredStaffAccess?'unlimited capacity':'companions') +'</span></button></section>';
+  const hero='<section class="pet-hero"><div><h2>Yokai Hollow</h2><p>Care for and discover companions.</p></div><button type="button" class="pet-hero-count" data-yokai-view="owned" aria-label="My Yokai, '+companionCountLabel+'"><b>'+companionCount+'</b><span>'+ (wiredStaffAccess?'unlimited capacity':'companions') +'</span></button></section>';
   const footer='<p class="pet-kindness">☾ Your yokai keep their powers while you’re away.</p>';
   const careFilter=pets.length?'<label class="community-joined-toggle"><input type="checkbox" id="yokaiCareReadyOnly" '+(careReadyFilterUserId===state.user.id?'checked':'')+'> Care ready only</label><p id="yokaiCareFilterEmpty" class="hint" role="status" hidden>All care actions are cooling down or in progress.</p>':'';
-  const owned='<section class="pet-section"><div class="section-head"><div><h2>My Yokai</h2><p class="hint">Feed their hunger. Sharpen their power. Awaken what lurks within.</p></div>'+sortControl+'</div>'+careFilter+(pets.length?petCards:'<div class="pet-empty"><div>☾</div><h3>No Yokai Bound to You</h3><p>Enter the summoning chamber to adopt your first yokai.</p></div>')+'</section>';
+  const owned='<section class="pet-section wired-owned-yokai"><div class="section-head"><h2>My Yokai</h2><span class="hint">'+escapeHTML(companionCountLabel)+'</span></div><div class="wired-yokai-filter-row">'+sortControl+careFilter+'</div>'+(pets.length?petCards:'<div class="pet-empty"><div>☾</div><h3>No Yokai Bound to You</h3><p>Enter the summoning chamber to adopt your first yokai.</p></div>')+'</section>';
   const summon='<section class="pet-section"><div class="section-head"><div><h2>Summon a Yokai</h2><p class="hint">'+(atLimit?'You can own up to '+YOKAI_OWNERSHIP_LIMIT+' yokai companions. Free a spot before adopting another.':first?'Your first Common yokai is on us.':'Collect new companions with your WIRED points.')+'</p></div></div><div class="pet-adoption-grid">'+shop+'</div></section>';
   const compendiumChoice='<button type="button" class="yokai-sanctuary-choice" data-yokai-view="compendium"><span class="yokai-choice-symbol" aria-hidden="true">☷</span><strong>Search Yokai</strong><span>Browse the compendium and growth stages</span></button>';
-  const choices='<div class="yokai-sanctuary-choices"><button type="button" class="yokai-sanctuary-choice" data-yokai-view="owned"><span class="yokai-choice-symbol">☾</span><strong>My Yokai</strong><span>Visit your bonded companions</span><small>'+pets.length+' '+(pets.length===1?'companion':'companions')+'</small></button><button type="button" class="yokai-sanctuary-choice" data-yokai-view="summon"><span class="yokai-choice-symbol">✧</span><strong>Summon a Yokai</strong><span>Explore the yokai awaiting adoption</span><small>Enter the summoning chamber</small></button><button type="button" class="yokai-sanctuary-choice" data-yokai-view="pound"><span class="yokai-choice-symbol" aria-hidden="true">⚿</span><strong>Yokai Pound</strong><span>Adopt or bid on companions listed by members</span></button><button type="button" class="yokai-sanctuary-choice" data-yokai-view="duels"><span class="yokai-choice-symbol" aria-hidden="true">⚔</span><strong>Duel Arena</strong><span>Challenge members or battle Yokai bots</span></button>'+compendiumChoice+'<button type="button" class="yokai-sanctuary-choice" data-yokai-view="expeditions"><span class="yokai-choice-symbol" aria-hidden="true">✦</span><strong>Expeditions</strong><span>Send a companion out to earn XP and points</span></button></div>';
-  const back='<button type="button" class="ghost yokai-sanctuary-back" data-yokai-view="home">← Back to Yokai Hollow</button>';
+  const choices='<div class="yokai-sanctuary-choices"><button type="button" class="yokai-sanctuary-choice" data-yokai-view="owned"><span class="yokai-choice-symbol">☾</span><strong>My Yokai</strong><span>Visit your bonded companions</span><small>'+pets.length+' '+(pets.length===1?'companion':'companions')+'</small></button><button type="button" class="yokai-sanctuary-choice" data-yokai-view="summon"><span class="yokai-choice-symbol">✧</span><strong>Summon a Yokai</strong><span>Explore the yokai awaiting adoption</span><small>Enter the summoning chamber</small></button><button type="button" class="yokai-sanctuary-choice" data-yokai-view="pound"><span class="yokai-choice-symbol" aria-hidden="true">⚿</span><strong>Yokai Pound</strong><span>Adopt or bid on companions listed by members</span></button><button type="button" class="yokai-sanctuary-choice" data-yokai-view="duels"><span class="yokai-choice-symbol" aria-hidden="true">⚔</span><strong>Duel Arena</strong><span>Challenge members or battle Yokai bots</span></button>'+compendiumChoice+'</div>';
+  const back='<button type="button" class="ghost yokai-sanctuary-back" data-yokai-view="home">← Yokai Hollow</button>';
   const listingDuration = '<label class="field">Listing duration<select name="hours"><option value="1">1 hour</option><option value="6">6 hours</option><option value="12">12 hours</option><option value="24" selected>1 day</option><option value="72">3 days</option><option value="168">7 days</option></select></label>';
   const poundHeader = `<h2>Yokai Pound</h2>
     <nav class="yokai-pound-nav" aria-label="Yokai Pound">
@@ -7934,7 +7957,7 @@ function renderPetParadise(ownedSortOverride){
     <details class="card"><summary><strong>Battle History</strong></summary>
       <label class="field">Match type<select data-duel-history-filter><option value="all">All matches</option><option value="bot">Bot duels</option><option value="member">Member duels</option></select></label>
       <p class="hint" role="status" data-duel-history-status>Loading past matches…</p><div data-duel-history></div></details></section>`;
-  v.innerHTML=hero+(sanctuaryView==='owned'?back+owned:sanctuaryView==='summon'?back+summon:sanctuaryView==='pound'?back+pound:sanctuaryView==='exchange'?back+exchange:sanctuaryView==='duels'?back+arena:sanctuaryView==='compendium'?back+yokaiCompendiumMarkup(state.petSpecies):sanctuaryView==='expeditions'?back+'<section class="pet-section" data-yokai-expeditions><h2>Yokai Expeditions</h2><p>Start one expedition per UTC day. Return to claim XP and points when your companion is back.</p><p role="status" class="hint"></p><div data-expedition-body></div></section>':choices)+footer;
+  v.innerHTML=(sanctuaryView==='home'?hero:'')+(sanctuaryView==='owned'?back+owned:sanctuaryView==='summon'?back+summon:sanctuaryView==='pound'?back+pound:sanctuaryView==='exchange'?back+exchange:sanctuaryView==='duels'?back+arena:sanctuaryView==='compendium'?back+yokaiCompendiumMarkup(state.petSpecies):choices)+(sanctuaryView==='home'?footer:'');
   if(sanctuaryView==='summon'){
     v.querySelectorAll('[data-summon-rarity]').forEach(group=>group.addEventListener('toggle',()=>{
       if(!group.isConnected)return;
@@ -7951,7 +7974,7 @@ function renderPetParadise(ownedSortOverride){
     renderPetParadise(nextOrder);
     v.querySelector('[data-owned-yokai-sort]')?.focus({preventScroll:true});
   });
-  if (sanctuaryView === 'expeditions') bindYokaiExpeditions(v.querySelector('[data-yokai-expeditions]'),pets);
+  if (sanctuaryView === 'owned') bindYokaiCareExpeditions(v,pets);
   if (sanctuaryView === 'compendium') bindYokaiCompendium(v.querySelector('[data-yokai-compendium]'));
   if (sanctuaryView === 'duels') bindYokaiDuelArena(v.querySelector('[data-duel-arena]'));
   if (sanctuaryView === 'pound') void renderYokaiPound(v.querySelector('.yokai-pound'));
@@ -8008,7 +8031,7 @@ async function renderBugReports(){
  const v=$("view");if(!v)return;
  if(!wiredStaffAccess){nav("home");return;}
  if(!state.user){v.innerHTML='<section class="card"><h2>Report a Bug</h2><p>Log in to submit and track issues with WIRED.</p></section>';return;}
- v.innerHTML='<section class="bug-report-page"><h2>Report a Bug</h2><p class="hint">Found something broken? Tell us what happened so we can investigate.</p><form id="wiredBugForm" class="bug-report-form"><label class="field">Area<select name="category" required><option value="Profiles">Profiles</option><option value="Yokai">Yokai</option><option value="Communities">Communities</option><option value="Chats">Chats</option><option value="Store">Store</option><option value="Notifications">Notifications</option><option value="Other">Other</option></select></label><label class="field">Short summary<input name="title" required minlength="3" maxlength="140" placeholder="What is not working?"></label><label class="field">Describe the problem<textarea name="description" required minlength="10" maxlength="4000" rows="5" placeholder="What happened? What did you expect?"></textarea></label><label class="field">Steps to reproduce (optional)<textarea name="steps" maxlength="2000" rows="3" placeholder="1. Open… 2. Tap… 3. Error appears…"></textarea></label><button type="submit" class="primary">Submit bug report</button><p id="wiredBugFeedback" role="status"></p></form><h3>My Bug Reports</h3><div id="wiredBugHistory" class="bug-report-history"><p class="hint">Loading reports…</p></div></section>';
+ v.innerHTML='<section class="bug-report-page"><h2>Report a Bug</h2><p class="hint">Describe the issue and how to reproduce it.</p><form id="wiredBugForm" class="bug-report-form"><label class="field">Area<select name="category" required><option value="Profiles">Profiles</option><option value="Yokai">Yokai</option><option value="Communities">Communities</option><option value="Chats">Chats</option><option value="Store">Store</option><option value="Notifications">Notifications</option><option value="Other">Other</option></select></label><label class="field">Short summary<input name="title" required minlength="3" maxlength="140" placeholder="What is not working?"></label><label class="field">Describe the problem<textarea name="description" required minlength="10" maxlength="4000" rows="5" placeholder="What happened? What did you expect?"></textarea></label><label class="field">Steps to reproduce (optional)<textarea name="steps" maxlength="2000" rows="3" placeholder="1. Open… 2. Tap… 3. Error appears…"></textarea></label><button type="submit" class="primary">Submit bug report</button><p id="wiredBugFeedback" role="status"></p></form><h3>My Bug Reports</h3><div id="wiredBugHistory" class="bug-report-history"><p class="hint">Loading reports…</p></div></section>';
  const form=$("wiredBugForm");
  form.addEventListener("submit",async e=>{
   e.preventDefault();const button=form.querySelector('[type="submit"]');if(button.disabled||!state.user||!wiredStaffAccess)return;
@@ -8155,7 +8178,7 @@ function renderFeatureVoting(view){
 async function renderFeatureRequests(){
  const v=$("view");if(!v)return;
  if(!wiredStaffAccess){nav("home");return;}
- v.innerHTML='<section class="bug-report-page"><h2>❗ Add Features ❗</h2><p class="hint">Suggest new features, improvements, or updates for WIRED. Requests are visible only to global owners and administrators.</p><form id="wiredFeatureForm" class="bug-report-form"><label class="field">Request type<select name="request_type" required><option value="new_feature">New feature</option><option value="improvement">Improve existing feature</option><option value="update">App update</option></select></label><label class="field">Feature or update title<input name="title" required minlength="3" maxlength="140" placeholder="What should be added or changed?"></label><label class="field">Details<textarea name="description" required minlength="10" maxlength="4000" rows="5" placeholder="Describe how it should work and why it would help."></textarea></label><label class="field">Priority<select name="priority"><option value="normal">Normal</option><option value="low">Low</option><option value="high">High</option></select></label><button class="primary" type="submit">Submit feature request</button><p id="wiredFeatureFeedback" role="status"></p></form><h3>Staff Feature Requests</h3><div id="wiredFeatureHistory" class="bug-report-history"><p class="hint">Loading requests…</p></div></section>';
+ v.innerHTML='<section class="bug-report-page"><h2>Feature Requests</h2><p class="hint">Suggest new features, improvements, or updates for WIRED. Requests are visible only to global owners and administrators.</p><form id="wiredFeatureForm" class="bug-report-form"><label class="field">Request type<select name="request_type" required><option value="new_feature">New feature</option><option value="improvement">Improve existing feature</option><option value="update">App update</option></select></label><label class="field">Feature or update title<input name="title" required minlength="3" maxlength="140" placeholder="What should be added or changed?"></label><label class="field">Details<textarea name="description" required minlength="10" maxlength="4000" rows="5" placeholder="Describe how it should work and why it would help."></textarea></label><label class="field">Priority<select name="priority"><option value="normal">Normal</option><option value="low">Low</option><option value="high">High</option></select></label><button class="primary" type="submit">Submit feature request</button><p id="wiredFeatureFeedback" role="status"></p></form><h3>Staff Feature Requests</h3><div id="wiredFeatureHistory" class="bug-report-history"><p class="hint">Loading requests…</p></div></section>';
  const form=$("wiredFeatureForm");
  form.addEventListener("submit",async e=>{
   e.preventDefault();const button=form.querySelector('[type="submit"]');if(button.disabled||!state.user||!wiredStaffAccess)return;
@@ -8627,7 +8650,7 @@ function render(){
   $('backYourCommunities').onclick=()=>nav('home');
   const host=$('yourCommunityCards');
   bindHomeCommunityOrder(host.querySelector('.amino-community-grid'),userId);
-  host.addEventListener('click',event=>{const button=event.target.closest('[data-open-community]');if(button)void openCommunity(button.dataset.openCommunity,'overview');});
+  host.addEventListener('click',openHomeCommunity);
   return;
  }
  if(state.page==="all-communities"){
@@ -8669,7 +8692,7 @@ function render(){
   const mine=state.communities.filter(c=>c.joined||c.owner_id===state.user?.id||c.role);
   const recommended=state.communities.filter(c=>!mine.some(m=>m.id===c.id));
   const card=(c,own=false)=>{const cover=c.cover_url||c.icon_url||'';const icon=c.icon_url||cover;return '<article class="wired-community-tile" style="'+(cover?'--tile-image:url(&quot;'+escapeHTML(cover)+'&quot;)':'')+'"><button class="wired-tile-open" data-open-community="'+escapeHTML(c.id)+'" aria-label="Open '+escapeHTML(c.name)+'"></button><div class="wired-tile-icon">'+(icon?'<img loading="lazy" decoding="async" src="'+escapeHTML(icon)+'" alt="">':'<span>W</span>')+'</div><div class="wired-tile-bottom"><h3>'+escapeHTML(c.name)+'</h3><span>'+(own?'Joined':'Recommended')+'</span></div><button class="wired-tile-enter" data-open-community="'+escapeHTML(c.id)+'">Open</button></article>';};
-  v.innerHTML='<div class="wired-community-top"><div class="wired-mini-avatar wired-presence-avatar">'+(state.profile?.avatar_url?'<img src="'+escapeHTML(state.profile.avatar_url)+'" alt="">':'●')+accountPresenceMarkup(state.user?.id)+'</div><input id="wiredCommunitySearch" type="search" placeholder="Search communities"><span class="wired-lang">EN⌄</span><button class="wired-notice" type="button" title="Notifications">♢</button></div><h2 class="wired-page-title">My Communities</h2><div class="wired-my-grid">'+mine.map(c=>card(c,true)).join('')+'<button class="wired-join-tile" data-go="discover"><span>＋</span><b>Join a<br>community</b></button></div><button class="wired-create-cta" data-go="create"><span>▣＋</span> Create Your Own</button><div class="wired-recommended-head"><span></span><h3>Recommended</h3><span></span></div><div class="wired-recommended-grid">'+(recommended.length?recommended.map(c=>card(c,false)).join(''):'<div class="empty">You have joined all available communities.</div>')+'</div>';
+  v.innerHTML='<div class="wired-community-top"><div class="wired-mini-avatar wired-presence-avatar">'+(state.profile?.avatar_url?'<img src="'+escapeHTML(state.profile.avatar_url)+'" alt="">':'●')+accountPresenceMarkup(state.user?.id)+'</div><input id="wiredCommunitySearch" type="search" placeholder="Search communities"></div><h2 class="wired-page-title">My Communities</h2><div class="wired-my-grid">'+mine.map(c=>card(c,true)).join('')+'<button class="wired-join-tile" data-go="discover"><span>＋</span><b>Join a<br>community</b></button></div><button class="wired-create-cta" data-go="create"><span>▣＋</span> Create Your Own</button><div class="wired-recommended-head"><span></span><h3>Recommended</h3><span></span></div><div class="wired-recommended-grid">'+(recommended.length?recommended.map(c=>card(c,false)).join(''):'<div class="empty">You have joined all available communities.</div>')+'</div>';
   const search=$("wiredCommunitySearch");search?.addEventListener("input",()=>{const q=search.value.trim().toLowerCase();v.querySelectorAll(".wired-community-tile").forEach(el=>{el.hidden=!el.textContent.toLowerCase().includes(q);});});
   v.querySelectorAll("[data-open-community]").forEach(b=>b.addEventListener("click",()=>openCommunity(b.dataset.openCommunity,"overview")));
   v.querySelectorAll("[data-go]").forEach(b=>b.addEventListener("click",()=>nav(b.dataset.go)));
@@ -8682,7 +8705,7 @@ function render(){
   return;
  }
  if(state.page==="create"){
-  v.innerHTML=`<div class="section-head"><h2>Create a Community</h2></div><div class="card form-card"><form id="communityForm"><label class="field">Community name<input id="cName" required maxlength="50" placeholder="e.g. Anime After Dark"></label><label class="field">Description<textarea id="cDesc" required maxlength="500" placeholder="What is your community about?"></textarea></label><label class="field">Community rules<textarea id="cRules" maxlength="3000" placeholder="Set expectations and guidelines for members"></textarea></label><label class="field">Welcome message<textarea id="cWelcome" maxlength="1000" placeholder="A message new members will see"></textarea></label><label class="field">Cover image<input id="cImage" type="file" accept="image/jpeg,image/png,image/webp,image/gif"><img id="coverPreview" class="preview" alt="Cover preview"></label><label class="field">Category<select id="cCategory" required><option value="">Choose a category</option>${["Anime","Art","Books","Gaming","Lifestyle","Music","Technology","Other"].map(x=>`<option>${x}</option>`).join("")}</select></label><div class="field">Visibility<div class="radio-row"><label><input type="radio" name="visibility" value="public" checked> Public</label><label><input type="radio" name="visibility" value="private"> Private</label></div><p class="hint">Private communities appear in Discovery, but members must be approved before they can view posts.</p></div><button class="primary full">Create community</button><p class="hint">Community details and cover images are saved to your WIRED Supabase project.</p></form></div>`;
+  v.innerHTML=`<div class="section-head"><h2>Create a Community</h2></div><div class="card form-card"><form id="communityForm"><label class="field">Community name<input id="cName" required maxlength="50" placeholder="e.g. Anime After Dark"></label><label class="field">Description<textarea id="cDesc" required maxlength="500" placeholder="What is your community about?"></textarea></label><label class="field">Community rules<textarea id="cRules" maxlength="3000" placeholder="Set expectations and guidelines for members"></textarea></label><label class="field">Welcome message<textarea id="cWelcome" maxlength="1000" placeholder="A message new members will see"></textarea></label><label class="field">Cover image<input id="cImage" type="file" accept="image/jpeg,image/png,image/webp,image/gif"><img id="coverPreview" class="preview" alt="Cover preview"></label><label class="field">Category<select id="cCategory" required><option value="">Choose a category</option>${["Anime","Art","Books","Gaming","Lifestyle","Music","Technology","Other"].map(x=>`<option>${x}</option>`).join("")}</select></label><div class="field">Visibility<div class="radio-row"><label><input type="radio" name="visibility" value="public" checked> Public</label><label><input type="radio" name="visibility" value="private"> Private</label></div><p class="hint">Private communities appear in Discovery, but members must be approved before they can view posts.</p></div><button class="primary full">Create community</button></form></div>`;
  }
  if(state.page==="chats"){
   const mode=['global','communities','direct','groups'].includes(state.globalChatSection)?state.globalChatSection:'all';
@@ -9562,7 +9585,7 @@ async function openCommunitySection(section){
 }
 function memberChatRoomDirectoryMarkup(scope){
  return '<details class="wired-room-directory" data-room-directory><summary>'+ (scope?'Browse member rooms':'Global Chat Rooms')+'</summary>'+
-  '<button type="button" class="primary small" data-room-create>Create chat room</button><label class="field">Sort rooms<select data-room-sort><option value="newest">Newest</option><option value="activity">Recently active</option><option value="members">Most members</option></select></label><p role="status"></p>'+
+  '<div class="wired-room-directory-tools"><button type="button" class="primary small" data-room-create>Create chat room</button><label class="field">Sort rooms<select data-room-sort><option value="newest">Newest</option><option value="activity">Recently active</option><option value="members">Most members</option></select></label></div><p role="status"></p>'+
   '<div class="wired-room-directory-rows" data-room-list></div><button type="button" class="ghost small" data-room-more hidden>Load more</button></details>';
 }
 
@@ -9761,8 +9784,8 @@ function renderCommunityChatList(communityId){
  publicRow.addEventListener('click',()=>openCommunityChat(communityId));
  if(publicThread)void applyExistingPublicRoomCover(publicRow,publicThread.id);
  if(['owner','mod'].includes(state.activeCommunityRole)){
-  const remove=document.createElement('button');remove.type='button';remove.className='chat-delete';remove.textContent='Delete Public Chat';remove.style.marginTop='10px';
-  host.querySelector('#openPublicCommunityChat').after(remove);
+  const remove=document.createElement('button');remove.type='button';remove.className='chat-delete';remove.textContent='Delete Public Chat';const options=document.createElement('details');options.className='wired-public-chat-options';const summary=document.createElement('summary');summary.textContent='Public chat options';options.append(summary,remove);
+  host.querySelector('#openPublicCommunityChat').after(options);
   remove.onclick=async()=>{
    if(!await wiredDialog('Permanently delete the public chat and all its messages for everyone? A new empty public chat can be opened later.'))return;
    remove.disabled=true;
@@ -9877,7 +9900,7 @@ async function loadCommunityPostCollections(communityId){
 function openCommunityFeatureSettings(postId,collections,community,userId){
  const previous=collections.featured.get(postId);
  const active=activeCommunityFeature(previous);
- const dialog=openProfileReportDialog('Featured post settings','<form><label class="field">Display priority<input type="number" name="priority" min="0" max="999" value="'+Number(previous?.priority||0)+'" required></label><p class="hint">Higher priority appears first. Equal priorities are ordered by newest feature.</p><label><input type="checkbox" name="home" '+(previous?.show_on_home!==false?'checked':'')+'> Show on community homepage</label><label><input type="checkbox" name="latest" '+(previous?.pin_in_latest!==false?'checked':'')+'> Pin at top of Latest Posts</label><label class="field">Feature duration<select name="duration">'+(active&&previous.expires_at?'<option value="keep">Keep current expiration</option>':'')+'<option value="0">Until manually removed</option><option value="1">24 hours</option><option value="2">2 days</option><option value="3">3 days</option><option value="7">7 days</option><option value="30">30 days</option><option value="90">90 days</option></select></label>'+(active&&previous.expires_at?'<p class="hint">Expires '+escapeHTML(new Date(previous.expires_at).toLocaleString())+'</p>':'')+'<p class="hint">Featured Posts tab always includes active features.</p><button type="submit" class="primary">Save feature</button>'+(previous?'<button type="button" class="ghost" data-remove-feature>Remove feature</button>':'')+'<p role="status"></p></form>');
+ const dialog=openProfileReportDialog('Featured post settings','<form><label class="field">Display priority<input type="number" name="priority" min="0" max="999" value="'+Number(previous?.priority||0)+'" required></label><p class="hint">Higher priority appears first. Equal priorities are ordered by newest feature.</p><label><input type="checkbox" name="home" '+(previous?.show_on_home!==false?'checked':'')+'> Show on community homepage</label><label><input type="checkbox" name="latest" '+(previous?.pin_in_latest!==false?'checked':'')+'> Pin at top of Latest Posts</label><label class="field">Feature duration<select name="duration">'+(active&&previous.expires_at?'<option value="keep">Keep current expiration</option>':'')+'<option value="0" '+(active&&!previous.expires_at?'selected':'')+'>∞ Until unfeatured</option><option value="1" '+(!active?'selected':'')+'>1 day</option><option value="2">2 days</option><option value="3">3 days</option><option value="4">4 days</option><option value="5">5 days</option><option value="6">6 days</option><option value="7">7 days</option><option value="30">30 days</option><option value="90">90 days</option></select></label>'+(active&&previous.expires_at?'<p class="hint">Expires '+escapeHTML(new Date(previous.expires_at).toLocaleString())+'</p>':'')+'<p class="hint">Featured Posts tab always includes active features.</p><button type="submit" class="primary">Save feature</button>'+(previous?'<button type="button" class="ghost" data-remove-feature>Unfeature post</button>':'')+'<p role="status"></p></form>');
  const form=dialog.querySelector('form'),status=form.querySelector('[role="status"]');
  let busy=false;
  const current=()=>state.user?.id===userId&&state.activeCommunity===community&&state.communityPostCollections===collections;
@@ -10401,7 +10424,7 @@ function openCommunityWiki(entries,id,onPostChange){
   dialog.dataset.wikiId=post.id;
   const likes=Number(post.reaction_counts?.like)||0;
   dialog.innerHTML='<header class="wiki-reader-nav"><button class="ghost small" type="button" data-wiki-close autofocus>← Back</button>'+
-   '<button class="ghost small" type="button" data-wiki-share>Share</button><button class="ghost small" type="button" data-wiki-repost>Repost</button>'+communityPostActions(post)+'</header>'+
+   communityPostActions(post)+'</header>'+
    '<div class="wiki-reader-content"><header class="wiki-reader-hero">'+wikiCoverMarkup(post)+
    '<h2 id="communityWikiTitle">'+escapeHTML(title)+'</h2><p>By '+escapeHTML(post.authorName||post.username||'WIRED member')+'</p></header>'+
    '<section class="wiki-reader-about"><h3>About</h3><div class="wiki-reader-body">'+
@@ -10410,9 +10433,9 @@ function openCommunityWiki(entries,id,onPostChange){
    '</div></section><section class="wiki-reader-about" data-wiki-related></section><div class="wiki-reader-comments">'+profileCommentsMarkup(post.author_id,post.comments,'post')+'</div></div>'+
    '<footer class="wiki-reader-actions">'+(post.author_id&&post.author_id!==userId?'<button class="ghost small" type="button" data-wiki-gift>Send gift</button>':'')+
    '<button class="ghost small" type="button" data-wiki-like aria-pressed="'+!!liked+'">♡ Like · '+likes+'</button>'+
-   '<button class="ghost small" type="button" data-wiki-save '+(saved?'aria-pressed="'+saved.has(post.id)+'"':'disabled')+'>'+
-   (saved?.has(post.id)?'Unsave':'Save')+'</button>'+
-   '<button type="button" class="ghost small" data-wiki-pin hidden disabled>Pin to profile</button><button type="button" class="ghost small" data-wiki-copy hidden disabled>Create editable copy</button>'+communityPostFeatureButton(post)+'<button class="ghost small" type="button" data-wiki-next '+(selected+1>=entries.length?'disabled':'')+'>Next entry →</button></footer>';
+
+   '<button type="button" class="ghost small" data-wiki-pin hidden disabled>Pin to profile</button><button type="button" class="ghost small" data-wiki-copy hidden disabled>Create editable copy</button><button class="ghost small" type="button" data-wiki-next '+(selected+1>=entries.length?'disabled':'')+'>Next entry →</button></footer>';
+  bindCommunityPostOptions(dialog.querySelector('[data-post-dropdown]'),post,action=>{if(['disable','delete'].includes(action))dialog.close();else if(dialog.open)draw();onPostChange?.();});
   bindCommunityPostComments(dialog.querySelector('.profile-comments'),post,async ()=>{
    const posts=await loadCommunityFeed(communityId);
    const updated=posts.find(item=>item.id===post.id);
@@ -10455,6 +10478,7 @@ function openCommunityWiki(entries,id,onPostChange){
    }
    return;
   }
+  if(button.closest('[data-post-dropdown]'))return;
   if(button.hasAttribute('data-flag-post')){openCommunityPostFlag(post);return;}
   if(button.dataset.ownPostAction){
    openOwnCommunityPostAction(post,button.dataset.ownPostAction,editing=>{
@@ -10547,11 +10571,7 @@ function openCommunityWiki(entries,id,onPostChange){
   if(!dialog.isConnected)return;
   if(collection.error)throw collection.error;
   saved=collection.saved;
-  const button=dialog.querySelector('[data-wiki-save]');
-  const isSaved=saved.has(entries[selected].id);
-  button.disabled=false;
-  button.setAttribute('aria-pressed',String(isSaved));
-  button.textContent=isSaved?'Unsave':'Save';
+  if(state.activeCommunity?.id===communityId&&state.user?.id===userId&&state.communityPostCollections)Object.assign(state.communityPostCollections,collection);
  }).catch(error=>console.warn('Wiki save status unavailable',error));
 }
 
@@ -10709,11 +10729,100 @@ async function revealCommunityHomePost(community,postId,section){
 
 function communityPostActions(post){
  if(!state.user?.id||!state.activeCommunityRole)return '';
- if(post.author_id!==state.user.id)return '<details class="community-post-options"><summary aria-label="Post options">⋯</summary><div class="community-post-option-buttons"><button type="button" class="ghost small" data-flag-post>Flag Post</button></div></details>';
- return '<details class="community-post-options"><summary aria-label="Post options">⋯</summary><div class="community-post-option-buttons">'+
-  '<button type="button" class="ghost small" data-own-post-action="edit">Edit post</button>'+
-  '<button type="button" class="chat-delete" data-own-post-action="delete">Delete post</button></div></details>';
+ return '<details class="wired-post-dropdown" data-post-dropdown><summary aria-label="Post options">⋯</summary><div class="wired-post-dropdown-panel"><div class="wired-post-option-list"></div><p data-post-option-status role="status" hidden></p></div></details>';
 }
+function communityPostOptionItems(post,canSanction=false){
+ const own=post.author_id===state.user?.id,collections=state.communityPostCollections;
+ const feature=state.canFeatureCommunityPosts&&collections&&!collections.loading&&!collections.error;
+ const items=own?[['edit','Edit post'],['delete','Delete post']]:[['flag','Flag post']];
+ if(collections&&!collections.loading&&!collections.error)items.push(['favorite',collections.saved.has(post.id)?'Remove from favorites':'Save to favorites']);
+ if(!post.repostSource)items.push(['repost','Repost']);
+ items.push(['share','Share post']);
+ if(feature){
+  const active=activeCommunityFeature(collections.featured.get(post.id));
+  items.push(['feature',active?'Change feature duration':'Feature post']);
+  if(active)items.push(['unfeature','Unfeature post']);
+ }
+ if(communityContentPermissionEnabled('content_moderation'))items.push(['disable','Disable post']);
+ if(canSanction&&!own){
+  for(const [key,action,label] of [['warnings','warning','Issue warning'],['strikes','strike','Issue strike'],['bans','ban','Ban member']]){
+   if(communityContentPermissionEnabled(key))items.push([action,label]);
+  }
+ }
+ return items;
+}
+function bindCommunityPostOptions(menu,post,onChange=()=>{}){
+ const community=state.activeCommunity,uid=state.user?.id;
+ if(!menu||menu.dataset.bound||!community||!uid||!state.activeCommunityRole)return;
+ menu.dataset.bound='true';
+ const current=()=>state.page==='community'&&state.activeCommunity===community&&state.user?.id===uid;
+ const list=menu.querySelector('.wired-post-option-list'),status=menu.querySelector('[role="status"]');
+ let allowed=false,busy=false;
+ const position=()=>{
+  if(!menu.open)return;
+  const panel=menu.querySelector('.wired-post-dropdown-panel');
+  panel.style.removeProperty('--post-menu-shift');panel.style.removeProperty('--post-menu-lift');
+  const box=panel.getBoundingClientRect(),anchor=menu.getBoundingClientRect();
+  const dx=Math.max(0,8-box.left)-Math.max(0,box.right-innerWidth+8);
+  const dy=box.bottom>innerHeight-8&&anchor.top>box.height+8?-box.height-anchor.height:0;
+  panel.style.setProperty('--post-menu-shift',dx+'px');panel.style.setProperty('--post-menu-lift',dy+'px');
+ };
+ const draw=()=>{list.innerHTML=communityPostOptionItems(post,allowed).map(([action,label])=>'<button type="button" class="'+(['delete','disable','ban','strike'].includes(action)?'chat-delete':'ghost')+'" data-post-menu-action="'+action+'">'+label+'</button>').join('');position();};
+ menu.addEventListener('toggle',()=>{
+ if(!menu.open||!current())return;
+ document.querySelectorAll('[data-post-dropdown][open]').forEach(other=>{if(other!==menu)other.open=false;});
+ allowed=false;status.hidden=true;draw();
+ const sanctions=['warnings','strikes','bans'].some(key=>communityContentPermissionEnabled(key));
+ if(sanctions&&post.author_id&&post.author_id!==uid&&post.author_id!==community.owner_id){
+  status.hidden=false;status.textContent='Checking member permissions…';
+  void sb.from('community_members').select('role').eq('community_id',community.id).eq('user_id',post.author_id).maybeSingle().then(({data,error})=>{
+   if(!menu.open||!menu.isConnected||!current())return;
+   allowed=!error&&!!data?.role&&data.role!=='owner'&&(data.role!=='mod'||uid===community.owner_id);
+   status.hidden=!error;status.textContent=error?'Member moderation unavailable.':'';draw();
+  }).catch(()=>{if(menu.open){status.hidden=false;status.textContent='Member moderation unavailable.';}});
+ }
+ });
+ draw();
+ list.onclick=async event=>{
+  const button=event.target.closest('[data-post-menu-action]');if(!button||busy||!current())return;
+  const action=button.dataset.postMenuAction;
+  if(!communityPostOptionItems(post,allowed).some(([key])=>key===action))return;
+  busy=true;menu.open=false;
+  if(!current()){busy=false;return;}
+  try{
+   if(action==='favorite'){
+    const collections=state.communityPostCollections;if(!collections||collections.loading||collections.error)return;
+    button.dataset.postCollection='saved';button.dataset.postId=post.id;button.setAttribute('aria-pressed',String(collections.saved.has(post.id)));
+    await toggleCommunityPostCollection(button);if(current())await onChange('favorite');return;
+   }
+   if(action==='repost')return await openCommunityRepost(community.id,post);
+   if(action==='share')return await shareCommunityPost(community.id,post,isCommunityWiki(post)?'wiki':'post');
+   if(action==='edit'||action==='delete')return openOwnCommunityPostAction(post,action,editing=>onChange(editing?'edit':'delete'));
+   if(action==='flag')return openCommunityPostFlag(post);
+   if(action==='feature')return openCommunityFeatureSettings(post.id,state.communityPostCollections,community,uid);
+   if(action==='unfeature'){
+    if(!await wiredDialog('Remove this post from Featured Posts?',{danger:false})||!current())return;
+    const {error}=await sb.rpc('wired_configure_community_feature',{p_post_id:post.id,p_action:'remove'});if(error)throw error;
+    if(!current())return;
+    const collections=state.communityPostCollections,updated=await loadCommunityPostCollections(community.id);
+    if(updated.error)throw updated.error;if(!current())return;
+    Object.assign(collections,updated);toast('Post unfeatured.');
+    if(!$('closeLocalProfile')&&!$('backChats'))renderCommunity();
+    await onChange('unfeature');return;
+   }
+   if(action==='disable'){
+    const changed=await changeCommunityPostVisibility(community,String(post.id),'hide');
+    if(changed&&current())await onChange('disable');return;
+   }
+   if(action==='warning')await warnCommunityMember(community,post.author_id);
+   if(action==='strike')await strikeCommunityMember(community,post.author_id);
+   if(action==='ban')await setMemberBanned(post.author_id,true);
+  }catch(error){toast(errorText(error));}
+  finally{busy=false;}
+ };
+}
+document.addEventListener('click',event=>{document.querySelectorAll('[data-post-dropdown][open]').forEach(menu=>{if(!menu.contains(event.target))menu.open=false;});});
+document.addEventListener('keydown',event=>{if(event.key==='Escape'){const menu=document.querySelector('[data-post-dropdown][open]');if(menu){event.preventDefault();menu.open=false;menu.querySelector('summary')?.focus();}}});
 
 function openOwnCommunityPostAction(post,action,onSuccess){
  const community=state.activeCommunity,author=state.user?.id;
@@ -10856,6 +10965,7 @@ function bindProfileFeedCard(card,post,cid,refresh){
  card.querySelectorAll('[data-quiz-submit]').forEach(form=>bindQuizPlay(form,refresh,post));
  each('[data-quiz-rankings]',()=>void openQuizRankings(post.id));
  each('[data-quiz-retake]',()=>{delete state.quizResults[post.id];void refresh();});
+ card.querySelectorAll('[data-post-dropdown]').forEach(menu=>bindCommunityPostOptions(menu,post,()=>refresh()));
  each('[data-flag-post]',()=>openCommunityPostFlag(post));
  each('[data-own-post-action]',b=>openOwnCommunityPostAction(post,b.dataset.ownPostAction,()=>void refresh()));
  each('[data-share-community-post]',()=>void shareCommunityPost(cid,post,'post').catch(error=>toast(errorText(error))));
@@ -10898,10 +11008,7 @@ function renderPostCard(p){
  const icons={like:'👍',love:'❤️',laugh:'😂',wow:'😮',support:'🤝'};
  const reactions=Object.keys(icons).map(r=>'<button type="button" aria-label="React '+r+'" class="reaction '+(p.my_reactions?.includes(r)?'selected':'')+'" data-react-post="'+escapeHTML(p.id)+'" data-reaction="'+r+'">'+icons[r]+' '+(p.reaction_counts?.[r]||0)+'</button>').join('');
  const collections=state.communityPostCollections;
- const actions='<div class="community-post-actions"><button type="button" class="ghost small" data-share-community-post>Share post</button>'+(!p.repostSource?'<button type="button" class="ghost small" data-repost-community-post>Repost</button>':'')+
-  (collections&&!collections.loading&&!collections.error?
-  '<button type="button" class="ghost small" data-post-collection="saved" data-post-id="'+escapeHTML(p.id)+'" aria-pressed="'+collections.saved.has(p.id)+'">'+(collections.saved.has(p.id)?'Unsave':'Save post')+'</button>'+
-  communityPostFeatureButton(p):'')+'</div>';
+ const actions='';
  const name=escapeHTML(p.authorName||p.username||'WIRED member');
  const avatar='<span class="post-author-avatar wired-presence-avatar">'+(p.authorAvatar?
   '<img src="'+escapeHTML(p.authorAvatar)+'" alt="" loading="lazy">':'W')+accountPresenceMarkup(p.author_id)+'</span>';
@@ -10935,6 +11042,7 @@ function communityDirectoryMarkup(){
  const levels=new Map(Object.entries(state.communityMemberLevels||{}).map(([id,points])=>[id,{communityPoints:Number(points)||0}]));
  const leaders=rows.filter(member=>['owner','mod'].includes(member.role)).sort((a,b)=>Number(b.role==='owner')-Number(a.role==='owner'));
  const recent=rows.filter(member=>member.on_page);
+ const featured=rows.filter(member=>member.featured_at).sort((a,b)=>Date.parse(b.featured_at)-Date.parse(a.featured_at)||String(a.user_id).localeCompare(String(b.user_id)));
  const {page,memberCount,recentCount}=communityDirectoryResult;
  const last=Math.max(0,Math.ceil(recentCount/30)-1);
  const paging=last?'<div class="section-head"><button type="button" class="ghost" data-directory-page="prev" '+(page===0?'disabled':'')+'>← Previous</button><span>Page '+(page+1)+' of '+(last+1)+'</span><button type="button" class="ghost" data-directory-page="next" '+(page===last?'disabled':'')+'>Next →</button></div>':'';
@@ -10948,7 +11056,7 @@ function communityDirectoryMarkup(){
    (member.user_id===state.user.id?'':'<button type="button" class="ghost small community-directory-follow" data-directory-follow="'+id+'">'+
     (member.following?'Unfollow':'Follow')+'</button>')+'</li>';
  }).join('')+'</ul>':'';
- return '<details class="community-directory-activity" open><summary>Who’s online</summary>'+
+ return (featured.length?'<section class="wired-featured-members" aria-label="Featured Members">'+group('Featured Members',featured)+'</section>':'')+'<details class="community-directory-activity" open><summary>Who’s online</summary>'+
   '<div data-directory-online>'+communityDirectoryOnlineMarkup(rows,levels)+'</div></details>'+
   '<h2>All Members ('+memberCount+')</h2>'+group('Leaders',leaders)+group('Recently Joined',recent)+paging+
   (rows.length?'':'<p class="hint">No members yet.</p>');
@@ -10963,7 +11071,13 @@ async function refreshCommunityDirectory(community,periodic=false,requestedPage)
  communityDirectoryRequest=request;
  let data,error;
  try{
-  ({data,error}=await sb.rpc('get_community_member_directory_page',{p_community_id:community.id,p_page:requestedPage??current?.page??0}));
+  const [directory,features]=await Promise.all([sb.rpc('get_community_member_directory_page',{p_community_id:community.id,p_page:requestedPage??current?.page??0}),sb.rpc('wired_featured_community_members',{p_community_id:community.id,p_action:'list'}).catch(()=>({error:true}))]);
+  ({data,error}=directory);
+  if(!error&&Array.isArray(data?.rows)&&!features.error&&Array.isArray(features.data?.rows)){
+   const merged=new Map(data.rows.map(row=>[row.user_id,row]));
+   for(const featured of features.data.rows){const original=merged.get(featured.user_id);merged.set(featured.user_id,original?{...original,featured_at:featured.featured_at}:featured);}
+   data.rows=[...merged.values()];
+  }
  }catch(failure){error=failure;}
  if(!error&&Array.isArray(data?.rows)&&communityDirectoryRequest===request){
   const ids=[...new Set(data.rows.map(member=>member.user_id).filter(Boolean))];
@@ -10995,7 +11109,7 @@ async function refreshCommunityDirectory(community,periodic=false,requestedPage)
   const updated=rows.map(member=>({...member,following:previousById.get(member.user_id)?.following??member.following}));
   const rosterChanged=result.page!==current?.page||result.memberCount!==current?.memberCount||result.recentCount!==current?.recentCount||updated.length!==previous.length||updated.some((member,index)=>{
    const old=previous[index];
-   return !old||['user_id','role','username','avatar_url','on_page','is_test_bot','online'].some(key=>member[key]!==old[key]);
+   return !old||['user_id','role','username','avatar_url','on_page','is_test_bot','online','featured_at'].some(key=>member[key]!==old[key]);
   });
   communityDirectoryResult={...result,rows:updated};
   if(rosterChanged){directory.innerHTML=communityDirectoryMarkup();return;}
@@ -11043,9 +11157,7 @@ async function handleCommunityDirectoryClick(event,community){
   if(state.activeCommunity!==community)return;
   const currentMember=communityDirectoryRows()?.find(row=>row.user_id===member.user_id);
   if(currentMember)currentMember.following=following;
-  const currentButton=Array.from($('communityMemberDirectory')?.querySelectorAll('[data-directory-follow]')||[])
-   .find(candidate=>candidate.dataset.directoryFollow===member.user_id);
-  if(currentButton)currentButton.textContent=following?'Unfollow':'Follow';
+  Array.from($('communityMemberDirectory')?.querySelectorAll('[data-directory-follow]')||[]).filter(candidate=>candidate.dataset.directoryFollow===member.user_id).forEach(currentButton=>{currentButton.textContent=following?'Unfollow':'Follow';});
  }catch(error){toast(errorText(error));}
  finally{button.disabled=false;}
 }
@@ -11461,7 +11573,7 @@ function renderCommunity(){
  else if(!joined)html+='<button class="primary" id="joinFromCommunity">'+(c.visibility==='private'?'Request to join':'Join this community')+'</button>';
  if(manager){
   if(state.managerOpen){
-   html+='<section class="manager-panel"><div class="manager-heading"><div><span class="eyebrow">WIRED COMMUNITY TOOLS</span><h2 id="communityManagerHeading" tabindex="-1">Community Manager</h2><p class="muted">Customize, grow, and moderate your community.</p></div><button class="ghost" id="closeCommunityManager">Back to community</button></div><div class="manager-acm-dashboard">'+communityManagerLinks(c,true)+'</div><div class="manager-grid"><button type="button" class="manager-tile ghost" id="openManagerAppearance"><span class="manager-icon" aria-hidden="true">✦</span><b>Appearance</b><small>Palette, icon, cover, and background</small></button><article class="manager-tile"><span class="manager-icon">☷</span><b>Community details</b><small>Description, category, rules and welcome</small></article><article class="manager-tile"><span class="manager-icon">⌖</span><b>Discovery</b><small>Visibility in WIRED Discovery</small></article><article class="manager-tile"><span class="manager-icon">♙</span><b>Moderation</b><small>Review member requests below</small></article></div><form id="managerSettingsForm" class="manager-settings"><div class="section-head"><h3>Community Settings</h3><span class="pill">'+escapeHTML(state.activeCommunityRole)+'</span></div><label class="field">Community name<input value="'+escapeHTML(c.name||'')+'" disabled aria-describedby="managerNameHint"></label><p class="hint" id="managerNameHint">Community renaming will be added in a later manager update.</p>'+communityAppearanceMarkup(c)+'<label class="field">Description<textarea id="managerDescription" maxlength="500">'+escapeHTML(c.description||'')+'</textarea></label><label class="field">Category<input id="managerCategory" maxlength="40" value="'+escapeHTML(c.category||'')+'"></label><label class="field">Community rules<textarea id="managerRules" maxlength="3000">'+escapeHTML(c.rules||'')+'</textarea></label><label class="field">Welcome message<textarea id="managerWelcome" maxlength="1000">'+escapeHTML(c.welcome_message||'')+'</textarea></label><label class="field">Community visibility<select id="managerVisibility"><option value="public" '+(c.visibility==='public'?'selected':'')+'>Public</option><option value="private" '+(c.visibility==='private'?'selected':'')+'>Private</option></select></label><label class="manager-check"><input id="managerDiscoverable" type="checkbox" '+(c.discoverable!==false?'checked':'')+'> Show this community in Discovery</label><label class="manager-check"><input id="managerAllowTestBots" type="checkbox" '+(c.allow_test_bots===true?'checked':'')+'> Allow Test Bots</label><p class="hint">Permit clearly labeled WIRED test bots to participate under existing community rules.</p><button class="primary">Save community settings</button><p class="hint" id="managerSettingsStatus" aria-live="polite"></p></form></section>';
+   html+='<section class="manager-panel"><div class="manager-heading"><div><h2 id="communityManagerHeading" tabindex="-1">Community Manager</h2></div><button class="ghost" id="closeCommunityManager">Back to community</button></div><div class="manager-acm-dashboard">'+communityManagerLinks(c,true)+'</div><div class="manager-grid"><button type="button" class="manager-tile ghost" id="openManagerAppearance"><span class="manager-icon" aria-hidden="true">✦</span><b>Appearance</b><small>Palette, icon, cover, and background</small></button><article class="manager-tile"><span class="manager-icon">☷</span><b>Community details</b><small>Description, category, rules and welcome</small></article><article class="manager-tile"><span class="manager-icon">⌖</span><b>Discovery</b><small>Visibility in WIRED Discovery</small></article><article class="manager-tile"><span class="manager-icon">♙</span><b>Moderation</b><small>Review member requests below</small></article></div><form id="managerSettingsForm" class="manager-settings"><div class="section-head"><h3>Community Settings</h3><span class="pill">'+escapeHTML(state.activeCommunityRole)+'</span></div><label class="field">Community name<input value="'+escapeHTML(c.name||'')+'" disabled aria-describedby="managerNameHint"></label><p class="hint" id="managerNameHint">Community renaming will be added in a later manager update.</p>'+communityAppearanceMarkup(c)+'<label class="field">Description<textarea id="managerDescription" maxlength="500">'+escapeHTML(c.description||'')+'</textarea></label><label class="field">Category<input id="managerCategory" maxlength="40" value="'+escapeHTML(c.category||'')+'"></label><label class="field">Community rules<textarea id="managerRules" maxlength="3000">'+escapeHTML(c.rules||'')+'</textarea></label><label class="field">Welcome message<textarea id="managerWelcome" maxlength="1000">'+escapeHTML(c.welcome_message||'')+'</textarea></label><label class="field">Community visibility<select id="managerVisibility"><option value="public" '+(c.visibility==='public'?'selected':'')+'>Public</option><option value="private" '+(c.visibility==='private'?'selected':'')+'>Private</option></select></label><label class="manager-check"><input id="managerDiscoverable" type="checkbox" '+(c.discoverable!==false?'checked':'')+'> Show this community in Discovery</label><label class="manager-check"><input id="managerAllowTestBots" type="checkbox" '+(c.allow_test_bots===true?'checked':'')+'> Allow Test Bots</label><p class="hint">Permit clearly labeled WIRED test bots to participate under existing community rules.</p><button class="primary">Save community settings</button><p class="hint" id="managerSettingsStatus" aria-live="polite"></p></form></section>';
   }
   if(state.managerOpen){
    html+=communityBackgroundForm(c);
@@ -11534,7 +11646,7 @@ function renderCommunity(){
  const feedVisible=joined&&!state.managerOpen&&['latest','featured','activities','saved','wiki','gallery'].includes(activeTab);
  const toolbar=joined?'<nav class="wired-community-tools" aria-label="Community shortcuts"><button type="button" data-community-destination="overview">← Overview</button><div><button type="button" data-community-destination="points">Points</button><button type="button" data-community-destination="store">Store</button><button type="button" data-community-destination="notifications">Notifications <span class="notification-count" data-community-unread hidden></span></button></div></nav>':'';
  if(feedVisible&&activeTab==='online')html+='<section><h2>Members Online</h2>'+communityActivityMarkup()+'<button class="ghost" type="button" data-community-destination="members">View member directory</button></section>';
- if(joined&&!state.managerOpen&&activeTab==='gallery')html+='<section id="communitySharedFolder"><div class="section-head"><h2>Photos</h2><button type="button" class="primary small" data-gallery-upload>Upload photo or GIF</button></div><label class="field">Album<select data-gallery-album><option value="">All photos</option></select></label><p role="status"></p><div data-gallery-items class="community-photo-grid"></div><button type="button" class="ghost" data-gallery-more hidden>Load more</button></section>';
+ if(joined&&!state.managerOpen&&activeTab==='gallery')html+='<section id="communitySharedFolder"><div class="section-head"><h2>Photos</h2><button type="button" class="primary small" data-gallery-upload>Upload</button></div><label class="field">Album<select data-gallery-album><option value="">All photos</option></select></label><p role="status"></p><div data-gallery-items class="community-photo-grid"></div><button type="button" class="ghost" data-gallery-more hidden>Load more</button></section>';
  if(joined&&!state.managerOpen&&activeTab==='chats')html+='<section id="communityChatList"></section>';
  if(joined&&!state.managerOpen&&activeTab==='notifications')html+='<section id="communityNotificationList"></section>';
  v.innerHTML=(featuringOnly?toolbar+communityHeader:'')+(featuringOnly?
@@ -11583,6 +11695,10 @@ function renderCommunity(){
  v.querySelectorAll('[data-vote-post]').forEach(b=>b.addEventListener('click',()=>voteOnPost(b.dataset.votePost,Number(b.dataset.voteOption),b)));v.querySelectorAll('[data-multi-poll]').forEach(form=>form.addEventListener('submit',e=>{e.preventDefault();const choices=Array.from(form.querySelectorAll('input[name="poll-choice"]:checked'),input=>Number(input.value));if(!choices.length){toast('Choose at least one answer.');return;}const button=form.querySelector('button[type="submit"]');if(button)void voteOnPost(form.dataset.multiPoll,choices,button);}));v.querySelectorAll('[data-quiz-submit]').forEach(bindQuizPlay);v.querySelectorAll('[data-quiz-rankings]').forEach(button=>button.addEventListener('click',()=>openQuizRankings(button.dataset.quizRankings)));v.querySelectorAll('[data-quiz-retake]').forEach(b=>b.addEventListener('click',()=>{delete state.quizResults[b.dataset.quizRetake];renderCommunity();}));
  loadCommunityLocalProfile();
  v.querySelectorAll('[data-react-post]').forEach(b=>b.addEventListener('click',()=>togglePostReaction(b.dataset.reactPost,b.dataset.reaction,b)));
+ v.querySelectorAll('[data-community-post] [data-post-dropdown]').forEach(menu=>{
+  const post=state.posts.find(item=>item.id===menu.closest('[data-community-post]').dataset.communityPost);
+  if(post)bindCommunityPostOptions(menu,post);
+ });
  v.querySelectorAll('[data-community-post] [data-flag-post]').forEach(button=>button.addEventListener('click',()=>{
   const post=state.posts.find(item=>item.id===button.closest('[data-community-post]').dataset.communityPost);
   if(post)openCommunityPostFlag(post);
@@ -11854,9 +11970,10 @@ async function removeReportedPost(reportId,postId){
  await moderateRemovePost(postId,reportId);
 }
 async function changeCommunityPostVisibility(community, postId, action){
- const isCurrent = () => state.page === 'community' && state.activeCommunity === community;
+ const uid=state.user?.id;
+ const isCurrent = () => state.page === 'community' && state.activeCommunity === community && state.user?.id===uid;
  const hiding = action === 'hide';
- const reason = await wiredDialog(hiding ? 'Reason for hiding this post' : 'Reason for restoring this post', {
+ const reason = await wiredDialog(hiding ? 'Reason for disabling this post' : 'Reason for restoring this post', {
   input:true, multiline:true, maxLength:500, danger:hiding
  });
  if(reason === null || !isCurrent()) return false;
@@ -11867,7 +11984,7 @@ async function changeCommunityPostVisibility(community, postId, action){
   });
   if(error) throw error;
  }catch(error){toast(errorText(error));return false;}
- toast(hiding ? 'Post hidden.' : 'Post restored.');
+ toast(hiding ? 'Post disabled.' : 'Post restored.');
  if(isCurrent()){
   if(hiding) state.posts = state.posts.filter(post => String(post.id) !== postId);
   try{
@@ -12692,8 +12809,8 @@ async function submitQuiz(event,id,onRefresh,profilePost){
 }
 
 function openMemberModeration(panel,community,userId,name){
- const trigger=panel.querySelector('#communityMemberModeration');
- const current=()=>panel.isConnected&&state.page==='community'&&state.activeCommunity?.id===community.id;
+ const trigger=panel.querySelector('#communityMemberModeration'),actor=state.user?.id;
+ const current=()=>panel.isConnected&&state.page==='community'&&state.activeCommunity?.id===community.id&&state.user?.id===actor;
  if(!current()||$('memberModerationDialog'))return;
  const dialog=document.createElement('dialog');
  dialog.id='memberModerationDialog';
@@ -12711,6 +12828,7 @@ function openMemberModeration(panel,community,userId,name){
   if(action==='strike')void strikeCommunityMember(community,userId);
   if(action==='warning')void warnCommunityMember(community,userId);
   if(action==='ban'||action==='unban')void setMemberBanned(userId,action==='ban');
+  if(action==='feature-member'||action==='unfeature-member')void changeCommunityFeaturedMember(community,userId,action==='feature-member');
  },{once:true});
  dialog.addEventListener('click',event=>{if(event.target===dialog)dialog.close();});
  document.body.append(dialog);
@@ -12732,6 +12850,15 @@ function openMemberModeration(panel,community,userId,name){
   }catch(error){history.textContent=errorText(error);}
  });
  if(userId===state.user?.id)return;
+ if(state.canFeatureCommunityPosts){
+  void sb.rpc('wired_featured_community_members',{p_community_id:community.id,p_action:'status',p_user_id:userId}).then(({data,error})=>{
+   if(error||!dialog.open||!current()||typeof data?.featured!=='boolean')return;
+   const button=document.createElement('button');button.type='button';button.className='ghost';
+   button.textContent=data.featured?'Unfeature member':'Feature member';button.dataset.featureMember=String(!data.featured);
+   button.onclick=()=>{action=data.featured?'unfeature-member':'feature-member';dialog.close();};
+   dialog.querySelector('.member-moderation-actions').prepend(button);
+  }).catch(()=>{});
+ }
  void (async()=>{
   try{
    const [membership,banStatus,visibility]=await Promise.all([
@@ -12758,6 +12885,18 @@ function openMemberModeration(panel,community,userId,name){
    if(dialog.open&&current())toast(errorText(error));
   }
  })();
+}
+async function changeCommunityFeaturedMember(community,userId,feature){
+ const actor=state.user?.id;
+ const current=()=>state.page==='community'&&state.activeCommunity?.id===community.id&&state.user?.id===actor&&state.canFeatureCommunityPosts;
+ if(!current())return;
+ try{
+  const {data,error}=await sb.rpc('wired_featured_community_members',{p_community_id:community.id,p_action:feature?'feature':'unfeature',p_user_id:userId});
+  if(error)throw error;if(!current())return;
+  if(data?.featured!==feature)throw new Error('Featured member change was not confirmed.');
+  toast(feature?'Member featured.':'Member unfeatured.');
+  if(state.communityTab==='members'&&!$('closeLocalProfile'))await refreshCommunityDirectory(community,false);
+ }catch(error){if(current())toast(errorText(error));}
 }
 async function changeCommunityProfileVisibility(community,userId,hide){
  const actor = state.user?.id;
@@ -13244,7 +13383,7 @@ async function openCommunityMemberProfile(userId,cid=state.activeCommunity?.id,s
   const theme=profileThemeClass(cosmetics.theme);
   const panel=document.createElement('section');panel.className='card profile-unified-card community-local-profile-detail '+(cosmetics.theme?'equipped-profile-theme ':'')+theme+' '+profileBackgroundClass(cosmetics.background);
   const own=userId===uid&&!preview;
-  const canModerate=!preview&&!own&&(['owner','mod'].includes(state.activeCommunityRole)||curatorProfileStaff);
+  const canModerate=!preview&&!own&&(['owner','mod'].includes(state.activeCommunityRole)||curatorProfileStaff||state.canFeatureCommunityPosts);
   const target=membership.data;
   const canManageTitles=staff&&!titleRows.error&&!!target&&!target.banned&&(!target.banned_until||Date.parse(target.banned_until)<=Date.now());
   const titles=titleRows.data||[];
@@ -18629,7 +18768,7 @@ async function restoreWiredRoute(route){
   storeSection:['profile','yokai','gifts'].includes(route.storeSection)?route.storeSection:'home',
   giftTarget:route.giftTarget||null,
   sanctuaryCompanionId:route.sanctuaryCompanionId,
-  sanctuaryView:['owned','summon','pound','exchange','duels','compendium','expeditions'].includes(route.sanctuaryView)?route.sanctuaryView:route.sanctuaryView==='duel-results'?'duels':'home'
+  sanctuaryView:route.sanctuaryView==='expeditions'?'owned':['owned','summon','pound','exchange','duels','compendium'].includes(route.sanctuaryView)?route.sanctuaryView:route.sanctuaryView==='duel-results'?'duels':'home'
  });
  return true;
 }
