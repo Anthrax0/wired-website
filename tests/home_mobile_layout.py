@@ -65,5 +65,16 @@ with sync_playwright() as p:
    assert page.evaluate('openedCommunities') == [['test','overview'],['test','overview']]
    page.locator('#openWiredHomeSearch').click()
    assert page.locator('[data-watch-tree]').count()==3
+   # All Communities uses readable directory rows rather than Home artwork shelves.
+   page.evaluate("""() => {
+     document.querySelector('#view').innerHTML='<section class="wired-all-communities"><div class="section-head"><h2>All Communities</h2><button id="backGlobalHome">Home</button></div><label class="field">Search communities<input id="allCommunitySearch" type="search"></label><label class="community-joined-toggle"><input type="checkbox"> Joined only</label><div id="allCommunityResults"><div class="amino-community-grid"><article class="amino-community-card" style="--community-cover:url(https://example.invalid/cover.png)"><div class="amino-card-shade"></div><div class="amino-community-icon"><span>W</span></div><span class="amino-category">Community</span><div class="amino-card-content"><h3>A community with a long name</h3><p>Description</p><div class="amino-card-actions"><button class="amino-enter">Enter Community</button><span class="amino-status">Joined</span></div></div></article></div></div></section>';
+   }""")
+   row=page.locator('#allCommunityResults .amino-community-card')
+   assert row.evaluate("el => getComputedStyle(el).backgroundImage") == 'none'
+   assert row.evaluate("el => getComputedStyle(el).borderImageSource") == 'none'
+   assert row.locator('.amino-enter').bounding_box()['height'] >= 44
+   assert row.locator('.amino-community-icon').bounding_box()['width'] >= 52
+   assert page.locator('#allCommunitySearch').bounding_box()['height'] >= 44
+   assert page.evaluate('document.documentElement.scrollWidth <= innerWidth'), (engine,width,'directory overflow')
    page.close()
   browser.close();print(engine,'passed at 320, 390, and 430px')
