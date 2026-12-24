@@ -114,16 +114,26 @@ with sync_playwright() as p:
      const sb={from:table=>({insert:async row=>{movieNightRows.push({table,row});return {error:null};}})};
      const openProfileReportDialog=(title,markup)=>{const dialog=document.createElement('dialog');dialog.innerHTML='<h2>'+title+'</h2>'+markup;document.body.append(dialog);dialog.showModal();return dialog;};
      const escapeHTML=value=>String(value).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('"','&quot;');
-     new Function('state','sb','openProfileReportDialog','escapeHTML','toast','errorText',code+';openHomeMovieNightScheduler("owner",()=>[{id:"community-a",name:"Community A"}],()=>{window.movieNightRefreshed=true;});')(state,sb,openProfileReportDialog,escapeHTML,()=>{},e=>String(e));
+     new Function('state','sb','openProfileReportDialog','escapeHTML','toast','errorText',code+';window.openMovieNight=()=>openHomeMovieNightScheduler("owner",()=>[{id:"community-a",name:"Community A"}],()=>{window.movieNightRefreshed=true;});window.openMovieNight();')(state,sb,openProfileReportDialog,escapeHTML,()=>{},e=>String(e));
    }""",scheduler)
    dialog=page.locator('dialog[data-movie-night-scheduler]')
    assert dialog.locator('select[name=community] option').count()==1
+   assert dialog.locator('select[name=placement]').input_value()=='community'
    dialog.locator('input[name=title]').fill('Movie Night')
    dialog.locator('textarea[name=description]').fill('Watch together')
    future=page.evaluate("""() => {const date=new Date(Date.now()+86400000);date.setMinutes(date.getMinutes()-date.getTimezoneOffset());return date.toISOString().slice(0,16);}""")
    dialog.locator('input[name=starts]').fill(future)
    dialog.get_by_role('button',name='Schedule Movie Night').click()
    page.wait_for_function('window.movieNightRefreshed')
-   assert page.evaluate('movieNightRows.length===1 && movieNightRows[0].table==="community_events" && movieNightRows[0].row.category==="watch-party" && movieNightRows[0].row.community_id==="community-a"')
+   assert page.evaluate('movieNightRows.length===1 && movieNightRows[0].table==="community_events" && movieNightRows[0].row.category==="watch-party" && movieNightRows[0].row.community_id==="community-a" && movieNightRows[0].row.show_on_global_home===false')
+   dialog.evaluate('el => el.remove()')
+   page.evaluate('window.openMovieNight()')
+   dialog.locator('select[name=placement]').select_option('global')
+   dialog.locator('input[name=title]').fill('Global Movie Night')
+   dialog.locator('input[name=starts]').fill(future)
+   dialog.get_by_role('button',name='Schedule Movie Night').click()
+   page.wait_for_function('movieNightRows.length===2')
+   assert page.evaluate('movieNightRows[1].row.show_on_global_home===true')
+   assert ".eq('show_on_global_home',true)" in source[source.index('function mountHomeWatchSchedule('):source.index('function mountHomeWatchDirectory(')]
    page.close()
   browser.close();print(engine,'passed at 320, 390, and 430px')
