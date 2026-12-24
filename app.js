@@ -9877,7 +9877,7 @@ async function loadCommunityPostCollections(communityId){
 function openCommunityFeatureSettings(postId,collections,community,userId){
  const previous=collections.featured.get(postId);
  const active=activeCommunityFeature(previous);
- const dialog=openProfileReportDialog('Featured post settings','<form><label class="field">Display priority<input type="number" name="priority" min="0" max="999" value="'+Number(previous?.priority||0)+'" required></label><p class="hint">Higher priority appears first. Equal priorities are ordered by newest feature.</p><label><input type="checkbox" name="home" '+(previous?.show_on_home!==false?'checked':'')+'> Show on community homepage</label><label><input type="checkbox" name="latest" '+(previous?.pin_in_latest!==false?'checked':'')+'> Pin at top of Latest Posts</label><label class="field">Feature duration<select name="duration">'+(active&&previous.expires_at?'<option value="keep">Keep current expiration</option>':'')+'<option value="0">Until manually removed</option><option value="1">24 hours</option><option value="2">2 days</option><option value="3">3 days</option><option value="7">7 days</option><option value="30">30 days</option><option value="90">90 days</option></select></label>'+(active&&previous.expires_at?'<p class="hint">Expires '+escapeHTML(new Date(previous.expires_at).toLocaleString())+'</p>':'')+'<p class="hint">Featured Posts tab always includes active features.</p><button type="submit" class="primary">Save feature</button>'+(previous?'<button type="button" class="ghost" data-remove-feature>Remove feature</button>':'')+'<p role="status"></p></form>');
+ const dialog=openProfileReportDialog('Featured post settings','<form><label class="field">Display priority<input type="number" name="priority" min="0" max="999" value="'+Number(previous?.priority||0)+'" required></label><p class="hint">Higher priority appears first. Equal priorities are ordered by newest feature.</p><label><input type="checkbox" name="home" '+(previous?.show_on_home!==false?'checked':'')+'> Show on community homepage</label><label><input type="checkbox" name="latest" '+(previous?.pin_in_latest!==false?'checked':'')+'> Pin at top of Latest Posts</label><label class="field">Feature duration<select name="duration">'+(active&&previous.expires_at?'<option value="keep">Keep current expiration</option>':'')+'<option value="0" '+(active&&!previous.expires_at?'selected':'')+'>∞ Until unfeatured</option><option value="1" '+(!active?'selected':'')+'>1 day</option><option value="2">2 days</option><option value="3">3 days</option><option value="4">4 days</option><option value="5">5 days</option><option value="6">6 days</option><option value="7">7 days</option><option value="30">30 days</option><option value="90">90 days</option></select></label>'+(active&&previous.expires_at?'<p class="hint">Expires '+escapeHTML(new Date(previous.expires_at).toLocaleString())+'</p>':'')+'<p class="hint">Featured Posts tab always includes active features.</p><button type="submit" class="primary">Save feature</button>'+(previous?'<button type="button" class="ghost" data-remove-feature>Unfeature post</button>':'')+'<p role="status"></p></form>');
  const form=dialog.querySelector('form'),status=form.querySelector('[role="status"]');
  let busy=false;
  const current=()=>state.user?.id===userId&&state.activeCommunity===community&&state.communityPostCollections===collections;
@@ -10412,7 +10412,7 @@ function openCommunityWiki(entries,id,onPostChange){
    '<button class="ghost small" type="button" data-wiki-like aria-pressed="'+!!liked+'">♡ Like · '+likes+'</button>'+
    '<button class="ghost small" type="button" data-wiki-save '+(saved?'aria-pressed="'+saved.has(post.id)+'"':'disabled')+'>'+
    (saved?.has(post.id)?'Unsave':'Save')+'</button>'+
-   '<button type="button" class="ghost small" data-wiki-pin hidden disabled>Pin to profile</button><button type="button" class="ghost small" data-wiki-copy hidden disabled>Create editable copy</button>'+communityPostFeatureButton(post)+'<button class="ghost small" type="button" data-wiki-next '+(selected+1>=entries.length?'disabled':'')+'>Next entry →</button></footer>';
+   '<button type="button" class="ghost small" data-wiki-pin hidden disabled>Pin to profile</button><button type="button" class="ghost small" data-wiki-copy hidden disabled>Create editable copy</button><button class="ghost small" type="button" data-wiki-next '+(selected+1>=entries.length?'disabled':'')+'>Next entry →</button></footer>';
   bindCommunityPostComments(dialog.querySelector('.profile-comments'),post,async ()=>{
    const posts=await loadCommunityFeed(communityId);
    const updated=posts.find(item=>item.id===post.id);
@@ -10455,6 +10455,7 @@ function openCommunityWiki(entries,id,onPostChange){
    }
    return;
   }
+  if(button.hasAttribute('data-open-post-options')){openCommunityPostOptions(post,action=>{if(['disable','delete'].includes(action))dialog.close();else if(dialog.open)draw();onPostChange?.();});return;}
   if(button.hasAttribute('data-flag-post')){openCommunityPostFlag(post);return;}
   if(button.dataset.ownPostAction){
    openOwnCommunityPostAction(post,button.dataset.ownPostAction,editing=>{
@@ -10709,10 +10710,73 @@ async function revealCommunityHomePost(community,postId,section){
 
 function communityPostActions(post){
  if(!state.user?.id||!state.activeCommunityRole)return '';
- if(post.author_id!==state.user.id)return '<details class="community-post-options"><summary aria-label="Post options">⋯</summary><div class="community-post-option-buttons"><button type="button" class="ghost small" data-flag-post>Flag Post</button></div></details>';
- return '<details class="community-post-options"><summary aria-label="Post options">⋯</summary><div class="community-post-option-buttons">'+
-  '<button type="button" class="ghost small" data-own-post-action="edit">Edit post</button>'+
-  '<button type="button" class="chat-delete" data-own-post-action="delete">Delete post</button></div></details>';
+ return '<button type="button" class="ghost community-post-menu-trigger" data-open-post-options aria-label="Post options" aria-haspopup="dialog">⋯</button>';
+}
+function communityPostOptionItems(post,canSanction=false){
+ const own=post.author_id===state.user?.id,collections=state.communityPostCollections;
+ const feature=state.canFeatureCommunityPosts&&collections&&!collections.loading&&!collections.error;
+ const items=own?[['edit','Edit post'],['delete','Delete post']]:[['flag','Flag post']];
+ if(feature){
+  const active=activeCommunityFeature(collections.featured.get(post.id));
+  items.push(['feature',active?'Change feature duration':'Feature post']);
+  if(active)items.push(['unfeature','Unfeature post']);
+ }
+ if(communityContentPermissionEnabled('content_moderation'))items.push(['disable','Disable post']);
+ if(canSanction&&!own){
+  for(const [key,action,label] of [['warnings','warning','Issue warning'],['strikes','strike','Issue strike'],['bans','ban','Ban member']]){
+   if(communityContentPermissionEnabled(key))items.push([action,label]);
+  }
+ }
+ return items;
+}
+function openCommunityPostOptions(post,onChange=()=>{}){
+ const community=state.activeCommunity,uid=state.user?.id;
+ if(!community||!uid||!state.activeCommunityRole||document.querySelector('dialog[data-post-options-sheet]'))return;
+ const current=()=>state.page==='community'&&state.activeCommunity===community&&state.user?.id===uid;
+ const dialog=openProfileReportDialog('Post options','<div class="wired-post-option-list"></div><p data-post-option-status role="status"></p>');
+ dialog.dataset.postOptionsSheet='';
+ const list=dialog.querySelector('.wired-post-option-list'),status=dialog.querySelector('[role="status"]');
+ let allowed=false,busy=false;
+ const draw=()=>{list.innerHTML=communityPostOptionItems(post,allowed).map(([action,label])=>'<button type="button" class="'+(['delete','disable','ban','strike'].includes(action)?'chat-delete':'ghost')+'" data-post-menu-action="'+action+'">'+label+'</button>').join('');};
+ draw();
+ const sanctions=['warnings','strikes','bans'].some(key=>communityContentPermissionEnabled(key));
+ if(sanctions&&post.author_id&&post.author_id!==uid&&post.author_id!==community.owner_id){
+  status.textContent='Checking member permissions…';
+  void sb.from('community_members').select('role').eq('community_id',community.id).eq('user_id',post.author_id).maybeSingle().then(({data,error})=>{
+   if(!dialog.open||!current())return;
+   allowed=!error&&!!data?.role&&data.role!=='owner'&&(data.role!=='mod'||uid===community.owner_id);
+   status.textContent=error?'Member moderation unavailable.':'';draw();
+  }).catch(()=>{if(dialog.open)status.textContent='Member moderation unavailable.';});
+ }
+ list.onclick=async event=>{
+  const button=event.target.closest('[data-post-menu-action]');if(!button||busy||!current())return;
+  const action=button.dataset.postMenuAction;
+  if(!communityPostOptionItems(post,allowed).some(([key])=>key===action))return;
+  busy=true;dialog.close();
+  if(!current())return;
+  try{
+   if(action==='edit'||action==='delete')return openOwnCommunityPostAction(post,action,editing=>onChange(editing?'edit':'delete'));
+   if(action==='flag')return openCommunityPostFlag(post);
+   if(action==='feature')return openCommunityFeatureSettings(post.id,state.communityPostCollections,community,uid);
+   if(action==='unfeature'){
+    if(!await wiredDialog('Remove this post from Featured Posts?',{danger:false})||!current())return;
+    const {error}=await sb.rpc('wired_configure_community_feature',{p_post_id:post.id,p_action:'remove'});if(error)throw error;
+    if(!current())return;
+    const collections=state.communityPostCollections,updated=await loadCommunityPostCollections(community.id);
+    if(updated.error)throw updated.error;if(!current())return;
+    Object.assign(collections,updated);toast('Post unfeatured.');
+    if(!$('closeLocalProfile')&&!$('backChats'))renderCommunity();
+    await onChange('unfeature');return;
+   }
+   if(action==='disable'){
+    const changed=await changeCommunityPostVisibility(community,String(post.id),'hide');
+    if(changed&&current())await onChange('disable');return;
+   }
+   if(action==='warning')await warnCommunityMember(community,post.author_id);
+   if(action==='strike')await strikeCommunityMember(community,post.author_id);
+   if(action==='ban')await setMemberBanned(post.author_id,true);
+  }catch(error){toast(errorText(error));}
+ };
 }
 
 function openOwnCommunityPostAction(post,action,onSuccess){
@@ -10856,6 +10920,7 @@ function bindProfileFeedCard(card,post,cid,refresh){
  card.querySelectorAll('[data-quiz-submit]').forEach(form=>bindQuizPlay(form,refresh,post));
  each('[data-quiz-rankings]',()=>void openQuizRankings(post.id));
  each('[data-quiz-retake]',()=>{delete state.quizResults[post.id];void refresh();});
+ each('[data-open-post-options]',()=>openCommunityPostOptions(post,()=>refresh()));
  each('[data-flag-post]',()=>openCommunityPostFlag(post));
  each('[data-own-post-action]',b=>openOwnCommunityPostAction(post,b.dataset.ownPostAction,()=>void refresh()));
  each('[data-share-community-post]',()=>void shareCommunityPost(cid,post,'post').catch(error=>toast(errorText(error))));
@@ -10901,7 +10966,7 @@ function renderPostCard(p){
  const actions='<div class="community-post-actions"><button type="button" class="ghost small" data-share-community-post>Share post</button>'+(!p.repostSource?'<button type="button" class="ghost small" data-repost-community-post>Repost</button>':'')+
   (collections&&!collections.loading&&!collections.error?
   '<button type="button" class="ghost small" data-post-collection="saved" data-post-id="'+escapeHTML(p.id)+'" aria-pressed="'+collections.saved.has(p.id)+'">'+(collections.saved.has(p.id)?'Unsave':'Save post')+'</button>'+
-  communityPostFeatureButton(p):'')+'</div>';
+  '':'')+'</div>';
  const name=escapeHTML(p.authorName||p.username||'WIRED member');
  const avatar='<span class="post-author-avatar wired-presence-avatar">'+(p.authorAvatar?
   '<img src="'+escapeHTML(p.authorAvatar)+'" alt="" loading="lazy">':'W')+accountPresenceMarkup(p.author_id)+'</span>';
@@ -11583,6 +11648,10 @@ function renderCommunity(){
  v.querySelectorAll('[data-vote-post]').forEach(b=>b.addEventListener('click',()=>voteOnPost(b.dataset.votePost,Number(b.dataset.voteOption),b)));v.querySelectorAll('[data-multi-poll]').forEach(form=>form.addEventListener('submit',e=>{e.preventDefault();const choices=Array.from(form.querySelectorAll('input[name="poll-choice"]:checked'),input=>Number(input.value));if(!choices.length){toast('Choose at least one answer.');return;}const button=form.querySelector('button[type="submit"]');if(button)void voteOnPost(form.dataset.multiPoll,choices,button);}));v.querySelectorAll('[data-quiz-submit]').forEach(bindQuizPlay);v.querySelectorAll('[data-quiz-rankings]').forEach(button=>button.addEventListener('click',()=>openQuizRankings(button.dataset.quizRankings)));v.querySelectorAll('[data-quiz-retake]').forEach(b=>b.addEventListener('click',()=>{delete state.quizResults[b.dataset.quizRetake];renderCommunity();}));
  loadCommunityLocalProfile();
  v.querySelectorAll('[data-react-post]').forEach(b=>b.addEventListener('click',()=>togglePostReaction(b.dataset.reactPost,b.dataset.reaction,b)));
+ v.querySelectorAll('[data-community-post] [data-open-post-options]').forEach(button=>button.addEventListener('click',()=>{
+  const post=state.posts.find(item=>item.id===button.closest('[data-community-post]').dataset.communityPost);
+  if(post)openCommunityPostOptions(post);
+ }));
  v.querySelectorAll('[data-community-post] [data-flag-post]').forEach(button=>button.addEventListener('click',()=>{
   const post=state.posts.find(item=>item.id===button.closest('[data-community-post]').dataset.communityPost);
   if(post)openCommunityPostFlag(post);
@@ -11854,9 +11923,10 @@ async function removeReportedPost(reportId,postId){
  await moderateRemovePost(postId,reportId);
 }
 async function changeCommunityPostVisibility(community, postId, action){
- const isCurrent = () => state.page === 'community' && state.activeCommunity === community;
+ const uid=state.user?.id;
+ const isCurrent = () => state.page === 'community' && state.activeCommunity === community && state.user?.id===uid;
  const hiding = action === 'hide';
- const reason = await wiredDialog(hiding ? 'Reason for hiding this post' : 'Reason for restoring this post', {
+ const reason = await wiredDialog(hiding ? 'Reason for disabling this post' : 'Reason for restoring this post', {
   input:true, multiline:true, maxLength:500, danger:hiding
  });
  if(reason === null || !isCurrent()) return false;
@@ -11867,7 +11937,7 @@ async function changeCommunityPostVisibility(community, postId, action){
   });
   if(error) throw error;
  }catch(error){toast(errorText(error));return false;}
- toast(hiding ? 'Post hidden.' : 'Post restored.');
+ toast(hiding ? 'Post disabled.' : 'Post restored.');
  if(isCurrent()){
   if(hiding) state.posts = state.posts.filter(post => String(post.id) !== postId);
   try{
