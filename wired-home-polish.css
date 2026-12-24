@@ -581,17 +581,21 @@
  :root body .wired-flag-count[hidden] {display:none!important;}
 }
 
-/* Reorder controls must win over themed button chrome and keep touch scrolling
-   enabled on the card itself, but not on the handle. */
+/* Whole-card long press, without a persistent drag handle. Normal swipes stay native. */
 @layer wired-home-polish {
- :root body :is(#wiredHomeShortcuts,#yourCommunityCards) .amino-community-card:has(.wired-community-reorder-handle) {position:relative!important;}
- :root body :is(#wiredHomeShortcuts,#yourCommunityCards) .wired-community-reorder-handle {
-  touch-action:none!important; user-select:none!important; -webkit-user-select:none!important;
-  min-width:44px!important; min-height:44px!important; cursor:grab!important;
+ :root body :is(#wiredHomeShortcuts,#yourCommunityCards) [data-community-reorder-card] {
+  position:relative!important;cursor:grab!important;
+  user-select:none!important;-webkit-user-select:none!important;-webkit-touch-callout:none!important;
+  touch-action:auto!important;
  }
+ :root body :is(#wiredHomeShortcuts,#yourCommunityCards) [data-community-reorder-card] * {
+  user-select:none!important;-webkit-user-select:none!important;-webkit-touch-callout:none!important;
+ }
+ :root body :is(#wiredHomeShortcuts,#yourCommunityCards) [data-community-reorder-card] img {-webkit-user-drag:none;}
  :root body :is(#wiredHomeShortcuts,#yourCommunityCards) .wired-community-dragging {
-  opacity:.7!important; outline:2px solid var(--lw-accent,#ff525c)!important; outline-offset:-2px!important;
+  opacity:.75!important;outline:2px solid var(--lw-accent,#ff525c)!important;outline-offset:-2px!important;cursor:grabbing!important;
  }
+ :root body :is(#wiredHomeShortcuts,#yourCommunityCards) [data-community-drag-active] {scroll-snap-type:none!important;}
 }
 
 /* Community homepage posts are a social feed, not directory rows. */
