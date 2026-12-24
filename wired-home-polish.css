@@ -593,3 +593,70 @@
   opacity:.7!important; outline:2px solid var(--lw-accent,#ff525c)!important; outline-offset:-2px!important;
  }
 }
+
+/* Community homepage posts are a social feed, not directory rows. */
+@layer wired-home-polish {
+ :root body #view .wired-community-overview .wired-home-social-feed {
+  display:flex!important;flex-direction:column!important;gap:0!important;min-width:0!important;
+ }
+ :root body #view .wired-community-overview .wired-home-social-feed > .wired-home-social-post {
+  display:flex!important;flex-direction:column!important;gap:8px!important;min-width:0!important;
+  padding:12px 0 10px!important;margin:0!important;background:transparent!important;
+  border:0!important;border-bottom:1px solid var(--community-rule,#ffffff20)!important;
+  border-radius:0!important;box-shadow:none!important;
+ }
+ :root body #view .wired-home-social-post .post-author-row {display:flex!important;align-items:center!important;justify-content:space-between!important;gap:8px!important;min-width:0!important;}
+ :root body #view .wired-home-social-post :is(.post-author,.wired-home-post-content,.wired-home-post-toolbar button,.community-post-options summary) {
+  border:0!important;border-image:none!important;background:transparent!important;box-shadow:none!important;text-shadow:none!important;
+  text-transform:none!important;letter-spacing:normal!important;color:inherit!important;-webkit-text-fill-color:currentColor!important;
+  min-height:44px!important;min-width:0!important;
+ }
+ :root body #view .wired-home-social-post .post-author {display:flex!important;align-items:center!important;gap:10px!important;padding:0!important;text-align:left!important;}
+ :root body #view .wired-home-social-post .post-author-avatar {display:grid!important;place-items:center!important;flex:0 0 42px!important;width:42px!important;height:42px!important;border-radius:50%!important;}
+ :root body #view .wired-home-social-post .post-author-avatar > img {width:100%!important;height:100%!important;object-fit:cover!important;border-radius:50%!important;}
+ :root body #view .wired-home-social-post .wired-post-author-copy {display:grid!important;gap:2px!important;min-width:0!important;text-align:left!important;}
+ :root body #view .wired-home-social-post .wired-post-author-copy strong {font:600 .9rem/1.35 system-ui,sans-serif!important;overflow-wrap:anywhere!important;}
+ :root body #view .wired-home-social-post :is(.wired-post-author-copy small,.wired-home-post-kind) {font:400 .75rem/1.4 system-ui,sans-serif!important;opacity:.76;}
+ :root body #view .wired-home-social-post .wired-home-post-content {display:grid!important;gap:6px!important;text-align:left!important;width:100%!important;padding:0!important;white-space:normal!important;}
+ :root body #view .wired-home-social-post .wired-home-post-content strong {font:650 1.08rem/1.35 system-ui,sans-serif!important;overflow-wrap:anywhere!important;}
+ :root body #view .wired-home-social-post .wired-home-post-content span {font:400 .94rem/1.5 system-ui,sans-serif!important;white-space:pre-wrap!important;overflow-wrap:anywhere!important;opacity:.88;}
+ :root body #view .wired-home-social-post .wired-post-images {display:grid!important;gap:3px!important;width:100%!important;min-width:0!important;overflow:hidden!important;border-radius:6px!important;margin:0!important;}
+ :root body #view .wired-home-social-post .wired-post-images-1 {grid-template-columns:minmax(0,1fr)!important;aspect-ratio:16/10!important;}
+ :root body #view .wired-home-social-post .wired-post-images-2 {grid-template-columns:repeat(2,minmax(0,1fr))!important;aspect-ratio:16/10!important;}
+ :root body #view .wired-home-social-post .wired-post-images-3 {grid-template-columns:repeat(2,minmax(0,1fr))!important;grid-template-rows:repeat(2,minmax(0,1fr))!important;aspect-ratio:16/10!important;}
+ :root body #view .wired-home-social-post .wired-post-images-3 > button:first-child {grid-row:span 2!important;}
+ :root body #view .wired-home-social-post .wired-post-images > button {position:relative!important;min-width:0!important;min-height:0!important;height:100%!important;padding:0!important;border:0!important;background:transparent!important;overflow:hidden!important;}
+ :root body #view .wired-home-social-post .wired-post-images img {display:block!important;width:100%!important;height:100%!important;object-fit:cover!important;}
+ :root body #view .wired-home-social-post .wired-home-post-toolbar {display:flex!important;align-items:center!important;gap:6px!important;flex-wrap:wrap!important;}
+ :root body #view .wired-home-social-post .wired-home-post-toolbar button {display:inline-flex!important;align-items:center!important;justify-content:center!important;gap:5px!important;padding:8px!important;min-width:44px!important;font:500 .85rem/1.25 system-ui,sans-serif!important;}
+ :root body #view .wired-home-social-post .wired-home-post-toolbar .selected {color:var(--community-readable-accent,#ff525c)!important;}
+ :root body #view .wired-home-social-post .wired-home-post-toolbar .selected svg {fill:currentColor;}
+ :root body #view .wired-home-social-post .wired-home-read-post {margin-inline-start:auto!important;color:var(--community-readable-accent,#ff525c)!important;}
+ :root body #view .wired-home-social-post button:focus-visible {outline:2px solid var(--community-readable-accent,#ff525c)!important;outline-offset:-2px!important;}
+}
+
+/* Amino-style Featured discovery: image-led lead story and paired compact cards.
+   Latest remains a single-column chronological feed. */
+@layer wired-home-polish {
+ :root body #view .wired-community-overview .wired-home-featured-feed {
+  display:grid!important;grid-template-columns:repeat(2,minmax(0,1fr))!important;gap:8px!important;align-items:start!important;
+ }
+ :root body #view .wired-community-overview .wired-home-featured-feed > .wired-home-social-post {
+  padding:0 0 6px!important;gap:6px!important;overflow:hidden!important;border:0!important;
+  background:var(--community-panel,var(--surface,#17181b))!important;border-radius:6px!important;
+ }
+ :root body #view .wired-home-featured-feed > .wired-home-social-post:first-child {grid-column:1/-1;}
+ :root body #view .wired-home-featured-feed .wired-post-images {order:-3!important;border-radius:0!important;}
+ :root body #view .wired-home-featured-feed .wired-home-post-kind {order:-2;padding-inline:8px;}
+ :root body #view .wired-home-featured-feed .wired-home-post-content {order:-1;padding:6px 8px 0!important;}
+ :root body #view .wired-home-featured-feed .post-author-row {padding-inline:8px;}
+ :root body #view .wired-home-featured-feed .post-author-avatar {width:30px!important;height:30px!important;flex-basis:30px!important;}
+ :root body #view .wired-home-featured-feed .wired-home-post-content strong {font-size:.95rem!important;}
+ :root body #view .wired-home-featured-feed .wired-home-post-content span {display:-webkit-box!important;-webkit-box-orient:vertical;-webkit-line-clamp:3;overflow:hidden!important;font-size:.82rem!important;}
+ :root body #view .wired-home-featured-feed .wired-home-post-toolbar {gap:0!important;padding-inline:4px;}
+ :root body #view .wired-home-featured-feed .wired-home-post-toolbar button {padding:5px!important;}
+ :root body #view .wired-home-featured-feed .wired-home-read-post {display:none!important;}
+ :root body #view .wired-home-featured-feed .wired-home-social-post:first-child .wired-home-post-content strong {font-size:1.12rem!important;}
+ :root body #view .wired-home-featured-feed .wired-home-social-post:first-child .wired-post-images {aspect-ratio:16/9!important;}
+ :root body.wired-community-background #view .wired-community-overview .wired-home-featured-feed > .wired-home-social-post {background:transparent!important;}
+}
