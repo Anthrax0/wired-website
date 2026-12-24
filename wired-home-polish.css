@@ -580,3 +580,16 @@
  :root body .wired-flag-count:not([hidden]) {display:inline-flex!important;align-items:center!important;justify-content:center!important;}
  :root body .wired-flag-count[hidden] {display:none!important;}
 }
+
+/* Reorder controls must win over themed button chrome and keep touch scrolling
+   enabled on the card itself, but not on the handle. */
+@layer wired-home-polish {
+ :root body :is(#wiredHomeShortcuts,#yourCommunityCards) .amino-community-card:has(.wired-community-reorder-handle) {position:relative!important;}
+ :root body :is(#wiredHomeShortcuts,#yourCommunityCards) .wired-community-reorder-handle {
+  touch-action:none!important; user-select:none!important; -webkit-user-select:none!important;
+  min-width:44px!important; min-height:44px!important; cursor:grab!important;
+ }
+ :root body :is(#wiredHomeShortcuts,#yourCommunityCards) .wired-community-dragging {
+  opacity:.7!important; outline:2px solid var(--lw-accent,#ff525c)!important; outline-offset:-2px!important;
+ }
+}
