@@ -62,3 +62,77 @@
   }
  }
 }
+
+/* Community member directory: local colors, actual avatars and simple list rows.
+   Do not alter profile art, presence badges, roles or follow behavior. */
+@layer wired-browse-polish {
+  :root[data-wired-theme="livewire"] body.wired-community-space #view #communityMemberDirectory {
+    box-sizing: border-box !important; min-width: 0 !important; max-width: 100% !important;
+    display: grid !important; gap: 6px !important; padding: 10px !important;
+    background: var(--community-panel,#151619) !important;
+    border: 0 !important; border-image: none !important; border-radius: 0 !important; box-shadow: none !important;
+  }
+  :root[data-wired-theme="livewire"] body.wired-community-space #view #communityMemberDirectory > :is(h2,h3) {
+    background: transparent !important; border: 0 !important; border-image: none !important;
+    border-radius: 0 !important; box-shadow: none !important; text-shadow: none !important;
+    padding: 10px 2px 4px !important; margin: 0 !important;
+    color: var(--community-readable-accent,#f2f3f5) !important;
+    -webkit-text-fill-color: currentColor !important; text-transform: none !important; letter-spacing: normal !important;
+    font: 650 1rem/1.35 system-ui,sans-serif !important;
+  }
+  :root[data-wired-theme="livewire"] body.wired-community-space #view #communityMemberDirectory > h3 {
+    font-size: .85rem !important;
+  }
+  :root[data-wired-theme="livewire"] body.wired-community-space #view #communityMemberDirectory > :is(h2,h3)::before,
+  :root[data-wired-theme="livewire"] body.wired-community-space #view #communityMemberDirectory > :is(h2,h3)::after {
+    content: none !important; display: none !important;
+  }
+  :root[data-wired-theme="livewire"] body.wired-community-space #view #communityMemberDirectory .community-directory-activity {
+    min-width: 0 !important; padding: 0 !important; border: 0 !important;
+    border-bottom: 1px solid var(--community-rule,#ffffff20) !important;
+    border-image: none !important; background: transparent !important; border-radius: 0 !important; box-shadow: none !important;
+  }
+  :root[data-wired-theme="livewire"] body.wired-community-space #view #communityMemberDirectory .community-directory-activity > summary {
+    min-height: 44px !important; padding: 8px 2px !important; box-sizing: border-box !important;
+    background: transparent !important; border: 0 !important; border-image: none !important;
+    box-shadow: none !important; text-shadow: none !important; text-transform: none !important;
+    font: 600 .95rem/1.4 system-ui,sans-serif !important; color: var(--community-readable-accent,#f2f3f5) !important;
+  }
+  :root[data-wired-theme="livewire"] body.wired-community-space #view #communityMemberDirectory [data-directory-online] {
+    padding: 0 2px 8px !important; min-width: 0 !important;
+  }
+  :root[data-wired-theme="livewire"] body.wired-community-space #view #communityMemberDirectory .community-directory-online-list {
+    min-width: 0 !important; max-width: 100% !important; overflow-x: auto !important; gap: 4px !important;
+    overscroll-behavior-inline: contain;
+  }
+  :root[data-wired-theme="livewire"] body.wired-community-space #view #communityMemberDirectory li {
+    min-width: 0 !important; min-height: 60px !important; gap: 6px !important;
+    border: 0 !important; border-bottom: 1px solid var(--community-rule,#ffffff20) !important;
+  }
+  :root[data-wired-theme="livewire"] body.wired-community-space #view #communityMemberDirectory :is(.community-directory-profile,.community-directory-online-list > button,.community-directory-follow) {
+    background: transparent !important; border: 0 !important; border-image: none !important;
+    border-radius: 6px !important; box-shadow: none !important; text-shadow: none !important;
+    min-height: 44px !important; text-transform: none !important; letter-spacing: normal !important;
+  }
+  :root[data-wired-theme="livewire"] body.wired-community-space #view #communityMemberDirectory .community-directory-profile {
+    min-width: 0 !important; flex: 1 1 0 !important; padding: 6px 2px !important;
+    gap: 10px !important; font: 500 .95rem/1.35 system-ui,sans-serif !important;
+  }
+  :root[data-wired-theme="livewire"] body.wired-community-space #view #communityMemberDirectory .community-directory-profile > :first-child {
+    flex-shrink: 0 !important;
+  }
+  :root[data-wired-theme="livewire"] body.wired-community-space #view #communityMemberDirectory .community-directory-profile .community-directory-name {
+    white-space: normal !important; overflow-wrap: anywhere !important;
+  }
+  :root[data-wired-theme="livewire"] body.wired-community-space #view #communityMemberDirectory .community-directory-follow {
+    flex: 0 0 auto !important; min-width: 76px !important; padding: 6px 4px !important;
+    color: var(--community-readable-accent,#ff525c) !important; -webkit-text-fill-color: currentColor !important;
+    font: 600 .85rem/1.3 system-ui,sans-serif !important;
+  }
+  :root[data-wired-theme="livewire"] body.wired-community-space #view #communityMemberDirectory :is(button,summary):focus-visible {
+    outline: 2px solid var(--community-readable-accent,#ff525c) !important; outline-offset: -2px !important;
+  }
+  :root[data-wired-theme="livewire"] body.wired-community-space #view #communityMemberDirectory [data-directory-page] {
+    min-height: 44px !important;
+  }
+}
