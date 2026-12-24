@@ -246,7 +246,9 @@
   :root[data-wired-theme="livewire"] body #view:has(> .wired-home-search) :is(#wiredHomeFeatured,#wiredHomeShortcuts,#wiredHomeCommunityResults) .amino-community-card {
     box-sizing: border-box !important; flex: 0 0 clamp(128px,37vw,164px) !important;
     max-width: 100% !important; min-width: 0 !important; aspect-ratio: auto !important;
-    padding: 64px 0 0 !important; background: var(--community-cover,none) center top / cover no-repeat, var(--lw-card-icon-fallback,none) center top / cover no-repeat, #202226 !important;
+    padding: 64px 0 0 !important; background-color: #202226 !important;
+    background-image: var(--community-cover,none), var(--lw-card-icon-fallback,none) !important;
+    background-position: center top !important; background-size: cover !important; background-repeat: no-repeat !important;
     scroll-snap-align: start;
   }
   :root[data-wired-theme="livewire"] body #view:has(> .wired-home-search) :is(#wiredHomeFeatured,#wiredHomeShortcuts,#wiredHomeCommunityResults) .amino-community-card::before,

@@ -29,7 +29,7 @@ with sync_playwright() as p:
      document.body.insertAdjacentHTML('afterbegin','<header class="topbar"><a class="brand" href="#">WIRED</a><div class="header-actions"><div class="header-notification-stack"><button id="notificationsBtn" aria-label="Global notifications"><span class="wired-notification-icon" aria-hidden="true">♢</span></button></div></div></header>');
      document.querySelector('#app').insertAdjacentHTML('afterbegin','<nav class="tabs" aria-label="Main navigation"><button class="tab active" data-page="home">Home</button><button class="tab" data-page="chats">Chats</button><button class="tab" data-page="pets">Yokai</button><button class="tab" data-page="store">Store</button><button class="tab" data-page="profile">Me</button></nav>');
      document.body.insertAdjacentHTML('beforeend','<footer>WIRED</footer>');
-     const card='<article class="amino-community-card" style="--community-cover:url(assets/wired-livewire-w.webp)"><div class="amino-card-shade"></div><div class="amino-community-icon"><span>W</span></div><span class="amino-category">Community</span><div class="amino-card-content"><h3>A community with a long name</h3><p>A long description for the test community</p><div class="amino-card-actions"><button class="amino-enter" data-open-community="test">Enter Community</button><span class="amino-status">Joined</span></div></div><button class="ghost" aria-label="Hold and drag to reorder community; use arrow keys to move" style="position:absolute;bottom:5px;right:5px;z-index:5">⠿</button></article>';
+     const card='<article class="amino-community-card" style="--community-cover:url(https://example.invalid/assets/wired-livewire-w.webp)"><div class="amino-card-shade"></div><div class="amino-community-icon"><span>W</span></div><span class="amino-category">Community</span><div class="amino-card-content"><h3>A community with a long name</h3><p>A long description for the test community</p><div class="amino-card-actions"><button class="amino-enter" data-open-community="test">Enter Community</button><span class="amino-status">Joined</span></div></div><button class="ghost" aria-label="Hold and drag to reorder community; use arrow keys to move" style="position:absolute;bottom:5px;right:5px;z-index:5">⠿</button></article>';
      document.querySelector('#wiredHomeShortcuts').insertAdjacentHTML('beforeend','<div class="amino-community-grid">'+card.repeat(5)+'</div>');
    }""")
    assert not page.locator('footer').is_visible()
@@ -47,7 +47,8 @@ with sync_playwright() as p:
    geometry=page.evaluate("""() => ({viewport:innerWidth,document:document.documentElement.scrollWidth,body:document.body.scrollWidth,shelf:document.querySelector('#wiredHomeShortcuts .amino-community-grid').clientWidth,overflow:[...document.querySelectorAll('body,header,main,#view,#wiredHomeShortcuts,#wiredHomeDiscovery,.amino-community-grid,.tabs')].filter(el=>el.getBoundingClientRect().right>innerWidth+1).map(el=>[el.id||el.className,el.getBoundingClientRect().right])})""")
    assert geometry['document']<=geometry['viewport'], (engine,width,geometry)
    assert card.locator('.amino-card-content').evaluate("el => getComputedStyle(el).backgroundColor") == 'rgb(32, 34, 38)'
-   assert card.evaluate("el => getComputedStyle(el).backgroundImage.includes('wired-livewire-w.webp')")
+   artwork=card.evaluate("el => ({image:getComputedStyle(el).backgroundImage,cover:getComputedStyle(el).getPropertyValue('--community-cover')})")
+   assert 'wired-livewire-w.webp' in artwork['image'], (engine,width,artwork)
 
    # Card body and explicit action open the same community; drag handles do not.
    source=(root/'app.js').read_text()
