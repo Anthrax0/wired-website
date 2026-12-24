@@ -30,3 +30,9 @@ Official references for review:
 - U.S. Copyright Office: https://www.copyright.gov/dmca-directory/
 - U.S. Copyright Office: https://www.copyright.gov/512/
 - NCMEC: https://www.missingkids.org/gethelpnow/cybertipline
+
+## Implementation candidates added December 24, 2026
+- `docs/legal-intake-release.sql`: isolated private queue and service-role-only submission RPC. No direct client read or update access. The secondary email quota does not apply to intimate-image notices.
+- `docs/legal-intake-edge-candidate.ts`: disabled-by-default endpoint with origin allowlist, bounded request body, per-category field validation, Turnstile server verification and receipt only after database confirmation. Source/global throttling, CAPTCHA configuration and actual alert delivery remain release blockers. No browser integration or staff dashboard yet. The public preview remains an email drafting aid.
+- `docs/existing-member-terms-release.sql`: explicit authenticated acceptance and lookup, with database timestamp and no fabricated backfill. Still requires a signed-in acceptance screen and comprehensive server-side enforcement across API/RLS/storage/realtime routes.
+- Tests required: anonymous and authenticated direct queue/RPC access denied; service role can insert only through approved validated workflow; simultaneous cap tests; CAPTCHA failure/reuse/hostname/action mismatch; invalid/oversized data and timeouts; no secrets or report contents in logs; real staff notification and privacy isolation; receipt recovery and duplicate handling; verify legal timelines; acceptance false/wrong version denied, repeat acceptance preserves timestamp, member A cannot record for member B. Test in isolated environment before applying any SQL or deploying the endpoint.
