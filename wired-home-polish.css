@@ -345,3 +345,129 @@
     outline: 2px solid var(--lw-accent,#ff525c) !important; outline-offset: 2px !important;
   }
 }
+
+/* Shared native shell for communities: preserve community cover/background
+   artwork and local accent, but use the same chrome as global Home. */
+@layer wired-home-polish {
+  :root[data-wired-theme="livewire"] body.wired-community-space:not(.wired-community-background) {
+    background: #101114 !important;
+  }
+  :root[data-wired-theme="livewire"] body.wired-community-space {
+    --wired-shell-surface: #151619;
+    --wired-shell-line: var(--community-rule,#ffffff19);
+  }
+  :root[data-wired-theme="livewire"] body.wired-community-space :is(.topbar,#communityNavigation,#communitySectionTabs,#communityDock):not([hidden]) {
+    background: var(--wired-shell-surface) !important;
+    border: 0 !important; border-image: none !important;
+    border-radius: 0 !important; box-shadow: none !important;
+  }
+  :root[data-wired-theme="livewire"] body.wired-community-space :is(.topbar,#communityNavigation) {
+    border-bottom: 1px solid var(--wired-shell-line) !important;
+  }
+  :root[data-wired-theme="livewire"] body.wired-community-space .topbar :is(#wiredGlobalMenuButton,#wiredBackButton,#notificationsBtn,#accountBtn):not([hidden]),
+  :root[data-wired-theme="livewire"] body.wired-community-space #communityNavigation :is(#communityMenuButton,.community-navigation-heading) {
+    background: transparent !important; border: 0 !important; border-image: none !important;
+    box-shadow: none !important; text-shadow: none !important; min-height: 44px !important;
+  }
+  :root[data-wired-theme="livewire"] body.wired-community-space #communityNavigation :is(.community-navigation-heading,#communitySwitcher) {
+    min-width: 0 !important; max-width: 100% !important;
+    font: 600 .9rem/1.35 system-ui,sans-serif !important; text-transform: none !important; letter-spacing: normal !important;
+  }
+  :root[data-wired-theme="livewire"] body.wired-community-space :is(#communitySectionTabs,#communityDock) button {
+    min-height: 44px !important; background: transparent !important;
+    border: 0 !important; border-image: none !important; border-radius: 0 !important;
+    box-shadow: none !important; text-shadow: none !important; text-transform: none !important;
+    letter-spacing: normal !important;
+  }
+  :root[data-wired-theme="livewire"] body.wired-community-space :is(#communitySectionTabs,#communityDock) button[aria-current="page"] {
+    color: var(--community-readable-accent,#ff525c) !important;
+    box-shadow: inset 0 -2px var(--community-accent,#ff525c) !important;
+  }
+  :root[data-wired-theme="livewire"] body.wired-community-space #view .wired-community-overview {
+    min-width: 0 !important; gap: 0 !important;
+  }
+  :root[data-wired-theme="livewire"] body.wired-community-space #view .wired-community-overview > :is(.wired-community-overview-stats,.community-home-about,.community-home-posts,.community-home-links) {
+    min-width: 0 !important; margin: 0 !important; padding: 12px 4px !important;
+    background: transparent !important; border: 0 !important;
+    border-bottom: 1px solid var(--wired-shell-line) !important; border-image: none !important;
+    border-radius: 0 !important; box-shadow: none !important;
+  }
+  :root[data-wired-theme="livewire"] body.wired-community-space.wired-community-background #view .wired-community-overview > :is(.wired-community-overview-stats,.community-home-about,.community-home-posts,.community-home-links) {
+    background: var(--community-panel,#151619) !important;
+  }
+  :root[data-wired-theme="livewire"] body.wired-community-space #view .wired-community-overview :is(.wired-community-section-heading,.community-home-about > .section-head) {
+    display: flex !important; align-items: center !important; justify-content: space-between !important;
+    gap: 8px !important; min-width: 0 !important; margin: 0 0 4px !important; padding: 0 !important;
+    background: transparent !important; border: 0 !important; border-image: none !important; box-shadow: none !important;
+  }
+  :root[data-wired-theme="livewire"] body.wired-community-space #view .wired-community-overview :is(.community-home-about h2,.wired-community-section-heading h2) {
+    font: 650 1.05rem/1.35 system-ui,sans-serif !important; letter-spacing: normal !important;
+    text-transform: none !important; text-shadow: none !important; color: var(--lw-ink,#f2f3f5) !important;
+    -webkit-text-fill-color: currentColor !important; margin: 0 !important; padding: 0 !important;
+    background: transparent !important; border: 0 !important; border-image: none !important; box-shadow: none !important;
+    min-height: 0 !important; height: auto !important;
+  }
+  :root[data-wired-theme="livewire"] body.wired-community-space #view .wired-community-overview :is(.community-home-about h2,.wired-community-section-heading h2)::before,
+  :root[data-wired-theme="livewire"] body.wired-community-space #view .wired-community-overview :is(.community-home-about h2,.wired-community-section-heading h2)::after {
+    content: none !important; display: none !important;
+  }
+  :root[data-wired-theme="livewire"] body.wired-community-space #view .wired-community-overview :is(.wired-community-section-heading > button,.community-home-links > button,.wired-community-overview-action > button.ghost) {
+    min-height: 44px !important; padding: 8px 10px !important;
+    background: transparent !important; border: 0 !important; border-image: none !important; box-shadow: none !important;
+    font: 600 .85rem/1.35 system-ui,sans-serif !important; letter-spacing: normal !important;
+    text-transform: none !important; text-shadow: none !important; color: var(--community-readable-accent,#ff525c) !important;
+    -webkit-text-fill-color: currentColor !important;
+  }
+  :root[data-wired-theme="livewire"] body.wired-community-space #view .wired-community-overview :is(.community-home-links,.wired-community-overview-action) {
+    display: flex !important; flex-wrap: wrap !important; align-items: center !important; gap: 4px 8px !important;
+  }
+  :root[data-wired-theme="livewire"] body.wired-community-space #view .wired-community-overview .community-home-post-grid {
+    display: grid !important; grid-template-columns: minmax(0,1fr) !important; gap: 0 !important;
+  }
+  :root[data-wired-theme="livewire"] body.wired-community-space #view .wired-community-overview .community-home-post-grid .community-home-post {
+    display: flex !important; flex-direction: row !important; align-items: center !important;
+    justify-content: flex-start !important; gap: 12px !important; min-height: 68px !important;
+    padding: 6px 2px !important; min-width: 0 !important; text-align: start !important;
+    background: transparent !important; border: 0 !important; border-bottom: 1px solid var(--wired-shell-line) !important;
+    border-image: none !important; border-radius: 0 !important; box-shadow: none !important;
+    text-shadow: none !important; text-transform: none !important; letter-spacing: normal !important;
+  }
+  :root[data-wired-theme="livewire"] body.wired-community-space #view .wired-community-overview .community-home-post-grid .community-home-post > img {
+    width: 56px !important; height: 56px !important; flex: 0 0 56px !important; object-fit: cover !important; border-radius: 6px !important;
+  }
+  :root[data-wired-theme="livewire"] body.wired-community-space #view .wired-community-overview .community-home-post-grid .community-home-post > span {
+    display: grid !important; gap: 3px !important; min-width: 0 !important; padding: 0 !important;
+    white-space: normal !important; overflow-wrap: anywhere !important;
+  }
+  :root[data-wired-theme="livewire"] body.wired-community-space #view .wired-community-overview .community-home-post strong {
+    font: 600 .95rem/1.35 system-ui,sans-serif !important; text-transform: none !important;
+  }
+  :root[data-wired-theme="livewire"] body.wired-community-space #view .wired-community-overview .community-home-post small {
+    font: 400 .8rem/1.35 system-ui,sans-serif !important; color: var(--lw-muted,#bec1c8) !important;
+  }
+  :root[data-wired-theme="livewire"] body.wired-community-space #view .wired-community-overview .wired-community-header {
+    border: 0 !important; border-image: none !important; border-radius: 8px !important; box-shadow: none !important;
+  }
+  :root[data-wired-theme="livewire"] body.wired-community-space #view .wired-community-overview .wired-community-header:not(.has-community-cover) {
+    background: var(--community-surface,#151619) !important;
+  }
+  :root[data-wired-theme="livewire"] body.wired-community-space :is(#communityNavigation,#communityDock,.wired-community-overview) :is(button,select):focus-visible {
+    outline: 2px solid var(--community-readable-accent,#ff525c) !important; outline-offset: -2px !important;
+  }
+  @media(max-width:650px) {
+    :root[data-wired-theme="livewire"] body.wired-community-space #communityDock:not([hidden]) {
+      left: 0 !important; right: 0 !important; bottom: 0 !important; transform: none !important;
+      width: 100% !important; max-width: none !important; padding: 4px 8px max(4px,env(safe-area-inset-bottom)) !important;
+      border-top: 1px solid var(--wired-shell-line) !important;
+    }
+    :root[data-wired-theme="livewire"] body.wired-community-space #view .wired-community-overview .wired-community-header-main {
+      flex-wrap: wrap !important; gap: 8px !important; min-width: 0 !important;
+    }
+    :root[data-wired-theme="livewire"] body.wired-community-space #view .wired-community-overview .wired-community-header-identity {
+      flex: 1 1 150px !important; min-width: 0 !important;
+    }
+    :root[data-wired-theme="livewire"] body.wired-community-space #view .wired-community-overview .wired-community-header-main > button {
+      min-height: 44px !important;
+    }
+  }
+}
