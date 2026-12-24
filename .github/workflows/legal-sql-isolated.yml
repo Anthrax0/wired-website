@@ -1,0 +1,38 @@
+name: Isolated legal SQL tests
+on:
+  push:
+    branches: [feat/required-terms-acceptance]
+    paths:
+      - 'docs/*-release.sql'
+      - 'tests/legal_sql_isolated.sql'
+      - '.github/workflows/legal-sql-isolated.yml'
+permissions:
+  contents: read
+jobs:
+  legal-sql:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_DB: wired_legal_ci
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: disposable-fixture-only
+        options: >-
+          --health-cmd "pg_isready -U postgres -d wired_legal_ci"
+          --health-interval 5s
+          --health-timeout 3s
+          --health-retries 10
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - name: Run synthetic SQL against service container only
+        env:
+          TEST_CONTAINER: ${{ job.services.postgres.id }}
+        run: |
+          docker exec "$TEST_CONTAINER" mkdir -p /wired
+          docker cp docs "$TEST_CONTAINER:/wired/docs"
+          docker cp tests "$TEST_CONTAINER:/wired/tests"
+          docker exec "$TEST_CONTAINER" psql -X -v ON_ERROR_STOP=1 -U postgres -d wired_legal_ci -f /wired/tests/legal_sql_isolated.sql

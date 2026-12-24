@@ -3649,6 +3649,76 @@ function openWiredMaintenanceSettings(){
  };
 }
 
+// Legal reporting release gate: leave false until backend, MFA and alerts are tested.
+const WIRED_LEGAL_STAFF_QUEUE_ENABLED=false;
+let wiredLegalDialog=null;
+function closeWiredLegalQueue(){const dialog=wiredLegalDialog;if(!dialog)return;wiredLegalDialog=null;dialog.wiredLegalCleanup?.();if(dialog.open)dialog.close();else dialog.remove();}
+function canOpenWiredLegalQueue(){return WIRED_LEGAL_STAFF_QUEUE_ENABLED&&!!state.user?.id&&wiredStaffAccess&&wiredStaffUserId===state.user.id&&state.profile?.id===state.user.id&&state.profile?.is_test_bot!==true;}
+async function openWiredLegalQueue(){
+ if(!canOpenWiredLegalQueue())return;
+ closeWiredLegalQueue();
+ const user=state.user.id;
+ const dialog=openProfileReportDialog('Legal & Safety Reports','<div data-legal-queue-root><p role="status">Loading secure report queue…</p></div>');
+ wiredLegalDialog=dialog;
+ dialog.addEventListener('close',()=>{dialog.wiredLegalCleanup?.();if(wiredLegalDialog===dialog)wiredLegalDialog=null;},{once:true});
+ try{
+  const {mountWiredLegalQueue}=await import('./wired-legal-staff-queue.js');
+  if(wiredLegalDialog!==dialog||!dialog.open||!canOpenWiredLegalQueue()||state.user?.id!==user||document.hidden){if(wiredLegalDialog===dialog)closeWiredLegalQueue();return;}
+  dialog.wiredLegalCleanup=mountWiredLegalQueue(dialog.querySelector('[data-legal-queue-root]'),sb);
+ }catch{if(dialog.open&&wiredLegalDialog===dialog)dialog.querySelector('[data-legal-queue-root]').textContent='Unable to load the secure report queue.';}
+}
+document.addEventListener('visibilitychange',()=>{if(document.hidden)closeWiredLegalQueue();});
+
+// Existing-member acceptance UI. Enable only with final published policies and
+// comprehensive backend enforcement. This screen is not an authorization boundary.
+const WIRED_EXISTING_TERMS_GATE_ENABLED=false;
+let wiredTermsApprovedUser=null,wiredTermsDialog=null,wiredTermsCheck=null;
+function wiredTermsBlocked(){return WIRED_EXISTING_TERMS_GATE_ENABLED&&!!state.user?.id&&wiredTermsApprovedUser!==state.user.id;}
+function clearWiredTermsDialog(){const dialog=wiredTermsDialog;wiredTermsDialog=null;if(dialog){if(dialog.open)dialog.close();dialog.remove();}}
+function showWiredTermsDialog(userId,unavailable=false){
+ if(!WIRED_EXISTING_TERMS_GATE_ENABLED||state.user?.id!==userId||!wiredTermsBlocked())return;
+ if(wiredTermsDialog?.open)return;
+ const dialog=document.createElement('dialog');dialog.className='card wired-profile-report-dialog';
+ dialog.setAttribute('aria-labelledby','wiredTermsGateTitle');
+ dialog.innerHTML='<h2 id="wiredTermsGateTitle">'+(unavailable?'Unable to verify agreement':'Updated Terms of Service')+'</h2><p>'+ (unavailable?'We could not verify your acceptance. Retry or log out.':'Please read and accept the current WIRED Terms of Service &amp; Community Guidelines to continue.')+'</p><p><a href="terms-2026-12-24-v1.html" target="_blank" rel="noopener noreferrer">Terms of Service &amp; Community Guidelines</a> · <a href="privacy-2026-12-24-v1.html" target="_blank" rel="noopener noreferrer">Privacy Policy</a></p><p><a href="legal-safety.html" target="_blank" rel="noopener noreferrer">Legal &amp; Safety / contact WIRED Administration</a></p><form method="post" class="settings-form">'+(unavailable?'':'<label class="check"><input type="checkbox" data-terms-agree required autocomplete="off"> I have read and agree to the current Terms of Service &amp; Community Guidelines and acknowledge the Privacy Policy.</label>')+'<button type="submit" class="primary" '+(unavailable?'':'disabled')+'>'+ (unavailable?'Retry verification':'Agree &amp; continue')+'</button><button type="button" class="ghost" data-terms-logout>Log out</button><p role="status" aria-live="polite"></p></form>';
+ wiredTermsDialog=dialog;dialog.dataset.termsUser=userId;document.body.append(dialog);
+ const form=dialog.querySelector('form'),agree=form.querySelector('[data-terms-agree]'),submit=form.querySelector('[type="submit"]'),exit=form.querySelector('[data-terms-logout]'),status=form.querySelector('[role="status"]');
+ const current=()=>wiredTermsDialog===dialog&&dialog.open&&state.user?.id===userId;
+ dialog.addEventListener('cancel',event=>event.preventDefault());
+ if(agree){agree.checked=false;agree.addEventListener('change',()=>{submit.disabled=!agree.checked;});}
+ exit.onclick=async()=>{exit.disabled=true;submit.disabled=true;try{await logout();}catch{if(current()){exit.disabled=false;submit.disabled=agree?!agree.checked:false;status.textContent='Unable to log out. Retry.';}}};
+ form.addEventListener('submit',async event=>{
+  event.preventDefault();if(!current()||submit.disabled||(agree&&!agree.checked))return;
+  submit.disabled=true;exit.disabled=true;if(agree)agree.disabled=true;status.textContent='Verifying…';
+  try{
+   if(!unavailable){const {data,error}=await sb.rpc('wired_accept_current_terms',{p_version:WIRED_TERMS_VERSION,p_accept:true});if(error||typeof data!=='string'||!Number.isFinite(Date.parse(data)))throw Error('Acceptance not confirmed');}
+   const {data,error}=await sb.rpc('wired_current_terms_accepted');
+   if(!current())return;
+   if(error||typeof data!=='boolean')throw Error('Verification unavailable');
+   if(data!==true){if(unavailable){clearWiredTermsDialog();showWiredTermsDialog(userId);return;}throw Error('Acceptance not confirmed');}
+   wiredTermsApprovedUser=userId;clearWiredTermsDialog();window.location.reload();
+  }catch{if(current()){status.textContent='Unable to confirm agreement. Please retry or contact WIRED Administration.';exit.disabled=false;if(agree)agree.disabled=false;submit.disabled=agree?!agree.checked:false;}}
+ });
+ dialog.showModal();
+}
+async function verifyWiredTerms(userId){
+ if(!WIRED_EXISTING_TERMS_GATE_ENABLED)return true;
+ if(!userId){wiredTermsApprovedUser=null;clearWiredTermsDialog();return true;}
+ if(wiredTermsApprovedUser===userId)return true;
+ if(wiredTermsCheck?.userId===userId)return wiredTermsCheck.promise;
+ const check={userId,promise:null};wiredTermsCheck=check;
+ check.promise=(async()=>{
+  try{
+   const {data,error}=await sb.rpc('wired_current_terms_accepted');
+   if(state.user?.id!==userId||wiredTermsCheck!==check)return false;
+   if(error||typeof data!=='boolean'){showWiredTermsDialog(userId,true);return false;}
+   if(data===true){wiredTermsApprovedUser=userId;clearWiredTermsDialog();return true;}
+   showWiredTermsDialog(userId);return false;
+  }catch{if(state.user?.id===userId&&wiredTermsCheck===check)showWiredTermsDialog(userId,true);return false;}
+  finally{if(wiredTermsCheck===check)wiredTermsCheck=null;}
+ })();return check.promise;
+}
+
 let wiredStaffAccess=false;
 let wiredStaffUserId=null;
 const canManageFeaturedCommunities=()=>wiredStaffAccess&&wiredStaffUserId===state.user?.id;
@@ -3660,12 +3730,15 @@ async function refreshWiredStaffAccess(){
   wiredStaffAccess=!error&&data===true;
  }else wiredStaffAccess=false;
  wiredStaffUserId=userId;
+ if(!canOpenWiredLegalQueue())closeWiredLegalQueue();
  document.querySelectorAll('.tab[data-page="bugs"],.tab[data-page="features"]').forEach(tab=>tab.hidden=!wiredStaffAccess);
  if(!wiredStaffAccess&&(state.page==="bugs"||state.page==="features"))state.page="home";
 }
 async function refreshUser(){
   const {data:{session}}=await sb.auth.getSession();
   state.user=session?.user||null;
+  if(WIRED_EXISTING_TERMS_GATE_ENABLED&&wiredTermsApprovedUser!==state.user?.id){wiredTermsApprovedUser=null;if(wiredTermsDialog&&wiredTermsDialog.dataset.termsUser!==state.user?.id)clearWiredTermsDialog();}
+  if(!await verifyWiredTerms(state.user?.id))return;
   await refreshWiredMaintenance();
   if(wiredMaintenancePaused())return;
   if(state.user){await loadGlobalStore().catch(e=>console.warn('Wallet refresh unavailable',e));await loadProfile().catch(()=>{});await loadCommunities().catch(()=>{});await loadProfileSocial().catch(e=>console.warn("Profile social data unavailable",e));await loadGlobalNotifications().catch(e=>console.warn("Notifications unavailable",e));subscribeGlobalNotifications();subscribeFriendGifts();subscribeRelationshipEnds();subscribeCommunityRelationshipEnds();await loadRelationshipData().catch(e=>console.warn("Relationship data unavailable",e));}
@@ -3704,7 +3777,7 @@ function handleCommunityNavigation(page){
 }
 function goGlobalHome(){wiredCommunityOpening=null;nav('home',{forceGlobal:true,discoveryMode:''});window.scrollTo({top:0,behavior:'smooth'});}
 document.querySelector('.brand')?.addEventListener('click',event=>{event.preventDefault();goGlobalHome();});
-function nav(page,{chatSection=state.globalChatSection,loadChatInbox=true,storeSection="home",giftTarget=null,sanctuaryView="home",sanctuaryCompanionId=null,discoveryMode="",forceGlobal=false}={}){closeGlobalProfilePreview();try{sessionStorage.removeItem("wired:openedMember");sessionStorage.removeItem("wired:sanctuaryView");}catch(e){}if(page==="discover")page="home";if(page==="home")state.discoveryMode=discoveryMode;if(page==="chats"){state.globalChatSection=chatSection;try{sessionStorage.setItem("wired:globalChatSection",chatSection);}catch(e){}}if(page==="pets"){state.yokaiSanctuaryView=sanctuaryView;state.yokaiListingCompanionId=sanctuaryCompanionId;}if(page==="store"){wiredGiftTarget=storeSection==="gifts"?giftTarget:null;wiredStoreSection=storeSection;try{sessionStorage.setItem("wired:storeSection",storeSection);}catch(e){}}if(!forceGlobal&&!wiredBackBusy&&!wiredRestoringRoute&&handleCommunityNavigation(page))return;if((page==="bugs"||page==="features")&&!wiredStaffAccess)return;if(page==="notifications"){openNotifications();return;}state.page=page;state.activeCommunity=null;state.communityProfileId=null;state.activeThread=null;updateCommunityNavigation();try{sessionStorage.setItem("wired:lastPage",page);sessionStorage.removeItem("wired:lastCommunity");sessionStorage.removeItem('wired:lastCommunityProfile');}catch(e){}document.querySelectorAll(".tab").forEach(b=>b.classList.toggle("active",b.dataset.page===page));saveWiredRoute();render();if(page==="home")void refreshCommunityChatUnread();if(page==="home"||page==="communities"||page==="all-communities"||page==="your-communities")loadCommunities().then(render).catch(e=>toast(errorText(e)));if(page==="chats"&&loadChatInbox)loadThreads();if(page==="pets")loadPetParadise().then(render).catch(e=>toast(errorText(e)));if(page==="store"&&state.user){
+function nav(page,{chatSection=state.globalChatSection,loadChatInbox=true,storeSection="home",giftTarget=null,sanctuaryView="home",sanctuaryCompanionId=null,discoveryMode="",forceGlobal=false}={}){if(wiredTermsBlocked())return;closeWiredLegalQueue();closeGlobalProfilePreview();try{sessionStorage.removeItem("wired:openedMember");sessionStorage.removeItem("wired:sanctuaryView");}catch(e){}if(page==="discover")page="home";if(page==="home")state.discoveryMode=discoveryMode;if(page==="chats"){state.globalChatSection=chatSection;try{sessionStorage.setItem("wired:globalChatSection",chatSection);}catch(e){}}if(page==="pets"){state.yokaiSanctuaryView=sanctuaryView;state.yokaiListingCompanionId=sanctuaryCompanionId;}if(page==="store"){wiredGiftTarget=storeSection==="gifts"?giftTarget:null;wiredStoreSection=storeSection;try{sessionStorage.setItem("wired:storeSection",storeSection);}catch(e){}}if(!forceGlobal&&!wiredBackBusy&&!wiredRestoringRoute&&handleCommunityNavigation(page))return;if((page==="bugs"||page==="features")&&!wiredStaffAccess)return;if(page==="notifications"){openNotifications();return;}state.page=page;state.activeCommunity=null;state.communityProfileId=null;state.activeThread=null;updateCommunityNavigation();try{sessionStorage.setItem("wired:lastPage",page);sessionStorage.removeItem("wired:lastCommunity");sessionStorage.removeItem('wired:lastCommunityProfile');}catch(e){}document.querySelectorAll(".tab").forEach(b=>b.classList.toggle("active",b.dataset.page===page));saveWiredRoute();render();if(page==="home")void refreshCommunityChatUnread();if(page==="home"||page==="communities"||page==="all-communities"||page==="your-communities")loadCommunities().then(render).catch(e=>toast(errorText(e)));if(page==="chats"&&loadChatInbox)loadThreads();if(page==="pets")loadPetParadise().then(render).catch(e=>toast(errorText(e)));if(page==="store"&&state.user){
  const userId=state.user.id;
  const isCurrent=()=>state.user?.id===userId&&state.page==="store"&&wiredStoreSection===storeSection&&wiredGiftTarget===giftTarget;
  Promise.all([loadProfile(),loadGlobalStore(),loadPetParadise(),...(storeSection==="gifts"?[loadGiftFriends(),loadReturnedGiftInventory()]:[])])
@@ -8600,6 +8673,7 @@ function directoryCommunityIsJoined(community,userId){
 }
 var wiredCommunityOpening=null;
 function render(){
+ if(wiredTermsBlocked())return;
  if(wiredCommunityOpening&&state.page==='community'&&state.activeCommunity?.id===wiredCommunityOpening.id&&state.user?.id===wiredCommunityOpening.userId)return;
  document.body.toggleAttribute("data-wired-app-shell",!!state.user);
  updateCommunityNavigation();
@@ -10615,6 +10689,7 @@ async function shareWiredWatchLink(thread,provider){
  toast('Watch Party link copied.');
 }
 async function openSharedWatchParty(){
+ if(wiredTermsBlocked())return false;
  const url=new URL(location.href),thread=url.searchParams.get('watch'),provider=url.searchParams.get('provider');
  if(!wiredWatchInviteUrl(thread,provider,url.href))return false;
  if(!state.user){openAuth();return true;}
@@ -10656,6 +10731,7 @@ async function openSharedWatchParty(){
  return true;
 }
 async function openSharedCommunityPost(){
+ if(wiredTermsBlocked())return false;
  const url=new URL(location.href);
  const communityId=url.searchParams.get('community');
  const wikiId=url.searchParams.get('wiki');
@@ -18311,7 +18387,9 @@ $("showRegister").addEventListener("click",()=>{$("loginForm").hidden=true;$("re
 $("showLogin").addEventListener("click",()=>{$("registerForm").hidden=true;$("loginForm").hidden=false;$("authTitle").textContent="Log in"});
 $("resendConfirm").addEventListener("click",async()=>{const email=$("regEmail").value.trim();if(!email||!email.includes("@")){$("authStatus").textContent="Enter your registration email address first.";return;}const {error}=await sb.auth.resend({type:"signup",email,options:{emailRedirectTo:window.location.origin+window.location.pathname}});$("authStatus").textContent=error?error.message:"If this account is awaiting confirmation, a fresh verification email has been requested. Check your inbox.";});
 $("loginSubmit").addEventListener("click",async()=>{if(!$("loginAdult").checked){$("authStatus").textContent="WIRED is for adults aged 18 or older.";return;}const email=$("loginName").value.trim();if(!email.includes("@")){$("authStatus").textContent="Please sign in with the email address on your WIRED account.";return;}const {error}=await sb.auth.signInWithPassword({email,password:$("loginPassword").value});if(error){$("authStatus").textContent=error.message;return;}$("authDialog").close();toast("Welcome back to WIRED.");await refreshUser();if(!wiredMaintenancePaused())await (async()=>{if(!await openSharedWatchParty())await openSharedCommunityPost();})().catch(error=>toast(errorText(error)))});
-$("registerSubmit").addEventListener("click",async()=>{const dob=$("regDob").value;if(!$("regConfirm").checked||!dob){$("authStatus").textContent="Enter your date of birth and confirm it.";return;}const birth=new Date(dob+"T00:00:00");const cutoff=new Date();cutoff.setHours(0,0,0,0);cutoff.setFullYear(cutoff.getFullYear()-18);if(birth>cutoff){$("authStatus").textContent="You must be at least 18 to join WIRED.";return;}const display_name=$("regDisplayName").value.trim();if(!display_name||display_name.length>20){$("authStatus").textContent="Enter a username of 1–20 characters.";return;}const username=$("regUser").value.trim().toLowerCase();if(!/^[a-z0-9_]{3,20}$/.test(username)){$("authStatus").textContent="User ID must be 3–20 characters (letters, numbers, underscores).";return;}const {data,error}=await sb.auth.signUp({email:$("regEmail").value.trim(),password:$("regPassword").value,options:{data:{username,display_name,date_of_birth:dob},emailRedirectTo:window.location.origin+window.location.pathname}});if(error){$("authStatus").textContent=error.message;return;}if(data.session){$("authDialog").close();toast("Your WIRED account is ready.");await refreshUser();}else{$("authStatus").textContent="Check your email for the confirmation link, then log in to WIRED.";}});
+const WIRED_TERMS_VERSION="2026-12-24-v1";
+$("regTerms").addEventListener("change",()=>{$("registerSubmit").disabled=!$("regTerms").checked;});
+$("registerSubmit").addEventListener("click",async()=>{if(!$("regTerms").checked){$("authStatus").textContent="You must accept the Terms of Service and Community Guidelines to join WIRED.";return;}const dob=$("regDob").value;if(!$("regConfirm").checked||!dob){$("authStatus").textContent="Enter your date of birth and confirm it.";return;}const birth=new Date(dob+"T00:00:00");const cutoff=new Date();cutoff.setHours(0,0,0,0);cutoff.setFullYear(cutoff.getFullYear()-18);if(birth>cutoff){$("authStatus").textContent="You must be at least 18 to join WIRED.";return;}const display_name=$("regDisplayName").value.trim();if(!display_name||display_name.length>20){$("authStatus").textContent="Enter a username of 1–20 characters.";return;}const username=$("regUser").value.trim().toLowerCase();if(!/^[a-z0-9_]{3,20}$/.test(username)){$("authStatus").textContent="User ID must be 3–20 characters (letters, numbers, underscores).";return;}const {data,error}=await sb.auth.signUp({email:$("regEmail").value.trim(),password:$("regPassword").value,options:{data:{username,display_name,date_of_birth:dob,terms_accepted:true,terms_version:WIRED_TERMS_VERSION},emailRedirectTo:window.location.origin+window.location.pathname}});if(error){$("authStatus").textContent=error.message;return;}if(data.session){$("authDialog").close();toast("Your WIRED account is ready.");await refreshUser();}else{$("authStatus").textContent="Check your email for the confirmation link, then log in to WIRED.";}});
 async function saveBiography(e){
  e.preventDefault();if(!state.user)return;
  const bio=$("profileBio").value.trim();const button=$("bioForm")?.querySelector('button[type="submit"]');
@@ -18347,8 +18425,10 @@ async function savePassword(e){
  status.textContent=error?error.message:"Password updated successfully.";
  if(!error){$("settingsPassword").value="";$("settingsPasswordConfirm").value="";}
 }
-async function logout(){document.dispatchEvent(new Event('wired-stop-live-media'));clearWiredWatchReturn();if(state.realtimeChannel){await sb.removeChannel(state.realtimeChannel);state.realtimeChannel=null;}if(state.notificationChannel){await sb.removeChannel(state.notificationChannel);state.notificationChannel=null;}await sb.auth.signOut();state.user=null;state.profile=null;state.communities=[];state.threads=[];toast("Logged out.");nav("home")}
+async function logout(){closeWiredLegalQueue();document.dispatchEvent(new Event('wired-stop-live-media'));clearWiredWatchReturn();if(state.realtimeChannel){await sb.removeChannel(state.realtimeChannel);state.realtimeChannel=null;}if(state.notificationChannel){await sb.removeChannel(state.notificationChannel);state.notificationChannel=null;}const {error:signOutError}=await sb.auth.signOut();if(signOutError)throw signOutError;wiredTermsApprovedUser=null;wiredTermsCheck=null;clearWiredTermsDialog();state.user=null;state.profile=null;state.communities=[];state.threads=[];toast("Logged out.");nav("home")}
 sb.auth.onAuthStateChange((event,session)=>{
+ if(wiredLegalDialog)closeWiredLegalQueue();
+ if(WIRED_EXISTING_TERMS_GATE_ENABLED&&event!=='INITIAL_SESSION'&&state.user?.id!==session?.user?.id){wiredTermsApprovedUser=null;wiredTermsCheck=null;clearWiredTermsDialog();}
  if(event==='INITIAL_SESSION'||(event!=='USER_UPDATED'&&state.user?.id===session?.user?.id))return;
  setTimeout(()=>{if(!wiredRestoringRoute)refreshUser().catch(error=>console.warn(error));},0);
 });
@@ -18461,7 +18541,7 @@ function isWiredInboxRoute(route){
  return route?.page==='chats'&&!route.threadId&&!['direct','groups'].includes(route.globalChatSection);
 }
 function saveWiredRoute(replaceInboxCommunityEntry=false){
- if(wiredRestoringRoute||wiredBackBusy)return;
+ if(wiredTermsBlocked()||wiredRestoringRoute||wiredBackBusy)return;
  const community=state.page==='community',communityProfileId=community?state.communityProfileId:null;
  const route={
   userId:state.user?.id||null,
@@ -18560,6 +18640,7 @@ window.addEventListener('pagehide',saveWiredRoute);
 document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='hidden')saveWiredRoute();});
 document.addEventListener('click',()=>queueMicrotask(saveWiredRoute),true);
 async function restoreWiredRoute(route){
+ if(wiredTermsBlocked())return false;
  if(Object.hasOwn(route,'userId')&&route.userId!==(state.user?.id||null))return false;
  if(!state.user&&['member-profile','profile-social','global-members','community','notifications','chats'].includes(route.page))return false;
  if(route.page==='member-profile'&&route.memberId){
@@ -18638,7 +18719,7 @@ async function init(){
  if(route.communityThreadId) $('view').innerHTML='<p class="empty" role="status">Reopening your conversation…</p>';
  try{
   await Promise.all([refreshUser(),checkWiredStaffRasterArtwork()]);
-  if(wiredMaintenancePaused())return;
+  if(wiredTermsBlocked()||wiredMaintenancePaused())return;
   updateCommunityNavigation();
   const userId=state.user?.id||null;
   if(!await openSharedWatchParty()&&!await openSharedCommunityPost()){
@@ -18655,7 +18736,7 @@ async function init(){
   render();
  }finally{
   wiredRestoringRoute=false;
-  if(!wiredMaintenancePaused())saveWiredRoute();
+  if(!wiredTermsBlocked()&&!wiredMaintenancePaused())saveWiredRoute();
  }
 }
 if("serviceWorker" in navigator)window.addEventListener("load",()=>navigator.serviceWorker.register("./sw.js").catch(()=>{}));
@@ -18858,7 +18939,7 @@ function installWiredGlobalDrawer(){
   const staffFeedback=wiredStaffAccess?pageButton(['features','Add Features','+'])+pageButton(['bugs','Report a Bug','!']):'';
   const moderation=(wiredStaffAccess?action('data-wired-flag-center','Flag Center'+flagBadgeMarkup(),'⚑')+action('data-wired-escalated-posts','Escalated Post Reports','!')+action('data-wired-disciplinary-appeals','Disciplinary Appeals','◇'):'');
   const communityTools=(state.user&&(wiredStaffAccess||state.communities.some(c=>c.owner_id===state.user.id||c.joined))?action('data-wired-community-manager','Community Manager','☷'):'');
-  const administration=(wiredMaintenance?.can_manage?action('data-wired-maintenance','Maintenance Mode','⚙'):'')+(wiredStaffAccess?action('data-rune-draft-review','Rune Draft Review','✧'):'');
+  const administration=(canOpenWiredLegalQueue()?action('data-wired-legal-queue','Legal &amp; Safety Reports','▤'):'')+(wiredMaintenance?.can_manage?action('data-wired-maintenance','Maintenance Mode','⚙'):'')+(wiredStaffAccess?action('data-rune-draft-review','Rune Draft Review','✧'):'');
   const invitations=state.user?action('data-wired-invites="received"','Staff Invitations','✉')+action('data-wired-invites="redeem"','Redeem Community Invite Code','+'):'';
   drawer.innerHTML='<header class="wired-drawer-header"><button class="wired-global-menu-brand" type="button" data-wired-drawer-page="home" aria-label="WIRED — Global Home">WIRED</button><form method="dialog"><button class="ghost" aria-label="Close navigation">×</button></form></header><nav class="community-side-links wired-drawer-scroll" aria-label="Global navigation">'+'<div class="wired-drawer-primary" data-drawer-section="customization"><div class="wired-drawer-items"></div></div>'+wiredDrawerGroup('global','community-tools','Community Tools',invitations+communityTools)+wiredDrawerGroup('global','feedback','Support &amp; Updates',feedback)+wiredDrawerGroup('global','moderation','Staff Tools',moderation+staffFeedback+administration)+'</nav>';
   updateWiredChatBadges();drawer.showModal();button.setAttribute('aria-expanded','true');void refreshFlagCenterBadges();
@@ -18873,6 +18954,7 @@ function installWiredGlobalDrawer(){
    if(event.target.closest('[data-wired-maintenance]')){drawer.close();openWiredMaintenanceSettings();return;}
   if(event.target.closest('[data-wired-changelog]')){drawer.close();openWiredChangelog(button);return;}
   if(event.target.closest('[data-rune-draft-review]')){drawer.close();void openRuneDraftReview();return;}
+  if(event.target.closest('[data-wired-legal-queue]')){drawer.close();void openWiredLegalQueue();return;}
   if(event.target.closest('[data-wired-flag-center]')){drawer.close();openFlagCenter();return;}
   if(event.target.closest('[data-wired-moderation]')){drawer.close();openMemberProfileReports();return;}
   if(event.target.closest('[data-wired-escalated-posts]')){drawer.close();openEscalatedPostReports();return;}

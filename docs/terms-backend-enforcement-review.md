@@ -1,0 +1,20 @@
+# Backend terms enforcement — release design (not deployed)
+
+## Verified inventory, 2026-12-24
+Read-only production catalog inspection: public has 79 tables, all with RLS enabled, and 5 views. Storage has 10 tables with RLS enabled. Realtime has 10 managed tables, 1 with RLS enabled; do not modify provider-managed tables indiscriminately. The authenticator role already uses public.wired_maintenance_pre_request as its PostgREST pre-request hook. Preserve it. RLS enabled does not establish policy correctness.
+
+GitHub Actions run 51678625561, job 159748319164, completed successfully with 29 PASS notices and no FAIL/ERROR notices in the retrieved log. This tested candidate SQL in PostgreSQL 17 with synthetic Auth claims, not actual Supabase token verification. See https://github.com/Anthrax0/wired-website/actions/runs/51678625561.
+
+## Proposed enforcement
+- Preserve the existing maintenance hook and compose a terms check rather than replacing its logic. The reviewed candidate below is limited to signed-in Data API calls. Allow only the exact acceptance/status RPC paths and necessary pre-consent support/privacy routes; no broad wildcard. Test actual request.path formatting and roles using HTTP on a disposable Supabase stack. The final immutable published version must replace the draft version throughout.
+- Source of truth is the private acceptance ledger, never editable user metadata or local storage. No automatic acceptance for existing members; no false human consent for bots. Inventory automated/service provisioning and design narrowly scoped service authorization.
+- Public legal pages and no-account safety reporting remain accessible. Preserve account recovery, logout, privacy requests, and applicable rights even without consent. Inventory signed-out access and anonymous sign-in separately; a terms hook alone must not be mistaken for anonymous access control.
+- Add reviewed restrictive RLS policies on the specific member tables and storage.objects operations requiring agreement. Existing permissive ownership/membership policies remain necessary; do not blindly modify all 79 tables. Inspect all views for security_invoker and every reachable RPC for definer bypass; explicitly guard service-role endpoints acting on behalf of a user. Review public buckets, preexisting signed URLs, direct media URLs and cached data.
+- Realtime Postgres changes, private broadcast/presence, and existing subscriptions need dedicated authorization and revocation tests. Stop and re-establish subscriptions when the required version changes; assess provider-side caching and token refresh behavior. Do not alter managed realtime tables as a bulk operation.
+- Edge Functions, TURN/calls, Watch Party and other services need explicit backend checks before issuing access credentials or acting for a member. Inventory every entrypoint; do not rely solely on app.js.
+- Before activation: test with accepted/unaccepted members, anon, anonymous Auth, revoked sessions, all staff roles, bots, maintenance on/off, and both old/new clients. Test signup, acceptance retry, public reporting, data reads/writes, file access, streaming, and direct RPC calls. Verify no lockout or content leak. Review migration ordering, cache rollout, and rollback with final legal text and owner approval. No production enforcement until these pass.
+
+Source: https://supabase.com/docs/guides/api/securing-your-api (pre-request checks only apply to PostgREST, not Storage or Realtime).
+
+## Candidate scope and rollback
+The companion SQL is deliberately a review-only function definition with no ALTER ROLE or configuration change. It is not wired into production. It checks authenticated Data API calls after the existing maintenance function, with exact acceptance/status RPC exemptions. Before setting a hook, confirm path behavior using actual PostgREST, test required pre-consent routes, and verify the production hook is still the same. Preserve the old hook setting for rollback and reload PostgREST config after any approved change. A rollback of API gating does not undo separately deployed RLS or service checks.
