@@ -889,7 +889,7 @@
  :root body :is(#view,.wiki-reader) .wired-post-dropdown:not([open]) > .wired-post-dropdown-panel {display:none!important;}
  :root body :is(#view,.wiki-reader) .wired-post-dropdown-panel {
   position:absolute!important;inset-block-start:100%!important;inset-inline-end:0!important;z-index:36!important;
-  width:min(224px,calc(100vw - 32px))!important;max-height: min(60dvh,400px)!important;overflow:auto!important;
+  width:min(224px,calc(100vw - 32px))!important;max-height: min(60dvh,400px)!important;overflow:auto!important;transform:translate(var(--post-menu-shift,0px),var(--post-menu-lift,0px))!important;
   padding:4px!important;border:1px solid var(--community-rule,#ffffff24)!important;border-radius:10px!important;
   background:var(--community-panel,#202226)!important;color:var(--community-text,#f2f3f5)!important;
   box-shadow:0 6px 18px #0005!important;
