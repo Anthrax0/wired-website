@@ -104,6 +104,22 @@ with sync_playwright() as p:
             assert choices.first.evaluate("el => getComputedStyle(el).borderImageSource") == 'none'
             assert choices.first.locator('small').is_visible()
             assert page.evaluate('document.documentElement.scrollWidth <= innerWidth'), (name, width, 'Yokai menu overflow')
+            # My Yokai uses the Home heading scale and compact controls even with industrial trim.
+            native_shell=shell.replace('<html data-wired-theme="livewire">','<html data-wired-theme="livewire" data-lw-edge="industrial" data-lw-controlfinish="machined" data-lw-trim="heavy">').replace('<body>','<body data-wired-app-shell>')
+            page.set_content(native_shell + """<button class="ghost yokai-sanctuary-back" data-yokai-view="home">← Yokai Hollow</button><section class="pet-section wired-owned-yokai"><div class="section-head"><h2>My Yokai</h2><span class="hint">2 of 5 companions</span></div><div class="wired-yokai-filter-row"><label class="field wired-yokai-sort"><span>Sort</span><select data-owned-yokai-sort><option>Rarity</option></select></label><label class="community-joined-toggle"><input type="checkbox" id="yokaiCareReadyOnly"> Care ready only</label><p id="yokaiCareFilterEmpty" hidden>All care actions cooling down</p></div><section class="yokai-rarity-group"><h3 class="yokai-rarity-heading">Common (1)</h3><div class="pet-collection"><article class="pet-card" data-owned-yokai="1"><div class="pet-card-top"><span class="pet-rarity">Common</span><span class="pet-level">LVL 45</span></div><div class="pet-creature yokai-owned-art"><img class="yokai-portrait-image" alt="Yokai" src="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='200' height='200'%3E%3C/svg%3E"></div><button class="pet-action">Feed</button></article></div></section></section>""" + '</section></main></body></html>')
+            for selector in ('.yokai-sanctuary-back','.wired-owned-yokai h2','.pet-card'):
+                assert page.locator(selector).evaluate("el => getComputedStyle(el).borderImageSource")=='none', (name,width,selector)
+            assert page.locator('.wired-owned-yokai h2').bounding_box()['height'] < 44
+            assert page.locator('.yokai-sanctuary-back').bounding_box()['height'] >= 44
+            assert page.locator('[data-owned-yokai-sort]').bounding_box()['height'] >= 44
+            assert not page.locator('#yokaiCareFilterEmpty').is_visible()
+            assert page.locator('.pet-action').bounding_box()['height'] >= 44
+            assert page.locator('.yokai-portrait-image').is_visible()
+            assert page.locator('.pet-card').bounding_box()['y']-page.locator('.yokai-sanctuary-back').bounding_box()['y']<300
+            assert page.evaluate('document.documentElement.scrollWidth <= innerWidth'), (name,width,'My Yokai overflow')
+            for cls in ('wired-profile-page','manager-panel','wired-all-communities','wired-inbox'):
+                page.set_content(native_shell + '<section class="'+cls+'"><div class="section-head"><h2>Page heading</h2></div></section></section></main></body></html>')
+                assert page.locator('.section-head h2').evaluate("el => getComputedStyle(el).borderImageSource")=='none', (name,width,cls)
             # Community home uses the same section and navigation treatment as global Home.
             page.set_content(shell.replace('<body>', '<body class="wired-community-space" data-wired-app-shell style="--community-accent:#d85a64;--community-readable-accent:#ed8a91;--community-rule:#444">') + '</section></main></body></html>')
             render_home_posts(page)
