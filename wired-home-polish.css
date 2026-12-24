@@ -567,3 +567,16 @@
     }
   }
 }
+
+/* Flag Center counts use the normal unread badge, without adding a new card. */
+@layer wired-home-polish {
+ :root body :is([data-wired-flag-center],[data-community-manager-tool="flags"],[data-wired-community-flag-center]) > .wired-flag-count {
+  position:static!important; flex:0 0 auto!important; margin-inline-start:auto!important;
+  min-width:22px!important; height:22px!important; padding:0 6px!important;
+  background:#ff525c!important; color:#101114!important; border:0!important;
+  border-radius:999px!important; font:700 12px/1 system-ui,sans-serif!important;
+  box-shadow:none!important; text-shadow:none!important;
+ }
+ :root body .wired-flag-count:not([hidden]) {display:inline-flex!important;align-items:center!important;justify-content:center!important;}
+ :root body .wired-flag-count[hidden] {display:none!important;}
+}
