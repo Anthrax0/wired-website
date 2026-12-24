@@ -1798,3 +1798,60 @@
  border-color: var(--lw-line, #4d535c) !important;
  box-shadow: none !important;
 }
+
+
+/* Keep navigation usable in every theme; Livewire supplies its own finish below. */
+body #view #wiredHomeWatchTogether .wired-watch-navigation,
+body #view #wiredHomeWatchTogether .wired-watch-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin: 8px 0;
+}
+
+/* Keep the Home watch directory compact and easy to scan. */
+:root[data-wired-theme="livewire"] body #view #wiredHomeWatchTogether {
+  min-width: 0;
+  padding: 16px 0;
+  border: 0;
+  border-bottom: 1px solid var(--lw-line, #4d535c);
+  background: transparent;
+  box-shadow: none;
+}
+:root[data-wired-theme="livewire"] body #view #wiredHomeWatchTogether > h2 {
+  margin: 0 0 8px;
+}
+:root[data-wired-theme="livewire"] body #view #wiredHomeWatchTogether .wired-watch-navigation {
+  display: flex;
+  flex-wrap: nowrap;
+  gap: 4px;
+  overflow-x: auto;
+  border-bottom: 1px solid var(--lw-line, #4d535c);
+}
+:root[data-wired-theme="livewire"] body #view #wiredHomeWatchTogether .wired-watch-navigation button {
+  flex: 0 0 auto;
+  min-height: 44px;
+  padding: 8px 12px;
+  border: 0 !important;
+  border-bottom: 2px solid transparent !important;
+  border-radius: 0 !important;
+  background: transparent !important;
+  color: var(--lw-muted, #b8bbc2) !important;
+  box-shadow: none !important;
+}
+:root[data-wired-theme="livewire"] body #view #wiredHomeWatchTogether .wired-watch-navigation button[aria-pressed="true"] {
+  border-bottom-color: var(--lw-accent, #c9303b) !important;
+  color: #fff !important;
+}
+:root[data-wired-theme="livewire"] body #view #wiredHomeWatchTogether .wired-watch-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin: 12px 0 8px;
+}
+:root[data-wired-theme="livewire"] body #view #wiredHomeWatchTogether :is(.wired-watch-navigation button,.wired-watch-actions button):focus-visible {
+  outline: 2px solid var(--lw-accent, #c9303b);
+  outline-offset: 2px;
+}
