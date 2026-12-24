@@ -3,7 +3,7 @@
 Status: design only; do not publish as a functioning contact form until backend, staff workflow and receipt delivery are tested.
 
 ## Public Legal & Safety page
-Accessible without an account from registration, login, and footer. Also available in Settings. Link the finalized versioned Terms and Privacy Policy and public request forms. Use WIRED Administration branding. Do not publish personal contact details unnecessarily. Contact destination must be a real monitored inbox or secure queue; no invented addresses or mailto links.
+Accessible without an account from registration, login, and footer. Also available in Settings. Link the finalized versioned Terms and Privacy Policy and public request forms. Use WIRED Administration branding. Do not publish personal contact details unnecessarily. Official contact: WIREDAdministration@gmail.com (created by the WIRED owner; monitoring and delivery must be tested). Use this inbox for general support, legal, safety, privacy, security and general copyright inquiries. It does not replace a functioning public intimate-image removal mechanism or a registered DMCA agent. Do not send intimate images, suspected illegal material, passwords, or identity documents by email.
 
 ## Public request types
 - General support/legal inquiry: reply email, subject, description.
