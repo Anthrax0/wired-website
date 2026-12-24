@@ -152,7 +152,7 @@
     text-align: left !important; white-space: normal !important;
   }
   :root[data-wired-theme="livewire"] body #view:has(> .wired-home-search) #wiredHomeShortcuts .amino-card-actions {
-    padding: 0 46px 0 0 !important; gap: 0 !important;
+    padding: 0 !important; gap: 6px !important;
   }
   :root[data-wired-theme="livewire"] body #view:has(> .wired-home-search) #wiredHomeShortcuts .amino-community-card:has(button[aria-label^="Hold and drag"]) {
     min-height: 164px !important;
@@ -710,5 +710,65 @@
  :root body[data-wired-app-shell] #view .pet-section .yokai-invite-switch {min-height:44px!important;padding:4px 0!important;margin:0!important;font:500 .85rem/1.3 system-ui,sans-serif!important;}
  :root[data-wired-theme="livewire"] body[data-wired-app-shell] #view :is(.pet-section,.wired-profile-page,.manager-panel,#accountSettingsPanel) :is(form.card,.settings-form):not(:is(.profile-unified-card,.profile-custom-card,.equipped-profile-theme,.store-preview-profile,.has-room-artwork) *) {
   border:1px solid var(--wired-shell-line,#ffffff19)!important;border-image:none!important;border-radius:8px!important;box-shadow:none!important;background:var(--wired-shell-surface,#202226)!important;padding:12px!important;
+ }
+}
+
+/* One native visual hierarchy for utility pages, community tools and account lists.
+   Excludes chat messages, purchased cosmetics, media artwork and appearance previews. */
+@layer wired-home-polish {
+ :root[data-wired-theme="livewire"] body[data-wired-app-shell]:not(.wired-community-space,.wired-inside-community) #view > :is(.section-head,.wired-page-title,.bug-report-page) {
+  min-width:0!important;max-width:100%!important;
+ }
+ :root[data-wired-theme="livewire"] body[data-wired-app-shell]:not(.wired-community-space,.wired-inside-community) #view > :is(.section-head,.bug-report-page) > :is(h2,h3),
+ :root[data-wired-theme="livewire"] body[data-wired-app-shell]:not(.wired-community-space,.wired-inside-community) #view > .wired-page-title {
+  font:650 1.05rem/1.3 system-ui,sans-serif!important;color:var(--lw-ink,#f2f3f5)!important;-webkit-text-fill-color:currentColor!important;
+  text-transform:none!important;letter-spacing:normal!important;background:none!important;border:0!important;border-image:none!important;
+  box-shadow:none!important;text-shadow:none!important;min-height:0!important;height:auto!important;padding:0!important;margin:0 0 8px!important;
+ }
+ :root[data-wired-theme="livewire"] body[data-wired-app-shell] #view > :is(.section-head,.bug-report-page) > :is(h2,h3)::before,
+ :root[data-wired-theme="livewire"] body[data-wired-app-shell] #view > :is(.section-head,.bug-report-page) > :is(h2,h3)::after {content:none!important;display:none!important;}
+ :root[data-wired-theme="livewire"] body[data-wired-app-shell] #view > .bug-report-page,
+ :root[data-wired-theme="livewire"] body[data-wired-app-shell] #view > .global-chat-section,
+ :root[data-wired-theme="livewire"] body[data-wired-app-shell] #view > .profile-social-list {
+  padding:0!important;margin:0!important;min-width:0!important;background:transparent!important;border:0!important;border-image:none!important;box-shadow:none!important;
+ }
+ :root[data-wired-theme="livewire"] body[data-wired-app-shell] #view :is(.bug-report-form,.global-chat-section .form-card,#view > .form-card) {
+  padding:12px!important;margin:0 0 12px!important;min-width:0!important;background:var(--wired-shell-surface,#202226)!important;
+  border:1px solid var(--wired-shell-line,#ffffff19)!important;border-image:none!important;border-radius:10px!important;box-shadow:none!important;
+ }
+ :root[data-wired-theme="livewire"] body[data-wired-app-shell] #view :is(.bug-report-entry,.profile-social-person) {
+  padding:10px 4px!important;margin:0!important;min-height:48px!important;min-width:0!important;
+  background:transparent!important;border:0!important;border-bottom:1px solid var(--wired-shell-line,#ffffff19)!important;
+  border-image:none!important;border-radius:0!important;box-shadow:none!important;text-shadow:none!important;text-transform:none!important;
+ }
+ :root[data-wired-theme="livewire"] body[data-wired-app-shell] #view :is(.bug-report-page,.wired-profile-page,.global-chat-section,.wired-all-communities,.pet-section,#communityForm,#accountSettingsPanel,#communityEventsPanel,#communitySharedFolder,#communityMemberSettings) .field:not(:is(.profile-unified-card,.profile-custom-card,.store-preview-profile,.equipped-profile-theme,.has-room-artwork) *) {
+  gap:6px!important;margin:0 0 10px!important;padding:0!important;min-width:0!important;
+  font:500 .875rem/1.4 system-ui,sans-serif!important;letter-spacing:normal!important;text-transform:none!important;
+ }
+ :root[data-wired-theme="livewire"] body[data-wired-app-shell] #view :is(.bug-report-page,.wired-profile-page,.global-chat-section,.wired-all-communities,.pet-section,#communityForm,#accountSettingsPanel,#communityEventsPanel,#communitySharedFolder,#communityMemberSettings) .field :is(input:not([type=checkbox],[type=radio],[type=range],[type=color]),select,textarea):not(:is(.profile-unified-card,.profile-custom-card,.store-preview-profile,.equipped-profile-theme,.has-room-artwork) *) {
+  box-sizing:border-box!important;max-width:100%!important;min-height:44px!important;
+  font:400 1rem/1.4 system-ui,sans-serif!important;text-transform:none!important;letter-spacing:normal!important;
+  border:1px solid var(--community-rule,var(--wired-shell-line,#ffffff28))!important;border-image:none!important;border-radius:8px!important;box-shadow:none!important;
+ }
+ :root[data-wired-theme="livewire"] body[data-wired-app-shell] #view :is(.bug-report-page,.wired-profile-page,.global-chat-section,.wired-all-communities,.pet-section,#communityForm,#accountSettingsPanel,#communityEventsPanel,#communitySharedFolder,#communityMemberSettings) :is(button.primary,button.ghost):not(:is(.profile-unified-card,.profile-custom-card,.store-preview-profile,.equipped-profile-theme,.has-room-artwork,.pet-card,.pet-adopt-card,.amino-community-card) *) {
+  min-height:44px!important;max-width:100%!important;border-image:none!important;border-radius:8px!important;box-shadow:none!important;text-shadow:none!important;
+  font:600 .875rem/1.3 system-ui,sans-serif!important;text-transform:none!important;letter-spacing:normal!important;
+ }
+ :root[data-wired-theme="livewire"] body[data-wired-app-shell] #view :is(#communityEventsPanel,#communitySharedFolder,#communityMemberSettings,.wired-guidelines) > :is(h2,.section-head) {
+  padding:0!important;margin:0 0 10px!important;background:transparent!important;border:0!important;border-image:none!important;box-shadow:none!important;
+ }
+ :root[data-wired-theme="livewire"] body[data-wired-app-shell] #view :is(#communityEventsPanel,#communitySharedFolder,#communityMemberSettings,.wired-guidelines) :is(h2,.section-head > h2) {
+  font:650 1.05rem/1.3 system-ui,sans-serif!important;text-transform:none!important;letter-spacing:normal!important;
+  background:none!important;border:0!important;border-image:none!important;box-shadow:none!important;text-shadow:none!important;padding:0!important;min-height:0!important;
+ }
+ :root[data-wired-theme="livewire"] body[data-wired-app-shell] #view :is(#communityEventsPanel,#communitySharedFolder,#communityMemberSettings) :is(form[data-event-form],.community-event-calendar) {
+  min-width:0!important;max-width:100%!important;border-image:none!important;box-shadow:none!important;
+ }
+ :root[data-wired-theme="livewire"] body[data-wired-app-shell] #view :is(#backToMyProfile,#backGlobalHome,#backYourCommunities,#globalMembersBack,#profilePageBack,[data-global-chat-section="all"].ghost) {
+  min-height:44px!important;background:transparent!important;border:0!important;border-image:none!important;box-shadow:none!important;text-shadow:none!important;
+  text-transform:none!important;letter-spacing:normal!important;font:600 .875rem/1.3 system-ui,sans-serif!important;
+ }
+ :root[data-wired-theme="livewire"] body[data-wired-app-shell] #view :is(.bug-report-page,.wired-profile-page,.global-chat-section,.wired-all-communities,.pet-section,#communityForm,#accountSettingsPanel,#communityEventsPanel,#communitySharedFolder,#communityMemberSettings) :is(button,summary,input,select,textarea):focus-visible {
+  outline:2px solid var(--community-readable-accent,var(--lw-accent,#ff525c))!important;outline-offset:2px!important;
  }
 }
