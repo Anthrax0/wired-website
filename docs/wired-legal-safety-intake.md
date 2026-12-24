@@ -1,0 +1,29 @@
+# WIRED legal and safety intake — release specification
+
+Status: design only; do not publish as a functioning contact form until backend, staff workflow and receipt delivery are tested.
+
+## Public Legal & Safety page
+Accessible without an account from registration, login, and footer. Also available in Settings. Link the finalized versioned Terms and Privacy Policy and public request forms. Use WIRED Administration branding. Do not publish personal contact details unnecessarily. Contact destination must be a real monitored inbox or secure queue; no invented addresses or mailto links.
+
+## Public request types
+- General support/legal inquiry: reply email, subject, description.
+- Safety and abuse: reply email, content/member identifier or URL, factual description. Existing member flags remain available for signed-in members.
+- Nonconsensual intimate image removal: victim or authorized representative, contact details, information sufficient to locate the material, good-faith assertion of nonconsent, electronic or physical signature, optional details necessary to verify authority. No account required. Do not require re-uploading intimate imagery. Acknowledge with receipt and timestamp; prioritize 48-hour deadline for valid requests where applicable, remove qualifying material and make legally required efforts to remove known identical copies. Provide status and decision communication. Do not expose reporter details to the reported member.
+- Copyright: route to a real designated agent; receive notices with signature, copyrighted work identification, location of infringing material, contact details, good-faith statement and accuracy/authority under penalty of perjury. Provide counter-notice route with statutory elements, appropriate notifications and restoration procedure. Register and maintain a designated agent if seeking applicable DMCA safe harbor. A third-party agent may help with privacy but required service-provider disclosures must still be reviewed.
+- Privacy requests: access/correction/deletion/other applicable right, reply email, account identifier, request description. Minimize information and verify identity proportionately through a secure follow-up. Do not collect identity documents by default.
+- Security vulnerabilities: reply address, affected feature, impact and safe reproduction information. Ask reporters not to include secrets or other users' personal data.
+
+## Backend and permissions
+Implement a dedicated public intake endpoint with server-side validation, bounded lengths, bot mitigation, abuse throttling, appropriate origin controls and safe error responses. Do not grant anonymous clients direct read/update access to stored requests. Store records and audit events in a private or appropriately protected schema; no public access. Only WIRED owners and authorized app administrators can access legal/safety requests, not community staff. Separate privacy/security requests from ordinary moderation flags where appropriate. Receipt IDs must be unguessable, not authorization by themselves; verify request ownership for status access. Do not place sensitive report text in email notifications or general analytics/logging. Use a verified secure channel for staff alerts and requester responses. Establish retention and restricted evidence preservation.
+
+## Internal child safety procedure
+Use existing reporting/escalation tools, with a high-priority global route for suspected exploitation. Restrict evidence access, avoid redistributing or downloading illegal content, preserve evidence and report qualifying incidents via the appropriate NCMEC electronic service provider process as required by applicable law. Maintain incident records, trained authorized staff, and a documented escalation process. Verify legal duties and timelines before launch.
+
+## Testing and launch
+Test public submissions without an account, access isolation, malicious input, duplicate reports, receipt and notification delivery, response workflow, removal of content and known duplicates, staff permissions, deadlines and escalation, privacy identity verification, and retention. Keep legal terms in draft until public contacts, policies, forms and processes are operational. Existing members' reacceptance and new signup enforcement require end-to-end testing; don't fake acceptance or silently backdate it.
+
+Official references for review:
+- FTC: https://www.ftc.gov/business-guidance/resources/complying-take-it-down-act
+- U.S. Copyright Office: https://www.copyright.gov/dmca-directory/
+- U.S. Copyright Office: https://www.copyright.gov/512/
+- NCMEC: https://www.missingkids.org/gethelpnow/cybertipline
