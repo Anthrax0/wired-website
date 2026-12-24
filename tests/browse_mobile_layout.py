@@ -74,6 +74,21 @@ with sync_playwright() as p:
             assert feed.locator('.profile-comment-reply').bounding_box()['height'] >= 44
             assert feed.locator('.wiki-cover').is_visible()
             assert page.evaluate('document.documentElement.scrollWidth <= innerWidth'), (name, width, 'feed overflow')
+            # Store navigation fits a small screen; tab overflow stays inside the tab strip.
+            page.set_content(shell + """<div class="wired-shop-heading"><div class="section-head"><div><h2>WIRED Store</h2><p class="hint">Make it yours.</p></div><button class="store-wallet store-wallet-history">Points 100</button></div></div><nav class="wired-shop-tabs"><button aria-pressed="true">Explore</button><button aria-pressed="false">Profile Aesthetics</button><button aria-pressed="false">Yokai</button><button aria-pressed="false">Gifts</button></nav><div class="wired-shop-content"><div class="wired-shop-filters" hidden><button>Equipped</button></div></div>""" + '</section></main></body></html>')
+            tabs = page.locator('.wired-shop-tabs')
+            assert tabs.locator('button').first.bounding_box()['height'] >= 44
+            assert tabs.locator('button').first.evaluate("el => getComputedStyle(el).borderImageSource") == 'none'
+            assert not page.locator('.wired-shop-filters').is_visible()
+            assert page.evaluate('document.documentElement.scrollWidth <= innerWidth'), (name, width, 'store tab overflow')
+            page.set_content(shell + """<div class="yokai-sanctuary-choices"><button class="yokai-sanctuary-choice" data-yokai-view="owned"><span class="yokai-choice-symbol">☾</span><strong>My Yokai</strong><span>Visit your bonded companions</span><small>2 companions</small></button><button class="yokai-sanctuary-choice" data-yokai-view="summon"><span class="yokai-choice-symbol">✧</span><strong>Summon a Yokai</strong><span>Explore the yokai awaiting adoption</span></button></div>""" + '</section></main></body></html>')
+            choices = page.locator('.yokai-sanctuary-choice')
+            first, second = choices.nth(0).bounding_box(), choices.nth(1).bounding_box()
+            assert first['height'] >= 44 and second['height'] >= 44
+            assert second['y'] >= first['y'] + first['height'] - 1, (name, width, 'Yokai rows overlap')
+            assert choices.first.evaluate("el => getComputedStyle(el).borderImageSource") == 'none'
+            assert choices.first.locator('small').is_visible()
+            assert page.evaluate('document.documentElement.scrollWidth <= innerWidth'), (name, width, 'Yokai menu overflow')
             page.close()
         browser.close()
         print(name, 'mobile Store and community fixtures passed')
