@@ -3867,7 +3867,7 @@ function renderGlobalMemberDirectory(){
  const oldInput=$("globalDirectorySearch"),focused=document.activeElement===oldInput,selection=focused?[oldInput.selectionStart,oldInput.selectionEnd]:null;
  const q=globalDirectoryFilter.query.trim().toLowerCase();
  const members=(directoryIsCurrent?state.globalMemberDirectory:[]).filter(p=>!q||[p.username,p.display_name].some(n=>String(n||"").toLowerCase().includes(q.replace(/^@/,""))));
- v.innerHTML='<div class="section-head"><div><h2>All Global Members</h2><p>Explore WIRED-wide profiles.</p></div></div><label class="field">Search members<input type="search" id="globalDirectorySearch" placeholder="Search username or User ID" value="'+escapeHTML(globalDirectoryFilter.query)+'"></label><button class="ghost" id="globalMembersBack">← Back to Discover</button><div class="people-grid">'+members.map(p=>{
+ v.innerHTML='<div class="section-head wired-member-directory-heading"><h2>All Global Members</h2></div><label class="field">Search members<input type="search" id="globalDirectorySearch" placeholder="Search username or User ID" value="'+escapeHTML(globalDirectoryFilter.query)+'"></label><button class="ghost" id="globalMembersBack">← Back to Home</button><div class="people-grid">'+members.map(p=>{
  const self=p.id===state.user?.id;
  const staffLabel={owner:"WIRED Owner",admin:"WIRED Administrator",moderator:"WIRED Moderator"}[p.staff_role];
  const following=state.globalMemberFollowing?.has(String(p.id));
