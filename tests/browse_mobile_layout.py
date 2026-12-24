@@ -111,6 +111,32 @@ with sync_playwright() as p:
             for action in member.locator('.global-member-actions button').all():
                 assert action.bounding_box()['height'] >= 44
             assert page.evaluate('document.documentElement.scrollWidth <= innerWidth'), (name, width, 'global member directory overflow')
+            # Exercise actual badge code against permission-scoped, paginated mock RPCs.
+            page.set_content(shell + """<button data-wired-flag-center>Flag Center</button><button data-community-manager-tool="flags">Flag Center</button>""" + '</section></main></body></html>')
+            source = (root / 'app.js').read_text()
+            badge_code = source[source.index('const flagBadgeRequests=new Map();'):source.index('window.setInterval(()=>void refreshFlagCenterBadges()')]
+            result = page.evaluate("""async () => {
+              let wiredStaffAccess=true;
+              const state={user:{id:'staff'},page:'community',activeCommunity:{id:'community-a'},activeCommunityRole:'mod'};
+              const calls=[], totals={global:23,'community-a':2};
+              const sb={rpc:(name,args)=>({select:async fields=>{
+                calls.push(args);
+                const count=Math.max(0,Math.min(21,totals[args.p_community||'global']-args.p_offset));
+                return {data:Array.from({length:count},(_,i)=>({report_id:String(i),source:'reports'})),error:null};
+              }})};
+              """ + badge_code + """
+              const wait=async()=>{for(let i=0;i<30&&flagBadgeRequests.size;i++)await new Promise(r=>setTimeout(r,5));};
+              const value=selector=>document.querySelector(selector+' [data-flag-count]')?.textContent;
+              await refreshFlagCenterBadges();await wait();
+              const first=[value('[data-wired-flag-center]'),value('[data-community-manager-tool]')];
+              totals.global=0;totals['community-a']=1;
+              await refreshFlagCenterBadges();await wait();
+              const second=[value('[data-wired-flag-center]'),value('[data-community-manager-tool]')];
+              wiredStaffAccess=false;state.activeCommunityRole='member';
+              const before=calls.length;await refreshFlagCenterBadges();await wait();
+              return {first,second,blocked:calls.length===before,hidden:[...document.querySelectorAll('[data-flag-count]')].every(el=>el.hidden),paged:calls.some(a=>a.p_community===null&&a.p_offset===20),openOnly:calls.every(a=>a.p_status==='open')};
+            }""")
+            assert result == {'first':['23','2'],'second':['0','1'],'blocked':True,'hidden':True,'paged':True,'openOnly':True}, result
             page.close()
         browser.close()
         print(name, 'mobile Store and community fixtures passed')
