@@ -33,15 +33,17 @@ store = """<div class="store-heading wired-shop-heading"><h2>WIRED Store</h2></d
 source = (root / 'app.js').read_text()
 home_posts_js = source[source.index('function communityHomePosts('):source.index('\nfunction renderCommunityOverview(')]
 post_media_js = source[source.index('function communityPostMediaMarkup('):source.index("\ndocument.addEventListener('click'",source.index('function communityPostMediaMarkup('))]
-def render_home_posts(page):
-    page.evaluate("""code => {
+def render_home_posts(page, explicit=False):
+    page.evaluate("""([code,explicit]) => {
       const escapeHTML=x=>String(x).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('"','&quot;');
       const accountPresenceMarkup=()=>'',communityPostActions=()=>'<details class="community-post-options"><summary aria-label="Post options">⋯</summary></details>';
       const communityPostImages=p=>p.metadata?.media_urls||[],isCommunityWiki=p=>p.kind==='wiki';
       const posts=[{id:'1',title:'Post with a long title that can wrap naturally on a small screen',body:'This is an actual post excerpt.',authorName:'Member name',author_id:'a',created_at:'2026-12-24T12:00:00Z',metadata:{media_urls:['https://example.invalid/a.png','https://example.invalid/b.png','https://example.invalid/c.png']},reaction_counts:{like:4},comments:[{}]},{id:'2',title:'Another post',body:'Text-only post',authorName:'Member',author_id:'b',created_at:'2026-12-24T11:00:00Z'}];
       const render=new Function('escapeHTML','accountPresenceMarkup','communityPostActions','communityPostImages','isCommunityWiki',code+';return communityHomePosts;')(escapeHTML,accountPresenceMarkup,communityPostActions,communityPostImages,isCommunityWiki);
-      document.querySelector('#view').innerHTML='<section class="wired-community-overview"><section class="community-home-about"><h2>About</h2><p>Community description</p></section>'+render([...posts,{...posts[0],id:'3'}],'Featured Posts','featured')+render(posts,'Latest Posts','latest')+'</section>';
-    }""",post_media_js+'\n'+home_posts_js)
+      const entries=[...posts,{...posts[0],id:'3'}];
+      const layouts=new Map([['1',{display_layout:'compact'}],['2',{display_layout:'large'}],['3',{display_layout:'thumbnail'}]]);
+      document.querySelector('#view').innerHTML=explicit?'<section class="community-feed">'+render(entries,'Featured Posts','featured',layouts,true)+'</section>':'<section class="wired-community-overview"><section class="community-home-about"><h2>About</h2><p>Community description</p></section>'+render(entries,'Featured Posts','featured')+render(posts,'Latest Posts','latest')+'</section>';
+    }""",[post_media_js+'\n'+home_posts_js,explicit])
 with sync_playwright() as p:
     for name in ('chromium', 'webkit'):
         browser = getattr(p, name).launch()
@@ -121,6 +123,16 @@ with sync_playwright() as p:
             assert featured.first.locator('.wired-post-images').bounding_box()['y']<featured.first.locator('.wired-home-post-content').bounding_box()['y']
             assert overview.locator('.wired-community-section-heading button').first.bounding_box()['height'] >= 44
             assert page.evaluate('document.documentElement.scrollWidth <= innerWidth'), (name, width, 'community home overflow')
+            render_home_posts(page, explicit=True)
+            featured=page.locator('.community-feed .wired-home-featured-feed')
+            compact=featured.locator('[data-feature-layout="compact"]')
+            large=featured.locator('[data-feature-layout="large"]')
+            thumbnail=featured.locator('[data-feature-layout="thumbnail"]')
+            assert compact.bounding_box()['width'] < large.bounding_box()['width']*.6
+            assert abs(large.bounding_box()['width']-thumbnail.bounding_box()['width'])<2
+            assert thumbnail.locator('.wired-post-images').bounding_box()['x']>thumbnail.locator('.wired-home-post-content').bounding_box()['x']
+            assert featured.locator('[data-community-post]').count()==3
+            assert page.evaluate('document.documentElement.scrollWidth <= innerWidth'), (name,width,'featured layouts overflow')
             # Global directory matches the community list, without industrial frames.
             page.set_content(shell + """<div class="section-head wired-member-directory-heading"><h2>All Global Members</h2></div><label class="field">Search members<input id="globalDirectorySearch" type="search" placeholder="Search username or User ID"></label><button class="ghost" id="globalMembersBack">← Back to Home</button><div class="people-grid"><article class="card global-member-card"><button class="discover-person-result global-member-profile" data-global-member="a"><span class="profile-avatar wired-presence-avatar">A</span><span><b>Member with a very long display name</b><small>@member</small><small>WIRED Owner</small><small>Member bio</small></span><span class="discover-person-open">View profile →</span></button><div class="global-member-actions"><button class="ghost" data-directory-follow="a">Unfollow</button><button class="ghost" data-directory-chat="a">Chat</button></div></article></div>""" + '</section></main></body></html>')
             member = page.locator('.global-member-card')

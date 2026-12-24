@@ -9520,6 +9520,7 @@ function updateCommunitySidebar(){
 }
 async function openCommunitySection(section){
  rememberCommunityFeedScroll();
+ state.featuredReaderPostId=null;
  const cid=state.activeCommunity?.id;
  if(!cid)return;
  if(section==='latest'&&state.activeCommunityRole&&!communityModules(state.activeCommunity).includes('latest'))section='overview';
@@ -9865,7 +9866,7 @@ function communityFeaturingCard(post){
 }
 async function loadCommunityPostCollections(communityId){
  const [featured,saved]=await Promise.all([
-  sb.from('community_featured_posts').select('post_id,featured_at,expires_at,priority,show_on_home,pin_in_latest,posts!inner(community_id)').eq('posts.community_id',communityId).order('featured_at',{ascending:false}),
+  sb.from('community_featured_posts').select('post_id,featured_at,expires_at,priority,show_on_home,pin_in_latest,display_layout,posts!inner(community_id)').eq('posts.community_id',communityId).order('featured_at',{ascending:false}),
   sb.from('community_saved_posts').select('post_id,saved_at,posts!inner(community_id)').eq('posts.community_id',communityId).order('saved_at',{ascending:false})
  ]);
  return {
@@ -9877,7 +9878,9 @@ async function loadCommunityPostCollections(communityId){
 function openCommunityFeatureSettings(postId,collections,community,userId){
  const previous=collections.featured.get(postId);
  const active=activeCommunityFeature(previous);
- const dialog=openProfileReportDialog('Featured post settings','<form><label class="field">Display priority<input type="number" name="priority" min="0" max="999" value="'+Number(previous?.priority||0)+'" required></label><p class="hint">Higher priority appears first. Equal priorities are ordered by newest feature.</p><label><input type="checkbox" name="home" '+(previous?.show_on_home!==false?'checked':'')+'> Show on community homepage</label><label><input type="checkbox" name="latest" '+(previous?.pin_in_latest!==false?'checked':'')+'> Pin at top of Latest Posts</label><label class="field">Feature duration<select name="duration">'+(active&&previous.expires_at?'<option value="keep">Keep current expiration</option>':'')+'<option value="0">Until manually removed</option><option value="1">24 hours</option><option value="2">2 days</option><option value="3">3 days</option><option value="7">7 days</option><option value="30">30 days</option><option value="90">90 days</option></select></label>'+(active&&previous.expires_at?'<p class="hint">Expires '+escapeHTML(new Date(previous.expires_at).toLocaleString())+'</p>':'')+'<p class="hint">Featured Posts tab always includes active features.</p><button type="submit" class="primary">Save feature</button>'+(previous?'<button type="button" class="ghost" data-remove-feature>Remove feature</button>':'')+'<p role="status"></p></form>');
+ const layouts=[['auto','Automatic'],['large','Large cover'],['compact','Compact tile'],['thumbnail','Side thumbnail']];
+ const layoutPicker='<label class="field">Post layout<select name="layout">'+layouts.map(([value,label])=>'<option value="'+value+'"'+((previous?.display_layout||'auto')===value?' selected':'')+'>'+label+'</option>').join('')+'</select></label>';
+ const dialog=openProfileReportDialog('Featured post settings','<form>'+layoutPicker+'<label class="field">Display priority<input type="number" name="priority" min="0" max="999" value="'+Number(previous?.priority||0)+'" required></label><p class="hint">Higher priority appears first. Equal priorities are ordered by newest feature.</p><label><input type="checkbox" name="home" '+(previous?.show_on_home!==false?'checked':'')+'> Show on community homepage</label><label><input type="checkbox" name="latest" '+(previous?.pin_in_latest!==false?'checked':'')+'> Pin at top of Latest Posts</label><label class="field">Feature duration<select name="duration">'+(active&&previous.expires_at?'<option value="keep">Keep current expiration</option>':'')+'<option value="0">Until manually removed</option><option value="1">24 hours</option><option value="2">2 days</option><option value="3">3 days</option><option value="7">7 days</option><option value="30">30 days</option><option value="90">90 days</option></select></label>'+(active&&previous.expires_at?'<p class="hint">Expires '+escapeHTML(new Date(previous.expires_at).toLocaleString())+'</p>':'')+'<p class="hint">Featured Posts tab always includes active features.</p><button type="submit" class="primary">Save feature</button>'+(previous?'<button type="button" class="ghost" data-remove-feature>Remove feature</button>':'')+'<p role="status"></p></form>');
  const form=dialog.querySelector('form'),status=form.querySelector('[role="status"]');
  let busy=false;
  const current=()=>state.user?.id===userId&&state.activeCommunity===community&&state.communityPostCollections===collections;
@@ -9887,8 +9890,8 @@ function openCommunityFeatureSettings(postId,collections,community,userId){
   try{
    const f=form.elements,duration=f.duration.value;
    const expires=duration==='keep'?previous.expires_at:Number(duration)>0?new Date(Date.now()+Number(duration)*86400000-60000).toISOString():null;
-   const payload={p_post_id:postId,p_action:remove?'remove':'save',p_priority:Number(f.priority.value),p_home:f.home.checked,p_latest:f.latest.checked,p_expires_at:expires};
-   const {error}=await sb.rpc('wired_configure_community_feature',payload);if(error)throw error;
+   const payload={p_post_id:postId,p_action:remove?'remove':'save',p_priority:Number(f.priority.value),p_home:f.home.checked,p_latest:f.latest.checked,p_expires_at:expires,p_layout:f.layout.value};
+   const {error}=await sb.rpc('wired_configure_community_feature_layout',payload);if(error)throw error;
    const updated=await loadCommunityPostCollections(community.id);if(updated.error)throw updated.error;
    if(current()){
     Object.assign(collections,updated);
@@ -9951,6 +9954,7 @@ async function openCommunity(id,section='latest',{restoreThreadId}={}){
   state.activeThread=null;
   state.communityProfileId=null;
   const c=state.communities.find(x=>x.id===id)||{id,name:'Community'};state.activeCommunity=c;state.page='community';try{sessionStorage.setItem('wired:lastPage','community');sessionStorage.setItem('wired:lastCommunity',id);}catch(e){}state.activeCommunityRole=null;state.canFeatureCommunityPosts=false;state.activeCommunityCurator=false;state.communityStaffPermissionSettings=null;state.joinRequests=[];state.managerOpen=false;
+  state.featuredReaderPostId=null;
   state.communityTab=section!=='profile'&&Object.hasOwn(COMMUNITY_SECTIONS,section)?section:'latest';
   showOpening();
   updateCommunityNavigation();
@@ -10685,6 +10689,7 @@ async function revealCommunityPost(communityId,postId,section,userId,stillCurren
   openCommunityWiki(entries,postId);
  }else{
   wiredFeedPage={scope:communityFeedPageScope(userId,communityId,section),page:Math.floor(index/COMMUNITY_FEED_PAGE_SIZE)};
+  if(section==='featured')state.featuredReaderPostId=postId;
   renderCommunity();
   $('view').querySelector('[data-community-post="'+CSS.escape(postId)+'"]')?.scrollIntoView({block:'center'});
  }
@@ -10700,6 +10705,7 @@ async function revealCommunityHomePost(community,postId,section){
   const index=entries.filter(post=>!pinned.has(post.id)).findIndex(post=>post.id===postId);
   if(index>=0){
    wiredFeedPage={scope:communityFeedPageScope(state.user?.id,community.id,section),page:Math.floor(index/COMMUNITY_FEED_PAGE_SIZE)};
+   if(section==='featured')state.featuredReaderPostId=postId;
    renderCommunity();
   }
   const post=$('view').querySelector('[data-community-post="'+CSS.escape(postId)+'"]');
@@ -11111,11 +11117,11 @@ function pinnedCommunityAnnouncements(placement='latest'){
  if(state.communityFeedLoading||state.communityFeedError||!collections||collections.loading||collections.error)return [];
  return communityFeedPosts('featured',state.posts,collections).filter(post=>placement==='home'?collections.featured.get(post.id)?.show_on_home!==false:collections.featured.get(post.id)?.pin_in_latest!==false);
 }
-function communityHomePosts(posts,title,destination){
+function communityHomePosts(posts,title,destination,features=new Map(),full=false){
  if(!posts.length)return '';
- const visible=destination==='latest'?posts:posts.slice(0,3);
- return '<section class="community-home-posts"><div class="wired-community-section-heading"><h2>'+escapeHTML(title)+'</h2>'+
-  '<button type="button" class="ghost small" data-community-destination="'+destination+'">View all</button></div>'+
+ const visible=full||destination==='latest'?posts:posts.slice(0,3);
+ return (full?'':'<section class="community-home-posts"><div class="wired-community-section-heading"><h2>'+escapeHTML(title)+'</h2>'+
+  '<button type="button" class="ghost small" data-community-destination="'+destination+'">View all</button></div>')+
   '<div class="wired-home-social-feed'+(destination==='featured'?' wired-home-featured-feed':' wired-home-latest-feed')+'">'+visible.map(post=>{
    const name=escapeHTML(post.authorName||post.username||'WIRED member');
    const id=escapeHTML(post.id),open=' data-community-home-post="'+id+'" data-home-feed="'+destination+'"';
@@ -11126,7 +11132,9 @@ function communityHomePosts(posts,title,destination){
    const comments=Array.isArray(post.comments)?post.comments.length:Number(post.comment_count||0);
    const kind=post.kind==='poll'?'Poll':post.kind==='quiz'?'Quiz':isCommunityWiki(post)?'Wiki':post.repostSource?'Repost':'';
    const media=communityPostMediaMarkup(communityPostImages(post),post.title);
-   return '<article class="wired-home-social-post" data-home-social-post="'+id+'">'+
+   const savedLayout=features.get(post.id)?.display_layout;
+   const layout=['large','compact','thumbnail'].includes(savedLayout)?savedLayout:'auto';
+   return '<article class="wired-home-social-post" data-home-social-post="'+id+'"'+(destination==='featured'?' data-feature-layout="'+layout+'"':'')+(full?' data-community-post="'+id+'"':'')+'>'+
     '<div class="post-author-row">'+author+communityPostActions(post)+'</div>'+
     (kind?'<small class="wired-home-post-kind">'+kind+'</small>':'')+
     '<button type="button" class="wired-home-post-content"'+open+'><strong>'+escapeHTML(post.title||'Untitled post')+'</strong>'+
@@ -11135,7 +11143,7 @@ function communityHomePosts(posts,title,destination){
     '<button type="button"'+open+' aria-label="Open post, '+comments+' comments"><svg aria-hidden="true" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M21 11.5a8.5 8.5 0 0 1-8.5 8.5 9 9 0 0 1-4-.9L3 21l1.9-5.4a8.5 8.5 0 1 1 16.1-4.1Z"/></svg><span>'+comments+'</span></button>'+
     '<button type="button" data-share-community-post aria-label="Share post"><svg aria-hidden="true" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><path d="m8.6 10.5 6.8-4m-6.8 7 6.8 4"/></svg></button>'+
     '<button type="button" class="wired-home-read-post"'+open+'>Read post</button></footer></article>';
-  }).join('')+'</div></section>';
+  }).join('')+'</div>'+(full?'':'</section>');
 }
 
 function renderCommunityOverview(community,view,joined){
@@ -11161,7 +11169,7 @@ function renderCommunityOverview(community,view,joined){
    (community.description?.trim()?'<p class="wired-community-description">'+escapeHTML(community.description.trim())+'</p>':'')+
    (canEnter&&community.welcome_message?'<p class="wired-community-description">'+escapeHTML(community.welcome_message)+'</p>':'')+'</section>':'')+
   (canEnter?'<section class="community-home-about" data-welcome-committee-section hidden><div class="section-head"><h2>Welcome Committee</h2><button type="button" class="ghost small" data-view-welcome-team>View team</button></div><p class="hint">Need help getting started? Meet your community volunteers.</p><div data-welcome-committee-preview></div></section>':'')+
-  communityHomePosts(featured,'Featured Posts','featured')+
+  communityHomePosts(featured,'Featured Posts','featured',state.communityPostCollections.featured)+
   communityHomePosts(latest,'Latest Posts','latest')+'</section>';
  $('backDiscover')?.addEventListener('click',()=>wiredRouteHistory.length?wiredGoBack():nav('all-communities'));
  $('communityOverviewFeature')?.addEventListener('click',()=>openCommunitySection('latest'));
@@ -11516,9 +11524,11 @@ function renderCommunity(){
   }else{
    wiredFeedPage.page=Math.min(last,wiredFeedPage.page);
    const page=wiredFeedPage.page,visible=posts.slice(page*size,(page+1)*size);
+   const featuredReader=activeTab==='featured'&&joined?visible.find(p=>p.id===state.featuredReaderPostId):null;
    html+=(visible.length&&activeTab==='wiki'?'<div class="wiki-library">'+visible.map(wikiTileMarkup).join('')+'</div>':
+    visible.length&&activeTab==='featured'&&joined?(featuredReader?'<button type="button" class="ghost" id="closeFeaturedPostReader">← Back to Featured</button><div class="community-feed-posts">'+postCard(featuredReader)+'</div>':communityHomePosts(visible,title,'featured',collections.featured,true)):
     visible.length?'<div class="community-feed-posts">'+visible.map(postCard).join('')+'</div>':'')||(pinned.length?'':'<div class="empty">'+empty+'</div>');
-   if(last)html+='<div class="section-head"><button type="button" class="ghost" data-feed-page="prev" '+(page===0?'disabled':'')+'>← Previous</button><span>Page '+(page+1)+' of '+(last+1)+'</span><button type="button" class="ghost" data-feed-page="next" '+(page===last?'disabled':'')+'>Next →</button></div>';
+   if(last&&!featuredReader)html+='<div class="section-head"><button type="button" class="ghost" data-feed-page="prev" '+(page===0?'disabled':'')+'>← Previous</button><span>Page '+(page+1)+' of '+(last+1)+'</span><button type="button" class="ghost" data-feed-page="next" '+(page===last?'disabled':'')+'>Next →</button></div>';
   }
   html+='</section>';
  }
@@ -11582,6 +11592,8 @@ function renderCommunity(){
  bindCommunityPostPicker(c);$('addQuizQuestion')?.addEventListener('click',addQuizQuestion);$('quizQuestionBuilder')?.addEventListener('input',e=>{if(e.target.matches('[data-quiz-options]'))updateQuizQuestionOptions(e.target.closest('[data-quiz-question]'));});$('quizQuestionBuilder')?.addEventListener('click',e=>{const b=e.target.closest('[data-remove-quiz-question]');if(!b)return;const host=$('quizQuestionBuilder');b.closest('[data-quiz-question]')?.remove();Array.from(host.querySelectorAll('[data-quiz-question]')).forEach((card,i)=>{const heading=card.querySelector('.quiz-question-editor-head b');if(heading)heading.textContent='Question '+(i+1);});});$('postImage')?.addEventListener('change',e=>{const host=$('postImagePreview');if(!host)return;const files=Array.from(e.target.files||[]);host.innerHTML=files.slice(0,5).map(f=>'<span>'+escapeHTML(f.name)+'</span>').join(' · ');});updatePostComposer();
  v.querySelectorAll('[data-vote-post]').forEach(b=>b.addEventListener('click',()=>voteOnPost(b.dataset.votePost,Number(b.dataset.voteOption),b)));v.querySelectorAll('[data-multi-poll]').forEach(form=>form.addEventListener('submit',e=>{e.preventDefault();const choices=Array.from(form.querySelectorAll('input[name="poll-choice"]:checked'),input=>Number(input.value));if(!choices.length){toast('Choose at least one answer.');return;}const button=form.querySelector('button[type="submit"]');if(button)void voteOnPost(form.dataset.multiPoll,choices,button);}));v.querySelectorAll('[data-quiz-submit]').forEach(bindQuizPlay);v.querySelectorAll('[data-quiz-rankings]').forEach(button=>button.addEventListener('click',()=>openQuizRankings(button.dataset.quizRankings)));v.querySelectorAll('[data-quiz-retake]').forEach(b=>b.addEventListener('click',()=>{delete state.quizResults[b.dataset.quizRetake];renderCommunity();}));
  loadCommunityLocalProfile();
+ v.querySelectorAll('[data-community-home-post]').forEach(button=>button.addEventListener('click',()=>void revealCommunityHomePost(c,button.dataset.communityHomePost,button.dataset.homeFeed)));
+ v.querySelector('#closeFeaturedPostReader')?.addEventListener('click',()=>{const id=state.featuredReaderPostId;state.featuredReaderPostId=null;renderCommunity();if(id)$('view').querySelector('[data-community-post="'+CSS.escape(id)+'"]')?.scrollIntoView({block:'center'});});
  v.querySelectorAll('[data-react-post]').forEach(b=>b.addEventListener('click',()=>togglePostReaction(b.dataset.reactPost,b.dataset.reaction,b)));
  v.querySelectorAll('[data-community-post] [data-flag-post]').forEach(button=>button.addEventListener('click',()=>{
   const post=state.posts.find(item=>item.id===button.closest('[data-community-post]').dataset.communityPost);
