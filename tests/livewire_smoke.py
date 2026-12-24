@@ -668,6 +668,7 @@ with sync_playwright() as p:
             portals.evaluate("el => el.remove()")
         page.set_viewport_size(viewport)
         # The layered welcome is real text and a real button, with independent art.
+        page.locator("#app > .hero").evaluate("el => el.remove()")
         page.locator("#app").evaluate("""el => el.insertAdjacentHTML('afterbegin', '<section class="hero"><div class="eyebrow">Your People</div><h1>Get <span>Connected.</span></h1><p>Find your people.</p><button id="homeExploreCommunities">Explore communities</button></section>')""")
         page.locator("html").evaluate("el => {el.dataset.wiredTheme = 'livewire';el.dataset.lwEffects = 'static';}")
         page.locator("html").evaluate("el => el.dataset.lwFinish = 'classic'")
