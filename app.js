@@ -4287,17 +4287,17 @@ function renderWiredHome(view){
  const joinedCommunities=homeCommunityOrder(state.communities.filter(community=>directoryCommunityIsJoined(community,userId)),userId);
  view.innerHTML='<section class="wired-home-search"><button type="button" class="ghost" id="openWiredHomeSearch">Search WIRED</button></section>'+
   (featuredCommunities.length||canManageFeatured?'<section id="wiredHomeFeatured" aria-labelledby="wiredHomeFeaturedHeading"><div class="wired-community-section-heading"><h2 id="wiredHomeFeaturedHeading">Featured Communities</h2>'+
-   (canManageFeatured?'<button type="button" class="ghost small" id="manageFeaturedCommunities">Manage Featured Communities</button>':'')+'</div>'+
+   (canManageFeatured?'<button type="button" class="ghost small" id="manageFeaturedCommunities" aria-label="Manage Featured Communities">Manage</button>':'')+'</div>'+
    (featuredCommunities.length?communityCards(featuredCommunities):'')+'</section>':'')+
   (joinedCommunities.length||shortcuts?'<section class="wired-home-shortcuts" id="wiredHomeShortcuts" aria-labelledby="wiredHomeJoinedHeading"><h2 id="wiredHomeJoinedHeading"><button type="button" id="openYourCommunities" style="font:inherit;color:inherit;background:none;border:0;padding:0;box-shadow:none;text-align:left;cursor:pointer">Your Communities ›</button></h2>'+
    (joinedCommunities.length?communityCards(joinedCommunities):'')+shortcuts+'</section>':'')+
   '<div class="wired-home-discovery single-column" id="wiredHomeDiscovery">'+
-   '<section id="wiredHomeCommunities"><div class="wired-community-section-heading"><h2><button type="button" id="openDiscoverCommunities" style="font:inherit;color:inherit;background:none;border:0;padding:0;box-shadow:none;text-align:left;cursor:pointer">Discover Communities ›</button></h2>'+
-    '<button type="button" class="ghost small" id="homeCreateCommunity">Create Community</button></div>'+
+   '<section id="wiredHomeCommunities"><div class="wired-community-section-heading"><h2>Discover Communities</h2>'+
+    '<button type="button" class="ghost small" id="homeCreateCommunity" aria-label="Create Community">Create</button></div>'+
     '<div id="wiredHomeCommunityResults" aria-live="polite"></div>'+
     '<button type="button" class="ghost small wired-home-directory" id="viewAllCommunities">View All Communities →</button></section>'+
-  '<section id="wiredHomeWatchTogether" class="card"><h2>Watch Together</h2><div class="card-actions" role="group" aria-label="Watch Together navigation"><button type="button" class="primary small" data-watch-tree="live" aria-pressed="true">Live Now</button><button type="button" class="ghost small" data-watch-tree="schedule" aria-pressed="false">Movie Nights</button><button type="button" class="ghost small" data-watch-tree="theaters" aria-pressed="false">Theaters</button></div>'+
-  '<section id="wiredHomeWatchParties"><div class="card-actions" style="margin:8px 0"><button type="button" class="primary" data-watch-directory-create style="width:100%">Start a Global Watch Party</button></div><div class="wired-community-section-heading"><h3>Live Watch Parties</h3><button type="button" class="ghost small" data-watch-directory-refresh>Refresh</button></div><p class="hint">Public parties are open to WIRED members.</p><div data-watch-directory-list aria-live="polite"><p class="hint">Finding live parties…</p></div></section>'+
+  '<section id="wiredHomeWatchTogether"><h2>Watch Together</h2><div class="wired-home-watch-tabs" role="group" aria-label="Watch Together navigation"><button type="button" class="primary small" data-watch-tree="live" aria-pressed="true">Live Now</button><button type="button" class="ghost small" data-watch-tree="schedule" aria-pressed="false">Movie Nights</button><button type="button" class="ghost small" data-watch-tree="theaters" aria-pressed="false">Theaters</button></div>'+
+  '<section id="wiredHomeWatchParties"><div class="wired-home-watch-actions"><button type="button" class="primary small" data-watch-directory-create>Start a Global Watch Party</button><button type="button" class="ghost small" data-watch-directory-refresh aria-label="Refresh live watch parties">Refresh</button></div><div data-watch-directory-list aria-live="polite"><p class="hint">Finding live parties…</p></div></section>'+
   '<section id="wiredHomeWatchSchedule" hidden><div class="wired-community-section-heading"><h3>Upcoming Movie Nights</h3><button type="button" class="ghost small" data-watch-schedule-refresh>Refresh</button></div><div data-watch-schedule-list aria-live="polite"><p class="hint">Finding upcoming parties…</p></div></section>'+
   '<section id="wiredHomeTheaters" hidden><h3>Browse Theaters</h3><div data-theater-genres></div><div data-theater-rooms hidden><div class="card-actions"><button type="button" class="ghost small" data-theater-back>‹ Categories</button><button type="button" class="primary small" data-theater-create>Start a theater</button></div><h3 data-theater-title></h3><div data-theater-list aria-live="polite"></div></div></section></section>'+
    '<section id="wiredHomeMembers"><div class="wired-community-section-heading"><h2>Discover Members</h2></div>'+
@@ -4323,7 +4323,6 @@ function renderWiredHome(view){
  $('viewAllCommunities').onclick=()=>{
   nav('all-communities');
  };
- $('openDiscoverCommunities').onclick=()=>$('viewAllCommunities').click();
  $('viewAllGlobalMembers').onclick=()=>{
   state.page='global-members';
   try{sessionStorage.setItem('wired:lastPage','global-members');}catch{}
