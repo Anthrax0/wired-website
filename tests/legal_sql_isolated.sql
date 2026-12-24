@@ -93,3 +93,58 @@ delete from public.wired_admins where user_id='00000000-0000-0000-0000-000000000
 set role authenticated;
 select test.denied($q$select public.wired_legal_staff_list('open',0)$q$,'42501','revoked admin denied immediately');
 reset role;
+
+-- Test candidate hook in isolation. Maintenance predicate simulated; actual hook logic copied.
+create function public.wired_maintenance_write_allowed() returns boolean language sql stable as $$
+ select coalesce(current_setting('fixture.maintenance',true),'off') <> 'on'
+$$;
+create function public.wired_maintenance_pre_request() returns void language plpgsql stable set search_path='' as $$
+begin
+ if coalesce(current_setting('request.method', true), '') not in ('GET','HEAD','OPTIONS')
+  and not public.wired_maintenance_write_allowed() then
+  raise sqlstate 'PT503' using message = 'WIRED is temporarily in maintenance mode. Please try again shortly.';
+ end if;
+end;
+$$;
+\ir ../docs/terms-pre-request-candidate.sql
+create function test.guard_allows(label text) returns void language plpgsql security invoker as $$
+begin
+ perform public.wired_terms_pre_request_candidate();
+ raise notice 'PASS: %',label;
+end$$;
+set role authenticated;
+select set_config('request.jwt.claims','{"sub":"00000000-0000-0000-0000-000000000004","aal":"aal2","session_id":"00000000-0000-0000-0000-000000000004"}',false);
+select set_config('request.method','GET',false);
+select set_config('request.path','/profiles',false);
+select test.denied('select public.wired_terms_pre_request_candidate()','PT403','unaccepted member cannot read through guard');
+select set_config('request.method','POST',false);
+select test.denied('select public.wired_terms_pre_request_candidate()','PT403','unaccepted member cannot write through guard');
+select set_config('request.path','/rpc/wired_current_terms_accepted_extra',false);
+select test.denied('select public.wired_terms_pre_request_candidate()','PT403','lookalike RPC not exempt');
+select set_config('request.path','/rpc/wired_current_terms_accepted',false);
+select test.guard_allows('status RPC available before consent');
+select set_config('request.method','GET',false);
+select set_config('request.path','rpc/wired_accept_current_terms',false);
+select test.denied('select public.wired_terms_pre_request_candidate()','PT403','acceptance path not exempt for GET');
+select set_config('request.method','POST',false);
+select test.guard_allows('acceptance POST available before consent');
+select public.wired_accept_current_terms('2026-12-24-v1',true);
+select set_config('request.path','/profiles',false);
+select test.guard_allows('accepted member passes write guard');
+select set_config('request.method','GET',false);
+select test.guard_allows('accepted member passes read guard');
+select set_config('fixture.maintenance','on',false);
+select set_config('request.method','POST',false);
+select test.denied('select public.wired_terms_pre_request_candidate()','PT503','maintenance still blocks writes by accepted member');
+select set_config('request.method','GET',false);
+select test.guard_allows('maintenance still permits accepted member reads');
+select set_config('fixture.maintenance','off',false);
+select set_config('request.jwt.claims','{"sub":"00000000-0000-0000-0000-000000000004","is_anonymous":true}',false);
+select test.denied('select public.wired_terms_pre_request_candidate()','42501','anonymous Auth cannot use accepted identity');
+reset role;
+set role anon;
+select test.guard_allows('anon guard preserves existing public access rules');
+reset role;
+set role service_role;
+select test.guard_allows('service guard preserves existing service authorization');
+reset role;
