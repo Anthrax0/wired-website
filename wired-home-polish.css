@@ -908,3 +908,10 @@
  :root body #view :is(.wired-home-social-post,.post,.post-author-row):has(.wired-post-dropdown[open]) {overflow:visible!important;position:relative!important;z-index:35!important;}
  :root body #view .wired-home-featured-feed > .wired-home-social-post:has(.wired-post-dropdown[open]) {overflow:visible!important;}
 }
+
+/* Featured members belong to the member directory, not a separate promotional page. */
+@layer wired-home-polish {
+ :root body #view #communityMemberDirectory .wired-featured-members {padding:0 0 12px!important;margin:0 0 12px!important;border:0!important;border-bottom:1px solid var(--community-rule,#ffffff24)!important;background:transparent!important;box-shadow:none!important;}
+ :root body #view #communityMemberDirectory .wired-featured-members > h3 {font:650 1.05rem/1.35 system-ui,sans-serif!important;color:var(--community-readable-accent,var(--lw-ink,#f2f3f5))!important;background:none!important;border:0!important;border-image:none!important;box-shadow:none!important;text-shadow:none!important;padding:0!important;margin:0 0 8px!important;text-transform:none!important;letter-spacing:normal!important;min-height:0!important;}
+ :root body #view #communityMemberDirectory .wired-featured-members > ul {margin:0!important;padding:0!important;}
+}
