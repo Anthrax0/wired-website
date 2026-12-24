@@ -14389,6 +14389,7 @@ function mountWiredWatchParty(){
     <button type="button" class="ghost small" data-entry-back>‹ Back</button>
     <button type="button" data-entry-provider="youtube"><strong>YouTube</strong><small>Videos and music</small></button>
     <button type="button" data-entry-provider="hyperbeam"><strong>Shared browser</strong><small>Streaming services and websites</small></button>
+    ${['group','community'].includes(partyThread?.kind)?'<button type="button" data-entry-provider="screen"><strong>Screen sharing (beta)</strong><small>Direct connection · supported browsers</small></button>':''}
    </div>
   </section>
   <div data-watch-recovery hidden role="group" aria-label="Playback connection"><span data-watch-recovery-label role="status" aria-live="polite"></span><button type="button" class="ghost small" data-watch-reconnect>Reconnect</button></div>
@@ -15614,6 +15615,14 @@ body > #wiredWatchParty[data-watch-mini] .wired-watch-mini-hit{z-index:14}
   entryBusy=true;
   try{
    const provider=button.dataset.entryProvider,mode=entryMode;
+   if(provider==='screen'){
+    if(!['group','community'].includes(partyThread?.kind))return;
+    if(panel.hasAttribute('data-watch-active')||browser.hasRoom()||joined){toast('Close the current Watch Party before starting or joining a screen stream.');return;}
+    if(document.querySelector('dialog[data-group-media-room]')){toast('Close the current live room first.');return;}
+    setWatchPartyOpen(false);
+    openWiredGroupMedia(thread,{screenParty:mode,screenAnchor:header});
+    return;
+   }
    finishPartyEntry();
    if(provider==='youtube'){
     await (selectSource('youtube')||startYouTubePolling()||refresh());
@@ -15641,6 +15650,8 @@ body > #wiredWatchParty[data-watch-mini] .wired-watch-mini-hit{z-index:14}
   stop();showPartyEntry();
  };
  q('open').onclick=action(()=>{
+  const screen=header.parentElement?.querySelector('dialog[data-watch-screen-inline][open]');
+  if(screen){screen.querySelector('[data-screen-collapse]')?.focus({preventScroll:true});return;}
   const opening=q('panel').hidden;
   setWatchPartyOpen(opening);
   if(opening)showPartyEntry();
@@ -19254,20 +19265,31 @@ function mountWiredGroupMediaButton(thread){
  menu.prepend(button);
 }
 
-function openWiredGroupMedia(threadId,{watchSlot=null}={}){
+function openWiredGroupMedia(threadId,{watchSlot=null,screenParty=null,screenAnchor=null}={}){
  const uid=state.user?.id;
  if(!uid||state.activeThread!==threadId)return;
+ if(screenParty&&!['group','community'].includes(state.threads.find(t=>t.id===threadId)?.kind))return;
  if(wiredCallStarting||wiredCallDialog?.open){toast('End your direct call before joining a live room.');return;}
  const existing=document.querySelector('dialog[data-group-media-room]');if(existing){existing.dispatchEvent(new Event('wired-expand-room'));return;}
  const dialog=document.createElement('dialog');
  dialog.className='wired-dialog';
  dialog.dataset.groupMediaRoom='';
- dialog.setAttribute('aria-label',watchSlot?'Watch party voice chat':'Group voice and livestream');
+ dialog.setAttribute('aria-label',screenParty?'Watch Party screen sharing':watchSlot?'Watch party voice chat':'Group voice and livestream');
  dialog.innerHTML='<h2>Group Voice &amp; Live</h2><p role="status">Checking for a room…</p>'+
   '<div data-room-media></div><div class="card-actions" data-room-controls></div>'+
   '<button type="button" class="ghost" data-exit-room>Close</button>';
  const status=dialog.querySelector('[role="status"]'),media=dialog.querySelector('[data-room-media]');
  const controls=dialog.querySelector('[data-room-controls]'),exit=dialog.querySelector('[data-exit-room]');
+ const inlineScreen=!!(screenParty&&screenAnchor?.isConnected);
+ if(screenParty)dialog.querySelector('h2').textContent='Screen sharing';
+ if(inlineScreen){
+  dialog.dataset.watchScreenInline='';
+  const heading=document.createElement('div');heading.dataset.screenHeading='';
+  const title=dialog.querySelector('h2');dialog.insertBefore(heading,title);heading.append(title);
+  const collapse=document.createElement('button');collapse.type='button';collapse.className='ghost small';collapse.dataset.screenCollapse='';collapse.textContent='Hide video';collapse.setAttribute('aria-expanded','true');
+  collapse.onclick=()=>{const hidden=dialog.toggleAttribute('data-screen-collapsed');collapse.setAttribute('aria-expanded',String(!hidden));collapse.textContent=hidden?'Show video':'Hide video';};
+  heading.append(collapse,exit);
+ }
  if(watchSlot){
   dialog.querySelector('h2').textContent='Watch party voice chat';
   dialog.style.cssText='position:relative;inset:auto;width:100%;max-width:100%;max-height:none;margin:6px 0;padding:10px;background:#090909;color:#fff;border:1px solid #22d3ee;border-radius:10px';
@@ -19318,7 +19340,7 @@ function openWiredGroupMedia(threadId,{watchSlot=null}={}){
  }
  expand.onclick=restore;mute.onclick=()=>{micControl?.click();paintBar();};leave.onclick=()=>{dialog.close();cleanup();};
  dialog.addEventListener('wired-expand-room',restore);
- if(!watchSlot)mountWiredLiveActivityRow(bar,'group-room');
+ if(!watchSlot&&!inlineScreen)mountWiredLiveActivityRow(bar,'group-room');
  function tileFor(id,name,userId){
   if(tiles.has(id))return tiles.get(id);
   const tile=document.createElement('section');tile.style.cssText='min-width:0;padding:8px;border:1px solid #333;border-radius:10px;background:#111;text-align:center';
@@ -19373,7 +19395,9 @@ function openWiredGroupMedia(threadId,{watchSlot=null}={}){
   const entry=tiles.get(id);if(!entry)return;
   entry.source?.disconnect();entry.tile.remove();tiles.delete(id);
  }
- const alive=()=>!disposed&&dialog.isConnected&&dialog.open&&state.user?.id===uid&&((!watchSlot&&!!session)||state.activeThread===threadId);
+ const alive=()=>!disposed&&dialog.isConnected&&dialog.open&&state.user?.id===uid&&((!watchSlot&&!inlineScreen&&!!session)||state.activeThread===threadId);
+ let screenObserver=null;
+ const stopInlineOnPageHide=()=>{if(inlineScreen)cleanup();};
  const request=async(action,args={})=>{
   const {data,error}=await sb.rpc('chat_media_room',{p_thread:threadId,p_action:action,...args});
   if(error)throw error;
@@ -19396,6 +19420,7 @@ function openWiredGroupMedia(threadId,{watchSlot=null}={}){
   if(disposed)return;
   disposed=true;
   pttRelease?.();
+  screenObserver?.disconnect();window.removeEventListener('pagehide',stopInlineOnPageHide);
   publishDucking(false);
   document.removeEventListener('wired-stop-live-media',cleanup);barObserver.disconnect();bar.remove();window.removeEventListener('online',recoverRoom);document.removeEventListener('visibilitychange',recoverRoom);clearInterval(timer);clearInterval(speakerTimer);void voiceContext?.close().catch(()=>{});
   for(const id of peers.keys())dropPeer(id);removeTile('self');screenStream?.getTracks().forEach(track=>track.stop());cameraTrack?.stop();
@@ -19410,6 +19435,14 @@ function openWiredGroupMedia(threadId,{watchSlot=null}={}){
   if(watchSlot)player.controls=false;
   player.setAttribute('aria-label',label);
   player.style.cssText='display:block;width:100%;max-height:45dvh;margin:8px 0';
+  if(inlineScreen&&video){
+   entry.tile.dataset.screenVideoTile='';
+   if(!entry.self&&document.pictureInPictureEnabled&&typeof player.requestPictureInPicture==='function'){
+    const pip=document.createElement('button');pip.type='button';pip.className='ghost small';pip.textContent='Picture in Picture';pip.dataset.screenPip='';
+    pip.onclick=async()=>{try{if(document.pictureInPictureElement===player)await document.exitPictureInPicture();else await player.requestPictureInPicture();}catch{toast('Picture in Picture is not available for this stream.');}};
+    entry.tile.append(pip);
+   }
+  }
   entry.player=player;applyMemberVolume(entry);entry.tile.append(player);return player;
  }
  async function signal(peer,kind,payload){
@@ -19424,8 +19457,25 @@ function openWiredGroupMedia(threadId,{watchSlot=null}={}){
  }
  function peerConnected(peer){return peer.pc.connectionState==='connected'||(['connected','completed'].includes(peer.pc.iceConnectionState)&&peer.pc.connectionState!=='failed');}
  function peerInterrupted(peer){return ['failed','disconnected'].includes(peer.pc.connectionState)||['failed','disconnected'].includes(peer.pc.iceConnectionState);}
+ async function applyScreenEconomy(pc){
+  if(!screenParty||!stream)return;
+  for(const sender of pc.getSenders()){
+   const track=sender.track;if(!track)continue;
+   const params=sender.getParameters();if(!params.encodings?.length)continue;
+   for(const encoding of params.encodings){
+    encoding.maxBitrate=track.kind==='video'?750000:48000;
+    if(track.kind==='video'){
+     encoding.maxFramerate=15;
+     const {width=1280,height=720}=track.getSettings();
+     encoding.scaleResolutionDownBy=Math.max(1,width/1280,height/720);
+    }
+   }
+   try{await sender.setParameters(params);}catch{if(alive())status.textContent='Economy limits are not fully supported by this browser.';}
+  }
+ }
+ // Zero-spend pilot: STUN only. No TURN credential request or relay fallback.
  async function connect(person){
-  const pc=new RTCPeerConnection({iceServers:[{urls:'stun:stun.cloudflare.com:3478'}]});
+  const pc=new RTCPeerConnection({iceTransportPolicy:'all',iceServers:[{urls:'stun:stun.cloudflare.com:3478'}]});
   const entry=tileFor(person.id,person.name||'WIRED member',person.user);
   const offers=session.mode==='live'?session.host===uid:session.connection<person.id;
   const peer={id:person.id,pc,ice:[],player:null,entry,offers,retryTimer:null,retries:0,restarting:false};
@@ -19445,12 +19495,14 @@ function openWiredGroupMedia(threadId,{watchSlot=null}={}){
   };
   const connectionChanged=()=>{
    if(!alive()||peers.get(peer.id)!==peer)return;
-   if(peerConnected(peer)){clearTimeout(peer.retryTimer);peer.retryTimer=null;peer.retries=0;void applyVoiceBandwidth(peer);}
+   if(peerConnected(peer)){clearTimeout(peer.retryTimer);peer.retryTimer=null;peer.retries=0;void applyVoiceBandwidth(peer);void applyScreenEconomy(peer.pc).catch(()=>{});}
    else if(peerInterrupted(peer))schedulePeerRecovery(peer);
   };pc.onconnectionstatechange=connectionChanged;pc.oniceconnectionstatechange=connectionChanged;
   stream?.getTracks().forEach(track=>pc.addTrack(track,stream));
   if(offers){
    await pc.setLocalDescription(await pc.createOffer());
+   await applyScreenEconomy(pc);
+   if(!alive())return;
    await signal(peer,'offer',pc.localDescription.toJSON());
   }
  }
@@ -19461,7 +19513,7 @@ function openWiredGroupMedia(threadId,{watchSlot=null}={}){
    peer.retryTimer=null;
    if(!alive()||peers.get(peer.id)!==peer||peerConnected(peer))return;
    if(!navigator.onLine){status.textContent='Offline — waiting for internet…';return;}
-   if(peer.retries>=3){status.textContent='A peer connection failed. Try reconnecting voice.';return;}
+   if(peer.retries>=3){status.textContent=screenParty?'Direct screen connection failed. Try another network or use Shared Browser.':'A peer connection failed. Try reconnecting voice.';if(screenParty)toast('Direct screen connection failed. This network may require an unavailable relay.');return;}
    if(peer.restarting){schedulePeerRecovery(peer,4000);return;}
    if(peer.pc.signalingState!=='stable'){try{if(peer.pc.signalingState==='have-local-offer')await peer.pc.setLocalDescription({type:'rollback'});}catch{}if(peer.pc.signalingState!=='stable'){peer.retries++;schedulePeerRecovery(peer,8000);return;}}
    peer.restarting=true;peer.retries++;
@@ -19514,7 +19566,7 @@ function openWiredGroupMedia(threadId,{watchSlot=null}={}){
    }
    const interrupted=[...peers.values()].some(peerInterrupted);
    const exhausted=[...peers.values()].some(peer=>peer.offers&&peer.retries>=3&&!peerConnected(peer));
-   status.textContent=exhausted?'A peer connection failed — try reconnecting voice':interrupted?'Connection interrupted — reconnecting…':session.mode==='live'?
+   status.textContent=exhausted?(screenParty?'Direct connection failed — try another network or Shared Browser.':'A peer connection failed — try reconnecting voice'):interrupted?'Connection interrupted — reconnecting…':session.mode==='live'?
     (session.host===uid?'Live · '+visible.length+' watching':'Watching livestream'):
     (visible.length+1)+' in voice chat';
   }catch(error){
@@ -19534,7 +19586,16 @@ function openWiredGroupMedia(threadId,{watchSlot=null}={}){
    if(Audio&&!voiceContext){try{voiceContext=new Audio();void voiceContext.resume().catch(()=>{});}catch{}}
    if(voiceContext&&speakerTimer===null)speakerTimer=setInterval(updateSpeakers,180);
    if(!window.RTCPeerConnection)throw new Error('Live rooms are unavailable in this browser.');
-   if(publishing){
+   if(publishing&&screenParty&&mode==='live'){
+    if(!navigator.mediaDevices?.getDisplayMedia)throw new Error('This browser cannot share its screen. You can still watch another member’s stream.');
+    status.textContent='Choose a screen, window or tab to share…';
+    stream=await navigator.mediaDevices.getDisplayMedia({video:{width:{max:1280},height:{max:720},frameRate:{ideal:15,max:15}},audio:true});
+    if(!alive()){stream.getTracks().forEach(track=>track.stop());return;}
+    const displayTrack=stream.getVideoTracks()[0];
+    if(!displayTrack||displayTrack.readyState!=='live')throw new Error('No screen was selected.');
+    screenStream=stream;sharing=true;
+    displayTrack.addEventListener('ended',()=>{if(alive()){dialog.close();cleanup();}},{once:true});
+   }else if(publishing){
     if(!navigator.mediaDevices?.getUserMedia)throw new Error('This browser cannot access your microphone or camera.');
     status.textContent='Requesting media permission…';
     stream=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:true,noiseSuppression:true,autoGainControl:true},video:mode==='live'});
@@ -19547,16 +19608,19 @@ function openWiredGroupMedia(threadId,{watchSlot=null}={}){
     return;
    }
    if(!session)throw new Error('This room has ended. Reopen the menu to start another.');
+   if(inlineScreen)dialog.dataset.screenConnected='';
    controls.replaceChildren();
    exit.textContent=session.host===uid?'End room':'Leave room';
-   if(!watchSlot)button('Minimize',minimize);
+   if(!watchSlot&&!screenParty)button('Minimize',minimize);
+   if(screenParty)button('Reconnect stream',()=>{lastRecovery=-Infinity;recoverRoom();for(const entry of tiles.values())if(entry.player&&!entry.self)void entry.player.play().catch(()=>{});});
    if(watchSlot)button('Reconnect voice',()=>{lastRecovery=-Infinity;recoverRoom();if(voiceContext?.state==='suspended')void voiceContext.resume().catch(()=>{});for(const entry of tiles.values())if(entry.player&&!entry.self)void entry.player.play().catch(()=>{});});
    if(stream){
     const self=tileFor('self','You',uid);watchSpeaker(self,stream);
     const audio=stream.getAudioTracks()[0];
     if(audio){
-     micControl=button(audio.enabled?'Mute mic':'Unmute mic',event=>{
-      audio.enabled=!audio.enabled;event.currentTarget.textContent=audio.enabled?'Mute mic':'Unmute mic';paintBar();
+     const audioLabel=screenParty?'shared audio':'mic';
+     micControl=button(audio.enabled?'Mute '+audioLabel:'Unmute '+audioLabel,event=>{
+      audio.enabled=!audio.enabled;event.currentTarget.textContent=(audio.enabled?'Mute ':'Unmute ')+audioLabel;paintBar();
      });
      if(watchSlot){
       const modeButton=button('Push-to-talk',()=>{release();pushToTalk=!pushToTalk;audio.enabled=false;try{localStorage.setItem(pttKey,pushToTalk?'on':'off');}catch{}paint();});
@@ -19579,7 +19643,8 @@ function openWiredGroupMedia(threadId,{watchSlot=null}={}){
     if(mode==='live'){
      hostPreview=addPlayer(true,'Your livestream preview',self);
      hostPreview.muted=true;hostPreview.srcObject=stream;
-     cameraTrack=stream.getVideoTracks()[0];
+     cameraTrack=screenParty?null:stream.getVideoTracks()[0];
+     if(screenParty)button('Stop sharing',()=>{dialog.close();cleanup();});
      const cameraButton=cameraTrack?button('Camera off',event=>{
       if(sharing)return;cameraTrack.enabled=!cameraTrack.enabled;
       event.currentTarget.textContent=cameraTrack.enabled?'Camera off':'Camera on';
@@ -19628,7 +19693,7 @@ function openWiredGroupMedia(threadId,{watchSlot=null}={}){
    void poll();
   }catch(error){
    stream?.getTracks().forEach(track=>track.stop());
-   stream=null;
+   stream=null;screenStream=null;sharing=false;
    if(alive()){
     status.textContent=errorText(error);
     controls.querySelectorAll('button').forEach(control=>control.disabled=false);
@@ -19638,9 +19703,31 @@ function openWiredGroupMedia(threadId,{watchSlot=null}={}){
  document.addEventListener('wired-stop-live-media',cleanup);
  dialog.addEventListener('close',()=>{if(!dialog.open)cleanup();});
  exit.onclick=()=>{dialog.close();cleanup();};
- if(watchSlot){watchSlot.append(dialog);dialog.show();}else{document.body.append(dialog);dialog.showModal();}
+ if(inlineScreen){
+  screenAnchor.after(dialog);dialog.show();
+  screenObserver=new MutationObserver(()=>{if(!alive())cleanup();});screenObserver.observe(document.body,{childList:true,subtree:true});
+  window.addEventListener('pagehide',stopInlineOnPageHide);
+ }else if(watchSlot){watchSlot.append(dialog);dialog.show();}else{document.body.append(dialog);dialog.showModal();}
  void request('status').then(room=>{
   if(!alive())return;
+  if(screenParty){
+   if(room?.mode==='voice'){status.textContent='A group voice room is active. End it before starting a screen stream.';return;}
+   if(room?.mode==='live'){
+    status.textContent='A livestream is active in this chat. It may be a camera or screen stream.';
+    if(room.host===uid){
+     if(!navigator.mediaDevices?.getDisplayMedia){status.textContent='This browser cannot share its screen.';return;}
+     button('Resume with screen sharing',()=>void enter('join','live',room.host));
+    }else button('Watch livestream',()=>void enter('join','live',room.host));
+   }else if(screenParty==='join'){
+    status.textContent='No live screen stream is active in this chat. Start a new Watch Party to share your screen.';
+   }else if(!navigator.mediaDevices?.getDisplayMedia){
+    status.textContent='Screen sharing is unavailable in this browser. You can still watch another member’s stream.';
+   }else{
+    status.textContent='Economy mode · up to 720p / 15 FPS. Direct connections only; some networks may not connect. Share a screen, window or tab and available shared audio.';
+    button('Share your screen',()=>void enter('start','live'));
+   }
+   return;
+  }
   if(room){
    if(watchSlot&&room.mode!=='voice'){status.textContent='A livestream is already active in this chat. Voice chat is unavailable until it ends.';return;}
    status.textContent=room.mode==='live'?'A livestream is running.':'A group voice chat is open.';

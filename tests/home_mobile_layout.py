@@ -104,5 +104,41 @@ with sync_playwright() as p:
    assert page.evaluate('savedOrder()')==['b','c','a'], (engine,width,'touch reorder')
    page.locator('[data-open-community="a"]').locator('..').locator('.wired-community-reorder-handle').press('ArrowLeft')
    assert page.evaluate('savedOrder()')==['b','a','c'], (engine,width,'keyboard reorder')
+   # Exercise screen-sharing start/stop with a mocked capture and authenticated room RPC.
+   page.set_content(html)
+   page.evaluate("""() => {
+     document.querySelector('#view').innerHTML='<div class="chat-window" style="display:flex;flex-direction:column;height:660px"><header class="chat-window-header">Chat</header><div class="chat-log" style="flex:1">Messages</div><div class="chat-composer"><input aria-label="Message"></div></div>';
+   }""")
+   app_source=(root/'app.js').read_text()
+   screen_code=app_source[app_source.index('function openWiredGroupMedia('):app_source.index('// Member report history uses a narrow authenticated database lookup.')]
+   page.evaluate("""code => {
+     const state={user:{id:'host'},activeThread:'room',threads:[{id:'room',kind:'group'}]};
+     let wiredCallStarting=false,wiredCallDialog=null;
+     const calls=[],capture=new MediaStream(),track=new EventTarget();
+     track.readyState='live';track.stop=()=>{window.captureStopped=true;};
+     capture.getVideoTracks=()=>[track];capture.getTracks=()=>[track];
+     Object.defineProperty(navigator,'mediaDevices',{configurable:true,value:{
+       getDisplayMedia:async options=>{window.captureOptions=options;return capture;},
+       getUserMedia:async()=>{throw Error('Camera or microphone requested');}
+     }});
+     const sb={
+       rpc:async(name,args)=>{calls.push(args.p_action);return {data:args.p_action==='status'?null:args.p_action==='start'?{mode:'live',host:'host',connection:'host-connection'}:args.p_action==='poll'?{peers:[],signals:[]}:null,error:null};},
+       from:()=>({select:()=>({eq:()=>({maybeSingle:async()=>({data:null})})})})
+     };
+     window.screenCalls=calls;
+     new Function('state','sb','wiredCallStarting','wiredCallDialog','toast','errorText','mountWiredLiveActivityRow',code+';openWiredGroupMedia("room",{screenParty:"start",screenAnchor:document.querySelector(".chat-window-header")});')(state,sb,wiredCallStarting,wiredCallDialog,()=>{},e=>String(e),()=>{});
+   }""",screen_code)
+   screen=page.locator('dialog[data-watch-screen-inline]')
+   screen.get_by_role('button',name='Share your screen',exact=True).click()
+   screen.get_by_role('button',name='Stop sharing',exact=True).wait_for()
+   assert page.evaluate('captureOptions.video.width.max===1280 && captureOptions.video.frameRate.max===15 && captureOptions.audio===true')
+   assert screen.locator('video').count()==1
+   assert page.locator('.chat-composer').is_visible() and page.locator('.chat-log').is_visible()
+   screen.locator('[data-screen-collapse]').click()
+   assert not screen.locator('[data-room-media]').is_visible()
+   screen.locator('[data-screen-collapse]').click()
+   assert screen.locator('[data-room-media]').is_visible()
+   screen.get_by_role('button',name='Stop sharing',exact=True).click()
+   assert screen.count()==0 and page.evaluate('captureStopped && screenCalls.includes("leave")')
    page.close()
   browser.close();print(engine,'passed at 320, 390, and 430px')
