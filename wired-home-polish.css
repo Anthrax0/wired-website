@@ -639,28 +639,50 @@
  :root body #view .wired-home-social-post button:focus-visible {outline:2px solid var(--community-readable-accent,#ff525c)!important;outline-offset:-2px!important;}
 }
 
-/* Amino-style Featured discovery: image-led lead story and paired compact cards.
-   Latest remains a single-column chronological feed. */
+/* Featured feed: staff can choose each post's cover presentation.
+   The full reader and Latest feed retain normal single-column posts. */
 @layer wired-home-polish {
- :root body #view .wired-community-overview .wired-home-featured-feed {
-  display:grid!important;grid-template-columns:repeat(2,minmax(0,1fr))!important;gap:8px!important;align-items:start!important;
+ :root body #view :is(.wired-community-overview,.community-feed) .wired-home-featured-feed {
+  display:grid!important;grid-template-columns:repeat(2,minmax(0,1fr))!important;
+  gap:8px!important;align-items:start!important;min-width:0!important;
  }
- :root body #view .wired-community-overview .wired-home-featured-feed > .wired-home-social-post {
-  padding:0 0 6px!important;gap:6px!important;overflow:hidden!important;border:0!important;
+ :root body #view :is(.wired-community-overview,.community-feed) .wired-home-featured-feed > .wired-home-social-post {
+  display:flex!important;flex-direction:column!important;min-width:0!important;
+  padding:0 0 6px!important;margin:0!important;gap:6px!important;
+  overflow:visible!important;border:0!important;box-shadow:none!important;
   background:var(--community-panel,var(--surface,#17181b))!important;border-radius:6px!important;
  }
- :root body #view .wired-home-featured-feed > .wired-home-social-post:first-child {grid-column:1/-1;}
- :root body #view .wired-home-featured-feed .wired-post-images {order:-3!important;border-radius:0!important;}
+ :root body #view .wired-home-featured-feed > :is([data-feature-layout="large"],[data-feature-layout="thumbnail"],[data-feature-layout="auto"]:first-child) {grid-column:1/-1;}
+ :root body #view .wired-home-featured-feed .wired-post-images {order:-3!important;border-radius:6px 6px 0 0!important;}
  :root body #view .wired-home-featured-feed .wired-home-post-kind {order:-2;padding-inline:8px;}
  :root body #view .wired-home-featured-feed .wired-home-post-content {order:-1;padding:6px 8px 0!important;}
  :root body #view .wired-home-featured-feed .post-author-row {padding-inline:8px;}
+ :root body #view .wired-home-featured-feed .post-author {flex:1 1 auto!important;overflow:hidden!important;min-width:0!important;}
  :root body #view .wired-home-featured-feed .post-author-avatar {width:30px!important;height:30px!important;flex-basis:30px!important;}
+ :root body #view .wired-home-featured-feed .wired-post-author-copy {overflow:hidden!important;}
+ :root body #view .wired-home-featured-feed .wired-post-author-copy :is(strong,small) {overflow:hidden!important;text-overflow:ellipsis!important;white-space:nowrap!important;}
+ :root body #view .wired-home-featured-feed .community-post-options {flex:0 0 auto!important;}
  :root body #view .wired-home-featured-feed .wired-home-post-content strong {font-size:.95rem!important;}
  :root body #view .wired-home-featured-feed .wired-home-post-content span {display:-webkit-box!important;-webkit-box-orient:vertical;-webkit-line-clamp:3;overflow:hidden!important;font-size:.82rem!important;}
  :root body #view .wired-home-featured-feed .wired-home-post-toolbar {gap:0!important;padding-inline:4px;}
  :root body #view .wired-home-featured-feed .wired-home-post-toolbar button {padding:5px!important;}
  :root body #view .wired-home-featured-feed .wired-home-read-post {display:none!important;}
- :root body #view .wired-home-featured-feed .wired-home-social-post:first-child .wired-home-post-content strong {font-size:1.12rem!important;}
- :root body #view .wired-home-featured-feed .wired-home-social-post:first-child .wired-post-images {aspect-ratio:16/9!important;}
- :root body.wired-community-background #view .wired-community-overview .wired-home-featured-feed > .wired-home-social-post {background:transparent!important;}
+ :root body #view .wired-home-featured-feed > :is([data-feature-layout="large"],[data-feature-layout="auto"]:first-child) .wired-home-post-content strong {font-size:1.12rem!important;}
+ :root body #view .wired-home-featured-feed > :is([data-feature-layout="large"],[data-feature-layout="auto"]:first-child) .wired-post-images {aspect-ratio:16/9!important;}
+ :root body #view .wired-home-featured-feed > [data-feature-layout="thumbnail"]:has(.wired-post-images) {
+  display:grid!important;grid-template-columns:minmax(0,1fr) minmax(76px,30%)!important;
+  grid-template-areas:"kind media" "content media" "author author" "toolbar toolbar"!important;
+  align-items:center!important;padding:6px!important;
+ }
+ :root body #view .wired-home-featured-feed > [data-feature-layout="thumbnail"]:has(.wired-post-images) > .wired-post-images {
+  grid-area:media!important;aspect-ratio:1!important;grid-template-columns:minmax(0,1fr)!important;
+  grid-template-rows:minmax(0,1fr)!important;border-radius:4px!important;
+ }
+ :root body #view .wired-home-featured-feed > [data-feature-layout="thumbnail"] .wired-post-images > button:first-child {grid-row:auto!important;}
+ :root body #view .wired-home-featured-feed > [data-feature-layout="thumbnail"] .wired-post-images > button:not(:first-child) {display:none!important;}
+ :root body #view .wired-home-featured-feed > [data-feature-layout="thumbnail"]:has(.wired-post-images) > .wired-home-post-kind {grid-area:kind!important;}
+ :root body #view .wired-home-featured-feed > [data-feature-layout="thumbnail"]:has(.wired-post-images) > .wired-home-post-content {grid-area:content!important;padding:0 4px!important;}
+ :root body #view .wired-home-featured-feed > [data-feature-layout="thumbnail"]:has(.wired-post-images) > .post-author-row {grid-area:author!important;padding:0 4px!important;}
+ :root body #view .wired-home-featured-feed > [data-feature-layout="thumbnail"]:has(.wired-post-images) > .wired-home-post-toolbar {grid-area:toolbar!important;padding:0!important;}
+ :root body.wired-community-background #view :is(.wired-community-overview,.community-feed) .wired-home-featured-feed > .wired-home-social-post {background:transparent!important;}
 }
