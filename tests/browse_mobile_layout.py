@@ -62,6 +62,18 @@ with sync_playwright() as p:
             assert directory.locator('li .member-avatar').is_visible()
             assert directory.locator('li small').inner_text() == 'Owner'
             assert page.evaluate('document.documentElement.scrollWidth <= innerWidth'), (name, width, 'member directory overflow')
+            # Feed chrome is plain, with usable reaction controls and media intact.
+            page.set_content(shell.replace('<body>', '<body class="wired-community-space" style="--community-panel:#151619;--community-rule:#444;--community-readable-accent:#f2b4d0">') + """<section class="community-feed"><div class="wired-feed-heading wired-community-section-heading"><h2 id="communityFeedTitle">Latest Posts</h2><button class="primary small">New post</button></div><nav class="community-feed-tools"><button>Topics</button><button>Leaderboard</button><button>Check in</button></nav><div class="community-feed-posts"><article class="card post" data-community-post="test"><div class="post-author-row"><button class="post-author"><span class="post-author-avatar">A</span><span class="wired-post-author-copy"><strong>Member</strong><small>Today</small></span></button><details class="community-post-options"><summary>⋯</summary></details></div><h3 class="wired-post-title">A post title</h3><p class="wired-post-body">Post body text</p><footer class="community-post-footer"><div class="post-reactions"><button class="reaction">Like 1</button><button class="reaction selected">Love 2</button></div><div class="community-post-actions"><button class="ghost small">Share post</button><button class="ghost small">Save post</button></div></footer><section class="profile-comments comment-section"><h4>Comments</h4><div class="profile-comment-list"><article class="profile-comment"><p>Comment text</p><button class="profile-comment-reply">Reply</button></article></div></section></article></div><div class="wiki-library"><button class="wiki-tile"><span class="wiki-cover">Wiki artwork</span><strong>Wiki entry</strong></button></div></section>""" + '</section></main></body></html>')
+            feed = page.locator('.community-feed')
+            post = feed.locator('[data-community-post]')
+            assert post.evaluate("el => getComputedStyle(el).borderImageSource") == 'none'
+            assert post.evaluate("el => getComputedStyle(el).backgroundImage") == 'none'
+            assert feed.locator('.post-reactions .reaction').first.bounding_box()['height'] >= 44
+            assert feed.locator('.post-reactions .selected').bounding_box()['height'] >= 44
+            assert feed.locator('.community-post-options summary').bounding_box()['height'] >= 44
+            assert feed.locator('.profile-comment-reply').bounding_box()['height'] >= 44
+            assert feed.locator('.wiki-cover').is_visible()
+            assert page.evaluate('document.documentElement.scrollWidth <= innerWidth'), (name, width, 'feed overflow')
             page.close()
         browser.close()
         print(name, 'mobile Store and community fixtures passed')
