@@ -11074,16 +11074,28 @@ function pinnedCommunityAnnouncements(placement='latest'){
 }
 function communityHomePosts(posts,title,destination){
  if(!posts.length)return '';
- const latest=destination==='latest';
- const visible=latest?posts:posts.slice(0,3);
- return '<section class="community-home-posts"><div class="wired-community-section-heading"><h2>'+title+'</h2>'+
+ const visible=destination==='latest'?posts:posts.slice(0,3);
+ return '<section class="community-home-posts"><div class="wired-community-section-heading"><h2>'+escapeHTML(title)+'</h2>'+
   '<button type="button" class="ghost small" data-community-destination="'+destination+'">View all</button></div>'+
-  '<div class="community-home-post-grid'+(latest?' community-home-latest-grid':'')+'">'+visible.map(post=>{
-   const image=communityPostImages(post).find(url=>typeof url==='string'&&/^https?:\/\//i.test(url));
-   return '<button type="button" class="ghost community-home-post" data-community-home-post="'+escapeHTML(post.id)+'" data-home-feed="'+destination+'">'+
-    (image?'<img src="'+escapeHTML(image)+'" alt="" loading="lazy" decoding="async">':'')+
-    '<span><strong>'+escapeHTML(post.title||'Untitled post')+'</strong>'+
-    (post.authorName||post.username?'<small>'+escapeHTML(post.authorName||post.username)+'</small>':'')+'</span></button>';
+  '<div class="wired-home-social-feed">'+visible.map(post=>{
+   const name=escapeHTML(post.authorName||post.username||'WIRED member');
+   const id=escapeHTML(post.id),open=' data-community-home-post="'+id+'" data-home-feed="'+destination+'"';
+   const identity='<span class="post-author-avatar wired-presence-avatar">'+(post.authorAvatar?'<img src="'+escapeHTML(post.authorAvatar)+'" alt="" loading="lazy" decoding="async">':'W')+accountPresenceMarkup(post.author_id)+'</span><span class="wired-post-author-copy"><strong>'+name+'</strong><small>'+escapeHTML(new Date(post.created_at).toLocaleString())+'</small></span>';
+   const author=post.author_id?'<button type="button" class="post-author" data-profile-id="'+escapeHTML(post.author_id)+'">'+identity+'</button>':'<span class="post-author">'+identity+'</span>';
+   const body=String(post.body||'').trim(),excerpt=Array.from(body).length>260?Array.from(body).slice(0,260).join('')+'…':body;
+   const reactions=Object.values(post.reaction_counts||{}).reduce((n,value)=>n+(Number(value)||0),0);
+   const comments=Array.isArray(post.comments)?post.comments.length:Number(post.comment_count||0);
+   const kind=post.kind==='poll'?'Poll':post.kind==='quiz'?'Quiz':isCommunityWiki(post)?'Wiki':post.repostSource?'Repost':'';
+   const media=communityPostMediaMarkup(communityPostImages(post),post.title);
+   return '<article class="wired-home-social-post" data-home-social-post="'+id+'">'+
+    '<div class="post-author-row">'+author+communityPostActions(post)+'</div>'+
+    (kind?'<small class="wired-home-post-kind">'+kind+'</small>':'')+
+    '<button type="button" class="wired-home-post-content"'+open+'><strong>'+escapeHTML(post.title||'Untitled post')+'</strong>'+
+    (excerpt?'<span>'+escapeHTML(excerpt)+'</span>':'')+'</button>'+media+
+    '<footer class="wired-home-post-toolbar"><button type="button" class="reaction'+(post.my_reactions?.includes('like')?' selected':'')+'" data-react-post="'+id+'" data-reaction="like" aria-pressed="'+Boolean(post.my_reactions?.includes('like'))+'" aria-label="Like post, '+reactions+' reactions"><svg aria-hidden="true" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M20.8 4.6a5.5 5.5 0 0 0-7.8 0L12 5.7l-1.1-1.1a5.5 5.5 0 0 0-7.8 7.8L12 21l8.8-8.6a5.5 5.5 0 0 0 0-7.8Z"/></svg><span>'+reactions+'</span></button>'+
+    '<button type="button"'+open+' aria-label="Open post, '+comments+' comments"><svg aria-hidden="true" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M21 11.5a8.5 8.5 0 0 1-8.5 8.5 9 9 0 0 1-4-.9L3 21l1.9-5.4a8.5 8.5 0 1 1 16.1-4.1Z"/></svg><span>'+comments+'</span></button>'+
+    '<button type="button" data-share-community-post aria-label="Share post"><svg aria-hidden="true" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><path d="m8.6 10.5 6.8-4m-6.8 7 6.8 4"/></svg></button>'+
+    '<button type="button" class="wired-home-read-post"'+open+'>Read post</button></footer></article>';
   }).join('')+'</div></section>';
 }
 
@@ -11118,6 +11130,10 @@ function renderCommunityOverview(community,view,joined){
  $('communityCheckinBtn')?.addEventListener('click',doCommunityCheckin);
  view.querySelectorAll('[data-community-home-post]').forEach(button=>button.onclick=()=>{
   void revealCommunityHomePost(community,button.dataset.communityHomePost,button.dataset.homeFeed);
+ });
+ view.querySelectorAll('[data-home-social-post]').forEach(card=>{
+  const post=state.posts.find(item=>String(item.id)===card.dataset.homeSocialPost);
+  if(post)bindProfileFeedCard(card,post,community.id,()=>{});
  });
  if(canEnter)void mountCommunityWelcomePreview(view,community);
  updateCommunityActivityDisplay(community);
