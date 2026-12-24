@@ -76,5 +76,33 @@ with sync_playwright() as p:
    assert row.locator('.amino-community-icon').bounding_box()['width'] >= 52
    assert page.locator('#allCommunitySearch').bounding_box()['height'] >= 44
    assert page.evaluate('document.documentElement.scrollWidth <= innerWidth'), (engine,width,'directory overflow')
+   # Real pointer drag on a stable list, with the actual reorder code and saved order.
+   page.set_content('<!doctype html><meta name="viewport" content="width=device-width,initial-scale=1"><style>body{margin:8px}#grid{display:flex;gap:4px;width:280px;overflow-x:auto}.amino-community-card{position:relative;flex:0 0 86px;height:100px}button{box-sizing:border-box}</style><div id="grid">'+''.join('<article class="amino-community-card"><button data-open-community="'+id+'">'+id+'</button></article>' for id in ('a','b','c'))+'</div>')
+   source=(root/'app.js').read_text()
+   reorder=source[source.index('function homeCommunityOrder('):source.index('function renderWiredHome(')]
+   page.evaluate("""code => {
+     const store=new Map();
+     const storage={getItem:key=>store.get(key)||null,setItem:(key,value)=>store.set(key,value)};
+     new Function('localStorage','toast',code+';bindHomeCommunityOrder(document.querySelector("#grid"),"fixture");window.savedOrder=()=>JSON.parse(localStorage.getItem("wired:community-order:fixture")||"[]");window.restoredOrder=()=>homeCommunityOrder([{id:"a"},{id:"b"},{id:"c"}],"fixture").map(x=>x.id);')(storage,()=>{});
+   }""",reorder)
+   first=page.locator('[data-open-community="a"]').locator('..').locator('.wired-community-reorder-handle').bounding_box()
+   target=page.locator('[data-open-community="b"]').locator('..').bounding_box()
+   page.mouse.move(first['x']+first['width']/2,first['y']+first['height']/2)
+   page.mouse.down()
+   page.mouse.move(target['x']+target['width']*.75,target['y']+target['height']*.7,steps=8)
+   page.mouse.up()
+   assert page.evaluate('savedOrder()')==['b','a','c'], (engine,width,'pointer reorder')
+   assert page.evaluate('restoredOrder()')==['b','a','c'], (engine,width,'persisted order')
+   # Touch-pointer path: the grid retains the drag through DOM moves.
+   page.evaluate("""() => {
+     const grid=document.querySelector('#grid'),card=grid.children[1],handle=card.querySelector('.wired-community-reorder-handle'),target=grid.children[2],h=handle.getBoundingClientRect(),r=target.getBoundingClientRect();
+     const event=(type,x,y)=>new PointerEvent(type,{bubbles:true,cancelable:true,isPrimary:true,pointerId:42,pointerType:'touch',button:0,clientX:x,clientY:y});
+     handle.dispatchEvent(event('pointerdown',h.x+h.width/2,h.y+h.height/2));
+     grid.dispatchEvent(event('pointermove',r.x+r.width*.8,r.y+r.height*.7));
+     grid.dispatchEvent(event('pointerup',r.x+r.width*.8,r.y+r.height*.7));
+   }""")
+   assert page.evaluate('savedOrder()')==['b','c','a'], (engine,width,'touch reorder')
+   page.locator('[data-open-community="a"]').locator('..').locator('.wired-community-reorder-handle').press('ArrowLeft')
+   assert page.evaluate('savedOrder()')==['b','a','c'], (engine,width,'keyboard reorder')
    page.close()
   browser.close();print(engine,'passed at 320, 390, and 430px')
