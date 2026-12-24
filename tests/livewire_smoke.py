@@ -223,10 +223,26 @@ with sync_playwright() as p:
         fallback_layers = fallback_card.evaluate("(el) => getComputedStyle(el).backgroundImage")
         assert "missing-community-cover.jpg" in fallback_layers and "wired-livewire-w.webp" in fallback_layers, fallback_layers
         page.locator("#smoke-covered-community,#smoke-plain-community,#smoke-community-tile,#broken-community-cover").evaluate_all("(cards) => cards.forEach(card => card.remove())")
-        # Each section has its own hardware artwork, confined to chrome.
-        motifs = [page.locator(selector).evaluate("(el)=>getComputedStyle(el).backgroundImage") for selector in [".inbox-heading", ".yokai-sanctuary-choice", ".wired-shop-category", ".manager-heading"]]
+        # Utility headings are intentionally flat; retain artwork in other theme surfaces.
+        for selector in [".inbox-heading", ".manager-heading"]:
+            header = page.locator(selector)
+            expect(header).to_have_css("background-image", "none")
+            expect(header).to_have_css("box-shadow", "none")
+        motifs = [page.locator(selector).evaluate("(el)=>getComputedStyle(el).backgroundImage") for selector in [".yokai-sanctuary-choice", ".wired-shop-category"]]
         assert all("data:image/svg+xml" in value for value in motifs), motifs
-        assert len(set(motifs)) == 4, motifs
+        assert len(set(motifs)) == 2, motifs
+        # The mobile appearance form must remain a single column with usable controls.
+        page.locator("#accountSettingsPanel [data-wired-appearance]").click()
+        utility_dialog = page.locator("#wiredAppearanceDialog")
+        for width in (320, 390, 430):
+            page.set_viewport_size({"width": width, "height": 844})
+            columns = utility_dialog.locator(".lw-fields:visible").evaluate_all("els => els.map(el => getComputedStyle(el).gridTemplateColumns.split(' ').length)")
+            assert columns and all(count == 1 for count in columns), (width, columns)
+            for control in utility_dialog.locator(".lw-fields select:visible").all():
+                assert control.bounding_box()["height"] >= 44
+        page.set_viewport_size(viewport)
+        utility_dialog.evaluate("el => el.close()")
+        utility_dialog.wait_for(state="detached")
         # Match the three shelf frames, regardless of legacy Anarchy rules.
         frames = page.locator("#wiredHomeFeaturedHeading,#wiredHomeJoinedHeading,#wiredHomeCommunities h2")
         styles = frames.evaluate_all("(els)=>els.map(el=>{const s=getComputedStyle(el);return [s.minHeight,s.borderImageSource,s.borderInlineStartColor,s.borderRadius,s.fontSize]})")
