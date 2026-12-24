@@ -236,7 +236,8 @@ with sync_playwright() as p:
         utility_dialog = page.locator("#wiredAppearanceDialog")
         for width in (320, 390, 430):
             page.set_viewport_size({"width": width, "height": 844})
-            assert utility_dialog.locator(".lw-fields").evaluate("el => getComputedStyle(el).gridTemplateColumns.split(' ').length") == 1
+            columns = utility_dialog.locator(".lw-fields:visible").evaluate_all("els => els.map(el => getComputedStyle(el).gridTemplateColumns.split(' ').length)")
+            assert columns and all(count == 1 for count in columns), (width, columns)
             for control in utility_dialog.locator(".lw-fields select:visible").all():
                 assert control.bounding_box()["height"] >= 44
         page.set_viewport_size(viewport)
