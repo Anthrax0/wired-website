@@ -62,3 +62,263 @@
   }
  }
 }
+
+/* Community member directory: local colors, actual avatars and simple list rows.
+   Do not alter profile art, presence badges, roles or follow behavior. */
+@layer wired-browse-polish {
+  :root[data-wired-theme="livewire"] body.wired-community-space #view #communityMemberDirectory {
+    box-sizing: border-box !important; min-width: 0 !important; max-width: 100% !important;
+    display: grid !important; gap: 6px !important; padding: 10px !important;
+    background: var(--community-panel,#151619) !important;
+    border: 0 !important; border-image: none !important; border-radius: 0 !important; box-shadow: none !important;
+  }
+  :root[data-wired-theme="livewire"] body.wired-community-space #view #communityMemberDirectory > :is(h2,h3) {
+    background: transparent !important; border: 0 !important; border-image: none !important;
+    border-radius: 0 !important; box-shadow: none !important; text-shadow: none !important;
+    padding: 10px 2px 4px !important; margin: 0 !important;
+    color: var(--community-readable-accent,#f2f3f5) !important;
+    -webkit-text-fill-color: currentColor !important; text-transform: none !important; letter-spacing: normal !important;
+    font: 650 1rem/1.35 system-ui,sans-serif !important;
+  }
+  :root[data-wired-theme="livewire"] body.wired-community-space #view #communityMemberDirectory > h3 {
+    font-size: .85rem !important;
+  }
+  :root[data-wired-theme="livewire"] body.wired-community-space #view #communityMemberDirectory > :is(h2,h3)::before,
+  :root[data-wired-theme="livewire"] body.wired-community-space #view #communityMemberDirectory > :is(h2,h3)::after {
+    content: none !important; display: none !important;
+  }
+  :root[data-wired-theme="livewire"] body.wired-community-space #view #communityMemberDirectory .community-directory-activity {
+    min-width: 0 !important; padding: 0 !important; border: 0 !important;
+    border-bottom: 1px solid var(--community-rule,#ffffff20) !important;
+    border-image: none !important; background: transparent !important; border-radius: 0 !important; box-shadow: none !important;
+  }
+  :root[data-wired-theme="livewire"] body.wired-community-space #view #communityMemberDirectory .community-directory-activity > summary {
+    min-height: 44px !important; padding: 8px 2px !important; box-sizing: border-box !important;
+    background: transparent !important; border: 0 !important; border-image: none !important;
+    box-shadow: none !important; text-shadow: none !important; text-transform: none !important;
+    font: 600 .95rem/1.4 system-ui,sans-serif !important; color: var(--community-readable-accent,#f2f3f5) !important;
+  }
+  :root[data-wired-theme="livewire"] body.wired-community-space #view #communityMemberDirectory [data-directory-online] {
+    padding: 0 2px 8px !important; min-width: 0 !important;
+  }
+  :root[data-wired-theme="livewire"] body.wired-community-space #view #communityMemberDirectory .community-directory-online-list {
+    min-width: 0 !important; max-width: 100% !important; overflow-x: auto !important; gap: 4px !important;
+    overscroll-behavior-inline: contain;
+  }
+  :root[data-wired-theme="livewire"] body.wired-community-space #view #communityMemberDirectory li {
+    min-width: 0 !important; min-height: 60px !important; gap: 6px !important;
+    border: 0 !important; border-bottom: 1px solid var(--community-rule,#ffffff20) !important;
+  }
+  :root[data-wired-theme="livewire"] body.wired-community-space #view #communityMemberDirectory :is(.community-directory-profile,.community-directory-online-list > button,.community-directory-follow) {
+    background: transparent !important; border: 0 !important; border-image: none !important;
+    border-radius: 6px !important; box-shadow: none !important; text-shadow: none !important;
+    min-height: 44px !important; text-transform: none !important; letter-spacing: normal !important;
+  }
+  :root[data-wired-theme="livewire"] body.wired-community-space #view #communityMemberDirectory .community-directory-profile {
+    min-width: 0 !important; flex: 1 1 0 !important; padding: 6px 2px !important;
+    gap: 10px !important; font: 500 .95rem/1.35 system-ui,sans-serif !important;
+  }
+  :root[data-wired-theme="livewire"] body.wired-community-space #view #communityMemberDirectory .community-directory-profile > :first-child {
+    flex-shrink: 0 !important;
+  }
+  :root[data-wired-theme="livewire"] body.wired-community-space #view #communityMemberDirectory .community-directory-profile .community-directory-name {
+    white-space: normal !important; overflow-wrap: anywhere !important;
+  }
+  :root[data-wired-theme="livewire"] body.wired-community-space #view #communityMemberDirectory .community-directory-follow {
+    flex: 0 0 auto !important; min-width: 76px !important; padding: 6px 4px !important;
+    color: var(--community-readable-accent,#ff525c) !important; -webkit-text-fill-color: currentColor !important;
+    font: 600 .85rem/1.3 system-ui,sans-serif !important;
+  }
+  :root[data-wired-theme="livewire"] body.wired-community-space #view #communityMemberDirectory :is(button,summary):focus-visible {
+    outline: 2px solid var(--community-readable-accent,#ff525c) !important; outline-offset: -2px !important;
+  }
+  :root[data-wired-theme="livewire"] body.wired-community-space #view #communityMemberDirectory [data-directory-page] {
+    min-height: 44px !important;
+  }
+}
+
+/* Content-first Livewire feed. Scope to community content, not equipped profiles,
+   media, polls, quizzes, or moderation controls. */
+@layer wired-browse-polish {
+  :root[data-wired-theme="livewire"] body.wired-community-space #view .community-feed {
+    background: var(--community-panel,#151619) !important; border: 0 !important;
+    border-image: none !important; border-radius: 0 !important; box-shadow: none !important;
+    padding: 10px !important; min-width: 0 !important;
+  }
+  :root[data-wired-theme="livewire"] body.wired-community-space #view .community-feed > .wired-feed-heading {
+    display: flex !important; align-items: center !important; justify-content: space-between !important;
+    gap: 8px !important; padding: 0 0 6px !important; background: transparent !important;
+    border: 0 !important; border-image: none !important; box-shadow: none !important;
+  }
+  :root[data-wired-theme="livewire"] body.wired-community-space #view .community-feed :is(#communityFeedTitle,.community-pinned-posts > .wired-community-section-heading > h3) {
+    background: transparent !important; border: 0 !important; border-image: none !important;
+    box-shadow: none !important; text-shadow: none !important; padding: 0 !important;
+    min-height: 0 !important; height: auto !important; margin: 0 !important;
+    color: var(--community-readable-accent,#f2f3f5) !important; -webkit-text-fill-color: currentColor !important;
+    font: 650 1.1rem/1.35 system-ui,sans-serif !important; text-transform: none !important; letter-spacing: normal !important;
+  }
+  :root[data-wired-theme="livewire"] body.wired-community-space #view .community-feed #communityFeedTitle::before,
+  :root[data-wired-theme="livewire"] body.wired-community-space #view .community-feed #communityFeedTitle::after {
+    content: none !important; display: none !important;
+  }
+  :root[data-wired-theme="livewire"] body.wired-community-space #view .community-feed :is(.community-feed-tools,.community-feed-posts,.community-pinned-posts),
+  :root[data-wired-theme="livewire"] body.wired-community-space #view .community-local-profile-detail:not(.equipped-profile-theme,[class*="-theme"],[class*="-profile-background"],[data-profile-background]:not([data-profile-background=""]),[style*="background"]) .wired-profile-post-feed {
+    min-width: 0 !important; gap: 0 !important; background: transparent !important;
+    border: 0 !important; border-image: none !important; box-shadow: none !important;
+  }
+  :root[data-wired-theme="livewire"] body.wired-community-space #view .community-feed-tools {
+    display: flex !important; flex-wrap: wrap !important; padding: 0 0 6px !important;
+    border-bottom: 1px solid var(--community-rule,#ffffff20) !important;
+  }
+  :root[data-wired-theme="livewire"] body.wired-community-space #view .community-feed-tools > button {
+    min-height: 44px !important; padding: 6px 10px !important; background: transparent !important;
+    border: 0 !important; border-image: none !important; box-shadow: none !important; text-shadow: none !important;
+    font: 600 .85rem/1.3 system-ui,sans-serif !important; text-transform: none !important;
+  }
+  :root[data-wired-theme="livewire"] body.wired-community-space #view :is(.community-feed,.community-local-profile-detail:not(.equipped-profile-theme,[class*="-theme"],[class*="-profile-background"],[data-profile-background]:not([data-profile-background=""]),[style*="background"]) .wired-profile-post-feed) article.post[data-community-post] {
+    box-sizing: border-box !important; min-width: 0 !important; max-width: 100% !important;
+    background: transparent !important; border: 0 !important; border-image: none !important;
+    border-bottom: 1px solid var(--community-rule,#ffffff20) !important;
+    border-radius: 0 !important; box-shadow: none !important; margin: 0 !important; padding: 14px 2px !important;
+  }
+  :root[data-wired-theme="livewire"] body.wired-community-space #view :is(.community-feed,.community-local-profile-detail:not(.equipped-profile-theme,[class*="-theme"],[class*="-profile-background"],[data-profile-background]:not([data-profile-background=""]),[style*="background"]) .wired-profile-post-feed) article.post[data-community-post] :is(.post-author-row,.community-post-footer,.community-post-actions,.post-reactions) {
+    background: transparent !important; border: 0 !important; border-image: none !important;
+    box-shadow: none !important; min-width: 0 !important; max-width: 100% !important;
+  }
+  :root[data-wired-theme="livewire"] body.wired-community-space #view :is(.community-feed,.community-local-profile-detail:not(.equipped-profile-theme,[class*="-theme"],[class*="-profile-background"],[data-profile-background]:not([data-profile-background=""]),[style*="background"]) .wired-profile-post-feed) article.post[data-community-post] :is(.community-post-actions,.post-reactions) {
+    display: flex !important; flex-wrap: wrap !important; gap: 2px 6px !important;
+  }
+  :root[data-wired-theme="livewire"] body.wired-community-space #view :is(.community-feed,.community-local-profile-detail:not(.equipped-profile-theme,[class*="-theme"],[class*="-profile-background"],[data-profile-background]:not([data-profile-background=""]),[style*="background"]) .wired-profile-post-feed) article.post[data-community-post] :is(.community-post-actions > button,.post-reactions > button:not(.selected),.community-post-options > summary,.profile-comment-reply,.comment-disclosure > summary) {
+    background: transparent !important; border: 0 !important; border-image: none !important;
+    border-radius: 6px !important; box-shadow: none !important; text-shadow: none !important;
+    min-height: 44px !important; min-width: 44px !important; padding: 6px 8px !important;
+    font: 500 .85rem/1.3 system-ui,sans-serif !important; text-transform: none !important; letter-spacing: normal !important;
+  }
+  :root[data-wired-theme="livewire"] body.wired-community-space #view .community-feed .post-reactions > button.selected {
+    min-height: 44px !important; min-width: 44px !important;
+  }
+  :root[data-wired-theme="livewire"] body.wired-community-space #view .community-feed article.post[data-community-post] :is(.wired-post-title,.wired-post-body) {
+    overflow-wrap: anywhere !important; text-shadow: none !important; letter-spacing: normal !important;
+  }
+  :root[data-wired-theme="livewire"] body.wired-community-space #view .community-feed article.post[data-community-post] .wired-post-title {
+    font: 650 1.1rem/1.4 system-ui,sans-serif !important; text-transform: none !important;
+    background: none !important; border: 0 !important; box-shadow: none !important;
+  }
+  :root[data-wired-theme="livewire"] body.wired-community-space #view .community-feed article.post[data-community-post] .profile-comments {
+    margin-top: 8px !important; padding-top: 8px !important; border: 0 !important;
+    border-top: 1px solid var(--community-rule,#ffffff20) !important;
+    background: transparent !important; box-shadow: none !important;
+  }
+  :root[data-wired-theme="livewire"] body.wired-community-space #view .community-feed article.post[data-community-post] .profile-comment {
+    background: transparent !important; border: 0 !important; border-top: 1px solid var(--community-rule,#ffffff20) !important;
+    border-radius: 0 !important; box-shadow: none !important; min-width: 0 !important;
+  }
+  :root[data-wired-theme="livewire"] body.wired-community-space #view .community-feed article.post[data-community-post] .profile-comment-reply-item {
+    border-inline-start: 2px solid var(--community-rule,#ffffff20) !important;
+  }
+  :root[data-wired-theme="livewire"] body.wired-community-space #view .community-feed .wiki-library .wiki-tile {
+    background: var(--community-surface,#202226) !important; border: 0 !important; border-image: none !important;
+    border-radius: 8px !important; box-shadow: none !important; min-width: 0 !important;
+  }
+  :root[data-wired-theme="livewire"] body.wired-community-space #view .community-feed .wiki-library .wiki-tile strong {
+    font: 600 .9rem/1.35 system-ui,sans-serif !important; text-transform: none !important;
+    text-shadow: none !important; letter-spacing: normal !important;
+  }
+  :root[data-wired-theme="livewire"] body.wired-community-space #view .community-feed :is(button,summary):focus-visible {
+    outline: 2px solid var(--community-readable-accent,#ff525c) !important; outline-offset: -2px !important;
+  }
+}
+
+/* Phone-first Store and Yokai navigation. Cosmetic art and companion visuals
+   are deliberately excluded; only navigation and shopping chrome are styled. */
+@layer wired-browse-polish {
+  :root[data-wired-theme="livewire"] body #view:has(> .wired-shop-heading) > .wired-shop-heading,
+  :root[data-wired-theme="livewire"] body #view:has(> .wired-shop-heading) > .wired-shop-heading > .section-head {
+    background: transparent !important; border: 0 !important; border-image: none !important;
+    border-radius: 0 !important; box-shadow: none !important; padding: 6px 0 !important;
+    margin: 0 !important; min-width: 0 !important;
+  }
+  :root[data-wired-theme="livewire"] body #view:has(> .wired-shop-heading) .wired-shop-heading h2 {
+    font: 650 1.2rem/1.3 system-ui,sans-serif !important; letter-spacing: normal !important;
+    text-transform: none !important; text-shadow: none !important;
+  }
+  :root[data-wired-theme="livewire"] body #view:has(> .wired-shop-heading) .store-wallet-history {
+    background: #202226 !important; border: 0 !important; border-image: none !important;
+    border-radius: 8px !important; box-shadow: none !important; min-height: 44px !important;
+  }
+  :root[data-wired-theme="livewire"] body #view:has(> .wired-shop-heading) :is(.wired-shop-tabs,.wired-shop-mode,.wired-shop-filters):not([hidden]) {
+    display: flex !important; flex-wrap: wrap !important; gap: 4px !important;
+    min-width: 0 !important; max-width: 100% !important; padding: 0 !important;
+    background: transparent !important; border: 0 !important; border-image: none !important;
+    border-bottom: 1px solid var(--wired-shell-line,#ffffff19) !important;
+    border-radius: 0 !important; box-shadow: none !important;
+  }
+  :root[data-wired-theme="livewire"] body #view:has(> .wired-shop-heading) :is(.wired-shop-tabs,.wired-shop-mode,.wired-shop-filters) > button {
+    min-height: 44px !important; min-width: 44px !important; max-width: 100% !important;
+    padding: 8px 10px !important; background: transparent !important; border: 0 !important;
+    border-bottom: 2px solid transparent !important; border-image: none !important;
+    border-radius: 0 !important; box-shadow: none !important; text-shadow: none !important;
+    font: 550 .85rem/1.3 system-ui,sans-serif !important; text-transform: none !important;
+    letter-spacing: normal !important; white-space: normal !important;
+    color: var(--lw-muted,#bec1c8) !important; -webkit-text-fill-color: currentColor !important;
+  }
+  :root[data-wired-theme="livewire"] body #view:has(> .wired-shop-heading) :is(.wired-shop-tabs,.wired-shop-mode,.wired-shop-filters) > button:is([aria-pressed="true"],[aria-current="page"],.active) {
+    color: var(--lw-ink,#f2f3f5) !important; border-bottom-color: var(--lw-accent,#ff525c) !important;
+  }
+  :root[data-wired-theme="livewire"] body #view:has(> .wired-shop-heading) .wired-shop-shelf-head h3 {
+    background: none !important; border: 0 !important; box-shadow: none !important;
+    font: 650 1rem/1.3 system-ui,sans-serif !important; letter-spacing: normal !important;
+    text-transform: none !important; text-shadow: none !important;
+  }
+  :root[data-wired-theme="livewire"] body #view:has(> .wired-shop-heading) .wired-shop-shelf-head > button {
+    min-height: 44px !important; background: none !important; border: 0 !important;
+    border-image: none !important; box-shadow: none !important; text-shadow: none !important;
+    color: var(--lw-accent,#ff525c) !important; font: 600 .85rem/1.3 system-ui,sans-serif !important;
+    -webkit-text-fill-color: currentColor !important; text-transform: none !important;
+  }
+  @media (max-width: 650px) {
+    :root[data-wired-theme="livewire"] body #view:has(> .wired-shop-heading) .wired-shop-tabs {
+      flex-wrap: nowrap !important; overflow-x: auto !important; overscroll-behavior-inline: contain;
+      justify-content: flex-start !important; scroll-padding-inline: 8px;
+    }
+    :root[data-wired-theme="livewire"] body #view:has(> .wired-shop-heading) .wired-shop-tabs > button {
+      flex: 0 0 auto !important; white-space: nowrap !important;
+    }
+    :root[data-wired-theme="livewire"] body #view .yokai-sanctuary-choices {
+      display: grid !important; grid-template-columns: minmax(0,1fr) !important;
+      gap: 0 !important; margin: 8px 0 16px !important; padding: 0 !important; min-width: 0 !important;
+    }
+    :root[data-wired-theme="livewire"] body #view .yokai-sanctuary-choices > button.yokai-sanctuary-choice[data-yokai-view]:not([hidden]) {
+      box-sizing: border-box !important; display: grid !important;
+      grid-template-columns: 40px minmax(0,1fr) !important;
+      grid-template-rows: auto auto !important; align-content: center !important; align-items: center !important;
+      justify-items: start !important; gap: 4px 12px !important; text-align: start !important;
+      min-width: 0 !important; width: 100% !important; min-height: 76px !important; min-block-size: 76px !important;
+      height: auto !important; padding: 12px 6px !important; margin: 0 !important;
+      background: transparent !important; border: 0 !important; border-image: none !important;
+      border-bottom: 1px solid var(--wired-shell-line,#ffffff19) !important;
+      border-radius: 0 !important; box-shadow: none !important; transform: none !important;
+    }
+    :root[data-wired-theme="livewire"] body #view .yokai-sanctuary-choice::before,
+    :root[data-wired-theme="livewire"] body #view .yokai-sanctuary-choice::after {
+      content: none !important; display: none !important;
+    }
+    :root[data-wired-theme="livewire"] body #view .yokai-sanctuary-choice > .yokai-choice-symbol {
+      grid-column: 1 !important; grid-row: 1 / 4 !important; align-self: center !important;
+      margin: 0 !important; color: var(--lw-accent,#ff525c) !important;
+    }
+    :root[data-wired-theme="livewire"] body #view .yokai-sanctuary-choice > :is(strong,small,span:not(.yokai-choice-symbol)) {
+      grid-column: 2 !important; min-width: 0 !important; text-align: start !important; overflow-wrap: anywhere !important;
+    }
+    :root[data-wired-theme="livewire"] body #view .yokai-sanctuary-choice > strong {
+      font: 650 1rem/1.3 system-ui,sans-serif !important; color: var(--lw-ink,#f2f3f5) !important;
+    }
+    :root[data-wired-theme="livewire"] body #view .yokai-sanctuary-choice > :is(small,span:not(.yokai-choice-symbol)) {
+      font: 400 .8rem/1.35 system-ui,sans-serif !important; color: var(--lw-muted,#bec1c8) !important;
+    }
+    :root[data-wired-theme="livewire"] body #view .yokai-sanctuary-choice:focus-visible,
+    :root[data-wired-theme="livewire"] body #view:has(> .wired-shop-heading) :is(.wired-shop-tabs,.wired-shop-mode,.wired-shop-filters) > button:focus-visible {
+      outline: 2px solid var(--lw-accent,#ff525c) !important; outline-offset: -2px !important;
+    }
+  }
+}

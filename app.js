@@ -3754,15 +3754,16 @@ document.addEventListener('visibilitychange',()=>{
  if(!document.hidden&&state.page==='home')void refreshCommunityChatUnread();
 });
 
-function communityCards(items){
+function communityCards(items,compact=false){
   if(!items.length)return `<div class="empty">No communities to show yet. Create the first one!</div>`;
   return '<div class="amino-community-grid">'+items.map(c=>{
    const cover=c.cover_url||c.icon_url||'';
    const icon=c.icon_url||cover;
    const joined=!!(c.joined||c.role||(c.owner_id&&c.owner_id===state.user?.id))&&!c.is_banned;
    const action=joined?'Enter Community':c.is_banned||c.join_request_status==='pending'?'View Community':c.visibility==='private'?'Request to Join':'Join Community';
+   const shortAction=joined?'Open':c.is_banned||c.join_request_status==='pending'?'View':c.visibility==='private'?'Request':'Join';
    const status=c.is_banned?'Banned':joined?(c.owner_id===state.user?.id?'Owner':'Joined'):c.join_request_status==='pending'?'Request pending':c.join_request_status==='declined'?'Request declined':'';
-   return '<article class="amino-community-card" style="'+(cover?'--community-cover:url(&quot;'+escapeHTML(cover)+'&quot;)':'')+'"><div class="amino-card-shade"></div><div class="amino-community-icon">'+(icon?'<img loading="lazy" decoding="async" src="'+escapeHTML(icon)+'" alt="">':'<span>W</span>')+'</div><span class="amino-category">'+escapeHTML(c.category||'Community')+'</span><div class="amino-card-content"><h3>'+escapeHTML(c.name)+'</h3><p>'+escapeHTML(c.tagline||c.description||'')+'</p><div class="amino-card-actions"><button type="button" class="'+(joined?'amino-enter':'amino-join')+'" data-open-community="'+escapeHTML(c.id)+'">'+action+'</button>'+(status?'<span class="amino-status">'+escapeHTML(status)+'</span>':'')+'</div></div></article>';
+   return '<article class="amino-community-card" style="'+(cover?'--community-cover:url(&quot;'+escapeHTML(cover)+'&quot;)':'')+'"><div class="amino-card-shade"></div><div class="amino-community-icon">'+(icon?'<img loading="lazy" decoding="async" src="'+escapeHTML(icon)+'" alt="">':'<span>W</span>')+'</div><span class="amino-category">'+escapeHTML(c.category||'Community')+'</span><div class="amino-card-content"><h3>'+escapeHTML(c.name)+'</h3><p>'+escapeHTML(c.tagline||c.description||'')+'</p><div class="amino-card-actions"><button type="button" class="'+(joined?'amino-enter':'amino-join')+'" data-open-community="'+escapeHTML(c.id)+'"'+(compact?' aria-label="'+escapeHTML(action+' — '+c.name)+'"':'')+'>'+(compact?shortAction:action)+'</button>'+(status?'<span class="amino-status">'+escapeHTML(status)+'</span>':'')+'</div></div></article>';
   }).join('')+'</div>';
 }
 const globalMemberPageSize=50;
@@ -3911,7 +3912,7 @@ function renderDiscoverPeople(){
   const following=state.globalMemberFollowing?.has(String(p.id)),id=escapeHTML(p.id);
   return '<article class="wired-home-result"><button class="ghost wired-home-result-link" type="button" data-discover-person="'+id+'">'+
    compactMemberAvatarMarkup(p.avatar_url,p.id,p.username)+'<span class="wired-home-result-copy"><strong>'+escapeHTML(p.display_name||p.username||'WIRED member')+'</strong><small>@'+escapeHTML(p.username||'')+'</small>'+aiBotBadge(p)+
-   '<small>View Profile</small></span></button><button class="ghost small" type="button" data-directory-follow="'+id+'">'+(following?'Unfollow':'Follow')+'</button></article>';
+   '</span></button><button class="ghost small" type="button" data-directory-follow="'+id+'">'+(following?'Unfollow':'Follow')+'</button></article>';
  }).join('')||'<p class="hint" role="status">'+(q?'No members match your search.':'No members to show.')+'</p>';
  if(q&&search.hasMore){
   host.insertAdjacentHTML("beforeend",'<button type="button" class="ghost" id="moreDiscoverPeople" '+(search.pending?'disabled':'')+'>'+(search.pending?'Loading…':search.moreError?'Retry loading more':'Load more members')+'</button>');
@@ -4288,11 +4289,11 @@ function renderWiredHome(view){
  view.innerHTML='<section class="wired-home-search"><button type="button" class="ghost" id="openWiredHomeSearch">Search WIRED</button></section>'+
   (featuredCommunities.length||canManageFeatured?'<section id="wiredHomeFeatured" aria-labelledby="wiredHomeFeaturedHeading"><div class="wired-community-section-heading"><h2 id="wiredHomeFeaturedHeading">Featured Communities</h2>'+
    (canManageFeatured?'<button type="button" class="ghost small" id="manageFeaturedCommunities" aria-label="Manage Featured Communities">Manage</button>':'')+'</div>'+
-   (featuredCommunities.length?communityCards(featuredCommunities):'')+'</section>':'')+
+   (featuredCommunities.length?communityCards(featuredCommunities,true):'')+'</section>':'')+
   (joinedCommunities.length||shortcuts?'<section class="wired-home-shortcuts" id="wiredHomeShortcuts" aria-labelledby="wiredHomeJoinedHeading"><h2 id="wiredHomeJoinedHeading"><button type="button" id="openYourCommunities" style="font:inherit;color:inherit;background:none;border:0;padding:0;box-shadow:none;text-align:left;cursor:pointer">Your Communities ›</button></h2>'+
-   (joinedCommunities.length?communityCards(joinedCommunities):'')+shortcuts+'</section>':'')+
+   (joinedCommunities.length?communityCards(joinedCommunities,true):'')+shortcuts+'</section>':'')+
   '<div class="wired-home-discovery single-column" id="wiredHomeDiscovery">'+
-   '<section id="wiredHomeCommunities"><div class="wired-community-section-heading"><h2><button type="button" id="openDiscoverCommunities" style="font:inherit;color:inherit;background:none;border:0;padding:0;box-shadow:none;text-align:left;cursor:pointer">Discover Communities ›</button></h2>'+
+   '<section id="wiredHomeCommunities"><div class="wired-community-section-heading"><h2>Discover Communities</h2>'+
     '<button type="button" class="ghost small" id="homeCreateCommunity" aria-label="Create Community">Create</button></div>'+
     '<div id="wiredHomeCommunityResults" aria-live="polite"></div>'+
     '<button type="button" class="ghost small wired-home-directory" id="viewAllCommunities">View All Communities →</button></section>'+
@@ -4311,7 +4312,7 @@ function renderWiredHome(view){
  mountHomeWatchDirectory($('wiredHomeWatchParties'),userId);
  mountHomeWatchSchedule($('wiredHomeWatchSchedule'),userId,joinedCommunities);
  const results=homeDiscoveryCommunities(state.communities,'',userId);
- $('wiredHomeCommunityResults').innerHTML=results.length?communityCards(results):'<p class="hint">No communities to show yet.</p>';
+ $('wiredHomeCommunityResults').innerHTML=results.length?communityCards(results,true):'<p class="hint">No communities to show yet.</p>';
  renderDiscoverPeople();
  $('wiredHomeDiscovery').addEventListener('click',openHomeCommunity);
  $('wiredHomeFeatured')?.addEventListener('click',openHomeCommunity);
@@ -4323,7 +4324,6 @@ function renderWiredHome(view){
  $('viewAllCommunities').onclick=()=>{
   nav('all-communities');
  };
- $('openDiscoverCommunities').onclick=()=>$('viewAllCommunities').click();
  $('viewAllGlobalMembers').onclick=()=>{
   state.page='global-members';
   try{sessionStorage.setItem('wired:lastPage','global-members');}catch{}
@@ -4500,7 +4500,10 @@ function mountHomeWatchDirectory(panel,userId){
  void load();
 }
 function openHomeCommunity(event){
- const button=event.target.closest('[data-open-community]');
+ if(event.defaultPrevented)return;
+ const target=event.target;
+ const button=target.closest('[data-open-community]')||
+  (!target.closest('button,a,input,select,textarea,[role="button"]')?target.closest('.amino-community-card')?.querySelector('[data-open-community]'):null);
  if(!button||!button.isConnected)return;
  event.preventDefault();
  void openCommunity(button.dataset.openCommunity,'overview');
@@ -8457,6 +8460,7 @@ function directoryCommunityIsJoined(community,userId){
 var wiredCommunityOpening=null;
 function render(){
  if(wiredCommunityOpening&&state.page==='community'&&state.activeCommunity?.id===wiredCommunityOpening.id&&state.user?.id===wiredCommunityOpening.userId)return;
+ document.body.toggleAttribute("data-wired-app-shell",!!state.user);
  updateCommunityNavigation();
  const hero=document.querySelector("#app > .hero");
  if(hero){

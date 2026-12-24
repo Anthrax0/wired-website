@@ -52,6 +52,43 @@ with sync_playwright() as p:
             assert second['y'] >= first['y'] + first['height'] - 1, (name, width, 'rows overlap')
             assert page.locator('.community-home-post img').bounding_box()['width'] == 56
             assert page.locator('[data-community-home-post="2"]').is_visible()
+            # Local member directory retains avatars and accessible follow actions.
+            page.set_content(shell.replace('<body>', '<body class="wired-community-space" style="--community-panel:#151619;--community-rule:#444;--community-readable-accent:#f2b4d0">') + """<section id="communityMemberDirectory" class="community-directory"><details open class="community-directory-activity"><summary>Who’s online</summary><div data-directory-online><strong class="community-directory-online-count">Members online (1)</strong><div class="community-directory-online-list"><button data-directory-profile="a"><span class="member-avatar">A</span><span class="community-directory-name">Member</span></button></div></div></details><h2>All Members (1)</h2><h3>Leaders</h3><ul><li><button class="community-directory-profile" data-directory-profile="a"><span class="member-avatar">A</span><span class="community-directory-name"><strong>VeryLongMemberNameThatNeedsToWrap</strong><small>Owner</small></span></button><button class="ghost small community-directory-follow">Follow</button></li></ul></section>""" + '</section></main></body></html>')
+            directory = page.locator('#communityMemberDirectory')
+            assert directory.evaluate("el => getComputedStyle(el).borderImageSource") == 'none'
+            assert directory.locator('h3').evaluate("el => getComputedStyle(el).backgroundImage") == 'none'
+            assert directory.locator('summary').bounding_box()['height'] >= 44
+            assert directory.locator('.community-directory-follow').bounding_box()['height'] >= 44
+            assert directory.locator('li .member-avatar').is_visible()
+            assert directory.locator('li small').inner_text() == 'Owner'
+            assert page.evaluate('document.documentElement.scrollWidth <= innerWidth'), (name, width, 'member directory overflow')
+            # Feed chrome is plain, with usable reaction controls and media intact.
+            page.set_content(shell.replace('<body>', '<body class="wired-community-space" style="--community-panel:#151619;--community-rule:#444;--community-readable-accent:#f2b4d0">') + """<section class="community-feed"><div class="wired-feed-heading wired-community-section-heading"><h2 id="communityFeedTitle">Latest Posts</h2><button class="primary small">New post</button></div><nav class="community-feed-tools"><button>Topics</button><button>Leaderboard</button><button>Check in</button></nav><div class="community-feed-posts"><article class="card post" data-community-post="test"><div class="post-author-row"><button class="post-author"><span class="post-author-avatar">A</span><span class="wired-post-author-copy"><strong>Member</strong><small>Today</small></span></button><details class="community-post-options"><summary>⋯</summary></details></div><h3 class="wired-post-title">A post title</h3><p class="wired-post-body">Post body text</p><footer class="community-post-footer"><div class="post-reactions"><button class="reaction">Like 1</button><button class="reaction selected">Love 2</button></div><div class="community-post-actions"><button class="ghost small">Share post</button><button class="ghost small">Save post</button></div></footer><section class="profile-comments comment-section"><h4>Comments</h4><div class="profile-comment-list"><article class="profile-comment"><p>Comment text</p><button class="profile-comment-reply">Reply</button></article></div></section></article></div><div class="wiki-library"><button class="wiki-tile"><span class="wiki-cover">Wiki artwork</span><strong>Wiki entry</strong></button></div></section>""" + '</section></main></body></html>')
+            feed = page.locator('.community-feed')
+            post = feed.locator('[data-community-post]')
+            assert post.evaluate("el => getComputedStyle(el).borderImageSource") == 'none'
+            assert post.evaluate("el => getComputedStyle(el).backgroundImage") == 'none'
+            assert feed.locator('.post-reactions .reaction').first.bounding_box()['height'] >= 44
+            assert feed.locator('.post-reactions .selected').bounding_box()['height'] >= 44
+            assert feed.locator('.community-post-options summary').bounding_box()['height'] >= 44
+            assert feed.locator('.profile-comment-reply').bounding_box()['height'] >= 44
+            assert feed.locator('.wiki-cover').is_visible()
+            assert page.evaluate('document.documentElement.scrollWidth <= innerWidth'), (name, width, 'feed overflow')
+            # Store navigation fits a small screen; tab overflow stays inside the tab strip.
+            page.set_content(shell + """<div class="wired-shop-heading"><div class="section-head"><div><h2>WIRED Store</h2><p class="hint">Make it yours.</p></div><button class="store-wallet store-wallet-history">Points 100</button></div></div><nav class="wired-shop-tabs"><button aria-pressed="true">Explore</button><button aria-pressed="false">Profile Aesthetics</button><button aria-pressed="false">Yokai</button><button aria-pressed="false">Gifts</button></nav><div class="wired-shop-content"><div class="wired-shop-filters" hidden><button>Equipped</button></div></div>""" + '</section></main></body></html>')
+            tabs = page.locator('.wired-shop-tabs')
+            assert tabs.locator('button').first.bounding_box()['height'] >= 44
+            assert tabs.locator('button').first.evaluate("el => getComputedStyle(el).borderImageSource") == 'none'
+            assert not page.locator('.wired-shop-filters').is_visible()
+            assert page.evaluate('document.documentElement.scrollWidth <= innerWidth'), (name, width, 'store tab overflow')
+            page.set_content(shell + """<div class="yokai-sanctuary-choices"><button class="yokai-sanctuary-choice" data-yokai-view="owned"><span class="yokai-choice-symbol">☾</span><strong>My Yokai</strong><span>Visit your bonded companions</span><small>2 companions</small></button><button class="yokai-sanctuary-choice" data-yokai-view="summon"><span class="yokai-choice-symbol">✧</span><strong>Summon a Yokai</strong><span>Explore the yokai awaiting adoption</span></button></div>""" + '</section></main></body></html>')
+            choices = page.locator('.yokai-sanctuary-choice')
+            first, second = choices.nth(0).bounding_box(), choices.nth(1).bounding_box()
+            assert first['height'] >= 44 and second['height'] >= 44
+            assert second['y'] >= first['y'] + first['height'] - 1, (name, width, 'Yokai rows overlap')
+            assert choices.first.evaluate("el => getComputedStyle(el).borderImageSource") == 'none'
+            assert choices.first.locator('small').is_visible()
+            assert page.evaluate('document.documentElement.scrollWidth <= innerWidth'), (name, width, 'Yokai menu overflow')
             page.close()
         browser.close()
         print(name, 'mobile Store and community fixtures passed')
