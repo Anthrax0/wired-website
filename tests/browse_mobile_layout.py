@@ -32,7 +32,7 @@ store = """<div class="store-heading wired-shop-heading"><h2>WIRED Store</h2></d
 <div class="wired-shop-shelf-track"><button type="button" class="wired-shop-shelf-item"><div class="store-item-art">Artwork</div><strong>Frame</strong></button></div></section></div></div>"""
 source = (root / 'app.js').read_text()
 home_posts_js = source[source.index('function communityHomePosts('):source.index('\nfunction renderCommunityOverview(')]
-post_media_js = source[source.index('function communityPostMediaMarkup('):source.index("\ndocument.addEventListener('click'",source.index('function communityPostMediaMarkup(')))]
+post_media_js = source[source.index('function communityPostMediaMarkup('):source.index("\ndocument.addEventListener('click'",source.index('function communityPostMediaMarkup('))]
 def render_home_posts(page):
     page.evaluate("""code => {
       const escapeHTML=x=>String(x).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('"','&quot;');
@@ -40,7 +40,7 @@ def render_home_posts(page):
       const communityPostImages=p=>p.metadata?.media_urls||[],isCommunityWiki=p=>p.kind==='wiki';
       const posts=[{id:'1',title:'Post with a long title that can wrap naturally on a small screen',body:'This is an actual post excerpt.',authorName:'Member name',author_id:'a',created_at:'2026-12-24T12:00:00Z',metadata:{media_urls:['https://example.invalid/a.png','https://example.invalid/b.png','https://example.invalid/c.png']},reaction_counts:{like:4},comments:[{}]},{id:'2',title:'Another post',body:'Text-only post',authorName:'Member',author_id:'b',created_at:'2026-12-24T11:00:00Z'}];
       const render=new Function('escapeHTML','accountPresenceMarkup','communityPostActions','communityPostImages','isCommunityWiki',code+';return communityHomePosts;')(escapeHTML,accountPresenceMarkup,communityPostActions,communityPostImages,isCommunityWiki);
-      document.querySelector('#view').innerHTML='<section class="wired-community-overview"><section class="community-home-about"><h2>About</h2><p>Community description</p></section>'+render(posts.slice(0,1),'Featured Posts','featured')+render(posts,'Latest Posts','latest')+'</section>';
+      document.querySelector('#view').innerHTML='<section class="wired-community-overview"><section class="community-home-about"><h2>About</h2><p>Community description</p></section>'+render([...posts,{...posts[0],id:'3'}],'Featured Posts','featured')+render(posts,'Latest Posts','latest')+'</section>';
     }""",post_media_js+'\n'+home_posts_js)
 with sync_playwright() as p:
     for name in ('chromium', 'webkit'):
@@ -112,7 +112,12 @@ with sync_playwright() as p:
                 assert section.evaluate("el => getComputedStyle(el).backgroundImage") == 'none'
             for heading in overview.locator('h2').all():
                 assert heading.evaluate("el => getComputedStyle(el).textTransform") == 'none'
-            assert overview.locator('.wired-home-social-post').count() == 3
+            assert overview.locator('.wired-home-social-post').count() == 5
+            featured=overview.locator('.wired-home-featured-feed .wired-home-social-post')
+            lead, left, right=[featured.nth(i).bounding_box() for i in range(3)]
+            assert left['width'] < lead['width']*.6 and right['width'] < lead['width']*.6
+            assert abs(left['y']-right['y'])<2 and right['x']>left['x']
+            assert featured.first.locator('.wired-post-images').bounding_box()['y']<featured.first.locator('.wired-home-post-content').bounding_box()['y']
             assert overview.locator('.wired-community-section-heading button').first.bounding_box()['height'] >= 44
             assert page.evaluate('document.documentElement.scrollWidth <= innerWidth'), (name, width, 'community home overflow')
             # Global directory matches the community list, without industrial frames.
