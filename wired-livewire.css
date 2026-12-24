@@ -49,8 +49,8 @@
   border-radius:8px!important;box-shadow:none!important;text-shadow:none!important;border-image:none!important;
  }
  :root[data-wired-theme="livewire"] body #wiredAppearanceDialog {
-  background:var(--lw-surface,#18191c)!important;border:1px solid var(--lw-line,#4d535c)!important;
-  border-radius:12px!important;box-shadow:0 8px 32px #0008!important;
+  /* Keep the selected industrial, cable or plain frame and thickness. */
+  background-color:var(--lw-surface,#18191c)!important;box-shadow:0 8px 32px #0008!important;
  }
  :root[data-wired-theme="livewire"] body #wiredAppearanceDialog h2 {
   background:none!important;border:0!important;border-block-end:1px solid var(--lw-line,#4d535c)!important;
