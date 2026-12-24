@@ -839,3 +839,36 @@
   outline:2px solid var(--community-readable-accent,#ff525c)!important;outline-offset:2px!important;
  }
 }
+
+/* Single native post action sheet shared by feed, profile, and wiki reader. */
+@layer wired-home-polish {
+ :root body :is(#view,.wiki-reader) .community-post-menu-trigger {
+  display:inline-flex!important;align-items:center!important;justify-content:center!important;
+  flex:0 0 44px!important;width:44px!important;min-height:44px!important;padding:0!important;margin:0!important;
+  background:transparent!important;border:0!important;border-image:none!important;box-shadow:none!important;text-shadow:none!important;
+  font:600 1.25rem/1 system-ui,sans-serif!important;color:inherit!important;-webkit-text-fill-color:currentColor!important;
+ }
+ :root body dialog[data-post-options-sheet] {
+  box-sizing:border-box!important;width:min(100% - 16px,440px)!important;max-width:calc(100vw - 16px)!important;
+  max-height:85dvh!important;overflow:auto!important;padding:16px!important;
+  border:1px solid var(--community-rule,#ffffff24)!important;border-image:none!important;border-radius:14px!important;
+  background:var(--community-panel,#202226)!important;box-shadow:none!important;color:var(--community-text,#f2f3f5)!important;
+ }
+ :root body dialog[data-post-options-sheet] > h2 {
+  font:650 1.05rem/1.3 system-ui,sans-serif!important;padding:0!important;margin:0 0 8px!important;
+  background:none!important;border:0!important;border-image:none!important;box-shadow:none!important;text-shadow:none!important;
+  text-transform:none!important;letter-spacing:normal!important;
+ }
+ :root body dialog[data-post-options-sheet] .wired-post-option-list {display:flex!important;flex-direction:column!important;gap:0!important;}
+ :root body dialog[data-post-options-sheet] :is([data-post-menu-action],[data-profile-report-close]) {
+  width:100%!important;min-height:48px!important;margin:0!important;padding:10px 4px!important;
+  background:transparent!important;border:0!important;border-bottom:1px solid var(--community-rule,#ffffff24)!important;
+  border-image:none!important;border-radius:0!important;box-shadow:none!important;text-shadow:none!important;
+  text-align:start!important;font:500 .95rem/1.35 system-ui,sans-serif!important;text-transform:none!important;letter-spacing:normal!important;
+ }
+ :root body dialog[data-post-options-sheet] .chat-delete {color:#ff929a!important;-webkit-text-fill-color:currentColor!important;}
+ :root body dialog[data-post-options-sheet] [data-profile-report-close] {text-align:center!important;color:var(--community-readable-accent,#ff525c)!important;border:0!important;}
+ @media(max-width:600px){
+  :root body dialog[data-post-options-sheet] {inset:auto 8px max(8px,env(safe-area-inset-bottom)) 8px!important;margin:0 auto!important;border-radius:14px!important;}
+ }
+}
