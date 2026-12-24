@@ -4317,7 +4317,8 @@ function bindHomeCommunityOrder(grid,userId){
    return x>=r.left&&x<=r.right&&y>=r.top&&y<=r.bottom;
   });
   if(!target)return;
-  const r=target.getBoundingClientRect(),horizontal=grid.scrollWidth>grid.clientWidth+2;
+  const r=target.getBoundingClientRect(),current=drag.card.getBoundingClientRect();
+  const horizontal=grid.scrollWidth>grid.clientWidth+2||Math.abs((r.top+r.height/2)-(current.top+current.height/2))<Math.min(r.height,current.height)/2;
   const to=list.indexOf(target),axis=horizontal?x:y,mid=horizontal?r.left+r.width/2:r.top+r.height/2;
   if((to>from&&axis>=mid)||(to<from&&axis<=mid))moveTo(drag.card,target);
  };
