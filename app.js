@@ -2157,7 +2157,7 @@ function openReportEscalation(source,id,community,onSuccess){
    const {error}=await sb.rpc('wired_escalate_report',{p_source:source,p_report:id,p_community:community.id,p_explanation:explanation});
    if(error)throw error;
    if(dialog.open)dialog.close();
-   if(state.user?.id===user){toast('Report escalated to WIRED administration.');await onSuccess?.();}
+   if(state.user?.id===user){toast('Report escalated to WIRED administration.');void refreshFlagCenterBadges();await onSuccess?.();}
   }catch(e){if(dialog.open&&state.user?.id===user)status.textContent=errorText(e);}
   finally{submit.disabled=false;}
  };
@@ -2171,6 +2171,58 @@ async function showReportEscalationDetails(source,id){
   openProfileReportDialog('Escalation Details',row?'<p class="hint">'+escapeHTML(new Date(row.escalated_at).toLocaleString())+'</p><h3>Escalation explanation</h3><p style="white-space:pre-wrap;overflow-wrap:anywhere">'+escapeHTML(row.explanation)+'</p>':'<p>No manual escalation explanation is available. This report may have been routed automatically.</p>');
  }catch(e){if(state.user?.id===user)toast(errorText(e));}
 }
+// Count the same unresolved flags the authorized Flag Center can actually review.
+const flagBadgeRequests=new Map();
+function flagBadgeMarkup(){return '<span class="notification-count wired-flag-count" data-flag-count hidden aria-live="polite"></span>';}
+function flagBadgeScope(button){
+ if(!state.user?.id)return undefined;
+ if(button.matches('[data-wired-flag-center]'))return wiredStaffAccess?null:undefined;
+ if(button.matches('[data-community-manager-tool="flags"],[data-wired-community-flag-center]')&&state.page==='community'&&['owner','mod'].includes(state.activeCommunityRole))return state.activeCommunity?.id;
+ return undefined;
+}
+async function refreshFlagCenterBadges(){
+ const user=state.user?.id;if(!user||document.hidden)return;
+ const buttons=[...document.querySelectorAll('[data-wired-flag-center],[data-community-manager-tool="flags"],[data-wired-community-flag-center]')];
+ const scopes=new Set();
+ for(const button of buttons){
+  const scope=flagBadgeScope(button);
+  let badge=button.querySelector('[data-flag-count]');
+  if(scope===undefined){if(badge){badge.hidden=true;badge.textContent='';}continue;}
+  if(!badge){button.insertAdjacentHTML('beforeend',flagBadgeMarkup());badge=button.querySelector('[data-flag-count]');}
+  scopes.add(scope);
+ }
+ for(const scope of scopes){
+  const key=user+':'+(scope||'global');
+  if(flagBadgeRequests.has(key))continue;
+  const request={};flagBadgeRequests.set(key,request);
+  const stillAuthorized=()=>state.user?.id===user&&(scope===null?wiredStaffAccess:state.page==='community'&&state.activeCommunity?.id===scope&&['owner','mod'].includes(state.activeCommunityRole));
+  void (async()=>{
+   try{
+    let total=0,offset=0;
+    while(stillAuthorized()){
+     const {data,error}=await sb.rpc('wired_flag_center',{p_community:scope,p_status:'open',p_category:'',p_days:0,p_offset:offset}).select('report_id,source');
+     if(error)throw error;
+     if(!Array.isArray(data))throw new Error('Flag count unavailable');
+     total+=Math.min(data.length,20);
+     if(data.length<=20)break;
+     offset+=20;
+    }
+    if(!stillAuthorized())return;
+    document.querySelectorAll('[data-wired-flag-center],[data-community-manager-tool="flags"],[data-wired-community-flag-center]').forEach(button=>{
+     if(flagBadgeScope(button)!==scope)return;
+     let badge=button.querySelector('[data-flag-count]');
+     if(!badge){button.insertAdjacentHTML('beforeend',flagBadgeMarkup());badge=button.querySelector('[data-flag-count]');}
+     badge.textContent=String(total);badge.hidden=false;
+     badge.setAttribute('aria-label',total+' unresolved flags');
+    });
+   }catch(error){console.warn('Flag count refresh unavailable',error);}
+   finally{if(flagBadgeRequests.get(key)===request)flagBadgeRequests.delete(key);}
+  })();
+ }
+}
+window.setInterval(()=>void refreshFlagCenterBadges(),15000);
+document.addEventListener('visibilitychange',()=>{if(!document.hidden)void refreshFlagCenterBadges();});
+
 function openFlagCenter(community=null){
  const user=state.user?.id;if(!user||(!community&&!wiredStaffAccess))return;
  const dialog=openProfileReportDialog(community?'Community Flag Center':'WIRED Flag Center','<div class="wired-flag-filters"><label class="field">Status<select name="status"><option value="open">Pending review</option><option value="resolved">Resolved</option></select></label><label class="field">Category<select name="category"><option value="">All categories</option>'+WIRED_FLAG_CATEGORIES.map(c=>'<option>'+escapeHTML(c)+'</option>').join('')+'</select></label><label class="field">Date<select name="days"><option value="0">All dates</option><option value="1">Last 24 hours</option><option value="7">Last 7 days</option><option value="30">Last 30 days</option></select></label></div><p role="status"></p><div data-flag-center-list></div><div class="card-actions"><button class="ghost" type="button" data-flag-prev hidden>Previous</button><button class="ghost" type="button" data-flag-next hidden>Next</button><button class="ghost" type="button" data-flag-refresh>Refresh</button></div>');
@@ -2212,7 +2264,7 @@ function openFlagCenter(community=null){
   try{
    const {data,error}=await sb.from(r.source).update({status:'resolved'}).eq('id',r.report_id).eq('status','open').select('id').maybeSingle();
    if(error)throw error;if(!data)throw new Error('Flag unavailable or already resolved.');
-   if(current()){toast('Flag resolved.');void load();}
+   if(current()){toast('Flag resolved.');void refreshFlagCenterBadges();void load();}
   }catch(e){if(current())status.textContent=errorText(e);}
   finally{button.disabled=false;}
  };
@@ -3625,6 +3677,7 @@ function updateCommunityNavigation(){
  const accountButton=$("accountBtn");if(accountButton)accountButton.textContent=state.user?"My account":"Log in";updateNotificationBell();
  const inside=state.page==='community'&&!!state.activeCommunity;
  updateCommunitySidebar();
+ void refreshFlagCenterBadges();
  const labels={home:inside?'Community Home':'Home',chats:inside?'Community Chats':'Chats',profile:inside?'Community Profile':'Me'};
  for(const [page,label] of Object.entries(labels)){
   const button=document.querySelector('.tab[data-page="'+page+'"]');if(!button)continue;
@@ -3867,7 +3920,7 @@ function renderGlobalMemberDirectory(){
  const oldInput=$("globalDirectorySearch"),focused=document.activeElement===oldInput,selection=focused?[oldInput.selectionStart,oldInput.selectionEnd]:null;
  const q=globalDirectoryFilter.query.trim().toLowerCase();
  const members=(directoryIsCurrent?state.globalMemberDirectory:[]).filter(p=>!q||[p.username,p.display_name].some(n=>String(n||"").toLowerCase().includes(q.replace(/^@/,""))));
- v.innerHTML='<div class="section-head"><div><h2>All Global Members</h2><p>Explore WIRED-wide profiles.</p></div></div><label class="field">Search members<input type="search" id="globalDirectorySearch" placeholder="Search username or User ID" value="'+escapeHTML(globalDirectoryFilter.query)+'"></label><button class="ghost" id="globalMembersBack">← Back to Discover</button><div class="people-grid">'+members.map(p=>{
+ v.innerHTML='<div class="section-head wired-member-directory-heading"><h2>All Global Members</h2></div><label class="field">Search members<input type="search" id="globalDirectorySearch" placeholder="Search username or User ID" value="'+escapeHTML(globalDirectoryFilter.query)+'"></label><button class="ghost" id="globalMembersBack">← Back to Home</button><div class="people-grid">'+members.map(p=>{
  const self=p.id===state.user?.id;
  const staffLabel={owner:"WIRED Owner",admin:"WIRED Administrator",moderator:"WIRED Moderator"}[p.staff_role];
  const following=state.globalMemberFollowing?.has(String(p.id));
@@ -4245,30 +4298,79 @@ function homeCommunityOrder(items,userId){
  return items.slice().sort((a,b)=>(rank.get(String(a.id))??Infinity)-(rank.get(String(b.id))??Infinity));
 }
 function bindHomeCommunityOrder(grid,userId){
- if(!grid)return;
+ if(!grid||!userId||grid.dataset.communityOrderBound)return;
+ grid.dataset.communityOrderBound='true';
  const cards=()=>Array.from(grid.querySelectorAll(':scope > .amino-community-card'));
  const save=()=>{try{localStorage.setItem('wired:community-order:'+userId,JSON.stringify(cards().map(c=>c.querySelector('[data-open-community]').dataset.openCommunity)));}catch{toast('Community order could not be saved.');}};
- let drag=null,timer=null,suppressUntil=0;
- grid.querySelectorAll('.amino-community-card').forEach(card=>{
-  const handle=document.createElement('button');handle.type='button';handle.className='ghost';handle.textContent='⠿';handle.setAttribute('aria-label','Hold and drag to reorder community; use arrow keys to move');handle.style.cssText='position:absolute;bottom:5px;right:5px;z-index:5;touch-action:none;min-width:36px;min-height:36px;padding:3px;cursor:grab';card.append(handle);
-  handle.addEventListener('keydown',e=>{if(!['ArrowLeft','ArrowRight','ArrowUp','ArrowDown'].includes(e.key))return;e.preventDefault();const list=cards(),i=list.indexOf(card),j=i+(['ArrowLeft','ArrowUp'].includes(e.key)?-1:1);if(list[j]){grid.insertBefore(card,j<i?list[j]:list[j].nextSibling);save();handle.focus();}});
-  card.addEventListener('pointerdown',e=>{
-   if(!e.isPrimary||e.button!==0||e.target.closest('[data-open-community]'))return;
-   const startX=e.clientX,startY=e.clientY,id=e.pointerId;
-   drag={card,id,startX,startY,active:false,original:cards()};
-   timer=setTimeout(()=>{if(!drag||drag.id!==id)return;drag.active=true;card.style.opacity='.65';card.style.outline='2px solid var(--neon-cyan,#51f4ff)';card.setPointerCapture(id);},350);
+ let drag=null,frame=0,suppressUntil=0;
+ const moveTo=(card,target)=>{
+  const list=cards(),from=list.indexOf(card),to=list.indexOf(target);
+  if(from<0||to<0||from===to)return;
+  grid.insertBefore(card,to<from?target:target.nextSibling);
+ };
+ const dropAt=(x,y)=>{
+  if(!drag?.active)return;
+  const list=cards(),from=list.indexOf(drag.card);
+  const target=list.find(c=>{
+   if(c===drag.card)return false;
+   const r=c.getBoundingClientRect();
+   return x>=r.left&&x<=r.right&&y>=r.top&&y<=r.bottom;
   });
-  card.addEventListener('contextmenu',e=>{if(drag)e.preventDefault();});
+  if(!target)return;
+  const r=target.getBoundingClientRect(),current=drag.card.getBoundingClientRect();
+  const horizontal=grid.scrollWidth>grid.clientWidth+2||Math.abs((r.top+r.height/2)-(current.top+current.height/2))<Math.min(r.height,current.height)/2;
+  const to=list.indexOf(target),axis=horizontal?x:y,mid=horizontal?r.left+r.width/2:r.top+r.height/2;
+  if((to>from&&axis>=mid)||(to<from&&axis<=mid))moveTo(drag.card,target);
+ };
+ const autoScroll=()=>{
+  frame=0;if(!drag?.active||!grid.isConnected)return;
+  const r=grid.getBoundingClientRect();
+  const edge=36,dx=grid.scrollWidth>grid.clientWidth+2?(drag.x>r.right-edge?8:drag.x<r.left+edge?-8:0):0;
+  const viewport=window.visualViewport;
+  const top=viewport?.offsetTop||0,bottom=top+(viewport?.height||innerHeight);
+  const dy=dx?0:drag.y>bottom-56?8:drag.y<top+56?-8:0;
+  if(dx)grid.scrollLeft+=dx;
+  if(dy)window.scrollBy(0,dy);
+  if(dx||dy)dropAt(drag.x,drag.y);
+  frame=requestAnimationFrame(autoScroll);
+ };
+ cards().forEach(card=>{
+  const handle=document.createElement('button');handle.type='button';handle.className='ghost wired-community-reorder-handle';handle.textContent='⠿';handle.setAttribute('aria-label','Hold and drag to reorder community; use arrow keys to move');handle.style.cssText='position:absolute;bottom:5px;right:5px;z-index:5;touch-action:none;user-select:none;-webkit-user-select:none;min-width:44px;min-height:44px;padding:3px;cursor:grab';card.append(handle);
+  handle.addEventListener('keydown',e=>{
+   if(!['ArrowLeft','ArrowRight','ArrowUp','ArrowDown'].includes(e.key))return;
+   e.preventDefault();const list=cards(),i=list.indexOf(card),j=i+(['ArrowLeft','ArrowUp'].includes(e.key)?-1:1);
+   if(list[j]){moveTo(card,list[j]);save();handle.focus({preventScroll:true});handle.scrollIntoView({block:'nearest',inline:'nearest'});}
+  });
+  handle.addEventListener('pointerdown',e=>{
+   if(!e.isPrimary||e.button!==0||drag)return;
+   e.preventDefault();
+   drag={card,id:e.pointerId,startX:e.clientX,startY:e.clientY,x:e.clientX,y:e.clientY,active:false,original:cards()};
+   // Capture on the stable grid, not the card that is moved in the DOM.
+   try{grid.setPointerCapture(e.pointerId);}catch{}
+  });
+  handle.addEventListener('contextmenu',e=>e.preventDefault());
+  handle.addEventListener('click',e=>{e.preventDefault();e.stopPropagation();});
  });
  grid.addEventListener('pointermove',e=>{
   if(!drag||e.pointerId!==drag.id)return;
-  if(!drag.active){if(Math.hypot(e.clientX-drag.startX,e.clientY-drag.startY)>10){clearTimeout(timer);drag=null;}return;}
+  drag.x=e.clientX;drag.y=e.clientY;
+  if(!drag.active){
+   if(Math.hypot(e.clientX-drag.startX,e.clientY-drag.startY)<4)return;
+   drag.active=true;drag.card.classList.add('wired-community-dragging');
+   frame=requestAnimationFrame(autoScroll);
+  }
   if(e.cancelable)e.preventDefault();
-  const target=cards().find(c=>{if(c===drag.card)return false;const r=c.getBoundingClientRect();return e.clientX>=r.left&&e.clientX<=r.right&&e.clientY>=r.top&&e.clientY<=r.bottom;});
-  if(target){const list=cards();grid.insertBefore(drag.card,list.indexOf(target)<list.indexOf(drag.card)?target:target.nextSibling);}
+  dropAt(e.clientX,e.clientY);
  },{passive:false});
- const finish=e=>{if(!drag||e.pointerId!==drag.id)return;clearTimeout(timer);const d=drag;drag=null;if(d.active){d.card.style.opacity='';d.card.style.outline='';if(e.type==='pointercancel')d.original.forEach(c=>grid.append(c));else save();suppressUntil=Date.now()+500;}};
- grid.addEventListener('pointerup',finish);grid.addEventListener('pointercancel',finish);
+ const finish=e=>{
+  if(!drag||e.pointerId!==drag.id)return;
+  const d=drag;drag=null;cancelAnimationFrame(frame);frame=0;
+  d.card.classList.remove('wired-community-dragging');
+  if(e.type!=='pointerup'){if(d.active)d.original.forEach(c=>grid.append(c));}
+  else if(d.active){save();suppressUntil=Date.now()+350;}
+  try{if(grid.hasPointerCapture(d.id))grid.releasePointerCapture(d.id);}catch{}
+ };
+ grid.addEventListener('pointerup',finish);grid.addEventListener('pointercancel',finish);grid.addEventListener('lostpointercapture',finish);
  grid.addEventListener('click',e=>{if(Date.now()<suppressUntil){e.preventDefault();e.stopPropagation();}},true);
 }
 function renderWiredHome(view){
@@ -9274,7 +9376,7 @@ function communityManagerGroups(community,role=state.activeCommunityRole,curator
  return groups;
 }
 function communityManagerLinks(community,dashboard=false){
- return communityManagerGroups(community).map(([label,items])=>'<div class="'+(dashboard?'card':'community-side-group')+'"><h3>'+escapeHTML(label)+'</h3><div class="'+(dashboard?'manager-grid':'')+'">'+items.filter(([key])=>!dashboard||key!=='overview').map(([key,title])=>'<button type="button" class="'+(dashboard?'manager-tile ghost':'')+'" data-community-manager-tool="'+key+'" '+(!dashboard&&key==='overview'&&state.managerOpen?'aria-current="page"':'')+'>'+escapeHTML(title)+'</button>').join('')+'</div></div>').join('');
+ return communityManagerGroups(community).map(([label,items])=>'<div class="'+(dashboard?'card':'community-side-group')+'"><h3>'+escapeHTML(label)+'</h3><div class="'+(dashboard?'manager-grid':'')+'">'+items.filter(([key])=>!dashboard||key!=='overview').map(([key,title])=>'<button type="button" class="'+(dashboard?'manager-tile ghost':'')+'" data-community-manager-tool="'+key+'" '+(!dashboard&&key==='overview'&&state.managerOpen?'aria-current="page"':'')+'>'+escapeHTML(title)+(key==='flags'?flagBadgeMarkup():'')+'</button>').join('')+'</div></div>').join('');
 }
 document.addEventListener('click',async event=>{
  const button=event.target.closest?.('[data-community-manager-tool]');
@@ -18699,12 +18801,12 @@ function installWiredGlobalDrawer(){
   const action=(attribute,label,icon)=>'<button type="button" '+attribute+'><span class="wired-drawer-icon" aria-hidden="true">'+icon+'</span>'+label+'</button>';
   const feedback=(state.user?pageButton(['feature-voting','Feature Voting','✓']):'')+action('data-wired-changelog','What’s New','✧')+(state.user?action('data-wired-my-reports','My Reports','▤')+action('data-wired-my-discipline','My Disciplinary Records','▤'):'');
   const staffFeedback=wiredStaffAccess?pageButton(['features','Add Features','+'])+pageButton(['bugs','Report a Bug','!']):'';
-  const moderation=(wiredStaffAccess?action('data-wired-flag-center','Flag Center','⚑')+action('data-wired-escalated-posts','Escalated Post Reports','!')+action('data-wired-disciplinary-appeals','Disciplinary Appeals','◇'):'');
+  const moderation=(wiredStaffAccess?action('data-wired-flag-center','Flag Center'+flagBadgeMarkup(),'⚑')+action('data-wired-escalated-posts','Escalated Post Reports','!')+action('data-wired-disciplinary-appeals','Disciplinary Appeals','◇'):'');
   const communityTools=(state.user&&(wiredStaffAccess||state.communities.some(c=>c.owner_id===state.user.id||c.joined))?action('data-wired-community-manager','Community Manager','☷'):'');
   const administration=(wiredMaintenance?.can_manage?action('data-wired-maintenance','Maintenance Mode','⚙'):'')+(wiredStaffAccess?action('data-rune-draft-review','Rune Draft Review','✧'):'');
   const invitations=state.user?action('data-wired-invites="received"','Staff Invitations','✉')+action('data-wired-invites="redeem"','Redeem Community Invite Code','+'):'';
   drawer.innerHTML='<header class="wired-drawer-header"><button class="wired-global-menu-brand" type="button" data-wired-drawer-page="home" aria-label="WIRED — Global Home">WIRED</button><form method="dialog"><button class="ghost" aria-label="Close navigation">×</button></form></header><nav class="community-side-links wired-drawer-scroll" aria-label="Global navigation">'+'<div class="wired-drawer-primary" data-drawer-section="customization"><div class="wired-drawer-items"></div></div>'+wiredDrawerGroup('global','community-tools','Community Tools',invitations+communityTools)+wiredDrawerGroup('global','feedback','Support &amp; Updates',feedback)+wiredDrawerGroup('global','moderation','Staff Tools',moderation+staffFeedback+administration)+'</nav>';
-  updateWiredChatBadges();drawer.showModal();button.setAttribute('aria-expanded','true');
+  updateWiredChatBadges();drawer.showModal();button.setAttribute('aria-expanded','true');void refreshFlagCenterBadges();
  }
  button.addEventListener('click',open);
  drawer.addEventListener('close',()=>button.setAttribute('aria-expanded','false'));
