@@ -1,6 +1,22 @@
 <!doctype html>
 <html lang="en">
 <head>
+  <script>
+  // WIRED privacy invariant: only microphone capture may use getUserMedia.
+  // Screen sharing uses getDisplayMedia, never a camera.
+  (() => {
+    const devices = navigator.mediaDevices;
+    if (!devices || typeof devices.getUserMedia !== "function") return;
+    const audioOnly = devices.getUserMedia.bind(devices);
+    Object.defineProperty(devices, "getUserMedia", {
+      value: constraints => {
+        if (constraints?.video) return Promise.reject(new DOMException("Camera access is disabled in WIRED.", "NotAllowedError"));
+        return audioOnly({audio: constraints?.audio || false, video: false});
+      },
+      writable: false, configurable: false
+    });
+  })();
+  </script>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#000000">
@@ -628,7 +644,7 @@
         script.src = sources[index];
         script.onload = function () {
           const app = document.createElement("script");
-          app.src = "app.js?v=screen-share-only-3";
+          app.src = "app.js?v=camera-free-4";
           app.onerror = function () {
             document.getElementById("view").innerHTML =
               '<div class="card"><h2>WIRED didn’t open</h2><p>Reload and try again.</p><button class="primary" onclick="location.reload()">Reload</button></div>';
