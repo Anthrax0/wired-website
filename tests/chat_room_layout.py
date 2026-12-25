@@ -162,6 +162,9 @@ def run():
                             assert not dialog.is_visible()
                             options.click()
                             menu = page.locator('[data-wired-media-menu]')
+                            screen_share = menu.get_by_role('button', name='Screen Sharing', exact=True)
+                            assert screen_share.count() == 1 and screen_share.is_visible()
+                            assert screen_share.get_attribute('data-chat-menu-action') == 'screen-share'
                             group = menu.locator('[data-chat-menu-group="' + ('room' if label == 'Room Information' else 'settings') + '"]')
                             action = menu.get_by_role('button', name=label, exact=True, include_hidden=True)
                             assert not action.is_visible()
