@@ -19377,7 +19377,7 @@ function openWiredGroupMedia(threadId,{watchSlot=null,preferScreen=false}={}){
   dataToggle.onchange=()=>{lowBandwidth=dataToggle.checked;try{localStorage.setItem(bandwidthKey,lowBandwidth?'on':'off');}catch{}for(const peer of peers.values())void applyVoiceBandwidth(peer);};
  }
  media.style.cssText='display:grid;grid-template-columns:repeat(auto-fit,minmax(min(140px,100%),1fr));gap:8px;align-items:start';
- let session=null,stream=null,timer=null,cursor=0,polling=false,disposed=false,hostPreview=null,voiceContext=null,speakerTimer=null,screenStream=null,sharing=false,mini=false,micControl=null,roomFailures=0;
+ let session=null,stream=null,timer=null,cursor=0,polling=false,disposed=false,hostPreview=null,voiceContext=null,speakerTimer=null,screenStream=null,sharing=false,mini=false,micControl=null,roomFailures=0,screenResume=null;
  const bar=document.createElement('section');bar.setAttribute('aria-label','Active group room');bar.style.cssText='position:fixed;inset-inline:8px;bottom:calc(76px + env(safe-area-inset-bottom,0px));z-index:10000;display:none;align-items:center;gap:8px;padding:8px 12px;background:#090909;color:#fff;border:1px solid #22d3ee;border-radius:14px;box-shadow:0 4px 18px #000b;max-width:520px;margin-inline:auto';
  const expand=document.createElement('button');expand.type='button';expand.className='ghost small';expand.style.cssText='flex:1;text-align:left;min-width:0;overflow-wrap:anywhere';
  const mute=document.createElement('button');mute.type='button';mute.className='ghost small';mute.hidden=true;
@@ -19608,7 +19608,7 @@ function openWiredGroupMedia(threadId,{watchSlot=null,preferScreen=false}={}){
    const interrupted=[...peers.values()].some(peerInterrupted);
    const exhausted=[...peers.values()].some(peer=>peer.offers&&peer.retries>=3&&!peerConnected(peer));
    status.textContent=exhausted?'A peer connection failed — try reconnecting voice':interrupted?'Connection interrupted — reconnecting…':session.mode==='live'?
-    (session.host===uid?'Sharing screen · '+visible.length+' watching':'Watching screen'):
+    (session.host===uid?(!sharing?'Screen sharing stopped · tap Resume sharing':screenStream?.getVideoTracks()[0]?.muted?'Screen sharing paused by browser':'Sharing screen · '+visible.length+' watching'):'Watching screen'):
     (visible.length+1)+' in voice chat';
   }catch(error){
    if(!alive())return;
@@ -19680,10 +19680,40 @@ function openWiredGroupMedia(threadId,{watchSlot=null,preferScreen=false}={}){
      hostPreview=addPlayer(true,'Your screen preview',self);
      hostPreview.muted=true;hostPreview.srcObject=stream;
      if(screenOnly){
-      const track=screenStream.getVideoTracks()[0];const stopSharing=()=>{if(alive()){dialog.close();cleanup();}};
-      button('Stop sharing',stopSharing);track.onended=stopSharing;
-      if(track.readyState==='ended'){stopSharing();return;}
-      status.textContent='Sharing your screen';
+      const stopSharing=()=>{if(alive()){dialog.close();cleanup();}};
+      button('Stop sharing',stopSharing);
+      function watchScreenTrack(track){
+       track.onended=()=>{
+        if(!alive()||screenStream?.getVideoTracks()[0]!==track)return;
+        sharing=false;status.textContent='Screen sharing stopped · tap Resume sharing';
+        if(screenResume)screenResume.hidden=false;
+       };
+       track.onmute=()=>{if(alive()&&sharing)status.textContent='Screen sharing paused by browser';};
+       track.onunmute=()=>{if(alive()&&sharing)status.textContent='Sharing your screen';};
+       if(track.readyState==='ended')track.onended();
+      }
+      screenResume=button('Resume sharing',async()=>{
+       screenResume.disabled=true;
+       let capture;
+       try{
+        capture=await navigator.mediaDevices.getDisplayMedia({video:true,audio:false});
+        if(!alive()){capture.getTracks().forEach(track=>track.stop());return;}
+        const next=capture.getVideoTracks()[0],previous=screenStream?.getVideoTracks()[0];
+        if(!next||next.readyState==='ended')throw Error('No active screen selected.');
+        const replacements=[...peers.values()].map(async peer=>{
+         const sender=peer.pc.getSenders().find(item=>item.track===previous);
+         if(sender)try{await sender.replaceTrack(next);}catch{dropPeer(peer.id);}
+        });
+        stream.removeTrack(previous);stream.addTrack(next);screenStream=capture;sharing=true;
+        if(hostPreview)hostPreview.srcObject=stream;
+        watchScreenTrack(next);screenResume.hidden=true;
+        await Promise.all(replacements);
+        if(alive())void poll();
+       }catch(error){capture?.getTracks().forEach(track=>track.stop());if(alive())status.textContent=errorText(error);}
+       finally{if(screenResume)screenResume.disabled=false;}
+      });
+      screenResume.hidden=true;watchScreenTrack(screenStream.getVideoTracks()[0]);
+      if(sharing)status.textContent='Sharing your screen';
      }
     }
    }
