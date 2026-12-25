@@ -19476,7 +19476,7 @@ function openWiredGroupMedia(threadId,{watchSlot=null,preferScreen=false}={}){
   disposed=true;
   pttRelease?.();
   publishDucking(false);
-  document.removeEventListener('wired-stop-live-media',cleanup);barObserver.disconnect();bar.remove();window.removeEventListener('online',recoverRoom);document.removeEventListener('visibilitychange',recoverRoom);clearInterval(timer);clearInterval(speakerTimer);void voiceContext?.close().catch(()=>{});
+  document.removeEventListener('wired-stop-live-media',cleanup);barObserver.disconnect();bar.remove();window.removeEventListener('online',recoverRoom);window.removeEventListener('pageshow',recoverRoom);document.removeEventListener('visibilitychange',recoverRoom);clearInterval(timer);clearInterval(speakerTimer);void voiceContext?.close().catch(()=>{});
   for(const id of peers.keys())dropPeer(id);removeTile('self');screenStream?.getTracks().forEach(track=>track.stop());
   stream?.getTracks().forEach(track=>track.stop());
   if(hostPreview)hostPreview.srcObject=null;
@@ -19565,7 +19565,7 @@ function openWiredGroupMedia(threadId,{watchSlot=null,preferScreen=false}={}){
  }
  let lastRecovery=-Infinity;
  function recoverRoom(){if(!alive()||!session||document.hidden||!navigator.onLine)return;const now=performance.now();if(now-lastRecovery<4000)return;lastRecovery=now;roomFailures=0;void poll();for(const peer of peers.values())if(!peerConnected(peer)){peer.retries=0;clearTimeout(peer.retryTimer);peer.retryTimer=null;schedulePeerRecovery(peer,0);}}
- window.addEventListener('online',recoverRoom);document.addEventListener('visibilitychange',recoverRoom);
+ window.addEventListener('online',recoverRoom);window.addEventListener('pageshow',recoverRoom);document.addEventListener('visibilitychange',recoverRoom);
  async function poll(){
   if(!alive()){cleanup();return;}
   if(!navigator.onLine){status.textContent='Offline — waiting for internet…';return;}
@@ -19614,6 +19614,7 @@ function openWiredGroupMedia(threadId,{watchSlot=null,preferScreen=false}={}){
    if(!alive())return;
    if(error?.code==='42501'||error?.status===401||error?.status===403){dialog.close();cleanup();return;}
    if(!navigator.onLine){status.textContent='Offline — waiting for internet…';return;}
+   if(document.hidden){status.textContent='Connection interrupted — reconnecting when WIRED is active…';return;}
    if(++roomFailures>=6){toast('Live room connection lost. Please rejoin.');dialog.close();cleanup();return;}
    status.textContent='Room connection interrupted — retrying…';
   }finally{polling=false;}
