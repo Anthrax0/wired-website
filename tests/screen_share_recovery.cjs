@@ -1,0 +1,33 @@
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const vm = require('node:vm');
+const source = fs.readFileSync('app.js', 'utf8');
+const start = source.indexOf('      const stopSharing=()=>{if(alive()){dialog.close();cleanup();}};', source.indexOf('function openWiredGroupMedia('));
+const end = source.indexOf("      if(sharing)status.textContent='Sharing your screen';", start);
+assert(start >= 0 && end > start);
+const snippet = source.slice(start, end);
+const state = {status: {}, screenResume: null, sharing: true, closed: false, disposed: false, peers: new Map(), pollCount: 0};
+function track() { return {readyState:'live', muted:false, stop(){this.readyState='ended'}}; }
+const old = track(), next = track();
+state.screenStream = {getVideoTracks:()=>[old]};
+state.stream = {tracks:[old],removeTrack(t){this.tracks=this.tracks.filter(x=>x!==t)},addTrack(t){this.tracks.push(t)}};
+state.navigator = {mediaDevices:{getDisplayMedia:async options=>{assert.equal(options.audio,false);return {getVideoTracks:()=>[next],getTracks:()=>[next]}}}};
+state.dialog={close(){state.closed=true}};
+state.cleanup=()=>{state.disposed=true};
+state.alive=()=>!state.disposed;
+state.controls=[];
+state.button=(label,fn)=>{const b={label,onclick:fn,hidden:false,disabled:false};state.controls.push(b);return b};
+state.hostPreview={};state.dropPeer=id=>state.peers.delete(id);state.poll=async()=>{state.pollCount++};state.errorText=e=>e.message;
+let replaced=null;
+state.peers.set('viewer',{id:'viewer',pc:{getSenders:()=>[{track:old,replaceTrack:async t=>{replaced=t}}]}});
+vm.createContext(state);vm.runInContext(snippet,state);
+(async()=>{
+ old.onmute();assert.match(state.status.textContent,/paused/);
+ old.onunmute();assert.match(state.status.textContent,/Sharing your screen/);
+ old.readyState='ended';old.onended();
+ assert.equal(state.closed,false);assert.equal(state.disposed,false);assert.equal(state.sharing,false);assert.equal(state.screenResume.hidden,false);
+ await state.screenResume.onclick();
+ assert.equal(replaced,next);assert.equal(state.stream.tracks[0],next);assert.equal(state.sharing,true);assert.equal(state.screenResume.hidden,true);assert.equal(state.pollCount,1);
+ state.controls.find(b=>b.label==='Stop sharing').onclick();assert.equal(state.closed,true);assert.equal(state.disposed,true);
+ console.log('Screen-share recovery tests passed');
+})().catch(error=>{console.error(error);process.exitCode=1});
