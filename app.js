@@ -19100,8 +19100,8 @@ function mountWiredCallButtons(thread){
  if(!thread||thread.direct_archived||!thread.directPeer?.id||thread.directPeer.is_test_bot)return;
  const actions=wiredChatMediaMenu();if(!actions)return;
  const callButtons=new Map();
- for(const mode of ['voice','video']){
- const b=document.createElement('button');b.type='button';b.className='ghost small';b.textContent=mode==='voice'?'☎ Voice Call':'▣ Video Call';callButtons.set(mode,b);
+ for(const mode of ['voice']){
+ const b=document.createElement('button');b.type='button';b.className='ghost small';b.textContent='☎ Voice Call';callButtons.set(mode,b);
  b.onclick=async()=>{if(wiredCallStarting||wiredCallDialog?.open||document.querySelector('dialog[data-group-media-room][open]')){toast('You already have an active call or live room.');return;}wiredCallStarting=true;b.disabled=true;try{
  const uid=state.user?.id;if(!uid||state.activeThread!==thread.id)return;
  const {data,error}=await sb.from('wired_live_calls').insert({thread_id:thread.id,caller_id:uid,callee_id:thread.directPeer.id,mode}).select().single();
@@ -19140,6 +19140,7 @@ function mountWiredCallButtons(thread){
  const historyButton=document.createElement('button');historyButton.type='button';historyButton.className='ghost small';historyButton.textContent='Call History';historyButton.dataset.chatMenuAction='call-history';historyButton.setAttribute('aria-expanded','false');historyButton.onclick=()=>{history.open=!history.open;if(history.open)summary.focus({preventScroll:true});};history.addEventListener('toggle',()=>historyButton.setAttribute('aria-expanded',String(history.open)));actions.append(historyButton);
 }
 function showWiredCallDialog(call,uid){
+ if(!['voice','screen'].includes(call.mode))return;
  const screenOnly=call.mode==='screen';
  if(state.user?.id!==uid||wiredCallDialog?.open||document.querySelector('dialog[data-group-media-room][open]'))return;
  const d=document.createElement('dialog');wiredCallDialog=d;d.className='card';d.style.cssText='max-width:90vw;width:360px;background:#000;color:#fff;border:1px solid var(--neon-pink,#ff36b5);border-radius:16px;padding:20px';
@@ -19211,24 +19212,25 @@ function showWiredCallDialog(call,uid){
 async function pollWiredIncomingCalls(){
  const uid=state.user?.id;if(!uid||wiredCallBusy||wiredCallStarting||wiredCallDialog?.open||document.querySelector('dialog[data-group-media-room][open]'))return;
  wiredCallBusy=true;try{
- const {data,error}=await sb.from('wired_live_calls').select('id,thread_id,caller_id,callee_id,mode,status,expires_at').eq('callee_id',uid).eq('status','ringing').gt('expires_at',new Date().toISOString()).order('created_at',{ascending:false}).limit(1);
+ const {data,error}=await sb.from('wired_live_calls').select('id,thread_id,caller_id,callee_id,mode,status,expires_at').eq('callee_id',uid).in('mode',['voice','screen']).eq('status','ringing').gt('expires_at',new Date().toISOString()).order('created_at',{ascending:false}).limit(1);
  if(!error&&data?.length&&state.user?.id===uid)showWiredCallDialog(data[0],uid);
  }catch{}finally{wiredCallBusy=false;}
 }
 setInterval(()=>void pollWiredIncomingCalls(),2500);
 
 function wiredConnectMedia(call,uid,dialog,status,buttons,end){
+ if(!['voice','screen'].includes(call.mode))throw Error('Unsupported media session');
  const screenOnly=call.mode==='screen',preferScreen=screenOnly&&call.caller_id===uid;
  let stopped=false,pc=null,stream=null,timer=null,deadline=null,polling=false,cursor=0,queued=[],facing='user',switching=false,micButton=null,recoveryTimer=null,recoveryAttempts=0,connectedOnce=false,signalErrors=0,restarting=false;
- let cameraTrack=null,screenStream=null,sharing=false,shareBusy=false,videoSender=null;
+ let screenStream=null,sharing=false,videoSender=null;
  const panel=document.createElement('section');panel.style.cssText='display:grid;gap:8px;margin:12px 0';
- const remote=document.createElement(call.mode==='video'||screenOnly?'video':'audio'),local=document.createElement('video');
+ const remote=document.createElement(screenOnly?'video':'audio'),local=document.createElement('video');
  for(const el of [remote,local]){el.autoplay=true;el.playsInline=true;el.style.cssText='width:100%;max-height:220px;background:#000;border-radius:8px';}
- local.muted=true;if(!preferScreen)panel.append(remote);if(call.mode==='video'||preferScreen)panel.append(local);buttons.before(panel);
+ local.muted=true;if(!preferScreen)panel.append(remote);if(preferScreen)panel.append(local);buttons.before(panel);
  const controls=document.createElement('div');controls.style.cssText='display:flex;gap:8px;flex-wrap:wrap';panel.append(controls);
  function button(label,fn){const b=document.createElement('button');b.type='button';b.className='ghost small';b.textContent=label;b.onclick=fn;controls.append(b);return b;}
  function alive(){return !stopped&&dialog.open&&state.user?.id===uid;}
- function stop(){if(stopped)return;stopped=true;clearInterval(timer);clearTimeout(deadline);clearTimeout(recoveryTimer);window.removeEventListener('online',recoverOnline);window.removeEventListener('offline',recoverOffline);document.removeEventListener('visibilitychange',recoverOnline);pc?.close();screenStream?.getTracks().forEach(t=>t.stop());cameraTrack?.stop();stream?.getTracks().forEach(t=>t.stop());remote.srcObject=null;local.srcObject=null;controls.replaceChildren();}
+ function stop(){if(stopped)return;stopped=true;clearInterval(timer);clearTimeout(deadline);clearTimeout(recoveryTimer);window.removeEventListener('online',recoverOnline);window.removeEventListener('offline',recoverOffline);document.removeEventListener('visibilitychange',recoverOnline);pc?.close();screenStream?.getTracks().forEach(t=>t.stop());stream?.getTracks().forEach(t=>t.stop());remote.srcObject=null;local.srcObject=null;controls.replaceChildren();}
  function fail(e){if(!alive())return;status.textContent=String(e?.message||e);stop();}
  async function send(kind,payload){if(!alive())return;const {error}=await sb.from('wired_call_signals').insert({call_id:call.id,sender_id:uid,kind,payload});if(error)throw error;}
  function scheduleRecovery(delay=2500){
@@ -19285,9 +19287,9 @@ function wiredConnectMedia(call,uid,dialog,status,buttons,end){
   if(!alive()){capture.getTracks().forEach(t=>t.stop());return;}
   screenStream=capture;sharing=true;
  }
- const acquired=screenOnly?new MediaStream():await navigator.mediaDevices.getUserMedia({audio:true,video:call.mode==='video'?{facingMode:{ideal:facing}}:false});
+ const acquired=screenOnly?new MediaStream():await navigator.mediaDevices.getUserMedia({audio:true,video:false});
  if(!alive()){acquired.getTracks().forEach(t=>t.stop());screenStream?.getTracks().forEach(t=>t.stop());return;}
- stream=acquired;cameraTrack=stream.getVideoTracks()[0]||null;
+ stream=acquired;
  if(sharing){const track=screenStream.getVideoTracks()[0];if(!track||track.readyState==='ended')throw Error('No active screen selected.');stream.addTrack(track);}
  local.srcObject=stream;
  pc=new RTCPeerConnection({iceServers:[{urls:'stun:stun.cloudflare.com:3478'}]});
@@ -19308,58 +19310,6 @@ function wiredConnectMedia(call,uid,dialog,status,buttons,end){
  function updateMic(){const t=stream?.getAudioTracks()[0];if(t&&micButton)micButton.textContent=t.enabled?'Mute':'Unmute';}
  if(!screenOnly)micButton=button('Mute',()=>{const t=stream?.getAudioTracks()[0];if(t){t.enabled=!t.enabled;updateMic();}});
  if(preferScreen)button('Stop sharing',end);
- if(call.mode==='video'){
- const cameraButton=button(cameraTrack?.enabled?'Camera off':'Camera on',async()=>{
-  if(sharing||shareBusy||switching||!alive())return;
-  if(cameraTrack){cameraTrack.enabled=!cameraTrack.enabled;paintShare();return;}
-  switching=true;paintShare();let next=null;
-  try{
-   next=await navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:facing}},audio:false});
-   if(!alive())return;const track=next.getVideoTracks()[0];
-   await videoSender.replaceTrack(track);if(!alive())return;
-   cameraTrack=track;stream.addTrack(track);local.srcObject=stream;next=null;
-  }catch(e){if(alive())status.textContent='Camera unavailable: '+errorText(e);}
-  finally{next?.getTracks().forEach(t=>t.stop());switching=false;paintShare();}
- });
- const switchButton=button('Switch camera',async()=>{
-  if(switching||sharing||shareBusy||!cameraTrack||!alive())return;
-  switching=true;paintShare();let next=null;
-  try{const target=facing==='user'?'environment':'user',old=cameraTrack;
-   next=await navigator.mediaDevices.getUserMedia({video:{facingMode:{exact:target}},audio:false});if(!alive())return;
-   const track=next.getVideoTracks()[0];track.enabled=old.enabled;await videoSender.replaceTrack(track);if(!alive())return;
-   stream.removeTrack(old);old.stop();stream.addTrack(track);cameraTrack=track;local.srcObject=stream;facing=target;next=null;
-  }catch(e){if(alive())status.textContent='Camera switch unavailable';}
-  finally{next?.getTracks().forEach(t=>t.stop());switching=false;paintShare();}
- });
- const shareButton=button('Share screen',async()=>{
-  if(!alive()||shareBusy||switching)return;
-  if(!navigator.mediaDevices?.getDisplayMedia){toast('Screen sharing is not available in this browser. Try a supported browser or device.');return;}
-  shareBusy=true;paintShare();let capture=null;
-  try{
-   if(sharing){await restoreCamera();return;}
-   capture=await navigator.mediaDevices.getDisplayMedia({video:true,audio:false});if(!alive())return;
-   const track=capture.getVideoTracks()[0];if(!track||track.readyState==='ended')throw Error('No active screen selected.');
-   await videoSender.replaceTrack(track);if(!alive())return;
-   if(cameraTrack)stream.removeTrack(cameraTrack);stream.addTrack(track);screenStream=capture;capture=null;sharing=true;local.srcObject=stream;
-   watchScreenEnd(track);if(track.readyState==='ended')await restoreCamera();else status.textContent='Sharing your screen';
-  }catch(e){if(alive())status.textContent='Screen sharing unavailable: '+errorText(e);}
-  finally{capture?.getTracks().forEach(t=>t.stop());shareBusy=false;paintShare();}
- });
- function paintShare(){
-  shareButton.textContent=sharing?'Stop sharing':'Share screen';shareButton.disabled=shareBusy||switching;
-  cameraButton.textContent=cameraTrack?.enabled?'Camera off':'Camera on';cameraButton.disabled=sharing||shareBusy||switching;
-  switchButton.disabled=sharing||shareBusy||switching||!cameraTrack;
- }
- function watchScreenEnd(track){track.onended=()=>{if(!alive()||!sharing||shareBusy)return;shareBusy=true;paintShare();void restoreCamera().catch(()=>{if(alive())status.textContent='Screen share stopped. End the call to reset video.';}).finally(()=>{shareBusy=false;paintShare();});};}
- async function restoreCamera(){
-  if(!sharing)return;const track=screenStream?.getVideoTracks()[0];
-  await videoSender.replaceTrack(cameraTrack);if(!alive())return;
-  if(track){track.onended=null;stream.removeTrack(track);}if(cameraTrack)stream.addTrack(cameraTrack);local.srcObject=stream;
-  screenStream?.getTracks().forEach(t=>t.stop());screenStream=null;sharing=false;status.textContent=cameraTrack?.enabled?'Camera restored':'Screen sharing stopped — camera off';
- }
- if(sharing){const track=screenStream.getVideoTracks()[0];watchScreenEnd(track);if(track.readyState==='ended')void restoreCamera().catch(fail);}
- paintShare();
- }
  button('Enable playback',()=>remote.play().catch(()=>{status.textContent='Playback unavailable';}));
  status.textContent='Connecting directly…';deadline=setTimeout(()=>{deadline=null;if(pc?.connectionState!=='connected')scheduleRecovery(0);},45000);
  timer=setInterval(()=>void poll(),1000);
@@ -19379,7 +19329,7 @@ function mountWiredGroupMediaButton(thread){
  button.type='button';
  button.className='ghost small';
  button.dataset.groupMedia='';
- button.textContent='Group Voice & Live';
+ button.textContent='Group Voice & Screen Sharing';
  button.onclick=()=>openWiredGroupMedia(thread.id);
  menu.prepend(button);
 }
@@ -19392,8 +19342,8 @@ function openWiredGroupMedia(threadId,{watchSlot=null,preferScreen=false}={}){
  const dialog=document.createElement('dialog');
  dialog.className='wired-dialog';
  dialog.dataset.groupMediaRoom='';
- dialog.setAttribute('aria-label',watchSlot?'Watch party voice chat':'Group voice and livestream');
- dialog.innerHTML='<h2>Group Voice &amp; Live</h2><p role="status">Checking for a room…</p>'+
+ dialog.setAttribute('aria-label',watchSlot?'Watch party voice chat':'Group voice and screen sharing');
+ dialog.innerHTML='<h2>Group Voice &amp; Screen Sharing</h2><p role="status">Checking for a room…</p>'+
   '<div data-room-media></div><div class="card-actions" data-room-controls></div>'+
   '<button type="button" class="ghost" data-exit-room>Close</button>';
  const status=dialog.querySelector('[role="status"]'),media=dialog.querySelector('[data-room-media]');
@@ -19427,13 +19377,13 @@ function openWiredGroupMedia(threadId,{watchSlot=null,preferScreen=false}={}){
   dataToggle.onchange=()=>{lowBandwidth=dataToggle.checked;try{localStorage.setItem(bandwidthKey,lowBandwidth?'on':'off');}catch{}for(const peer of peers.values())void applyVoiceBandwidth(peer);};
  }
  media.style.cssText='display:grid;grid-template-columns:repeat(auto-fit,minmax(min(140px,100%),1fr));gap:8px;align-items:start';
- let session=null,stream=null,timer=null,cursor=0,polling=false,disposed=false,hostPreview=null,voiceContext=null,speakerTimer=null,screenStream=null,cameraTrack=null,sharing=false,mini=false,micControl=null,roomFailures=0;
+ let session=null,stream=null,timer=null,cursor=0,polling=false,disposed=false,hostPreview=null,voiceContext=null,speakerTimer=null,screenStream=null,sharing=false,mini=false,micControl=null,roomFailures=0;
  const bar=document.createElement('section');bar.setAttribute('aria-label','Active group room');bar.style.cssText='position:fixed;inset-inline:8px;bottom:calc(76px + env(safe-area-inset-bottom,0px));z-index:10000;display:none;align-items:center;gap:8px;padding:8px 12px;background:#090909;color:#fff;border:1px solid #22d3ee;border-radius:14px;box-shadow:0 4px 18px #000b;max-width:520px;margin-inline:auto';
  const expand=document.createElement('button');expand.type='button';expand.className='ghost small';expand.style.cssText='flex:1;text-align:left;min-width:0;overflow-wrap:anywhere';
  const mute=document.createElement('button');mute.type='button';mute.className='ghost small';mute.hidden=true;
  const leave=document.createElement('button');leave.type='button';leave.className='ghost small';leave.style.color='#ff6079';leave.textContent='Leave';bar.append(expand,mute,leave);
  function paintBar(){
-  expand.textContent=(session?.mode==='live'?'Livestream':'Group voice')+' · '+status.textContent+' · Expand';
+  expand.textContent=(session?.mode==='live'?'Screen sharing':'Group voice')+' · '+status.textContent+' · Expand';
   const mic=stream?.getAudioTracks()[0];mute.hidden=!mic;mute.textContent=mic?.enabled?'Mute':'Unmute';mute.setAttribute('aria-pressed',String(!!mic&&!mic.enabled));leave.textContent=session?.host===uid?'End room':'Leave';
  }
  const barObserver=new MutationObserver(paintBar);barObserver.observe(status,{childList:true,characterData:true,subtree:true});
@@ -19528,7 +19478,7 @@ function openWiredGroupMedia(threadId,{watchSlot=null,preferScreen=false}={}){
   pttRelease?.();
   publishDucking(false);
   document.removeEventListener('wired-stop-live-media',cleanup);barObserver.disconnect();bar.remove();window.removeEventListener('online',recoverRoom);document.removeEventListener('visibilitychange',recoverRoom);clearInterval(timer);clearInterval(speakerTimer);void voiceContext?.close().catch(()=>{});
-  for(const id of peers.keys())dropPeer(id);removeTile('self');screenStream?.getTracks().forEach(track=>track.stop());cameraTrack?.stop();
+  for(const id of peers.keys())dropPeer(id);removeTile('self');screenStream?.getTracks().forEach(track=>track.stop());
   stream?.getTracks().forEach(track=>track.stop());
   if(hostPreview)hostPreview.srcObject=null;
   if(session&&state.user?.id===uid)void roomRequest('leave').catch(()=>{});
@@ -19645,7 +19595,7 @@ function openWiredGroupMedia(threadId,{watchSlot=null,preferScreen=false}={}){
    const interrupted=[...peers.values()].some(peerInterrupted);
    const exhausted=[...peers.values()].some(peer=>peer.offers&&peer.retries>=3&&!peerConnected(peer));
    status.textContent=exhausted?'A peer connection failed — try reconnecting voice':interrupted?'Connection interrupted — reconnecting…':session.mode==='live'?
-    (session.host===uid?'Live · '+visible.length+' watching':'Watching livestream'):
+    (session.host===uid?'Sharing screen · '+visible.length+' watching':'Watching screen'):
     (visible.length+1)+' in voice chat';
   }catch(error){
    if(!alive())return;
@@ -19657,6 +19607,7 @@ function openWiredGroupMedia(threadId,{watchSlot=null,preferScreen=false}={}){
  }
  async function enter(action,mode,host,screenOnly=false){
   if(!alive()||session)return;
+  if(mode==='live'&&(action==='start'||host===uid))screenOnly=true;
   const publishing=mode==='voice'||action==='start'||host===uid;
   controls.querySelectorAll('button').forEach(control=>control.disabled=true);
   try{
@@ -19665,14 +19616,14 @@ function openWiredGroupMedia(threadId,{watchSlot=null,preferScreen=false}={}){
    if(voiceContext&&speakerTimer===null)speakerTimer=setInterval(updateSpeakers,180);
    if(!window.RTCPeerConnection)throw new Error('Live rooms are unavailable in this browser.');
    if(publishing){
-    if(!navigator.mediaDevices?.getUserMedia)throw new Error('This browser cannot access your microphone or camera.');
+    if(!screenOnly&&!navigator.mediaDevices?.getUserMedia)throw new Error('This browser cannot access your microphone.');
     status.textContent='Requesting media permission…';
     if(screenOnly){
      if(!navigator.mediaDevices?.getDisplayMedia)throw new Error('Screen sharing is unavailable in this browser.');
      screenStream=await navigator.mediaDevices.getDisplayMedia({video:true,audio:false});
      if(!alive()){screenStream.getTracks().forEach(track=>track.stop());return;}
     }
-    stream=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:true,noiseSuppression:true,autoGainControl:true},video:mode==='live'&&!screenOnly});
+    stream=screenOnly?new MediaStream():await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:true,noiseSuppression:true,autoGainControl:true},video:false});
     if(!alive()){stream.getTracks().forEach(track=>track.stop());screenStream?.getTracks().forEach(track=>track.stop());return;}
     if(screenOnly){const track=screenStream.getVideoTracks()[0];if(!track||track.readyState==='ended')throw new Error('No active screen selected.');stream.addTrack(track);sharing=true;}
     if(watchSlot&&pushToTalk)stream.getAudioTracks().forEach(track=>track.enabled=false);
@@ -19713,57 +19664,13 @@ function openWiredGroupMedia(threadId,{watchSlot=null,preferScreen=false}={}){
      }
     }
     if(mode==='live'){
-     hostPreview=addPlayer(true,'Your livestream preview',self);
+     hostPreview=addPlayer(true,'Your screen preview',self);
      hostPreview.muted=true;hostPreview.srcObject=stream;
      if(screenOnly){
       const track=screenStream.getVideoTracks()[0];const stopSharing=()=>{if(alive()){dialog.close();cleanup();}};
       button('Stop sharing',stopSharing);track.onended=stopSharing;
       if(track.readyState==='ended'){stopSharing();return;}
       status.textContent='Sharing your screen';
-     }else{
-     cameraTrack=stream.getVideoTracks()[0];
-     const cameraButton=cameraTrack?button('Camera off',event=>{
-      if(sharing)return;cameraTrack.enabled=!cameraTrack.enabled;
-      event.currentTarget.textContent=cameraTrack.enabled?'Camera off':'Camera on';
-     }):null;
-     if(cameraTrack&&navigator.mediaDevices?.getDisplayMedia){
-      let changing=false;
-      const shareButton=button('Share screen',async()=>{
-       if(changing||!alive())return;changing=true;shareButton.disabled=true;
-       try{
-        if(sharing){await restoreCamera();return;}
-        const capture=await navigator.mediaDevices.getDisplayMedia({video:true,audio:false});
-        if(!alive()){capture.getTracks().forEach(track=>track.stop());return;}
-        const track=capture.getVideoTracks()[0];
-        if(!track){capture.getTracks().forEach(t=>t.stop());return;}
-        screenStream=capture;
-        await replaceVideo(track);sharing=true;shareButton.textContent='Stop sharing';if(cameraButton)cameraButton.disabled=true;
-        track.onended=()=>{if(alive())void restoreCamera().catch(()=>{status.textContent='Could not restore camera. Leave and rejoin the room.';});};
-        status.textContent='Sharing your screen';
-       }catch(error){
-        if(!sharing){screenStream?.getTracks().forEach(t=>t.stop());screenStream=null;}
-        if(alive())status.textContent='Screen sharing unavailable: '+errorText(error);
-       }finally{changing=false;shareButton.disabled=false;}
-      });
-      async function replaceVideo(next){
-       const previous=stream.getVideoTracks()[0],updated=[];
-       try{
-        for(const peer of peers.values()){
-         const sender=peer.pc.getSenders().find(item=>item.track?.kind==='video');
-         if(sender){await sender.replaceTrack(next);updated.push(sender);}
-        }
-       }catch(error){await Promise.allSettled(updated.map(sender=>sender.replaceTrack(previous)));throw error;}
-       if(!alive())return;
-       if(previous)stream.removeTrack(previous);stream.addTrack(next);hostPreview.srcObject=stream;
-      }
-      async function restoreCamera(){
-       if(!sharing)return;
-       await replaceVideo(cameraTrack);sharing=false;
-       screenStream?.getTracks().forEach(t=>t.stop());screenStream=null;
-       shareButton.textContent='Share screen';if(cameraButton)cameraButton.disabled=false;
-       status.textContent='Camera restored';
-      }
-     }
      }
     }
    }
@@ -19787,13 +19694,13 @@ function openWiredGroupMedia(threadId,{watchSlot=null,preferScreen=false}={}){
   if(!alive())return;
   if(room){
    if(watchSlot&&room.mode!=='voice'){status.textContent='A livestream is already active in this chat. Voice chat is unavailable until it ends.';return;}
-   status.textContent=room.mode==='live'?'A livestream is running.':'A group voice chat is open.';
-   button(room.mode==='voice'?'Join voice chat':room.host===uid?'Resume livestream':'Watch livestream',()=>void enter('join',room.mode,room.host));
+   status.textContent=room.mode==='live'?'Screen sharing is running.':'A group voice chat is open.';
+   button(room.mode==='voice'?'Join voice chat':room.host===uid?'Resume screen sharing':'Watch screen',()=>void enter('join',room.mode,room.host));
   }else{
-   status.textContent=preferScreen?'Share your screen with this chat. Your camera stays off.':'Start voice chat or go live in this chat.';
+   status.textContent=preferScreen?'Share your screen with this chat. No camera or microphone access.':'Start voice chat or share your screen.';
    if(preferScreen&&!watchSlot)button('Start screen sharing',()=>void enter('start','live',null,true));
-   button('Start voice chat',()=>void enter('start','voice'));
-   if(!watchSlot)button('Start livestream',()=>void enter('start','live'));
+   if(!preferScreen)button('Start voice chat',()=>void enter('start','voice'));
+   
    if(!preferScreen&&!watchSlot)button('Share screen',()=>void enter('start','live',null,true));
   }
  }).catch(error=>{if(alive())status.textContent=errorText(error);});
