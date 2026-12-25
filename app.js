@@ -19329,7 +19329,7 @@ function mountWiredGroupMediaButton(thread){
  button.type='button';
  button.className='ghost small';
  button.dataset.groupMedia='';
- button.textContent='Group Voice & Screen Sharing';
+ button.textContent='Group Voice Chat';
  button.onclick=()=>openWiredGroupMedia(thread.id);
  menu.prepend(button);
 }
@@ -19342,8 +19342,9 @@ function openWiredGroupMedia(threadId,{watchSlot=null,preferScreen=false}={}){
  const dialog=document.createElement('dialog');
  dialog.className='wired-dialog';
  dialog.dataset.groupMediaRoom='';
- dialog.setAttribute('aria-label',watchSlot?'Watch party voice chat':'Group voice and screen sharing');
- dialog.innerHTML='<h2>Group Voice &amp; Screen Sharing</h2><p role="status">Checking for a room…</p>'+
+ const roomTitle=watchSlot?'Watch party voice chat':preferScreen?'Screen Sharing':'Group Voice Chat';
+ dialog.setAttribute('aria-label',roomTitle);
+ dialog.innerHTML='<h2>'+roomTitle+'</h2><p role="status">Checking for a room…</p>'+
   '<div data-room-media></div><div class="card-actions" data-room-controls></div>'+
   '<button type="button" class="ghost" data-exit-room>Close</button>';
  const status=dialog.querySelector('[role="status"]'),media=dialog.querySelector('[data-room-media]');
@@ -19737,14 +19738,15 @@ function openWiredGroupMedia(threadId,{watchSlot=null,preferScreen=false}={}){
   if(!alive())return;
   if(room){
    if(watchSlot&&room.mode!=='voice'){status.textContent='A livestream is already active in this chat. Voice chat is unavailable until it ends.';return;}
+   const activeTitle=watchSlot?'Watch party voice chat':room.mode==='live'?'Screen Sharing':'Group Voice Chat';
+   dialog.setAttribute('aria-label',activeTitle);dialog.querySelector('h2').textContent=activeTitle;
    status.textContent=room.mode==='live'?'Screen sharing is running.':'A group voice chat is open.';
    button(room.mode==='voice'?'Join voice chat':room.host===uid?'Resume screen sharing':'Watch screen',()=>void enter('join',room.mode,room.host));
   }else{
-   status.textContent=preferScreen?'Share your screen with this chat. No camera or microphone access.':'Start voice chat or share your screen.';
+   status.textContent=preferScreen?'Share your screen with this chat. No camera or microphone access.':'Start a group voice chat.';
    if(preferScreen&&!watchSlot)button('Start screen sharing',()=>void enter('start','live',null,true));
    if(!preferScreen)button('Start voice chat',()=>void enter('start','voice'));
    
-   if(!preferScreen&&!watchSlot)button('Share screen',()=>void enter('start','live',null,true));
   }
  }).catch(error=>{if(alive())status.textContent=errorText(error);});
 }
