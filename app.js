@@ -14297,6 +14297,10 @@ function wiredChatMediaMenu(){
  const style=document.createElement('style');style.textContent='[data-wired-media-menu]>button:not([hidden]){background:transparent!important;border:0!important;box-shadow:none!important;border-radius:6px!important;text-align:left;min-height:44px;padding:6px 10px;color:inherit;font-size:14px;font-weight:500} [data-wired-media-menu]>button[data-chat-menu-icon]:not([data-chat-menu-icon=""])::before{content:attr(data-chat-menu-icon);display:inline-block;width:20px;font-size:15px} [data-wired-media-menu]>button[data-chat-menu-group]{text-align:left} [data-wired-media-menu]>button.wired-chat-menu-danger{color:#ff6666!important;border-top:1px solid #ffffff24!important;border-radius:0!important} [data-wired-media-menu]>button:focus-visible{outline:2px solid currentColor}';menu.append(style);
  details.append(summary,menu);actions.append(details);
  for(const id of ['openChatMessageSearch','inviteFollowersBtn','leaveChatBtn']){const button=$(id);if(button)menu.append(button);}
+ const shareThread=state.threads.find(t=>t.id===state.activeThread);
+ if(shareThread&&!shareThread.direct_archived){
+  const share=document.createElement('button');share.type='button';share.className='ghost small';share.textContent='Screen Sharing';share.dataset.chatMenuAction='screen-share';share.onclick=()=>void openWiredScreenSharing(shareThread,share);menu.append(share);
+ }
  const gallery=document.createElement('button');gallery.type='button';gallery.className='ghost small';gallery.textContent='Shared Media';gallery.dataset.chatMenuAction='shared-media';gallery.onclick=openWiredSharedMedia;menu.append(gallery);
  const display=document.createElement('button');display.type='button';display.className='ghost small';display.textContent='Chat Display';display.dataset.chatMenuAction='display';display.onclick=openWiredChatDisplaySettings;menu.append(display);
  mountThreadMuteButton(menu);
@@ -19083,17 +19087,25 @@ function startWiredRingtone(){
  }
  ring();wiredRingtoneTimer=setInterval(ring,2200);
 }
+async function openWiredScreenSharing(thread,control){
+ if(!thread||thread.direct_archived||state.activeThread!==thread.id||!state.user?.id)return;
+ if(!navigator.mediaDevices?.getDisplayMedia){toast('This device or browser cannot broadcast its screen. Screen sharing requires a browser with screen capture support.');return;}
+ if(['group','community'].includes(thread.kind)&&!thread.directPeer?.id){openWiredGroupMedia(thread.id,{preferScreen:true});return;}
+ if(!thread.directPeer?.id||thread.directPeer.is_test_bot){toast('Screen sharing is available with other members in a live chat.');return;}
+ if(wiredCallStarting||wiredCallDialog?.open||document.querySelector('dialog[data-group-media-room][open]')){toast('You already have an active call or live room.');return;}
+ const uid=state.user.id;wiredCallStarting=true;control.disabled=true;
+ try{const {data,error}=await sb.from('wired_live_calls').insert({thread_id:thread.id,caller_id:uid,callee_id:thread.directPeer.id,mode:'video'}).select().single();if(error)throw error;if(state.user?.id===uid)showWiredCallDialog(data,uid,{preferScreen:true});}catch(e){toast(errorText(e));}finally{wiredCallStarting=false;control.disabled=false;}
+}
 function mountWiredCallButtons(thread){
  if(!thread||thread.direct_archived||!thread.directPeer?.id||thread.directPeer.is_test_bot)return;
  const actions=wiredChatMediaMenu();if(!actions)return;
  const callButtons=new Map();
- for(const entry of ['voice','video','screen']){
- const share=entry==='screen',mode=share?'video':entry;
- const b=document.createElement('button');b.type='button';b.className='ghost small';b.textContent=share?'Screen Sharing':mode==='voice'?'☎ Voice Call':'▣ Video Call';if(share)b.dataset.chatMenuAction='screen-share';else callButtons.set(mode,b);
- b.onclick=async()=>{if(share&&!navigator.mediaDevices?.getDisplayMedia){toast('Screen sharing is not available in this browser. Try a supported browser or device.');return;}if(wiredCallStarting||wiredCallDialog?.open||document.querySelector('dialog[data-group-media-room][open]')){toast('You already have an active call or live room.');return;}wiredCallStarting=true;b.disabled=true;try{
+ for(const mode of ['voice','video']){
+ const b=document.createElement('button');b.type='button';b.className='ghost small';b.textContent=mode==='voice'?'☎ Voice Call':'▣ Video Call';callButtons.set(mode,b);
+ b.onclick=async()=>{if(wiredCallStarting||wiredCallDialog?.open||document.querySelector('dialog[data-group-media-room][open]')){toast('You already have an active call or live room.');return;}wiredCallStarting=true;b.disabled=true;try{
  const uid=state.user?.id;if(!uid||state.activeThread!==thread.id)return;
  const {data,error}=await sb.from('wired_live_calls').insert({thread_id:thread.id,caller_id:uid,callee_id:thread.directPeer.id,mode}).select().single();
- if(error)throw error;if(state.user?.id===uid)showWiredCallDialog(data,uid,{preferScreen:share});
+ if(error)throw error;if(state.user?.id===uid)showWiredCallDialog(data,uid);
  }catch(e){toast(errorText(e));}finally{wiredCallStarting=false;b.disabled=false;}};
  actions.insertBefore(b,actions.querySelector('[data-watch-open],#leaveChatBtn'));
  }
@@ -19368,7 +19380,7 @@ function mountWiredGroupMediaButton(thread){
  menu.prepend(button);
 }
 
-function openWiredGroupMedia(threadId,{watchSlot=null}={}){
+function openWiredGroupMedia(threadId,{watchSlot=null,preferScreen=false}={}){
  const uid=state.user?.id;
  if(!uid||state.activeThread!==threadId)return;
  if(wiredCallStarting||wiredCallDialog?.open){toast('End your direct call before joining a live room.');return;}
@@ -19639,7 +19651,7 @@ function openWiredGroupMedia(threadId,{watchSlot=null}={}){
    status.textContent='Room connection interrupted — retrying…';
   }finally{polling=false;}
  }
- async function enter(action,mode,host){
+ async function enter(action,mode,host,screenOnly=false){
   if(!alive()||session)return;
   const publishing=mode==='voice'||action==='start'||host===uid;
   controls.querySelectorAll('button').forEach(control=>control.disabled=true);
@@ -19651,8 +19663,14 @@ function openWiredGroupMedia(threadId,{watchSlot=null}={}){
    if(publishing){
     if(!navigator.mediaDevices?.getUserMedia)throw new Error('This browser cannot access your microphone or camera.');
     status.textContent='Requesting media permission…';
-    stream=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:true,noiseSuppression:true,autoGainControl:true},video:mode==='live'});
-    if(!alive()){stream.getTracks().forEach(track=>track.stop());return;}
+    if(screenOnly){
+     if(!navigator.mediaDevices?.getDisplayMedia)throw new Error('Screen sharing is unavailable in this browser.');
+     screenStream=await navigator.mediaDevices.getDisplayMedia({video:true,audio:false});
+     if(!alive()){screenStream.getTracks().forEach(track=>track.stop());return;}
+    }
+    stream=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:true,noiseSuppression:true,autoGainControl:true},video:mode==='live'&&!screenOnly});
+    if(!alive()){stream.getTracks().forEach(track=>track.stop());screenStream?.getTracks().forEach(track=>track.stop());return;}
+    if(screenOnly){const track=screenStream.getVideoTracks()[0];if(!track||track.readyState==='ended')throw new Error('No active screen selected.');stream.addTrack(track);sharing=true;}
     if(watchSlot&&pushToTalk)stream.getAudioTracks().forEach(track=>track.enabled=false);
    }
    session=await request(action,{p_mode:mode});
@@ -19693,6 +19711,12 @@ function openWiredGroupMedia(threadId,{watchSlot=null}={}){
     if(mode==='live'){
      hostPreview=addPlayer(true,'Your livestream preview',self);
      hostPreview.muted=true;hostPreview.srcObject=stream;
+     if(screenOnly){
+      const track=screenStream.getVideoTracks()[0];const stopSharing=()=>{if(alive()){dialog.close();cleanup();}};
+      button('Stop sharing',stopSharing);track.onended=stopSharing;
+      if(track.readyState==='ended'){stopSharing();return;}
+      status.textContent='Sharing your screen';
+     }else{
      cameraTrack=stream.getVideoTracks()[0];
      const cameraButton=cameraTrack?button('Camera off',event=>{
       if(sharing)return;cameraTrack.enabled=!cameraTrack.enabled;
@@ -19736,12 +19760,14 @@ function openWiredGroupMedia(threadId,{watchSlot=null}={}){
        status.textContent='Camera restored';
       }
      }
+     }
     }
    }
    timer=setInterval(()=>void poll(),1800);
    void poll();
   }catch(error){
    stream?.getTracks().forEach(track=>track.stop());
+   screenStream?.getTracks().forEach(track=>track.stop());screenStream=null;sharing=false;
    stream=null;
    if(alive()){
     status.textContent=errorText(error);
@@ -19760,9 +19786,11 @@ function openWiredGroupMedia(threadId,{watchSlot=null}={}){
    status.textContent=room.mode==='live'?'A livestream is running.':'A group voice chat is open.';
    button(room.mode==='voice'?'Join voice chat':room.host===uid?'Resume livestream':'Watch livestream',()=>void enter('join',room.mode,room.host));
   }else{
-   status.textContent='Start voice chat or go live in this chat.';
+   status.textContent=preferScreen?'Share your screen with this chat. Your camera stays off.':'Start voice chat or go live in this chat.';
+   if(preferScreen&&!watchSlot)button('Start screen sharing',()=>void enter('start','live',null,true));
    button('Start voice chat',()=>void enter('start','voice'));
    if(!watchSlot)button('Start livestream',()=>void enter('start','live'));
+   if(!preferScreen&&!watchSlot)button('Share screen',()=>void enter('start','live',null,true));
   }
  }).catch(error=>{if(alive())status.textContent=errorText(error);});
 }
