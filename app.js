@@ -19094,7 +19094,7 @@ async function openWiredScreenSharing(thread,control){
  if(!thread.directPeer?.id||thread.directPeer.is_test_bot){toast('Screen sharing is available with other members in a live chat.');return;}
  if(wiredCallStarting||wiredCallDialog?.open||document.querySelector('dialog[data-group-media-room][open]')){toast('You already have an active call or live room.');return;}
  const uid=state.user.id;wiredCallStarting=true;control.disabled=true;
- try{const {data,error}=await sb.from('wired_live_calls').insert({thread_id:thread.id,caller_id:uid,callee_id:thread.directPeer.id,mode:'video'}).select().single();if(error)throw error;if(state.user?.id===uid)showWiredCallDialog(data,uid,{preferScreen:true});}catch(e){toast(errorText(e));}finally{wiredCallStarting=false;control.disabled=false;}
+ try{const {data,error}=await sb.from('wired_live_calls').insert({thread_id:thread.id,caller_id:uid,callee_id:thread.directPeer.id,mode:'screen'}).select().single();if(error)throw error;if(state.user?.id===uid)showWiredCallDialog(data,uid);}catch(e){toast(errorText(e));}finally{wiredCallStarting=false;control.disabled=false;}
 }
 function mountWiredCallButtons(thread){
  if(!thread||thread.direct_archived||!thread.directPeer?.id||thread.directPeer.is_test_bot)return;
@@ -19126,10 +19126,10 @@ function mountWiredCallButtons(thread){
    const label=expired?(incoming?'Missed call':'No answer'):call.status==='declined'?'Declined call':call.status==='ended'?'Call ended':call.status==='accepted'?'Accepted call':'Ringing';
    const row=document.createElement('div');row.style.cssText='display:flex;align-items:center;gap:8px;padding:8px 0;border-bottom:1px solid #333';
    const detail=document.createElement('div');detail.style.cssText='flex:1;min-width:0';
-   const name=document.createElement('strong');name.textContent=(incoming?'↙ ':'↗ ')+label+' · '+(call.mode==='video'?'Video':'Voice');if(expired&&incoming)name.style.color='#ff6079';
+   const name=document.createElement('strong');name.textContent=(incoming?'↙ ':'↗ ')+label+' · '+(call.mode==='screen'?'Screen sharing':call.mode==='video'?'Video':'Voice');if(expired&&incoming)name.style.color='#ff6079';
    const time=document.createElement('p');time.className='meta';time.textContent=new Date(call.created_at).toLocaleString();detail.append(name,time);row.append(detail);
    if(expired||['ended','declined'].includes(call.status)){
-    const callback=document.createElement('button');callback.type='button';callback.className='ghost small';callback.textContent='Call back';callback.onclick=()=>callButtons.get(call.mode)?.click();row.append(callback);
+    const callback=document.createElement('button');callback.type='button';callback.className='ghost small';callback.textContent=call.mode==='screen'?'Share screen':'Call back';callback.onclick=()=>call.mode==='screen'?void openWiredScreenSharing(thread,callback):callButtons.get(call.mode)?.click();row.append(callback);
    }
    list.append(row);
   }
@@ -19139,14 +19139,15 @@ function mountWiredCallButtons(thread){
  history.addEventListener('wired-call-history-refresh',()=>{if(history.open)void refresh();});history.dataset.wiredCallHistory='';
  const historyButton=document.createElement('button');historyButton.type='button';historyButton.className='ghost small';historyButton.textContent='Call History';historyButton.dataset.chatMenuAction='call-history';historyButton.setAttribute('aria-expanded','false');historyButton.onclick=()=>{history.open=!history.open;if(history.open)summary.focus({preventScroll:true});};history.addEventListener('toggle',()=>historyButton.setAttribute('aria-expanded',String(history.open)));actions.append(historyButton);
 }
-function showWiredCallDialog(call,uid,{preferScreen=false}={}){
+function showWiredCallDialog(call,uid){
+ const screenOnly=call.mode==='screen';
  if(state.user?.id!==uid||wiredCallDialog?.open||document.querySelector('dialog[data-group-media-room][open]'))return;
  const d=document.createElement('dialog');wiredCallDialog=d;d.className='card';d.style.cssText='max-width:90vw;width:360px;background:#000;color:#fff;border:1px solid var(--neon-pink,#ff36b5);border-radius:16px;padding:20px';
  const incoming=call.callee_id===uid;
  d.innerHTML='<h2 style="text-align:center;color:#ff36b5"></h2><section data-call-avatar style="display:grid;place-items:center;margin:12px 0"></section><strong data-call-name style="display:block;text-align:center;font-size:1.25rem">WIRED member</strong><p role="status" style="text-align:center"></p><div data-call-buttons style="display:flex;justify-content:center;gap:10px;flex-wrap:wrap"></div>';
- d.querySelector('h2').textContent=(incoming?'Incoming ':'Outgoing ')+call.mode+' call';
+ d.querySelector('h2').textContent=screenOnly?(incoming?'Incoming screen sharing request':'Outgoing screen sharing request'):(incoming?'Incoming ':'Outgoing ')+call.mode+' call';
  const status=d.querySelector('p'),buttons=d.querySelector('[data-call-buttons]');
- status.textContent=incoming?'Ringing…':'Calling…';
+ status.textContent=screenOnly?(incoming?'A member wants to share their screen.':'Waiting for viewer…'):(incoming?'Ringing…':'Calling…');
  const peer=incoming?call.caller_id:call.callee_id;
  const avatar=d.querySelector('[data-call-avatar]');avatar.innerHTML=profilePortraitMarkup(null,null,'',peer);
  let timer,busy=false,media=null,mini=false,memberName='WIRED member',closed=false,expires=Date.parse(call.expires_at),pollingCall=false;
@@ -19155,9 +19156,9 @@ function showWiredCallDialog(call,uid,{preferScreen=false}={}){
  bar.style.cssText='position:fixed;inset-inline:8px;bottom:calc(76px + env(safe-area-inset-bottom,0px));z-index:10000;display:none;align-items:center;gap:8px;padding:8px 12px;background:#090909;color:#fff;border:1px solid #ff36b5;border-radius:14px;box-shadow:0 4px 18px #000b;max-width:520px;margin-inline:auto';
  const expand=document.createElement('button');expand.type='button';expand.className='ghost small';expand.style.cssText='flex:1;min-width:0;text-align:left;overflow-wrap:anywhere';bar.append(expand);
  const mute=document.createElement('button');mute.type='button';mute.className='ghost small';mute.hidden=true;mute.textContent='Mute';bar.append(mute);
- const hangup=document.createElement('button');hangup.type='button';hangup.className='ghost small';hangup.style.color='#ff6079';hangup.textContent='End call';bar.append(hangup);
+ const hangup=document.createElement('button');hangup.type='button';hangup.className='ghost small';hangup.style.color='#ff6079';hangup.textContent=screenOnly?'End screen sharing':'End call';bar.append(hangup);
  function paintBar(){
-  expand.textContent=(call.mode==='video'?'Video call':'Voice call')+' · '+memberName+' · '+status.textContent+' · Expand';
+  expand.textContent=(screenOnly?'Screen sharing':call.mode==='video'?'Video call':'Voice call')+' · '+memberName+' · '+status.textContent+' · Expand';
   const mic=media?.micState();mute.hidden=mic==null;mute.textContent=mic===false?'Unmute':'Mute';mute.setAttribute('aria-pressed',String(mic===false));
  }
  const observer=new MutationObserver(paintBar);observer.observe(status,{childList:true,characterData:true,subtree:true});
@@ -19173,7 +19174,7 @@ function showWiredCallDialog(call,uid,{preferScreen=false}={}){
  sb.from('profiles').select('username,avatar_url,equipped_frame_item_id').eq('id',peer).maybeSingle().then(({data})=>{if(!d.isConnected)return;memberName=data?.username||memberName;d.querySelector('[data-call-name]').textContent=memberName;avatar.innerHTML=profilePortraitMarkup(data?.avatar_url,data?.equipped_frame_item_id,'',peer);paintBar();}).catch(()=>{});
  mountWiredLiveActivityRow(bar,'direct-call');
  function startMedia(){
-  if(media)return;stopWiredRingtone();media=wiredConnectMedia(call,uid,d,status,buttons,()=>void transition('ended'),{preferScreen});
+  if(media)return;stopWiredRingtone();media=wiredConnectMedia(call,uid,d,status,buttons,()=>void transition('ended'));
   const minimizeButton=document.createElement('button');minimizeButton.type='button';minimizeButton.className='ghost';minimizeButton.textContent='Minimize';minimizeButton.onclick=minimize;buttons.prepend(minimizeButton);
   paintBar();
  }
@@ -19190,12 +19191,12 @@ function showWiredCallDialog(call,uid,{preferScreen=false}={}){
  else query=query.in('status',['ringing','accepted']);
  const {data,error}=await query.select('id').maybeSingle();
  if(error||!data)throw error||new Error('Call no longer available');
- if(next==='accepted'&&!closed&&state.user?.id===uid){call.status='accepted';buttons.replaceChildren();add('End call','ended');startMedia();}
+ if(next==='accepted'&&!closed&&state.user?.id===uid){call.status='accepted';buttons.replaceChildren();add(screenOnly?'End screen sharing':'End call','ended');startMedia();}
  }catch(e){if(closed)toast('Call closed on this device. Server status could not be confirmed.');else{toast(errorText(e));close();}}
  finally{busy=false;}
  }
  function add(label,next){const b=document.createElement('button');b.type='button';b.className=next==='accepted'?'primary':'ghost';b.textContent=label;b.onclick=()=>void transition(next);buttons.append(b);}
- if(incoming){add('Accept','accepted');add('Decline','declined');}else add('Cancel','ended');
+ if(incoming){add(screenOnly?'Accept screen sharing':'Accept','accepted');add('Decline','declined');}else add('Cancel','ended');
  d.addEventListener('cancel',e=>{e.preventDefault();void transition(incoming&&call.status==='ringing'?'declined':'ended');});
  document.body.append(d);d.showModal();if(incoming&&call.status==='ringing')startWiredRingtone();
  timer=setInterval(async()=>{if(busy||closed||pollingCall)return;if(state.user?.id!==uid){close();return;}
@@ -19204,7 +19205,7 @@ function showWiredCallDialog(call,uid,{preferScreen=false}={}){
  if(closed||busy||state.user?.id!==uid)return;
  if(error){if(call.status==='ringing'&&Date.now()>=expires)close();return;}
  if(!data||['ended','declined'].includes(data.status)||(data.status==='ringing'&&Date.parse(data.expires_at)<=Date.now())){close();return;}
- if(data.status==='accepted'&&call.status!=='accepted'){call.status='accepted';buttons.replaceChildren();add('End call','ended');startMedia();}
+ if(data.status==='accepted'&&call.status!=='accepted'){call.status='accepted';buttons.replaceChildren();add(screenOnly?'End screen sharing':'End call','ended');startMedia();}
  }catch{if(call.status==='ringing'&&Date.now()>=expires)close();}finally{pollingCall=false;}},2000);
 }
 async function pollWiredIncomingCalls(){
@@ -19216,13 +19217,14 @@ async function pollWiredIncomingCalls(){
 }
 setInterval(()=>void pollWiredIncomingCalls(),2500);
 
-function wiredConnectMedia(call,uid,dialog,status,buttons,end,{preferScreen=false}={}){
+function wiredConnectMedia(call,uid,dialog,status,buttons,end){
+ const screenOnly=call.mode==='screen',preferScreen=screenOnly&&call.caller_id===uid;
  let stopped=false,pc=null,stream=null,timer=null,deadline=null,polling=false,cursor=0,queued=[],facing='user',switching=false,micButton=null,recoveryTimer=null,recoveryAttempts=0,connectedOnce=false,signalErrors=0,restarting=false;
  let cameraTrack=null,screenStream=null,sharing=false,shareBusy=false,videoSender=null;
  const panel=document.createElement('section');panel.style.cssText='display:grid;gap:8px;margin:12px 0';
- const remote=document.createElement(call.mode==='video'?'video':'audio'),local=document.createElement('video');
+ const remote=document.createElement(call.mode==='video'||screenOnly?'video':'audio'),local=document.createElement('video');
  for(const el of [remote,local]){el.autoplay=true;el.playsInline=true;el.style.cssText='width:100%;max-height:220px;background:#000;border-radius:8px';}
- local.muted=true;panel.append(remote);if(call.mode==='video')panel.append(local);buttons.before(panel);
+ local.muted=true;if(!preferScreen)panel.append(remote);if(call.mode==='video'||preferScreen)panel.append(local);buttons.before(panel);
  const controls=document.createElement('div');controls.style.cssText='display:flex;gap:8px;flex-wrap:wrap';panel.append(controls);
  function button(label,fn){const b=document.createElement('button');b.type='button';b.className='ghost small';b.textContent=label;b.onclick=fn;controls.append(b);return b;}
  function alive(){return !stopped&&dialog.open&&state.user?.id===uid;}
@@ -19275,21 +19277,22 @@ function wiredConnectMedia(call,uid,dialog,status,buttons,end,{preferScreen=fals
  cursor=sig.id;
  }
  }catch(e){if(alive()&&++signalErrors>=3){status.textContent='Signaling interrupted — retrying…';if(connectedOnce&&pc?.connectionState!=='connected')scheduleRecovery();}}finally{polling=false;}}
- button(preferScreen?'Start screen sharing':'Connect media',async function(){this.disabled=true;try{
- if(!navigator.mediaDevices?.getUserMedia||!window.RTCPeerConnection)throw Error('This browser does not support secure live calls.');
+ button(screenOnly?(preferScreen?'Start screen sharing':'Watch screen'):'Connect media',async function(){this.disabled=true;try{
+ if(!window.RTCPeerConnection||(!screenOnly&&!navigator.mediaDevices?.getUserMedia)||(preferScreen&&!navigator.mediaDevices?.getDisplayMedia))throw Error('This browser does not support this media session.');
  status.textContent='Requesting media permission…';
  if(preferScreen){
   const capture=await navigator.mediaDevices.getDisplayMedia({video:true,audio:false});
   if(!alive()){capture.getTracks().forEach(t=>t.stop());return;}
   screenStream=capture;sharing=true;
  }
- const acquired=await navigator.mediaDevices.getUserMedia({audio:true,video:call.mode==='video'&&!preferScreen?{facingMode:{ideal:facing}}:false});
+ const acquired=screenOnly?new MediaStream():await navigator.mediaDevices.getUserMedia({audio:true,video:call.mode==='video'?{facingMode:{ideal:facing}}:false});
  if(!alive()){acquired.getTracks().forEach(t=>t.stop());screenStream?.getTracks().forEach(t=>t.stop());return;}
  stream=acquired;cameraTrack=stream.getVideoTracks()[0]||null;
  if(sharing){const track=screenStream.getVideoTracks()[0];if(!track||track.readyState==='ended')throw Error('No active screen selected.');stream.addTrack(track);}
  local.srcObject=stream;
  pc=new RTCPeerConnection({iceServers:[{urls:'stun:stun.cloudflare.com:3478'}]});
  stream.getTracks().forEach(t=>{const sender=pc.addTrack(t,stream);if(t.kind==='video')videoSender=sender;});
+ if(preferScreen){const tr=pc.getTransceivers().find(t=>t.sender===videoSender);if(tr)tr.direction='sendonly';const track=screenStream.getVideoTracks()[0];track.onended=end; if(track.readyState==='ended'){end();return;}}
  pc.ontrack=e=>{if(!alive())return;remote.srcObject=e.streams[0]||new MediaStream([e.track]);remote.play().catch(()=>{});};
  pc.onicecandidate=e=>{if(e.candidate)send('ice',e.candidate.toJSON()).catch(()=>{if(alive()&&pc?.connectionState!=='connected')scheduleRecovery();});};
  pc.onconnectionstatechange=()=>{
@@ -19303,7 +19306,8 @@ function wiredConnectMedia(call,uid,dialog,status,buttons,end,{preferScreen=fals
  };
  controls.replaceChildren();
  function updateMic(){const t=stream?.getAudioTracks()[0];if(t&&micButton)micButton.textContent=t.enabled?'Mute':'Unmute';}
- micButton=button('Mute',()=>{const t=stream?.getAudioTracks()[0];if(t){t.enabled=!t.enabled;updateMic();}});
+ if(!screenOnly)micButton=button('Mute',()=>{const t=stream?.getAudioTracks()[0];if(t){t.enabled=!t.enabled;updateMic();}});
+ if(preferScreen)button('Stop sharing',end);
  if(call.mode==='video'){
  const cameraButton=button(cameraTrack?.enabled?'Camera off':'Camera on',async()=>{
   if(sharing||shareBusy||switching||!alive())return;
@@ -19361,8 +19365,8 @@ function wiredConnectMedia(call,uid,dialog,status,buttons,end,{preferScreen=fals
  timer=setInterval(()=>void poll(),1000);
  if(call.caller_id===uid){await pc.setLocalDescription(await pc.createOffer());await send('offer',pc.localDescription.toJSON());}
  await poll();
- }catch(e){fail(e);}});
- status.textContent=preferScreen?'Accepted — tap Start screen sharing. Camera stays off.':'Accepted — tap Connect media to start.';
+ }catch(e){fail(e);if(screenOnly)end();}});
+ status.textContent=screenOnly?(preferScreen?'Accepted — tap Start screen sharing. No camera or microphone.':'Accepted — tap Watch screen. No camera or microphone.'):'Accepted — tap Connect media to start.';
  return {stop,micState:()=>stopped?null:stream?.getAudioTracks()[0]?.enabled??null,toggleMic:()=>{if(!stopped)micButton?.click();}};
 }
 
