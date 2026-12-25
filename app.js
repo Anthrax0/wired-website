@@ -14299,7 +14299,7 @@ function wiredChatMediaMenu(){
  for(const id of ['openChatMessageSearch','inviteFollowersBtn','leaveChatBtn']){const button=$(id);if(button)menu.append(button);}
  const shareThread=state.threads.find(t=>t.id===state.activeThread);
  if(shareThread&&!shareThread.direct_archived){
-  const share=document.createElement('button');share.type='button';share.className='ghost small';share.textContent='Screen Sharing';share.dataset.chatMenuAction='screen-share';share.onclick=()=>void openWiredScreenSharing(shareThread,share);menu.append(share);
+  const share=document.createElement('button');share.type='button';share.className='ghost small';share.textContent='Screen Sharing';share.setAttribute('aria-label','Screen Sharing');share.dataset.chatMenuAction='screen-share';share.onclick=()=>void openWiredScreenSharing(shareThread,share);menu.append(share);
  }
  const gallery=document.createElement('button');gallery.type='button';gallery.className='ghost small';gallery.textContent='Shared Media';gallery.dataset.chatMenuAction='shared-media';gallery.onclick=openWiredSharedMedia;menu.append(gallery);
  const display=document.createElement('button');display.type='button';display.className='ghost small';display.textContent='Chat Display';display.dataset.chatMenuAction='display';display.onclick=openWiredChatDisplaySettings;menu.append(display);
@@ -19389,7 +19389,6 @@ function openWiredGroupMedia(threadId,{watchSlot=null,preferScreen=false}={}){
  const barObserver=new MutationObserver(paintBar);barObserver.observe(status,{childList:true,characterData:true,subtree:true});
  function minimize(){
   if(watchSlot||mini||!session||!alive())return;
-  if(sharing){toast('Stop screen sharing before minimizing.');return;}
   dialog.close();dialog.show();dialog.style.display='none';mini=true;bar.style.display='flex';paintBar();
  }
  function restore(){
@@ -19490,7 +19489,21 @@ function openWiredGroupMedia(threadId,{watchSlot=null,preferScreen=false}={}){
   if(watchSlot)player.controls=false;
   player.setAttribute('aria-label',label);
   player.style.cssText='display:block;width:100%;max-height:45dvh;margin:8px 0';
-  entry.player=player;applyMemberVolume(entry);entry.tile.append(player);return player;
+  entry.player=player;applyMemberVolume(entry);entry.tile.append(player);
+  if(video&&!entry.self){
+   const pip=document.createElement('button');pip.type='button';pip.className='ghost small';pip.textContent='Picture in Picture';
+   pip.onclick=async()=>{
+    try{
+     if(document.pictureInPictureElement===player){await document.exitPictureInPicture();return;}
+     if(player.webkitPresentationMode==='picture-in-picture'){player.webkitSetPresentationMode('inline');return;}
+     if(player.webkitSupportsPresentationMode?.('picture-in-picture')){player.webkitSetPresentationMode('picture-in-picture');return;}
+     if(document.pictureInPictureEnabled&&player.requestPictureInPicture){await player.requestPictureInPicture();return;}
+     toast('Picture in Picture is not available for this screen share on this device.');
+    }catch{toast('Picture in Picture could not start for this screen share on this device.');}
+   };
+   entry.tile.append(pip);
+  }
+  return player;
  }
  async function signal(peer,kind,payload){
   if(alive()&&peers.get(peer.id)===peer)await roomRequest('signal',{p_peer:peer.id,p_kind:kind,p_payload:payload});
