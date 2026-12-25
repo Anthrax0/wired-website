@@ -19389,7 +19389,6 @@ function openWiredGroupMedia(threadId,{watchSlot=null,preferScreen=false}={}){
  const barObserver=new MutationObserver(paintBar);barObserver.observe(status,{childList:true,characterData:true,subtree:true});
  function minimize(){
   if(watchSlot||mini||!session||!alive())return;
-  if(sharing){toast('Stop screen sharing before minimizing.');return;}
   dialog.close();dialog.show();dialog.style.display='none';mini=true;bar.style.display='flex';paintBar();
  }
  function restore(){
