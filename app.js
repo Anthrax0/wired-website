@@ -14299,7 +14299,7 @@ function wiredChatMediaMenu(){
  for(const id of ['openChatMessageSearch','inviteFollowersBtn','leaveChatBtn']){const button=$(id);if(button)menu.append(button);}
  const shareThread=state.threads.find(t=>t.id===state.activeThread);
  if(shareThread&&!shareThread.direct_archived){
-  const share=document.createElement('button');share.type='button';share.className='ghost small';share.textContent='Screen Sharing';share.dataset.chatMenuAction='screen-share';share.onclick=()=>void openWiredScreenSharing(shareThread,share);menu.append(share);
+  const share=document.createElement('button');share.type='button';share.className='ghost small';share.textContent='Screen Sharing';share.setAttribute('aria-label','Screen Sharing');share.dataset.chatMenuAction='screen-share';share.onclick=()=>void openWiredScreenSharing(shareThread,share);menu.append(share);
  }
  const gallery=document.createElement('button');gallery.type='button';gallery.className='ghost small';gallery.textContent='Shared Media';gallery.dataset.chatMenuAction='shared-media';gallery.onclick=openWiredSharedMedia;menu.append(gallery);
  const display=document.createElement('button');display.type='button';display.className='ghost small';display.textContent='Chat Display';display.dataset.chatMenuAction='display';display.onclick=openWiredChatDisplaySettings;menu.append(display);
