@@ -9434,22 +9434,26 @@ document.addEventListener('click',async event=>{
  }catch(error){toast(errorText(error));}
 });
 function communitySidebarMarkup(community){
+ const icons={overview:'⌂',chats:'▤',members:'♙',online:'●',events:'□',featured:'★',latest:'☷',wiki:'◇',activities:'✓',compose:'＋',saved:'♡',gallery:'▧',profile:'◉',notifications:'♢',settings:'⚙',guidelines:'≡',discover:'⌕'};
  const sectionButton=key=>'<button type="button" data-community-destination="'+key+'" '+
-  (state.communityTab===key&&!state.managerOpen?'aria-current="page"':'')+'>'+(key==='overview'?'Home':key==='profile'?'My Profile':key==='compose'?'New Post':COMMUNITY_SECTIONS[key][0])+
+  (state.communityTab===key&&!state.managerOpen?'aria-current="page"':'')+'><span class="community-drawer-icon" aria-hidden="true">'+(icons[key]||'•')+'</span><span class="community-drawer-label">'+(key==='overview'?'Home':key==='profile'?'My Profile':key==='compose'?'New Post':key==='discover'?'Browse communities':COMMUNITY_SECTIONS[key][0])+'</span>'+
   (key==='notifications'?'<span class="notification-count" data-community-unread hidden></span>':'')+'</button>';
  const group=(key,label,keys,extra='',open=false)=>wiredDrawerGroup('community',key,label,keys.map(sectionButton).join('')+extra,open);
  const modules=communityModules(community);
+ const managerLinks=state.activeCommunityRole?communityManagerLinks(community):'';
+ const primary=['overview','chats',...['featured','latest','members'].filter(key=>modules.includes(key))];
  return '<div class="community-side-identity">'+(community.icon_url?
   '<img src="'+escapeHTML(community.icon_url)+'" alt="">':'<span aria-hidden="true">W</span>')+
   '<strong>'+escapeHTML(community.name||'Community')+'</strong></div>'+
   '<nav class="community-side-links" aria-label="Community menu">'+
   (state.activeCommunityRole?
-   group('Community','Social',['overview','chats',...modules.filter(key=>['members','online','events'].includes(key))],'',true)+
-   group('Feeds','Posts &amp; Media',[...modules.filter(key=>['featured','latest','wiki','activities'].includes(key)),'compose','saved','gallery'])+
+   '<div class="community-drawer-primary">'+primary.map(sectionButton).join('')+'</div>'+
+   group('Feeds','Posts &amp; Media',['compose',...['wiki','activities'].filter(key=>modules.includes(key)),'saved','gallery'])+
+   group('Community','Community', ['online','events'].filter(key=>modules.includes(key)))+
    group('Your account','Your Account',['profile','notifications','settings'])+
-   group('support','Support',modules.filter(key=>key==='guidelines'),'<button type="button" data-my-submitted-reports>My Reports</button>')+
-   wiredDrawerGroup('community','manager','Community Manager',communityManagerLinks(community),false):
-   '<div class="community-side-group"><button type="button" data-community-destination="discover">Browse communities</button></div>')+'</nav>';
+   group('support','Support',modules.filter(key=>key==='guidelines'),'<button type="button" data-my-submitted-reports><span class="community-drawer-icon" aria-hidden="true">⚑</span><span class="community-drawer-label">My Reports</span></button>')+
+   (managerLinks?wiredDrawerGroup('community','manager','Community Manager',managerLinks,false):''):
+   '<div class="community-drawer-primary">'+sectionButton('discover')+'</div>')+'</nav>';
 }
 function updateCommunitySidebar(){
  const workspace=$('communityWorkspace'),sidebar=$('communitySidebar'),trigger=$('communityMenuButton'),drawer=$('communityDrawer');
