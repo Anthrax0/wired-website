@@ -132,6 +132,30 @@ with sync_playwright() as p:
             for action in member.locator('.global-member-actions button').all():
                 assert action.bounding_box()['height'] >= 44
             assert page.evaluate('document.documentElement.scrollWidth <= innerWidth'), (name, width, 'global member directory overflow')
+            # Native community shell: actual navigation markup, long names, local accents and scrollable tabs.
+            nav_source = (root / 'index.html').read_text()
+            nav_markup = nav_source[nav_source.index('<header id="communityNavigation"'):nav_source.index('</header>',nav_source.index('<header id="communityNavigation"'))+len('</header>')]
+            nav_markup = nav_markup.replace('id="communityNavigation" hidden','id="communityNavigation"').replace('id="communitySectionTabs" aria-label="Community sections" hidden','id="communitySectionTabs" aria-label="Community sections"')
+            page.set_content(shell.replace('<body>', '<body class="wired-community-space" style="--community-accent:#e6b458;--community-accent-ink:#101010;--community-readable-accent:#e6b458;--community-rule:#444;--community-panel:#151619;--community-surface:#151619">') + nav_markup + """
+            <section class="wired-community-overview"><header class="wired-community-header has-community-cover"><div class="wired-community-header-main"><div class="wired-community-header-identity"><span class="wired-community-header-icon">W</span><div class="wired-community-header-copy"><h1>A long community title</h1></div></div></div></header>
+            <div class="card wired-community-overview-stats"><div>12 members online</div><div>Activity</div></div>
+            <div class="wired-community-overview-action"><button class="primary">New post</button><button class="ghost">Check In</button></div>
+            <nav class="community-home-links"><button class="ghost">Chat Rooms</button><button class="ghost">Photos</button><button class="ghost">Members</button><button class="ghost">Wiki</button><button class="ghost">Guidelines</button></nav></section>""" + '</section></main></body></html>')
+            page.evaluate("""() => {
+              document.querySelector('#communityNavigationName').textContent='A Very Long Community Name That Must Fit On A Small Phone';
+              document.querySelector('#communitySwitcher').innerHTML='<option>Switch community with a long name</option>';
+              document.querySelector('#communitySectionTabs').innerHTML=['Home','Chats','My Profile','Featured','Latest','Wiki','Events','Photos'].map((label,i)=>'<button '+(i===0?'aria-current="page"':'')+'>'+label+'</button>').join('');
+            }""")
+            nav = page.locator('#communityNavigation')
+            assert nav.locator('.community-navigation-identity').evaluate("el => getComputedStyle(el).backgroundColor") == 'rgb(230, 180, 88)'
+            assert nav.locator('#communityNavigationName').evaluate("el => getComputedStyle(el).textOverflow") == 'ellipsis'
+            assert nav.locator('#communitySwitcher').bounding_box()['height'] >= 44
+            assert nav.locator('#communityMenuButton').bounding_box()['width'] >= 44
+            assert nav.locator('#communitySectionTabs').evaluate("el => getComputedStyle(el).overflowX") == 'auto'
+            assert nav.locator('#communitySectionTabs button[aria-current="page"]').evaluate("el => getComputedStyle(el).borderBottomColor") == 'rgb(230, 180, 88)'
+            assert page.locator('.community-home-links').evaluate("el => getComputedStyle(el).flexWrap") == 'nowrap'
+            assert page.locator('.wired-community-overview-action .primary').bounding_box()['height'] >= 44
+            assert page.evaluate('document.documentElement.scrollWidth <= innerWidth'), (name,width,'native community shell overflow')
             # Exercise actual badge code against permission-scoped, paginated mock RPCs.
             page.set_content(shell + """<button data-wired-flag-center>Flag Center</button><button data-community-manager-tool="flags">Flag Center</button>""" + '</section></main></body></html>')
             source = (root / 'app.js').read_text()
