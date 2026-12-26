@@ -132,6 +132,33 @@ with sync_playwright() as p:
             for action in member.locator('.global-member-actions button').all():
                 assert action.bounding_box()['height'] >= 44
             assert page.evaluate('document.documentElement.scrollWidth <= innerWidth'), (name, width, 'global member directory overflow')
+            # Actual community drawer renderer: primary routes, role-gated staff actions and module visibility.
+            drawer_source = (root / 'app.js').read_text()
+            drawer_renderer = drawer_source[drawer_source.index('function communitySidebarMarkup('):drawer_source.index('\\nfunction updateCommunitySidebar(')]
+            drawer_helper = drawer_source[drawer_source.index('function wiredDrawerGroup('):drawer_source.index("\\ndocument.addEventListener('toggle'",drawer_source.index('function wiredDrawerGroup('))]
+            page.set_content(shell.replace('<body>', '<body class="wired-community-space" style="--community-accent:#e6b458">') + '<dialog id="communityMenu" open><div id="communityDrawer"></div></dialog></section></main></body></html>')
+            result = page.evaluate("""code => {
+              const state={user:{id:'test'},activeCommunityRole:'member',communityTab:'overview',managerOpen:false};
+              const escapeHTML=x=>String(x).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('"','&quot;');
+              const COMMUNITY_SECTIONS=Object.fromEntries(['chats','featured','latest','members','online','events','wiki','activities','saved','gallery','notifications','settings','guidelines'].map(k=>[k,[k]]));
+              const communityModules=c=>c.modules;
+              const communityManagerLinks=()=>state.activeCommunityRole==='mod'?'<button data-community-manager-tool="flags">Flag Center</button>':'';
+              const render=new Function('state','escapeHTML','COMMUNITY_SECTIONS','communityModules','communityManagerLinks',code+';return communitySidebarMarkup;')(state,escapeHTML,COMMUNITY_SECTIONS,communityModules,communityManagerLinks);
+              const c={name:'Community',modules:['featured','latest','members','online','wiki','guidelines']};
+              const host=document.querySelector('#communityDrawer');
+              host.innerHTML=render(c);
+              const member={primary:[...host.querySelectorAll('.community-drawer-primary button')].map(b=>b.dataset.communityDestination),manager:!!host.querySelector('[data-drawer-section="manager"]'),events:!!host.querySelector('[data-community-destination="events"]')};
+              state.activeCommunityRole='mod';host.innerHTML=render(c);
+              const staff=!!host.querySelector('[data-community-manager-tool="flags"]');
+              state.activeCommunityRole=null;host.innerHTML=render(c);
+              const guest=[...host.querySelectorAll('button')].map(b=>b.dataset.communityDestination);
+              state.activeCommunityRole='member';host.innerHTML=render(c);
+              return {member,staff,guest};
+            }""",drawer_helper+'\\n'+drawer_renderer)
+            assert result == {'member':{'primary':['overview','chats','featured','latest','members'],'manager':False,'events':False},'staff':True,'guest':['discover']}, result
+            for item in page.locator('.community-drawer-primary button').all():
+                assert item.bounding_box()['height'] >= 44
+            assert page.locator('#communityDrawer').evaluate('el => el.scrollWidth <= el.clientWidth')
             # Exercise actual badge code against permission-scoped, paginated mock RPCs.
             page.set_content(shell + """<button data-wired-flag-center>Flag Center</button><button data-community-manager-tool="flags">Flag Center</button>""" + '</section></main></body></html>')
             source = (root / 'app.js').read_text()
