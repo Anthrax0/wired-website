@@ -134,8 +134,8 @@ with sync_playwright() as p:
             assert page.evaluate('document.documentElement.scrollWidth <= innerWidth'), (name, width, 'global member directory overflow')
             # Actual community drawer renderer: primary routes, role-gated staff actions and module visibility.
             drawer_source = (root / 'app.js').read_text()
-            drawer_renderer = drawer_source[drawer_source.index('function communitySidebarMarkup('):drawer_source.index('\\nfunction updateCommunitySidebar(')]
-            drawer_helper = drawer_source[drawer_source.index('function wiredDrawerGroup('):drawer_source.index("\\ndocument.addEventListener('toggle'",drawer_source.index('function wiredDrawerGroup('))]
+            drawer_renderer = drawer_source[drawer_source.index('function communitySidebarMarkup('):drawer_source.index('\nfunction updateCommunitySidebar(')]
+            drawer_helper = drawer_source[drawer_source.index('function wiredDrawerGroup('):drawer_source.index("\ndocument.addEventListener('toggle'",drawer_source.index('function wiredDrawerGroup('))]
             page.set_content(shell.replace('<body>', '<body class="wired-community-space" style="--community-accent:#e6b458">') + '<dialog id="communityMenu" open><div id="communityDrawer"></div></dialog></section></main></body></html>')
             result = page.evaluate("""code => {
               const state={user:{id:'test'},activeCommunityRole:'member',communityTab:'overview',managerOpen:false};
@@ -154,7 +154,7 @@ with sync_playwright() as p:
               const guest=[...host.querySelectorAll('button')].map(b=>b.dataset.communityDestination);
               state.activeCommunityRole='member';host.innerHTML=render(c);
               return {member,staff,guest};
-            }""",drawer_helper+'\\n'+drawer_renderer)
+            }""",drawer_helper+'\n'+drawer_renderer)
             assert result == {'member':{'primary':['overview','chats','featured','latest','members'],'manager':False,'events':False},'staff':True,'guest':['discover']}, result
             for item in page.locator('.community-drawer-primary button').all():
                 assert item.bounding_box()['height'] >= 44
