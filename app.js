@@ -19240,13 +19240,13 @@ function wiredConnectMedia(call,uid,dialog,status,buttons,end){
  let stopped=false,pc=null,stream=null,timer=null,deadline=null,polling=false,cursor=0,queued=[],facing='user',switching=false,micButton=null,recoveryTimer=null,recoveryAttempts=0,connectedOnce=false,signalErrors=0,restarting=false;
  let screenStream=null,sharing=false,videoSender=null;
  const panel=document.createElement('section');panel.style.cssText='display:grid;gap:8px;margin:12px 0';
- const remote=document.createElement(screenOnly?'video':'audio'),local=document.createElement('video');
- for(const el of [remote,local]){el.autoplay=true;el.playsInline=true;el.style.cssText='width:100%;max-height:220px;background:#000;border-radius:8px';}
- local.muted=true;if(!preferScreen)panel.append(remote);if(preferScreen)panel.append(local);buttons.before(panel);
+ const remote=document.createElement(screenOnly?'video':'audio');
+ remote.autoplay=true;remote.playsInline=true;remote.style.cssText='width:100%;max-height:220px;background:#000;border-radius:8px';
+ if(!preferScreen)panel.append(remote);buttons.before(panel);
  const controls=document.createElement('div');controls.style.cssText='display:flex;gap:8px;flex-wrap:wrap';panel.append(controls);
  function button(label,fn){const b=document.createElement('button');b.type='button';b.className='ghost small';b.textContent=label;b.onclick=fn;controls.append(b);return b;}
  function alive(){return !stopped&&dialog.open&&state.user?.id===uid;}
- function stop(){if(stopped)return;stopped=true;clearInterval(timer);clearTimeout(deadline);clearTimeout(recoveryTimer);window.removeEventListener('online',recoverOnline);window.removeEventListener('offline',recoverOffline);document.removeEventListener('visibilitychange',recoverOnline);pc?.close();screenStream?.getTracks().forEach(t=>t.stop());stream?.getTracks().forEach(t=>t.stop());closeWiredScreenPreviewPiP(local);closeWiredScreenPreviewPiP(remote);remote.srcObject=null;local.srcObject=null;controls.replaceChildren();}
+ function stop(){if(stopped)return;stopped=true;clearInterval(timer);clearTimeout(deadline);clearTimeout(recoveryTimer);window.removeEventListener('online',recoverOnline);window.removeEventListener('offline',recoverOffline);document.removeEventListener('visibilitychange',recoverOnline);pc?.close();screenStream?.getTracks().forEach(t=>t.stop());stream?.getTracks().forEach(t=>t.stop());closeWiredScreenPreviewPiP(remote);remote.srcObject=null;controls.replaceChildren();}
  function fail(e){if(!alive())return;status.textContent=String(e?.message||e);stop();}
  async function send(kind,payload){if(!alive())return;const {error}=await sb.from('wired_call_signals').insert({call_id:call.id,sender_id:uid,kind,payload});if(error)throw error;}
  function scheduleRecovery(delay=2500){
@@ -19307,7 +19307,6 @@ function wiredConnectMedia(call,uid,dialog,status,buttons,end){
  if(!alive()){acquired.getTracks().forEach(t=>t.stop());screenStream?.getTracks().forEach(t=>t.stop());return;}
  stream=acquired;
  if(sharing){const track=screenStream.getVideoTracks()[0];if(!track||track.readyState==='ended')throw Error('No active screen selected.');stream.addTrack(track);}
- local.srcObject=stream;
  pc=new RTCPeerConnection({iceServers:[{urls:'stun:stun.cloudflare.com:3478'}]});
  stream.getTracks().forEach(t=>{const sender=pc.addTrack(t,stream);if(t.kind==='video')videoSender=sender;});
  if(preferScreen){const tr=pc.getTransceivers().find(t=>t.sender===videoSender);if(tr)tr.direction='sendonly';const track=screenStream.getVideoTracks()[0];track.onended=end; if(track.readyState==='ended'){end();return;}}
@@ -19325,7 +19324,7 @@ function wiredConnectMedia(call,uid,dialog,status,buttons,end){
  controls.replaceChildren();
  function updateMic(){const t=stream?.getAudioTracks()[0];if(t&&micButton)micButton.textContent=t.enabled?'Mute':'Unmute';}
  if(!screenOnly)micButton=button('Mute',()=>{const t=stream?.getAudioTracks()[0];if(t){t.enabled=!t.enabled;updateMic();}});
- if(preferScreen){button('Picture in Picture',()=>void toggleWiredScreenPreviewPiP(local));button('Stop sharing',end);}
+ if(preferScreen){button('Stop sharing',end);}
  else{if(screenOnly)button('Picture in Picture',()=>void toggleWiredScreenPreviewPiP(remote));button('Enable playback',()=>remote.play().catch(()=>{status.textContent='Playback unavailable';}));}
  status.textContent='Connecting directly…';deadline=setTimeout(()=>{deadline=null;if(pc?.connectionState!=='connected')scheduleRecovery(0);},45000);
  timer=setInterval(()=>void poll(),1000);
@@ -19393,7 +19392,7 @@ function openWiredGroupMedia(threadId,{watchSlot=null,preferScreen=false}={}){
   dataToggle.onchange=()=>{lowBandwidth=dataToggle.checked;try{localStorage.setItem(bandwidthKey,lowBandwidth?'on':'off');}catch{}for(const peer of peers.values())void applyVoiceBandwidth(peer);};
  }
  media.style.cssText='display:grid;grid-template-columns:repeat(auto-fit,minmax(min(140px,100%),1fr));gap:8px;align-items:start';
- let session=null,stream=null,timer=null,cursor=0,polling=false,disposed=false,hostPreview=null,voiceContext=null,speakerTimer=null,screenStream=null,sharing=false,mini=false,micControl=null,roomFailures=0,screenResume=null;
+ let session=null,stream=null,timer=null,cursor=0,polling=false,disposed=false,voiceContext=null,speakerTimer=null,screenStream=null,sharing=false,mini=false,micControl=null,roomFailures=0,screenResume=null;
  const bar=document.createElement('section');bar.setAttribute('aria-label','Active group room');bar.style.cssText='position:fixed;inset-inline:8px;bottom:calc(76px + env(safe-area-inset-bottom,0px));z-index:10000;display:none;align-items:center;gap:8px;padding:8px 12px;background:#090909;color:#fff;border:1px solid #22d3ee;border-radius:14px;box-shadow:0 4px 18px #000b;max-width:520px;margin-inline:auto';
  const expand=document.createElement('button');expand.type='button';expand.className='ghost small';expand.style.cssText='flex:1;text-align:left;min-width:0;overflow-wrap:anywhere';
  const mute=document.createElement('button');mute.type='button';mute.className='ghost small';mute.hidden=true;
@@ -19460,7 +19459,7 @@ function openWiredGroupMedia(threadId,{watchSlot=null,preferScreen=false}={}){
    const speaking=entry.peak>.025;
    if(speaking&&entry.track?.enabled&&!entry.track.muted&&(id==='self'||(voiceVolume*memberVolume(entry)>0&&!entry.player?.muted)))someoneSpeaking=true;
    entry.tile.style.borderColor=speaking?'#a3e635':'#333';
-   entry.indicator.textContent=entry.track&&!entry.track.enabled?'Mic off':speaking?'Speaking':entry.track?'Connected':entry.player?'Connected':'Connecting…';
+   if(entry.self&&session?.mode==='live'){const track=screenStream?.getVideoTracks()[0];entry.indicator.textContent=!sharing||track?.readyState==='ended'?'Screen sharing stopped':track?.muted?'Screen sharing paused':'Sharing your screen';}else entry.indicator.textContent=entry.track&&!entry.track.enabled?'Mic off':speaking?'Speaking':entry.track?'Connected':entry.player?'Connected':'Connecting…';
   }
   if(watchSlot){const now=performance.now();if(duckEnabled&&someoneSpeaking)lastVoiceAt=now;publishDucking(duckEnabled&&now-lastVoiceAt<850);}
  }
@@ -19495,7 +19494,6 @@ function openWiredGroupMedia(threadId,{watchSlot=null,preferScreen=false}={}){
   document.removeEventListener('wired-stop-live-media',cleanup);barObserver.disconnect();bar.remove();window.removeEventListener('online',recoverRoom);window.removeEventListener('pageshow',recoverRoom);window.removeEventListener('focus',recoverRoom);document.removeEventListener('visibilitychange',recoverRoom);clearInterval(timer);clearInterval(speakerTimer);void voiceContext?.close().catch(()=>{});
   for(const id of peers.keys())dropPeer(id);removeTile('self');screenStream?.getTracks().forEach(track=>track.stop());
   stream?.getTracks().forEach(track=>track.stop());
-  if(hostPreview)hostPreview.srcObject=null;
   if(session&&state.user?.id===uid)void roomRequest('leave').catch(()=>{});
   dialog.remove();
  }
@@ -19506,9 +19504,8 @@ function openWiredGroupMedia(threadId,{watchSlot=null,preferScreen=false}={}){
   player.setAttribute('aria-label',label);
   player.style.cssText='display:block;width:100%;max-height:45dvh;margin:8px 0';
   entry.player=player;applyMemberVolume(entry);entry.tile.append(player);
-  if(video){
+  if(video&&!entry.self){
    const pip=document.createElement('button');pip.type='button';pip.className='ghost small';pip.textContent='Picture in Picture';
-   if(entry.self)pip.setAttribute('aria-label','Picture in Picture — your screen preview');
    pip.onclick=()=>void toggleWiredScreenPreviewPiP(player);
    entry.tile.append(pip);
   }
@@ -19686,8 +19683,7 @@ function openWiredGroupMedia(threadId,{watchSlot=null,preferScreen=false}={}){
      }
     }
     if(mode==='live'){
-     hostPreview=addPlayer(true,'Your screen preview',self);
-     hostPreview.muted=true;hostPreview.srcObject=stream;
+     self.indicator.textContent='Sharing your screen';
      if(screenOnly){
       const stopSharing=()=>{if(alive()){dialog.close();cleanup();}};
       button('Stop sharing',stopSharing);
@@ -19714,7 +19710,6 @@ function openWiredGroupMedia(threadId,{watchSlot=null,preferScreen=false}={}){
          if(sender)try{await sender.replaceTrack(next);}catch{dropPeer(peer.id);}
         });
         stream.removeTrack(previous);stream.addTrack(next);screenStream=capture;sharing=true;
-        if(hostPreview)hostPreview.srcObject=stream;
         watchScreenTrack(next);screenResume.hidden=true;
         await Promise.all(replacements);
         previousCapture?.getTracks?.().forEach(track=>track.stop());

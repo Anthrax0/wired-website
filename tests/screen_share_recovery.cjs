@@ -6,6 +6,14 @@ const start = source.indexOf('      const stopSharing=()=>{if(alive()){dialog.cl
 const end = source.indexOf("      if(sharing)status.textContent='Sharing your screen';", start);
 assert(start >= 0 && end > start);
 const snippet = source.slice(start, end);
+const direct = source.slice(source.indexOf('function wiredConnectMedia('),source.indexOf('function mountWiredGroupMediaButton('));
+const group = source.slice(source.indexOf('function openWiredGroupMedia('));
+assert(!direct.includes('toggleWiredScreenPreviewPiP(local)'));
+assert(!direct.includes('local.srcObject=stream'));
+assert(direct.includes('toggleWiredScreenPreviewPiP(remote)'));
+assert(!group.includes("addPlayer(true,'Your screen preview',self)"));
+assert(group.includes('if(video&&!entry.self){'));
+assert(group.includes("self.indicator.textContent='Sharing your screen'"));
 const state = {status: {}, screenResume: null, sharing: true, closed: false, disposed: false, peers: new Map(), pollCount: 0};
 function track() { return {readyState:'live', muted:false, stop(){this.readyState='ended'}}; }
 const old = track(), next = track();
@@ -17,7 +25,7 @@ state.cleanup=()=>{state.disposed=true};
 state.alive=()=>!state.disposed;
 state.controls=[];
 state.button=(label,fn)=>{const b={label,onclick:fn,hidden:false,disabled:false};state.controls.push(b);return b};
-state.hostPreview={};state.lastRecovery=0;state.recoveries=0;state.recoverRoom=()=>{state.recoveries++};state.dropPeer=id=>state.peers.delete(id);state.poll=async()=>{state.pollCount++};state.errorText=e=>e.message;
+state.lastRecovery=0;state.recoveries=0;state.recoverRoom=()=>{state.recoveries++};state.dropPeer=id=>state.peers.delete(id);state.poll=async()=>{state.pollCount++};state.errorText=e=>e.message;
 let replaced=null;
 state.peers.set('viewer',{id:'viewer',pc:{getSenders:()=>[{track:old,replaceTrack:async t=>{replaced=t}}]}});
 vm.createContext(state);vm.runInContext(snippet,state);
