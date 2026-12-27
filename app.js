@@ -4618,7 +4618,7 @@ function mountHomeLiveDirectory(panel,userId){
  create.onclick=()=>{
   if(!valid()||joining)return;
   if(document.querySelector('dialog[data-group-media-room]')||wiredCallDialog?.open){toast('End your current live room or call before starting another.');return;}
-  const dialog=openProfileReportDialog('Start a Global LIVE','<form><label class="field">Broadcast name<input name="liveName" required maxlength="80" placeholder="Name your broadcast"></label><p class="hint">Eligible WIRED members can discover and join this public chat. You choose when to start screen sharing. No camera or microphone is used.</p><p role="status"></p><button type="submit" class="primary">Create LIVE</button></form>');
+  const dialog=openProfileReportDialog('Start a Global LIVE','<form><label class="field">Broadcast name<input name="liveName" required maxlength="80" placeholder="Name your broadcast"></label><p class="hint">Eligible WIRED members can discover and join this public chat. You choose when to join with video or audio only. Camera and microphone are never activated automatically.</p><p role="status"></p><button type="submit" class="primary">Create LIVE</button></form>');
   const form=dialog.querySelector('form'),submit=form.querySelector('[type="submit"]'),status=form.querySelector('[role="status"]');
   form.onsubmit=async event=>{
    event.preventDefault();if(!valid()||joining||submit.disabled)return;
@@ -19615,6 +19615,7 @@ function openWiredGroupMedia(threadId,{watchSlot=null,preferScreen=false,voiceOn
    const speaking=entry.peak>.025;
    if(speaking&&entry.track?.enabled&&!entry.track.muted&&(id==='self'||(voiceVolume*memberVolume(entry)>0&&!entry.player?.muted)))someoneSpeaking=true;
    entry.tile.style.borderColor=speaking?'#a3e635':'#333';
+   if(session?.mode==='panel'){entry.indicator.textContent=entry.panelRole||(entry.self?(session.host===uid?'Host':panelCohost?'Co-host':'Guest'):'Guest');continue;}
    if(entry.self&&session?.mode==='live'){const track=screenStream?.getVideoTracks()[0];entry.indicator.textContent=!sharing||track?.readyState==='ended'?'Screen sharing stopped':track?.muted?'Screen sharing paused':'Sharing your screen';}else entry.indicator.textContent=entry.track&&!entry.track.enabled?'Mic off':speaking?'Speaking':entry.track?'Connected':entry.player?'Connected':'Connecting…';
   }
   if(watchSlot){const now=performance.now();if(duckEnabled&&someoneSpeaking)lastVoiceAt=now;publishDucking(duckEnabled&&now-lastVoiceAt<850);}
@@ -19664,6 +19665,7 @@ function openWiredGroupMedia(threadId,{watchSlot=null,preferScreen=false,voiceOn
   if(video&&!entry.self){
    const pip=document.createElement('button');pip.type='button';pip.className='ghost small';pip.textContent='Picture in Picture';
    pip.onclick=()=>void toggleWiredScreenPreviewPiP(player);
+   if(session?.mode==='panel')pip.dataset.panelPip='true';
    entry.tile.append(pip);
   }
   return player;
@@ -19748,11 +19750,13 @@ function openWiredGroupMedia(threadId,{watchSlot=null,preferScreen=false,voiceOn
  function paintPanelPeer(peer,person){
   if(session?.mode!=='panel')return;
   peer.panelApproved=person.panel_state==='approved';peer.panelKind=person.panel_kind;peer.entry.tile.hidden=!peer.panelApproved;
-  peer.entry.indicator.textContent=person.user===session.host?'Host':person.panel_cohost?'Co-host':peer.panelApproved?'Guest':'Viewer';
+  peer.entry.panelRole=person.user===session.host?'Host':person.panel_cohost?'Co-host':peer.panelApproved?'Guest':'Viewer';peer.entry.indicator.textContent=peer.entry.panelRole;
   if(!peer.panelApproved){if(peer.player){peer.player.srcObject=null;peer.player.muted=true;}return;}
   const incoming=peer.received;if(!incoming)return;
   const tracks=incoming.getTracks().filter(t=>t.kind==='audio'||t.kind==='video'&&person.panel_kind==='video');
-  if(!peer.player&&tracks.length){peer.player=addPlayer(person.panel_kind==='video',person.name||'WIRED member',peer.entry);}
+  const video=person.panel_kind==='video';
+  if(peer.player&&(peer.player.tagName==='VIDEO')!==video){closeWiredScreenPreviewPiP(peer.player);peer.player.srcObject=null;peer.player.remove();peer.entry.tile.querySelector('[data-panel-pip]')?.remove();peer.player=null;peer.entry.player=null;}
+  if(!peer.player&&tracks.length){peer.player=addPlayer(video,person.name||'WIRED member',peer.entry);}
   if(peer.player){const prior=peer.player.srcObject?.getTracks()||[];if(prior.length!==tracks.length||tracks.some(t=>!prior.includes(t)))peer.player.srcObject=new MediaStream(tracks);peer.player.muted=false;peer.player.hidden=!tracks.length;void peer.player.play().catch(()=>{});}
  }
  function peerConnected(peer){return peer.pc.connectionState==='connected'||(['connected','completed'].includes(peer.pc.iceConnectionState)&&peer.pc.connectionState!=='failed');}
@@ -19865,7 +19869,7 @@ function openWiredGroupMedia(threadId,{watchSlot=null,preferScreen=false,voiceOn
    if(!alive())return;
    if(error?.code==='42501'||error?.status===401||error?.status===403){dialog.close();cleanup();return;}
    if(!navigator.onLine){status.textContent='Offline — waiting for internet…';return;}
-   if(++roomFailures>=6&&session.mode!=='live'){toast('Live room connection lost. Please rejoin.');dialog.close();cleanup();return;}
+   if(++roomFailures>=6&&session.mode==='voice'){toast('Live room connection lost. Please rejoin.');dialog.close();cleanup();return;}
    status.textContent=session.mode==='live'?'Screen-sharing connection interrupted — retrying without ending the room…':'Room connection interrupted — retrying…';
   }finally{polling=false;updateLiveStage();}
  }
