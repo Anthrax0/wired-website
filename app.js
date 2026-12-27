@@ -19218,6 +19218,22 @@ async function pollWiredIncomingCalls(){
 }
 setInterval(()=>void pollWiredIncomingCalls(),2500);
 
+async function toggleWiredScreenPreviewPiP(player){
+ try{
+  if(document.pictureInPictureElement===player){await document.exitPictureInPicture();return;}
+  if(player.webkitPresentationMode==='picture-in-picture'){player.webkitSetPresentationMode('inline');return;}
+  if(player.webkitSupportsPresentationMode?.('picture-in-picture')){player.webkitSetPresentationMode('picture-in-picture');return;}
+  if(document.pictureInPictureEnabled&&player.requestPictureInPicture){await player.requestPictureInPicture();return;}
+  toast('Picture in Picture is not available for this screen share on this device.');
+ }catch{toast('Picture in Picture could not start for this screen share on this device.');}
+}
+function closeWiredScreenPreviewPiP(player){
+ if(!player)return;
+ try{
+  if(document.pictureInPictureElement===player)void document.exitPictureInPicture().catch(()=>{});
+  if(player.webkitPresentationMode==='picture-in-picture')player.webkitSetPresentationMode('inline');
+ }catch{}
+}
 function wiredConnectMedia(call,uid,dialog,status,buttons,end){
  if(!['voice','screen'].includes(call.mode))throw Error('Unsupported media session');
  const screenOnly=call.mode==='screen',preferScreen=screenOnly&&call.caller_id===uid;
@@ -19230,7 +19246,7 @@ function wiredConnectMedia(call,uid,dialog,status,buttons,end){
  const controls=document.createElement('div');controls.style.cssText='display:flex;gap:8px;flex-wrap:wrap';panel.append(controls);
  function button(label,fn){const b=document.createElement('button');b.type='button';b.className='ghost small';b.textContent=label;b.onclick=fn;controls.append(b);return b;}
  function alive(){return !stopped&&dialog.open&&state.user?.id===uid;}
- function stop(){if(stopped)return;stopped=true;clearInterval(timer);clearTimeout(deadline);clearTimeout(recoveryTimer);window.removeEventListener('online',recoverOnline);window.removeEventListener('offline',recoverOffline);document.removeEventListener('visibilitychange',recoverOnline);pc?.close();screenStream?.getTracks().forEach(t=>t.stop());stream?.getTracks().forEach(t=>t.stop());remote.srcObject=null;local.srcObject=null;controls.replaceChildren();}
+ function stop(){if(stopped)return;stopped=true;clearInterval(timer);clearTimeout(deadline);clearTimeout(recoveryTimer);window.removeEventListener('online',recoverOnline);window.removeEventListener('offline',recoverOffline);document.removeEventListener('visibilitychange',recoverOnline);pc?.close();screenStream?.getTracks().forEach(t=>t.stop());stream?.getTracks().forEach(t=>t.stop());closeWiredScreenPreviewPiP(local);closeWiredScreenPreviewPiP(remote);remote.srcObject=null;local.srcObject=null;controls.replaceChildren();}
  function fail(e){if(!alive())return;status.textContent=String(e?.message||e);stop();}
  async function send(kind,payload){if(!alive())return;const {error}=await sb.from('wired_call_signals').insert({call_id:call.id,sender_id:uid,kind,payload});if(error)throw error;}
  function scheduleRecovery(delay=2500){
@@ -19309,8 +19325,8 @@ function wiredConnectMedia(call,uid,dialog,status,buttons,end){
  controls.replaceChildren();
  function updateMic(){const t=stream?.getAudioTracks()[0];if(t&&micButton)micButton.textContent=t.enabled?'Mute':'Unmute';}
  if(!screenOnly)micButton=button('Mute',()=>{const t=stream?.getAudioTracks()[0];if(t){t.enabled=!t.enabled;updateMic();}});
- if(preferScreen)button('Stop sharing',end);
- button('Enable playback',()=>remote.play().catch(()=>{status.textContent='Playback unavailable';}));
+ if(preferScreen){button('Picture in Picture',()=>void toggleWiredScreenPreviewPiP(local));button('Stop sharing',end);}
+ else{if(screenOnly)button('Picture in Picture',()=>void toggleWiredScreenPreviewPiP(remote));button('Enable playback',()=>remote.play().catch(()=>{status.textContent='Playback unavailable';}));}
  status.textContent='Connecting directly…';deadline=setTimeout(()=>{deadline=null;if(pc?.connectionState!=='connected')scheduleRecovery(0);},45000);
  timer=setInterval(()=>void poll(),1000);
  if(call.caller_id===uid){await pc.setLocalDescription(await pc.createOffer());await send('offer',pc.localDescription.toJSON());}
@@ -19450,7 +19466,7 @@ function openWiredGroupMedia(threadId,{watchSlot=null,preferScreen=false}={}){
  }
  function removeTile(id){
   const entry=tiles.get(id);if(!entry)return;
-  entry.source?.disconnect();entry.tile.remove();tiles.delete(id);
+  entry.source?.disconnect();closeWiredScreenPreviewPiP(entry.player);entry.tile.remove();tiles.delete(id);
  }
  const alive=()=>!disposed&&dialog.isConnected&&dialog.open&&state.user?.id===uid&&((!watchSlot&&!!session)||state.activeThread===threadId);
  const request=async(action,args={})=>{
@@ -19490,17 +19506,10 @@ function openWiredGroupMedia(threadId,{watchSlot=null,preferScreen=false}={}){
   player.setAttribute('aria-label',label);
   player.style.cssText='display:block;width:100%;max-height:45dvh;margin:8px 0';
   entry.player=player;applyMemberVolume(entry);entry.tile.append(player);
-  if(video&&!entry.self){
+  if(video){
    const pip=document.createElement('button');pip.type='button';pip.className='ghost small';pip.textContent='Picture in Picture';
-   pip.onclick=async()=>{
-    try{
-     if(document.pictureInPictureElement===player){await document.exitPictureInPicture();return;}
-     if(player.webkitPresentationMode==='picture-in-picture'){player.webkitSetPresentationMode('inline');return;}
-     if(player.webkitSupportsPresentationMode?.('picture-in-picture')){player.webkitSetPresentationMode('picture-in-picture');return;}
-     if(document.pictureInPictureEnabled&&player.requestPictureInPicture){await player.requestPictureInPicture();return;}
-     toast('Picture in Picture is not available for this screen share on this device.');
-    }catch{toast('Picture in Picture could not start for this screen share on this device.');}
-   };
+   if(entry.self)pip.setAttribute('aria-label','Picture in Picture — your screen preview');
+   pip.onclick=()=>void toggleWiredScreenPreviewPiP(player);
    entry.tile.append(pip);
   }
   return player;
