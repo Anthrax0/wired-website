@@ -19563,6 +19563,23 @@ function mountWiredLiveStage({dialog,media,controls,threadId,uid,host,alive,getT
  document.addEventListener('visibilitychange',visibility);
  return {update({viewers,connected,track,status}){if(disposed)return;count.textContent=viewers==null?'Checking viewers…':viewers+' watching';if(host&&!panelMode){live.textContent=!track||track.readyState!=='live'?'● STOPPED':track.muted?'● PAUSED':'● LIVE';connection.textContent=!track||track.readyState!=='live'?'Screen capture stopped':track.muted?'Screen capture paused':(connected==null?'Checking connections…':connected+' connected viewer'+(connected===1?'':'s'))+(status?' · '+status:'');}else connection.textContent=status||'Connecting…';refreshChat();},clearPreview,dispose(){disposed=true;clearPreview();document.removeEventListener('visibilitychange',visibility);}};
 }
+function wiredMediaVerificationWatchdog(onExpire){
+ const timeout=45000;
+ let timer=null,deadline=0,closed=false;
+ function stop(){closed=true;clearTimeout(timer);}
+ function check(){
+  if(!closed&&deadline&&Date.now()>=deadline){stop();onExpire();return false;}
+  return !closed;
+ }
+ function verified(){
+  if(!check())return false;
+  deadline=Date.now()+timeout;
+  clearTimeout(timer);
+  timer=setTimeout(()=>{if(check()&&!closed)timer=setTimeout(check,Math.max(0,deadline-Date.now()));},timeout);
+  return true;
+ }
+ return {verified,check,stop};
+}
 function openWiredGroupMedia(threadId,{watchSlot=null,preferScreen=false,voiceOnly=false,preferPanel=false}={}){
  const uid=state.user?.id;
  if(!uid||state.activeThread!==threadId)return;
@@ -19608,7 +19625,7 @@ function openWiredGroupMedia(threadId,{watchSlot=null,preferScreen=false,voiceOn
   dataToggle.onchange=()=>{lowBandwidth=dataToggle.checked;try{localStorage.setItem(bandwidthKey,lowBandwidth?'on':'off');}catch{}for(const peer of peers.values())void applyVoiceBandwidth(peer);};
  }
  media.style.cssText='display:grid;grid-template-columns:repeat(auto-fit,minmax(min(140px,100%),1fr));gap:8px;align-items:start';
- let session=null,stream=null,timer=null,cursor=0,polling=false,disposed=false,voiceContext=null,speakerTimer=null,screenStream=null,sharing=false,mini=false,micControl=null,roomFailures=0,screenResume=null,liveStage=null,liveViewerCount=null,panelState='viewer',panelKind=null,panelCohost=false,panelUI=null,panelPreview=null,panelBusy=false,panelSignature='',panelPeople=[];
+ let session=null,stream=null,pendingCapture=null,timer=null,cursor=0,polling=false,disposed=false,voiceContext=null,speakerTimer=null,screenStream=null,sharing=false,mini=false,micControl=null,roomFailures=0,screenResume=null,liveStage=null,liveViewerCount=null,panelState='viewer',panelKind=null,panelCohost=false,panelUI=null,panelPreview=null,panelBusy=false,panelSignature='',panelPeople=[];
  const bar=document.createElement('section');bar.setAttribute('aria-label','Active group room');bar.style.cssText='position:fixed;inset-inline:8px;bottom:calc(76px + env(safe-area-inset-bottom,0px));z-index:10000;display:none;align-items:center;gap:8px;padding:8px 12px;background:#090909;color:#fff;border:1px solid #22d3ee;border-radius:14px;box-shadow:0 4px 18px #000b;max-width:520px;margin-inline:auto';
  const expand=document.createElement('button');expand.type='button';expand.className='ghost small';expand.style.cssText='flex:1;text-align:left;min-width:0;overflow-wrap:anywhere';
  const mute=document.createElement('button');mute.type='button';mute.className='ghost small';mute.hidden=true;
@@ -19703,14 +19720,15 @@ function openWiredGroupMedia(threadId,{watchSlot=null,preferScreen=false,voiceOn
   clearTimeout(peer.retryTimer);peer.pc.close();
   peer.player?.remove();removeTile(id);
  }
+ const verification=wiredMediaVerificationWatchdog(()=>{if(!disposed){toast('Connection could not be verified. Please rejoin the room.');dialog.close();cleanup();}});
  function cleanup(){
   if(disposed)return;
-  disposed=true;
+  disposed=true;verification.stop();
   liveStage?.dispose();liveStage=null;delete dialog.dataset.wiredApprovedLivePanel;delete dialog.dataset.wiredLiveStart;
   pttRelease?.();
   publishDucking(false);
   document.removeEventListener('wired-stop-live-media',cleanup);barObserver.disconnect();bar.remove();window.removeEventListener('online',recoverRoom);window.removeEventListener('pageshow',recoverRoom);window.removeEventListener('focus',recoverRoom);document.removeEventListener('visibilitychange',recoverRoom);clearInterval(timer);clearInterval(speakerTimer);void voiceContext?.close().catch(()=>{});
-  for(const id of peers.keys())dropPeer(id);removeTile('self');screenStream?.getTracks().forEach(track=>track.stop());
+  for(const id of peers.keys())dropPeer(id);removeTile('self');pendingCapture?.getTracks().forEach(track=>track.stop());screenStream?.getTracks().forEach(track=>track.stop());
   stream?.getTracks().forEach(track=>track.stop());
   if(session&&state.user?.id===uid)void roomRequest('leave').catch(()=>{});
   dialog.remove();
@@ -19884,10 +19902,11 @@ function openWiredGroupMedia(threadId,{watchSlot=null,preferScreen=false,voiceOn
   },delay);
  }
  let lastRecovery=-Infinity;
- function recoverRoom(){if(!alive()||!session||document.hidden||!navigator.onLine)return;const now=performance.now();if(now-lastRecovery<4000)return;lastRecovery=now;roomFailures=0;void poll();for(const peer of peers.values())if(!peerConnected(peer)){peer.retries=0;clearTimeout(peer.retryTimer);peer.retryTimer=null;schedulePeerRecovery(peer,0);}if(session.mode==='live'){for(const entry of tiles.values())if(entry.player?.paused)void entry.player.play().catch(()=>{});}}
+ function recoverRoom(){if(!alive()||!session||!verification.check()||document.hidden||!navigator.onLine)return;const now=performance.now();if(now-lastRecovery<4000)return;lastRecovery=now;roomFailures=0;void poll();for(const peer of peers.values())if(!peerConnected(peer)){peer.retries=0;clearTimeout(peer.retryTimer);peer.retryTimer=null;schedulePeerRecovery(peer,0);}if(session.mode==='live'){for(const entry of tiles.values())if(entry.player?.paused)void entry.player.play().catch(()=>{});}}
  window.addEventListener('online',recoverRoom);window.addEventListener('pageshow',recoverRoom);window.addEventListener('focus',recoverRoom);document.addEventListener('visibilitychange',recoverRoom);
  async function poll(){
   if(!alive()){cleanup();return;}
+  if(!verification.check())return;
   if(!navigator.onLine){status.textContent='Offline — waiting for internet…';return;}
   if(polling)return;
   polling=true;
@@ -19895,6 +19914,7 @@ function openWiredGroupMedia(threadId,{watchSlot=null,preferScreen=false,voiceOn
    const update=await roomRequest('poll',{p_cursor:cursor});
    if(!alive())return;
    if(!update){toast('This live room has ended.');dialog.close();cleanup();return;}
+   if(!verification.verified())return;
    roomFailures=0;
    const visible=update.peers;
    if(session.mode==='panel'){panelPeople=visible;panelState=update.panel_state||'viewer';panelKind=update.panel_kind||null;panelCohost=update.panel_cohost===true;if(!panelApproved()&&stream)stopPanelMedia();paintPanel();}
@@ -19946,7 +19966,6 @@ function openWiredGroupMedia(threadId,{watchSlot=null,preferScreen=false,voiceOn
   if(!alive()||session||panelBusy)return;
   const startingPanel=action==='start'&&mode==='panel';
   if(startingPanel&&(!liveStart?.event?.isTrusted||!['video','audio'].includes(liveStart.kind)))return;
-  let pendingCapture=null;
   if(startingPanel)panelBusy=true;
   if(mode==='live'&&(action==='start'||host===uid))screenOnly=true;
   const publishing=mode!=='panel'&&(mode==='voice'||action==='start'||host===uid);
@@ -19983,11 +20002,12 @@ function openWiredGroupMedia(threadId,{watchSlot=null,preferScreen=false,voiceOn
     return;
    }
    if(!session)throw new Error('This room has ended. Reopen the menu to start another.');
+   if(!verification.verified())return;
    if(startingPanel){
     panelState=session.panel_state||'viewer';
     if(!panelApproved()||session.host!==uid)throw Error('Host authorization is unavailable.');
     const result=await roomRequest('panel_publish',{p_kind:liveStart.kind});
-    if(!result?.ok||!alive()||!panelApproved())throw Error('Unable to start LIVE.');
+    if(!result?.ok||!alive()||!verification.check()||!panelApproved())throw Error('Unable to start LIVE.');
    }
    controls.replaceChildren();
    exit.textContent=session.host===uid?'End room':'Leave room';
