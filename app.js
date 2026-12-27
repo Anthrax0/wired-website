@@ -19420,7 +19420,7 @@ function wiredConnectMedia(call,uid,dialog,status,buttons,end){
  if(!window.RTCPeerConnection||(!screenOnly&&!videoCall&&!navigator.mediaDevices?.getUserMedia)||(preferScreen&&!navigator.mediaDevices?.getDisplayMedia))throw Error('This browser does not support this media session.');
  status.textContent=videoCall?'Connecting — camera and microphone off…':'Requesting media permission…';
  if(preferScreen){
-  const capture=await navigator.mediaDevices.getDisplayMedia({video:true,audio:false});
+  const capture=await navigator.mediaDevices.getDisplayMedia({video:true,audio:true});
   if(!alive()){capture.getTracks().forEach(t=>t.stop());return;}
   screenStream=capture;sharing=true;
  }
@@ -19428,7 +19428,7 @@ function wiredConnectMedia(call,uid,dialog,status,buttons,end){
  if(!alive()){acquired.getTracks().forEach(t=>t.stop());screenStream?.getTracks().forEach(t=>t.stop());return;}
  stream=acquired;
  if(cameraPreview&&stream.getVideoTracks().length){cameraPreview.srcObject=new MediaStream(stream.getVideoTracks());cameraPreview.hidden=false;}
- if(sharing){const track=screenStream.getVideoTracks()[0];if(!track||track.readyState==='ended')throw Error('No active screen selected.');stream.addTrack(track);}
+ if(sharing){const track=screenStream.getVideoTracks()[0];if(!track||track.readyState==='ended')throw Error('No active screen selected.');stream.addTrack(track);screenStream.getAudioTracks().forEach(t=>stream.addTrack(t));}
  pc=new RTCPeerConnection({iceServers:[{urls:'stun:stun.cloudflare.com:3478'}]});
  stream.getTracks().forEach(t=>{const sender=pc.addTrack(t,stream);if(t.kind==='video')videoSender=sender;});
  if(videoCall&&call.caller_id===uid){audioSender=pc.addTransceiver('audio',{direction:'sendrecv'}).sender;videoSender=pc.addTransceiver('video',{direction:'sendrecv'}).sender;}
@@ -19438,7 +19438,7 @@ function wiredConnectMedia(call,uid,dialog,status,buttons,end){
  pc.onconnectionstatechange=()=>{
   if(!alive())return;
   if(pc.connectionState==='connected'){
-   connectedOnce=true;recoveryAttempts=0;clearTimeout(deadline);deadline=null;clearTimeout(recoveryTimer);recoveryTimer=null;status.textContent='Connected';
+   connectedOnce=true;recoveryAttempts=0;clearTimeout(deadline);deadline=null;clearTimeout(recoveryTimer);recoveryTimer=null;status.textContent=screenOnly?(screenStream?.getAudioTracks().length?'Connected · Screen sound available':'Connected · No screen sound available'):'Connected';
   }else if(pc.connectionState==='failed'||pc.connectionState==='disconnected'){
    status.textContent='Connection interrupted — reconnecting…';
    if(connectedOnce)scheduleRecovery(pc.connectionState==='failed'?0:3000);
@@ -19932,7 +19932,7 @@ function openWiredGroupMedia(threadId,{watchSlot=null,preferScreen=false,voiceOn
    const interrupted=[...peers.values()].some(peerInterrupted);
    const exhausted=[...peers.values()].some(peer=>peer.offers&&peer.retries>=3&&!peerConnected(peer));
    status.textContent=exhausted?'A peer connection failed — reconnecting':interrupted?'Connection interrupted — reconnecting…':session.mode==='panel'?(session.host===uid?'Hosting LIVE':panelCohost?'Co-hosting LIVE':panelApproved()?'On the LIVE panel':'Watching LIVE'):session.mode==='live'?
-    (session.host===uid?(!sharing?'Screen sharing stopped · tap Resume sharing':screenStream?.getVideoTracks()[0]?.muted?'Screen sharing paused by browser · return to WIRED or reselect your screen':screenStream?.getVideoTracks()[0]?.getSettings?.().displaySurface==='browser'?'Sharing a browser tab only · '+visible.length+' watching':'Sharing screen · '+visible.length+' watching'):'Watching screen'):
+    (session.host===uid?(!sharing?'Screen sharing stopped · tap Resume sharing':screenStream?.getVideoTracks()[0]?.muted?'Screen sharing paused by browser · return to WIRED or reselect your screen':screenStream?.getVideoTracks()[0]?.getSettings?.().displaySurface==='browser'?'Sharing a browser tab only · '+visible.length+' watching':'Sharing screen · '+visible.length+' watching'+(screenStream?.getAudioTracks().length?' · Screen sound available':' · No screen sound available')):'Watching screen'):
     (visible.length+1)+' in voice chat';
   }catch(error){
    if(!alive())return;
@@ -19968,12 +19968,12 @@ function openWiredGroupMedia(threadId,{watchSlot=null,preferScreen=false,voiceOn
     status.textContent='Requesting media permission…';
     if(screenOnly){
      if(!navigator.mediaDevices?.getDisplayMedia)throw new Error('Screen sharing is unavailable in this browser.');
-     screenStream=await navigator.mediaDevices.getDisplayMedia({video:{displaySurface:'monitor'},audio:false});
+     screenStream=await navigator.mediaDevices.getDisplayMedia({video:{displaySurface:'monitor'},audio:true});
      if(!alive()){screenStream.getTracks().forEach(track=>track.stop());return;}
     }
     stream=screenOnly?new MediaStream():await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:true,noiseSuppression:true,autoGainControl:true},video:false});
     if(!alive()){stream.getTracks().forEach(track=>track.stop());screenStream?.getTracks().forEach(track=>track.stop());return;}
-    if(screenOnly){const track=screenStream.getVideoTracks()[0];if(!track||track.readyState==='ended')throw new Error('No active screen selected.');stream.addTrack(track);sharing=true;}
+    if(screenOnly){const track=screenStream.getVideoTracks()[0];if(!track||track.readyState==='ended')throw new Error('No active screen selected.');stream.addTrack(track);screenStream.getAudioTracks().forEach(t=>stream.addTrack(t));sharing=true;}
     if(watchSlot&&pushToTalk)stream.getAudioTracks().forEach(track=>track.enabled=false);
    }
    session=await request(action,{p_mode:mode});
@@ -20039,15 +20039,26 @@ function openWiredGroupMedia(threadId,{watchSlot=null,preferScreen=false,voiceOn
        screenResume.disabled=true;
        let capture;
        try{
-        capture=await navigator.mediaDevices.getDisplayMedia({video:{displaySurface:'monitor'},audio:false});
+        capture=await navigator.mediaDevices.getDisplayMedia({video:{displaySurface:'monitor'},audio:true});
         if(!alive()){capture.getTracks().forEach(track=>track.stop());return;}
         const next=capture.getVideoTracks()[0],previousCapture=screenStream,previous=previousCapture?.getVideoTracks()[0];
         if(!next||next.readyState==='ended')throw Error('No active screen selected.');
+        const previousAudio=previousCapture?.getAudioTracks()[0],nextAudio=capture.getAudioTracks()[0];
         const replacements=[...peers.values()].map(async peer=>{
-         const sender=peer.pc.getSenders().find(item=>item.track===previous);
-         if(sender)try{await sender.replaceTrack(next);}catch{dropPeer(peer.id);}
+         if(Boolean(previousAudio)!==Boolean(nextAudio)){dropPeer(peer.id);return;}
+         try{
+          const senders=peer.pc.getSenders();
+          const videoSender=senders.find(item=>item.track===previous);
+          const audioSender=previousAudio&&senders.find(item=>item.track===previousAudio);
+          if(!videoSender||(previousAudio&&!audioSender)){dropPeer(peer.id);return;}
+          await videoSender.replaceTrack(next);
+          if(audioSender)await audioSender.replaceTrack(nextAudio);
+         }catch{dropPeer(peer.id);}
         });
-        stream.removeTrack(previous);stream.addTrack(next);screenStream=capture;sharing=true;
+        stream.removeTrack(previous);stream.addTrack(next);
+        if(previousAudio)stream.removeTrack(previousAudio);
+        if(nextAudio)stream.addTrack(nextAudio);
+        screenStream=capture;sharing=true;
         watchScreenTrack(next);screenResume.hidden=true;
         await Promise.all(replacements);
         previousCapture?.getTracks?.().forEach(track=>track.stop());
