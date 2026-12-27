@@ -19476,7 +19476,7 @@ function openWiredGroupMedia(threadId,{watchSlot=null,preferScreen=false}={}){
   disposed=true;
   pttRelease?.();
   publishDucking(false);
-  document.removeEventListener('wired-stop-live-media',cleanup);barObserver.disconnect();bar.remove();window.removeEventListener('online',recoverRoom);document.removeEventListener('visibilitychange',recoverRoom);clearInterval(timer);clearInterval(speakerTimer);void voiceContext?.close().catch(()=>{});
+  document.removeEventListener('wired-stop-live-media',cleanup);barObserver.disconnect();bar.remove();window.removeEventListener('online',recoverRoom);window.removeEventListener('pageshow',recoverRoom);window.removeEventListener('focus',recoverRoom);document.removeEventListener('visibilitychange',recoverRoom);clearInterval(timer);clearInterval(speakerTimer);void voiceContext?.close().catch(()=>{});
   for(const id of peers.keys())dropPeer(id);removeTile('self');screenStream?.getTracks().forEach(track=>track.stop());
   stream?.getTracks().forEach(track=>track.stop());
   if(hostPreview)hostPreview.srcObject=null;
@@ -19564,8 +19564,8 @@ function openWiredGroupMedia(threadId,{watchSlot=null,preferScreen=false}={}){
   },delay);
  }
  let lastRecovery=-Infinity;
- function recoverRoom(){if(!alive()||!session||document.hidden||!navigator.onLine)return;const now=performance.now();if(now-lastRecovery<4000)return;lastRecovery=now;roomFailures=0;void poll();for(const peer of peers.values())if(!peerConnected(peer)){peer.retries=0;clearTimeout(peer.retryTimer);peer.retryTimer=null;schedulePeerRecovery(peer,0);}}
- window.addEventListener('online',recoverRoom);document.addEventListener('visibilitychange',recoverRoom);
+ function recoverRoom(){if(!alive()||!session||document.hidden||!navigator.onLine)return;const now=performance.now();if(now-lastRecovery<4000)return;lastRecovery=now;roomFailures=0;void poll();for(const peer of peers.values())if(!peerConnected(peer)){peer.retries=0;clearTimeout(peer.retryTimer);peer.retryTimer=null;schedulePeerRecovery(peer,0);}if(session.mode==='live'){for(const entry of tiles.values())if(entry.player?.paused)void entry.player.play().catch(()=>{});}}
+ window.addEventListener('online',recoverRoom);window.addEventListener('pageshow',recoverRoom);window.addEventListener('focus',recoverRoom);document.addEventListener('visibilitychange',recoverRoom);
  async function poll(){
   if(!alive()){cleanup();return;}
   if(!navigator.onLine){status.textContent='Offline — waiting for internet…';return;}
@@ -19608,14 +19608,14 @@ function openWiredGroupMedia(threadId,{watchSlot=null,preferScreen=false}={}){
    const interrupted=[...peers.values()].some(peerInterrupted);
    const exhausted=[...peers.values()].some(peer=>peer.offers&&peer.retries>=3&&!peerConnected(peer));
    status.textContent=exhausted?'A peer connection failed — try reconnecting voice':interrupted?'Connection interrupted — reconnecting…':session.mode==='live'?
-    (session.host===uid?(!sharing?'Screen sharing stopped · tap Resume sharing':screenStream?.getVideoTracks()[0]?.muted?'Screen sharing paused by browser':'Sharing screen · '+visible.length+' watching'):'Watching screen'):
+    (session.host===uid?(!sharing?'Screen sharing stopped · tap Resume sharing':screenStream?.getVideoTracks()[0]?.muted?'Screen sharing paused by browser · return to WIRED or reselect your screen':screenStream?.getVideoTracks()[0]?.getSettings?.().displaySurface==='browser'?'Sharing a browser tab only · '+visible.length+' watching':'Sharing screen · '+visible.length+' watching'):'Watching screen'):
     (visible.length+1)+' in voice chat';
   }catch(error){
    if(!alive())return;
    if(error?.code==='42501'||error?.status===401||error?.status===403){dialog.close();cleanup();return;}
    if(!navigator.onLine){status.textContent='Offline — waiting for internet…';return;}
-   if(++roomFailures>=6){toast('Live room connection lost. Please rejoin.');dialog.close();cleanup();return;}
-   status.textContent='Room connection interrupted — retrying…';
+   if(++roomFailures>=6&&session.mode!=='live'){toast('Live room connection lost. Please rejoin.');dialog.close();cleanup();return;}
+   status.textContent=session.mode==='live'?'Screen-sharing connection interrupted — retrying without ending the room…':'Room connection interrupted — retrying…';
   }finally{polling=false;}
  }
  async function enter(action,mode,host,screenOnly=false){
@@ -19633,7 +19633,7 @@ function openWiredGroupMedia(threadId,{watchSlot=null,preferScreen=false}={}){
     status.textContent='Requesting media permission…';
     if(screenOnly){
      if(!navigator.mediaDevices?.getDisplayMedia)throw new Error('Screen sharing is unavailable in this browser.');
-     screenStream=await navigator.mediaDevices.getDisplayMedia({video:true,audio:false});
+     screenStream=await navigator.mediaDevices.getDisplayMedia({video:{displaySurface:'monitor'},audio:false});
      if(!alive()){screenStream.getTracks().forEach(track=>track.stop());return;}
     }
     stream=screenOnly?new MediaStream():await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:true,noiseSuppression:true,autoGainControl:true},video:false});
@@ -19686,19 +19686,19 @@ function openWiredGroupMedia(threadId,{watchSlot=null,preferScreen=false}={}){
        track.onended=()=>{
         if(!alive()||screenStream?.getVideoTracks()[0]!==track)return;
         sharing=false;status.textContent='Screen sharing stopped · tap Resume sharing';
-        if(screenResume)screenResume.hidden=false;
+        if(screenResume){screenResume.textContent='Resume sharing';screenResume.hidden=false;}
        };
-       track.onmute=()=>{if(alive()&&sharing)status.textContent='Screen sharing paused by browser';};
-       track.onunmute=()=>{if(alive()&&sharing)status.textContent='Sharing your screen';};
+       track.onmute=()=>{if(alive()&&sharing&&screenStream?.getVideoTracks()[0]===track){status.textContent='Screen sharing paused by browser · return to WIRED or reselect your screen';if(screenResume){screenResume.textContent='Reselect screen';screenResume.hidden=false;}}};
+       track.onunmute=()=>{if(alive()&&sharing&&screenStream?.getVideoTracks()[0]===track){status.textContent='Sharing your screen';if(screenResume)screenResume.hidden=true;lastRecovery=-Infinity;recoverRoom();}};
        if(track.readyState==='ended')track.onended();
       }
       screenResume=button('Resume sharing',async()=>{
        screenResume.disabled=true;
        let capture;
        try{
-        capture=await navigator.mediaDevices.getDisplayMedia({video:true,audio:false});
+        capture=await navigator.mediaDevices.getDisplayMedia({video:{displaySurface:'monitor'},audio:false});
         if(!alive()){capture.getTracks().forEach(track=>track.stop());return;}
-        const next=capture.getVideoTracks()[0],previous=screenStream?.getVideoTracks()[0];
+        const next=capture.getVideoTracks()[0],previousCapture=screenStream,previous=previousCapture?.getVideoTracks()[0];
         if(!next||next.readyState==='ended')throw Error('No active screen selected.');
         const replacements=[...peers.values()].map(async peer=>{
          const sender=peer.pc.getSenders().find(item=>item.track===previous);
@@ -19708,6 +19708,7 @@ function openWiredGroupMedia(threadId,{watchSlot=null,preferScreen=false}={}){
         if(hostPreview)hostPreview.srcObject=stream;
         watchScreenTrack(next);screenResume.hidden=true;
         await Promise.all(replacements);
+        previousCapture?.getTracks?.().forEach(track=>track.stop());
         if(alive())void poll();
        }catch(error){capture?.getTracks().forEach(track=>track.stop());if(alive())status.textContent=errorText(error);}
        finally{if(screenResume)screenResume.disabled=false;}
