@@ -14058,69 +14058,86 @@ async function openThread(id,{replaceInboxCommunityEntry=false,restoring=false}=
   ++messageReactionRequest;
   wiredOlderMessages={thread:id,more:messages.length===100,busy:false};
   renderThread();
-  const connectionLog=$('chatLog');
-  await markGlobalThreadRead(id);
-  if(!current())return;
-  let refreshing=false,requested=false;
-  async function refresh(){
-   requested=true;
-   if(refreshing||!current())return;
+  let refreshing=false,requested=false,reconcileRequested=false,subscribed=false,readBusy=false,readPending=false,lastRecentReconcile=0;
+  const alive=()=>current()&&!!$('chatLog')&&(state.page==='chats'||state.page==='community');
+  function scheduleRead(){
+   if(!alive())return;readPending=true;if(readBusy)return;readBusy=true;
+   void (async()=>{try{while(readPending&&alive()){readPending=false;await markGlobalThreadRead(id);}}catch(error){console.warn('Chat read update failed',error);}finally{readBusy=false;}})();
+  }
+  function applyIncoming(fresh){
+   if(!alive()||!fresh.length)return;
+   const existing=new Map(state.messages.map(message=>[String(message.id),message]));
+   const changed=fresh.filter(message=>{
+    const old=existing.get(String(message.id));
+    return !old||['body','edited_at','unsent_at','voice_path','image_path','reply_to_id'].some(key=>old[key]!==message[key]);
+   });
+   if(!changed.length)return;
+   const log=$('chatLog');
+   if(log&&log.scrollHeight-log.scrollTop-log.clientHeight>=80&&!log.dataset.wiredNewMessage){
+    const firstNew=changed.find(message=>!existing.has(String(message.id))&&!messageIsMine(message)&&Number(message.id)>Number(state.messages.at(-1)?.id||0));
+    if(firstNew)log.dataset.wiredNewMessage=String(firstNew.id);
+   }
+   mergeThreadMessages(changed);renderThreadMessages();scheduleRead();
+  }
+  async function refresh(reconcile=false){
+   requested=true;reconcileRequested||=reconcile;
+   if(refreshing||!alive()||!navigator.onLine||document.hidden)return;
    refreshing=true;
    try{
-    while(requested&&current()){
-     requested=false;
+    while(requested&&alive()&&navigator.onLine&&!document.hidden){
+     requested=false;const checkRecent=reconcileRequested;reconcileRequested=false;
      const last=state.messages.at(-1)?.id||0;
      const fresh=await loadThreadMessages(id,last);
-     if(!current())return;
-     if(fresh.length){
-      const log=$('chatLog');
-      if(log&&log.scrollHeight-log.scrollTop-log.clientHeight>=80&&!log.dataset.wiredNewMessage){
-       const firstNew=fresh.find(message=>!messageIsMine(message)&&Number(message.id)>Number(last));
-       if(firstNew)log.dataset.wiredNewMessage=String(firstNew.id);
-      }
-      mergeThreadMessages(fresh);renderThreadMessages();await markGlobalThreadRead(id);
+     if(!alive())return;
+     applyIncoming(fresh);
+     if(fresh.length===100){requested=true;reconcileRequested||=checkRecent;}
+     else if(checkRecent){
+      // Reconcile the newest page even if a message committed after a higher ID.
+      // This also repairs missed edits and deletions after a dropped realtime event.
+      const recent=await loadThreadMessages(id);
+      if(!alive())return;
+      applyIncoming(recent);lastRecentReconcile=Date.now();
      }
-     if(fresh.length===100)requested=true;
     }
-   if(current()&&connectionLog?.isConnected)paintWiredChatConnection(!navigator.onLine?'offline':subscribed?'connected':'reconnecting');
-   }catch(error){console.warn('Message refresh failed',error);if(current()&&connectionLog?.isConnected)paintWiredChatConnection(navigator.onLine?'reconnecting':'offline');}
+    if(alive())paintWiredChatConnection(!navigator.onLine?'offline':subscribed?'connected':'polling');
+   }catch(error){console.warn('Message refresh failed',error);if(alive())paintWiredChatConnection(navigator.onLine?'reconnecting':'offline');}
    finally{refreshing=false;}
   }
-  const alive=()=>current()&&connectionLog?.isConnected&&$('chatLog')===connectionLog;
-  let subscribed=false;
   const connectionChanged=()=>{
    if(!alive())return;
    paintWiredChatConnection(navigator.onLine?(subscribed?'connected':'reconnecting'):'offline');
-   if(navigator.onLine&&!document.hidden)void refresh();
+   if(navigator.onLine&&!document.hidden)void refresh(true);
   };
   const connectionAbort=new AbortController();
-  for(const event of ['online','offline'])window.addEventListener(event,connectionChanged,{signal:connectionAbort.signal});
+  for(const event of ['online','offline','focus','pageshow'])window.addEventListener(event,connectionChanged,{signal:connectionAbort.signal});
   document.addEventListener('visibilitychange',connectionChanged,{signal:connectionAbort.signal});
-  const fallback=setInterval(()=>{if(!alive()){cleanupConnection();return;}if(navigator.onLine&&!document.hidden)void refresh();},15000);
-  const observer=new MutationObserver(()=>{if(!alive())cleanupConnection();});
+  const fallback=setInterval(()=>{if(!current()){cleanupConnection();return;}if(alive()&&navigator.onLine&&!document.hidden)void refresh(!subscribed||Date.now()-lastRecentReconcile>=12000);},4000);
+  const observer=new MutationObserver(()=>{if(!current())cleanupConnection();});
   function cleanupConnection(){clearInterval(fallback);connectionAbort.abort();observer.disconnect();}
   observer.observe($('view'),{childList:true});
   paintWiredChatConnection(navigator.onLine?'reconnecting':'offline');
   const filter={schema:'public',table:'messages',filter:'thread_id=eq.'+id};
   state.realtimeChannel=sb.channel('wired-thread-'+id+'-'+sequence)
    .on('postgres_changes',{event:'INSERT',...filter},payload=>{
-    if(current()&&Number(payload.new.id)>Number(state.messages.at(-1)?.id||0))void refresh();
+    if(alive())void refresh(Number(payload.new.id)<=Number(state.messages.at(-1)?.id||0));
    })
    .on('postgres_changes',{event:'UPDATE',...filter},payload=>{
-    if(!current())return;
+    if(!alive())return;
     const incoming=payload.new;
     if(incoming.unsent_at){
      markThreadMessageUnsent(incoming.id,incoming.unsent_at);
     }else if(incoming.edited_at){
-     const current=state.messages.find(message=>String(message.id)===String(incoming.id));
-     if(current){mergeThreadMessages([{...current,...incoming}]);renderThreadMessages();}
+     const existing=state.messages.find(message=>String(message.id)===String(incoming.id));
+     if(existing){mergeThreadMessages([{...existing,...incoming}]);renderThreadMessages();}
     }
    }).subscribe(status=>{
     if(!alive())return;
     subscribed=status==='SUBSCRIBED';
     paintWiredChatConnection(!navigator.onLine?'offline':subscribed?'connected':'reconnecting');
-    if(subscribed)void refresh();
+    if(subscribed)void refresh(true);
    });
+  scheduleRead();
+  void refresh(true);
  }catch(error){
   if(restoring&&sequence===wiredThreadOpenSequence&&state.user?.id===userId&&state.activeThread===id&&!$('backChats')){
    state.activeThread=null;
@@ -18343,7 +18360,7 @@ async function sendChatBody(body,button,afterSend,reply=null,sendId=null){
 
 function paintWiredChatConnection(status){
  const node=$('wiredChatConnection');if(!node)return;
- node.hidden=status==='connected';node.textContent=status==='offline'?'Offline · drafts are kept on this device':'Reconnecting · checking for new messages…';
+ node.hidden=status==='connected'||status==='polling';node.textContent=status==='offline'?'Offline · drafts are kept on this device':'Reconnecting · checking for new messages…';
 }
 function mountWiredChatSendStatus(form){
  if(!form)return;
