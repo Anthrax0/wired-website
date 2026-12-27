@@ -30,6 +30,8 @@ assert(group.includes("panel_revoke"));
 assert(group.includes("panelApproved()"));
 assert(source.includes('if(!await wiredCheckDirectCallMembership(thread,uid))return;'));
 assert(source.includes('data-call-rejoin-invite'));
+assert(source.includes('in("thread_id",activeThreadIds).in("user_id",ids).is("hidden_at",null)'));
+assert(source.includes('Other shared group chats are separate.'));
 assert(source.includes('const recent=await loadThreadMessages(id);'));
 assert(source.includes('scheduleRead();\n  void refresh(true);'));
 assert(source.includes('Date.now()-lastRecentReconcile>=12000'));

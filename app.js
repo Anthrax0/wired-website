@@ -13739,7 +13739,7 @@ async function loadThreads({throwOnError=false}={}){
     const activeThreadIds=paired.filter(t=>!t.direct_archived).map(t=>t.id);
     const scopes=[...new Set(paired.map(t=>t.community_id).filter(Boolean))];
     const [membership,profiles,localProfiles]=await Promise.all([
-     activeThreadIds.length?sb.from("thread_members").select("thread_id,user_id").in("thread_id",activeThreadIds).in("user_id",ids):{data:[]},
+     activeThreadIds.length?sb.from("thread_members").select("thread_id,user_id").in("thread_id",activeThreadIds).in("user_id",ids).is("hidden_at",null):{data:[]},
      sb.from("profiles").select("id,username,avatar_url,is_test_bot").in("id",ids),
      scopes.length?sb.from("community_profiles").select("community_id,user_id,nickname,avatar_url").in("community_id",scopes).in("user_id",ids):{data:[]}
     ]);
@@ -13754,7 +13754,7 @@ async function loadThreads({throwOnError=false}={}){
      const id=peerId(thread),global=byId.get(id),local=byScope.get(thread.community_id+":"+id);
      const peer=global&&{id,username:local?.nickname||global.username,avatar_url:local?.avatar_url||global.avatar_url,is_test_bot:global.is_test_bot};
      if(!isGlobalGroupThread(thread))thread.directPeer=peer;
-     if(!thread.direct_archived&&!members.has(thread.id+":"+peerId(thread)))thread.rejoinPeer=peer;
+     if(!thread.direct_archived&&!members.has(thread.id+":"+peerId(thread)))thread.rejoinPeer=peer;else delete thread.rejoinPeer;
     }
    }catch(err){console.warn("Chat profile lookup failed",err);}
   }
@@ -19187,8 +19187,8 @@ async function wiredCheckDirectCallMembership(thread,uid){
  if(members.size===2&&members.has(uid)&&members.has(peer.id))return true;
  if(!members.has(uid)){toast('Rejoin this chat before making a call.');return false;}
  if(!members.has(peer.id)){
-  const dialog=openProfileReportDialog('Member has left this chat','<p data-call-rejoin-message></p><div class="card-actions"><button type="button" class="primary" data-call-rejoin-invite>Invite to rejoin</button></div><p role="status"></p>');
-  dialog.querySelector('[data-call-rejoin-message]').textContent=(peer.username||'This member')+' needs to accept a chat invitation before you can call them.';
+  const dialog=openProfileReportDialog('Private chat inactive','<p data-call-rejoin-message></p><div class="card-actions"><button type="button" class="primary" data-call-rejoin-invite>Invite to rejoin</button></div><p role="status"></p>');
+  dialog.querySelector('[data-call-rejoin-message]').textContent=(peer.username||'This member')+' is not active in this private conversation. Other shared group chats are separate. Send a rejoin request to restore private calls.';
   const invite=dialog.querySelector('[data-call-rejoin-invite]'),status=dialog.querySelector('[role="status"]');
   invite.onclick=async()=>{
    if(!current()||invite.disabled||!dialog.open)return;invite.disabled=true;
