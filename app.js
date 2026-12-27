@@ -4438,7 +4438,7 @@ function renderWiredHome(view){
     '<button type="button" class="ghost small" id="homeCreateCommunity" aria-label="Create Community">Create</button></div>'+
     '<div id="wiredHomeCommunityResults" aria-live="polite"></div>'+
     '<button type="button" class="ghost small wired-home-directory" id="viewAllCommunities">View All Communities →</button></section>'+
-  '<section id="wiredHomeLive" aria-labelledby="wiredHomeLiveHeading"><div class="wired-community-section-heading"><h2 id="wiredHomeLiveHeading">LIVE Now</h2><button type="button" class="ghost small" data-live-directory-refresh>Refresh</button></div><div data-live-directory-list><p class="hint">Finding live broadcasts…</p></div></section>'+
+  '<section id="wiredHomeLive" aria-labelledby="wiredHomeLiveHeading"><div class="wired-community-section-heading"><h2 id="wiredHomeLiveHeading">LIVE Now</h2></div><div class="wired-watch-actions"><button type="button" class="primary small" data-live-directory-create>Start a Global LIVE</button><button type="button" class="ghost small" data-live-directory-refresh>Refresh</button></div><div data-live-directory-list aria-live="polite"><p class="hint">Finding live broadcasts…</p></div></section>'+
   '<section id="wiredHomeWatchTogether" aria-labelledby="wiredHomeWatchHeading"><h2 id="wiredHomeWatchHeading">Watch Together</h2><div class="wired-watch-navigation" role="group" aria-label="Watch Together navigation"><button type="button" class="primary small" data-watch-tree="live" aria-pressed="true">Live Now</button><button type="button" class="ghost small" data-watch-tree="schedule" aria-pressed="false">Movie Nights</button><button type="button" class="ghost small" data-watch-tree="theaters" aria-pressed="false">Theaters</button></div>'+
   '<section id="wiredHomeWatchParties"><div class="wired-watch-actions"><button type="button" class="primary small" data-watch-directory-create>Start a Global Watch Party</button><button type="button" class="ghost small" data-watch-directory-refresh>Refresh</button></div><div data-watch-directory-list aria-live="polite"><p class="hint">Finding live parties…</p></div></section>'+
   '<section id="wiredHomeWatchSchedule" hidden><div class="wired-community-section-heading"><h3>Upcoming Movie Nights</h3><button type="button" class="ghost small" data-watch-schedule-refresh>Refresh</button></div><div data-watch-schedule-list aria-live="polite"><p class="hint">Finding upcoming parties…</p></div></section>'+
@@ -4570,60 +4570,68 @@ function mountHomeWatchSchedule(panel,userId,communities){
 }
 function mountHomeLiveDirectory(panel,userId){
  if(!panel)return;
- const list=panel.querySelector('[data-live-directory-list]'),refresh=panel.querySelector('[data-live-directory-refresh]');
+ const list=panel.querySelector('[data-live-directory-list]'),refresh=panel.querySelector('[data-live-directory-refresh]'),create=panel.querySelector('[data-live-directory-create]');
  const valid=()=>panel.isConnected&&state.page==='home'&&state.user?.id===userId;
- let loading=false,joining=false,signature=null,rooms=[];
- function draw(next){
-  const key=JSON.stringify(next.map(t=>[t.id,t.title,t.scope]));
-  if(signature===key)return;signature=key;rooms=next;list.replaceChildren();
-  if(!next.length){const empty=document.createElement('p');empty.className='hint';empty.textContent='No live broadcasts in your chats right now.';list.append(empty);return;}
-  const grid=document.createElement('div');grid.style.cssText='display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,150px),1fr));gap:8px';
-  for(const room of next){
-   const card=document.createElement('button');card.type='button';card.className='ghost';card.style.cssText='display:flex;align-items:center;gap:10px;text-align:left;min-width:0;padding:9px;min-height:64px';
-   const art=document.createElement('span');art.setAttribute('aria-hidden','true');art.textContent='▶';art.style.cssText='display:grid;place-items:center;flex:none;width:42px;height:42px;background:#191919;border-radius:8px;color:#ff6375;font-size:18px';
-   const copy=document.createElement('span');copy.style.cssText='display:grid;gap:3px;min-width:0;overflow-wrap:anywhere';
-   const live=document.createElement('small');live.textContent='● LIVE';live.style.cssText='color:#ff6375;font-weight:700';
-   const title=document.createElement('strong');title.textContent=room.title;
-   const scope=document.createElement('small');scope.textContent=room.scope+' · Watch ›';
-   copy.append(live,title,scope);card.append(art,copy);
-   card.onclick=async()=>{
-    if(!valid()||joining)return;joining=true;card.disabled=true;
-    try{
-     const {data,error}=await sb.rpc('wired_chat_live_status',{tids:[room.id]});
-     if(error)throw error;if(!valid())return;
-     if(!Array.isArray(data)||!data.some(item=>item.thread_id===room.id&&item.room==='live')){toast('This broadcast has ended or is no longer available.');signature=null;rooms=rooms.filter(t=>t.id!==room.id);draw(rooms);return;}
-     nav('chats',{forceGlobal:true,loadChatInbox:false});
-     await loadThreads({throwOnError:true});
-     if(state.user?.id!==userId||state.page!=='chats'||state.activeThread)return;
-     if(!state.threads.some(t=>String(t.id)===room.id)){toast('This chat is no longer available.');return;}
-     await openInboxThread(room.id);
-     if(state.user?.id===userId&&String(state.activeThread)===room.id)openWiredGroupMedia(room.id,{preferScreen:true});
-    }catch(e){if(state.user?.id===userId)toast(errorText(e));}
-    finally{joining=false;card.disabled=false;}
-   };
-   grid.append(card);
-  }
-  list.append(grid);
+ let loading=false,joining=false,lastSignature=null;
+ async function enter(id){
+  nav('chats',{forceGlobal:true,loadChatInbox:false});
+  await loadThreads({throwOnError:true});
+  if(state.user?.id!==userId||state.page!=='chats'||state.activeThread)return;
+  if(!state.threads.some(t=>String(t.id)===String(id)))throw Error('This chat is no longer available.');
+  await openThread(id);
+  if(state.user?.id===userId&&String(state.activeThread)===String(id))openWiredGroupMedia(id,{preferScreen:true});
  }
  async function load(){
   if(!valid()||loading||joining||document.hidden)return;
   loading=true;refresh.disabled=true;
   try{
-   const [inbox,membership]=await Promise.all([api('/threads?fresh='+Date.now()),sb.from('thread_members').select('thread_id').eq('user_id',userId).is('hidden_at',null)]);
-   if(membership.error)throw membership.error;if(!valid())return;
-   const allowed=new Set((membership.data||[]).map(row=>String(row.thread_id)));
-   const candidates=(inbox.items||[]).filter(t=>allowed.has(String(t.id))&&!t.direct_archived&&['group','community'].includes(t.kind)&&/^[0-9a-f-]{36}$/i.test(t.id));
-   const active=new Set();
-   for(let i=0;i<candidates.length;i+=100){
-    const {data,error}=await sb.rpc('wired_chat_live_status',{tids:candidates.slice(i,i+100).map(t=>t.id)});
-    if(error)throw error;if(!valid())return;
-    for(const item of Array.isArray(data)?data:[])if(item.room==='live')active.add(String(item.thread_id));
-   }
-   if(!valid())return;
-   draw(candidates.filter(t=>active.has(String(t.id))).map(t=>({id:String(t.id),title:t.room_name||t.public_chat_name||t.title||'Live chat',scope:t.community_id||t.communityId?inboxCommunityName(t)||'Community':'Group chat'})));
-  }catch(e){if(valid()){signature=null;rooms=[];list.textContent='Live broadcasts unavailable. Tap Refresh to retry.';}}
+   const {data,error}=await sb.rpc('wired_public_live_directory');
+   if(error)throw error;if(!valid())return;
+   const rows=Array.isArray(data)?data:[],signature=JSON.stringify(rows);
+   if(signature===lastSignature)return;lastSignature=signature;list.replaceChildren();
+   if(!rows.length){const empty=document.createElement('p');empty.className='hint';empty.textContent='No public broadcasts live right now.';list.append(empty);return;}
+   const grid=document.createElement('div');grid.style.cssText='display:grid;grid-template-columns:1fr;gap:8px';
+   for(const room of rows){
+    const card=document.createElement('button');card.type='button';card.className='ghost';card.style.cssText='text-align:left;display:grid;grid-template-columns:minmax(92px,36%) minmax(0,1fr);align-items:center;gap:10px;padding:8px;min-width:0';
+    const art=document.createElement('span');art.setAttribute('aria-hidden','true');art.textContent='▶';art.style.cssText='display:grid;place-items:center;aspect-ratio:16/9;background:#101010;color:#ff6375;border:1px solid #756b5d;overflow:hidden;font-size:1.5rem';
+    const copy=document.createElement('span');copy.style.cssText='display:grid;gap:4px;min-width:0;overflow-wrap:anywhere';
+    const live=document.createElement('small');live.textContent='● LIVE · Screen sharing';live.style.color='#ff6375';
+    const title=document.createElement('strong');title.textContent=room.room_name||'Live broadcast';
+    const viewers=document.createElement('small');viewers.textContent=Math.max(0,Number(room.viewer_count)||0)+' watching · Join ›';
+    copy.append(live,title,viewers);card.append(art,copy);
+    card.onclick=async()=>{
+     if(!valid()||joining)return;joining=true;card.disabled=true;
+     try{
+      const {data:latest,error:checkError}=await sb.rpc('wired_public_live_directory');
+      if(checkError)throw checkError;if(!valid())return;
+      if(!Array.isArray(latest)||!latest.some(r=>r.thread_id===room.thread_id)){toast('This broadcast is no longer available.');lastSignature=null;return;}
+      const {data:id,error:joinError}=await sb.rpc('join_member_chat_room',{p_thread_id:room.thread_id});
+      if(joinError)throw joinError;if(!valid())return;
+      await enter(id);
+     }catch(e){if(state.user?.id===userId)toast(errorText(e));}
+     finally{joining=false;card.disabled=false;if(valid())void load();}
+    };grid.append(card);
+   }list.append(grid);
+  }catch(e){if(valid()){lastSignature=null;list.textContent='Live broadcasts unavailable. Tap Refresh to retry.';}}
   finally{loading=false;refresh.disabled=false;}
  }
+ create.onclick=()=>{
+  if(!valid()||joining)return;
+  if(document.querySelector('dialog[data-group-media-room]')||wiredCallDialog?.open){toast('End your current live room or call before starting another.');return;}
+  const dialog=openProfileReportDialog('Start a Global LIVE','<form><label class="field">Broadcast name<input name="liveName" required maxlength="80" placeholder="Name your broadcast"></label><p class="hint">Eligible WIRED members can discover and join this public chat. You choose when to start screen sharing. No camera or microphone is used.</p><p role="status"></p><button type="submit" class="primary">Create LIVE</button></form>');
+  const form=dialog.querySelector('form'),submit=form.querySelector('[type="submit"]'),status=form.querySelector('[role="status"]');
+  form.onsubmit=async event=>{
+   event.preventDefault();if(!valid()||joining||submit.disabled)return;
+   const name=form.elements.liveName.value.trim();if(!name){status.textContent='Enter a broadcast name.';return;}
+   joining=true;submit.disabled=true;status.textContent='Creating broadcast room…';
+   try{
+    const {data:id,error}=await sb.rpc('create_member_chat_room',{p_scope:null,p_name:name});
+    if(error)throw error;dialog.close();if(!valid())return;
+    await enter(id);
+   }catch(e){if(dialog.open)status.textContent=errorText(e);else if(state.user?.id===userId)toast(errorText(e));}
+   finally{joining=false;submit.disabled=false;}
+  };
+ };
  refresh.onclick=()=>void load();
  const timer=setInterval(()=>{if(!valid()){clearInterval(timer);return;}void load();},15000);
  void load();
