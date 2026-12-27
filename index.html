@@ -12,8 +12,8 @@
       value: (event, includeAudio) => {
         const control = event?.currentTarget;
         if (event?.type !== "click" || !event.isTrusted || !control?.matches?.("button[data-wired-video-consent]") ||
-            !control.closest("dialog[open][data-wired-accepted-video-call='true'],dialog[open][data-wired-approved-live-panel='true']")) {
-          return Promise.reject(new DOMException("Choose camera access inside an accepted video call or approved LIVE panel.", "NotAllowedError"));
+            !control.closest("dialog[open][data-wired-accepted-video-call='true'],dialog[open][data-wired-approved-live-panel='true'],dialog[open][data-wired-live-start='true']")) {
+          return Promise.reject(new DOMException("Choose camera access inside an accepted video call or explicitly selected LIVE video.", "NotAllowedError"));
         }
         return audioOnly({audio: includeAudio === true, video: {facingMode: "user"}});
       }, writable: false, configurable: false
@@ -654,7 +654,7 @@
         script.src = sources[index];
         script.onload = function () {
           const app = document.createElement("script");
-          app.src = "app.js?v=live-panel-cohost-2";
+          app.src = "app.js?v=live-direct-video-1";
           app.onerror = function () {
             document.getElementById("view").innerHTML =
               '<div class="card"><h2>WIRED didn’t open</h2><p>Reload and try again.</p><button class="primary" onclick="location.reload()">Reload</button></div>';
