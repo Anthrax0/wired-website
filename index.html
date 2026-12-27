@@ -2,12 +2,22 @@
 <html lang="en">
 <head>
   <script>
-  // WIRED privacy invariant: only microphone capture may use getUserMedia.
+  // Default capture remains audio-only. Video calls require a separate trusted consent click.
   // Screen sharing uses getDisplayMedia, never a camera.
   (() => {
     const devices = navigator.mediaDevices;
     if (!devices || typeof devices.getUserMedia !== "function") return;
     const audioOnly = devices.getUserMedia.bind(devices);
+    Object.defineProperty(window, "wiredRequestCallCamera", {
+      value: (event, includeAudio) => {
+        const control = event?.currentTarget;
+        if (event?.type !== "click" || !event.isTrusted || !control?.matches?.("button[data-wired-video-consent]") ||
+            !control.closest("dialog[open][data-wired-accepted-video-call='true']")) {
+          return Promise.reject(new DOMException("Choose camera access inside an accepted video call.", "NotAllowedError"));
+        }
+        return audioOnly({audio: includeAudio === true, video: {facingMode: "user"}});
+      }, writable: false, configurable: false
+    });
     Object.defineProperty(devices, "getUserMedia", {
       value: constraints => {
         if (constraints?.video) return Promise.reject(new DOMException("Camera access is disabled in WIRED.", "NotAllowedError"));
@@ -644,7 +654,7 @@
         script.src = sources[index];
         script.onload = function () {
           const app = document.createElement("script");
-          app.src = "app.js?v=global-live-directory-1";
+          app.src = "app.js?v=explicit-video-call-1";
           app.onerror = function () {
             document.getElementById("view").innerHTML =
               '<div class="card"><h2>WIRED didn’t open</h2><p>Reload and try again.</p><button class="primary" onclick="location.reload()">Reload</button></div>';

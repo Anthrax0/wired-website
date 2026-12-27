@@ -10,6 +10,14 @@ const direct = source.slice(source.indexOf('function wiredConnectMedia('),source
 const group = source.slice(source.indexOf('function openWiredGroupMedia('));
 assert(!direct.includes('toggleWiredScreenPreviewPiP(local)'));
 assert(!direct.includes('local.srcObject=stream'));
+assert(direct.includes("videoCall=call.mode==='video'"));
+assert(direct.includes('videoCall&&useCamera?await window.wiredRequestCallCamera(event,true)'));
+assert(direct.includes('getUserMedia({audio:true,video:false})'));
+assert(direct.includes('getDisplayMedia({video:true,audio:false})'));
+const index=fs.readFileSync('index.html','utf8');
+assert(index.includes('!event.isTrusted'));
+assert(index.includes('if (constraints?.video) return Promise.reject'));
+assert(index.includes('dialog[open][data-wired-accepted-video-call='));
 assert(direct.includes('toggleWiredScreenPreviewPiP(remote)'));
 assert(!group.includes("addPlayer(true,'Your screen preview',self)"));
 assert(group.includes('if(video&&!entry.self){'));

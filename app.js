@@ -19170,8 +19170,8 @@ function mountWiredCallButtons(thread){
  if(!thread||thread.direct_archived||!thread.directPeer?.id||thread.directPeer.is_test_bot)return;
  const actions=wiredChatMediaMenu();if(!actions)return;
  const callButtons=new Map();
- for(const mode of ['voice']){
- const b=document.createElement('button');b.type='button';b.className='ghost small';b.textContent='☎ Voice Call';callButtons.set(mode,b);
+ for(const mode of ['voice','video']){
+ const b=document.createElement('button');b.type='button';b.className='ghost small';b.textContent=mode==='video'?'▣ Video Call':'☎ Voice Call';callButtons.set(mode,b);
  b.onclick=async()=>{if(wiredCallStarting||wiredCallDialog?.open||document.querySelector('dialog[data-group-media-room][open]')){toast('You already have an active call or live room.');return;}wiredCallStarting=true;b.disabled=true;try{
  const uid=state.user?.id;if(!uid||state.activeThread!==thread.id)return;
  const {data,error}=await sb.from('wired_live_calls').insert({thread_id:thread.id,caller_id:uid,callee_id:thread.directPeer.id,mode}).select().single();
@@ -19210,7 +19210,7 @@ function mountWiredCallButtons(thread){
  const historyButton=document.createElement('button');historyButton.type='button';historyButton.className='ghost small';historyButton.textContent='Call History';historyButton.dataset.chatMenuAction='call-history';historyButton.setAttribute('aria-expanded','false');historyButton.onclick=()=>{history.open=!history.open;if(history.open)summary.focus({preventScroll:true});};history.addEventListener('toggle',()=>historyButton.setAttribute('aria-expanded',String(history.open)));actions.append(historyButton);
 }
 function showWiredCallDialog(call,uid){
- if(!['voice','screen'].includes(call.mode))return;
+ if(!['voice','video','screen'].includes(call.mode))return;
  const screenOnly=call.mode==='screen';
  if(state.user?.id!==uid||wiredCallDialog?.open||document.querySelector('dialog[data-group-media-room][open]'))return;
  const d=document.createElement('dialog');wiredCallDialog=d;d.className='card';d.style.cssText='max-width:90vw;width:360px;background:#000;color:#fff;border:1px solid var(--neon-pink,#ff36b5);border-radius:16px;padding:20px';
@@ -19282,7 +19282,7 @@ function showWiredCallDialog(call,uid){
 async function pollWiredIncomingCalls(){
  const uid=state.user?.id;if(!uid||wiredCallBusy||wiredCallStarting||wiredCallDialog?.open||document.querySelector('dialog[data-group-media-room][open]'))return;
  wiredCallBusy=true;try{
- const {data,error}=await sb.from('wired_live_calls').select('id,thread_id,caller_id,callee_id,mode,status,expires_at').eq('callee_id',uid).in('mode',['voice','screen']).eq('status','ringing').gt('expires_at',new Date().toISOString()).order('created_at',{ascending:false}).limit(1);
+ const {data,error}=await sb.from('wired_live_calls').select('id,thread_id,caller_id,callee_id,mode,status,expires_at').eq('callee_id',uid).in('mode',['voice','video','screen']).eq('status','ringing').gt('expires_at',new Date().toISOString()).order('created_at',{ascending:false}).limit(1);
  if(!error&&data?.length&&state.user?.id===uid)showWiredCallDialog(data[0],uid);
  }catch{}finally{wiredCallBusy=false;}
 }
@@ -19305,18 +19305,22 @@ function closeWiredScreenPreviewPiP(player){
  }catch{}
 }
 function wiredConnectMedia(call,uid,dialog,status,buttons,end){
- if(!['voice','screen'].includes(call.mode))throw Error('Unsupported media session');
- const screenOnly=call.mode==='screen',preferScreen=screenOnly&&call.caller_id===uid;
+ if(!['voice','video','screen'].includes(call.mode))throw Error('Unsupported media session');
+ const screenOnly=call.mode==='screen',videoCall=call.mode==='video',preferScreen=screenOnly&&call.caller_id===uid;
+ if(videoCall&&call.status!=='accepted')throw Error('Accept the video call first.');
+ if(videoCall)dialog.dataset.wiredAcceptedVideoCall='true';
  let stopped=false,pc=null,stream=null,timer=null,deadline=null,polling=false,cursor=0,queued=[],facing='user',switching=false,micButton=null,recoveryTimer=null,recoveryAttempts=0,connectedOnce=false,signalErrors=0,restarting=false;
  let screenStream=null,sharing=false,videoSender=null;
  const panel=document.createElement('section');panel.style.cssText='display:grid;gap:8px;margin:12px 0';
- const remote=document.createElement(screenOnly?'video':'audio');
+ const remote=document.createElement(screenOnly||videoCall?'video':'audio');
+ const cameraPreview=videoCall?document.createElement('video'):null;
+ if(cameraPreview){cameraPreview.autoplay=true;cameraPreview.playsInline=true;cameraPreview.muted=true;cameraPreview.hidden=true;cameraPreview.style.cssText='width:96px;max-height:120px;object-fit:cover;border-radius:8px;background:#161616';cameraPreview.setAttribute('aria-label','Your camera preview');}
  remote.autoplay=true;remote.playsInline=true;remote.style.cssText='width:100%;max-height:220px;background:#000;border-radius:8px';
- if(!preferScreen)panel.append(remote);buttons.before(panel);
+ if(!preferScreen)panel.append(remote);if(cameraPreview)panel.append(cameraPreview);buttons.before(panel);
  const controls=document.createElement('div');controls.style.cssText='display:flex;gap:8px;flex-wrap:wrap';panel.append(controls);
  function button(label,fn){const b=document.createElement('button');b.type='button';b.className='ghost small';b.textContent=label;b.onclick=fn;controls.append(b);return b;}
  function alive(){return !stopped&&dialog.open&&state.user?.id===uid;}
- function stop(){if(stopped)return;stopped=true;clearInterval(timer);clearTimeout(deadline);clearTimeout(recoveryTimer);window.removeEventListener('online',recoverOnline);window.removeEventListener('offline',recoverOffline);document.removeEventListener('visibilitychange',recoverOnline);pc?.close();screenStream?.getTracks().forEach(t=>t.stop());stream?.getTracks().forEach(t=>t.stop());closeWiredScreenPreviewPiP(remote);remote.srcObject=null;controls.replaceChildren();}
+ function stop(){if(stopped)return;stopped=true;clearInterval(timer);clearTimeout(deadline);clearTimeout(recoveryTimer);window.removeEventListener('online',recoverOnline);window.removeEventListener('offline',recoverOffline);document.removeEventListener('visibilitychange',recoverOnline);pc?.close();screenStream?.getTracks().forEach(t=>t.stop());stream?.getTracks().forEach(t=>t.stop());closeWiredScreenPreviewPiP(remote);remote.srcObject=null;if(cameraPreview){cameraPreview.srcObject=null;cameraPreview.hidden=true;}delete dialog.dataset.wiredAcceptedVideoCall;controls.replaceChildren();}
  function fail(e){if(!alive())return;status.textContent=String(e?.message||e);stop();}
  async function send(kind,payload){if(!alive())return;const {error}=await sb.from('wired_call_signals').insert({call_id:call.id,sender_id:uid,kind,payload});if(error)throw error;}
  function scheduleRecovery(delay=2500){
@@ -19365,7 +19369,7 @@ function wiredConnectMedia(call,uid,dialog,status,buttons,end){
  cursor=sig.id;
  }
  }catch(e){if(alive()&&++signalErrors>=3){status.textContent='Signaling interrupted — retrying…';if(connectedOnce&&pc?.connectionState!=='connected')scheduleRecovery();}}finally{polling=false;}}
- button(screenOnly?(preferScreen?'Start screen sharing':'Watch screen'):'Connect media',async function(){this.disabled=true;try{
+ async function connect(event,useCamera=false){const control=event.currentTarget;if(!alive()||pc||control.disabled)return;for(const b of controls.querySelectorAll('button'))b.disabled=true;try{
  if(!window.RTCPeerConnection||(!screenOnly&&!navigator.mediaDevices?.getUserMedia)||(preferScreen&&!navigator.mediaDevices?.getDisplayMedia))throw Error('This browser does not support this media session.');
  status.textContent='Requesting media permission…';
  if(preferScreen){
@@ -19373,12 +19377,14 @@ function wiredConnectMedia(call,uid,dialog,status,buttons,end){
   if(!alive()){capture.getTracks().forEach(t=>t.stop());return;}
   screenStream=capture;sharing=true;
  }
- const acquired=screenOnly?new MediaStream():await navigator.mediaDevices.getUserMedia({audio:true,video:false});
+ const acquired=screenOnly?new MediaStream():videoCall&&useCamera?await window.wiredRequestCallCamera(event,true):await navigator.mediaDevices.getUserMedia({audio:true,video:false});
  if(!alive()){acquired.getTracks().forEach(t=>t.stop());screenStream?.getTracks().forEach(t=>t.stop());return;}
  stream=acquired;
+ if(cameraPreview&&stream.getVideoTracks().length){cameraPreview.srcObject=new MediaStream(stream.getVideoTracks());cameraPreview.hidden=false;}
  if(sharing){const track=screenStream.getVideoTracks()[0];if(!track||track.readyState==='ended')throw Error('No active screen selected.');stream.addTrack(track);}
  pc=new RTCPeerConnection({iceServers:[{urls:'stun:stun.cloudflare.com:3478'}]});
  stream.getTracks().forEach(t=>{const sender=pc.addTrack(t,stream);if(t.kind==='video')videoSender=sender;});
+ if(videoCall&&!videoSender)videoSender=pc.addTransceiver('video',{direction:'sendrecv'}).sender;
  if(preferScreen){const tr=pc.getTransceivers().find(t=>t.sender===videoSender);if(tr)tr.direction='sendonly';const track=screenStream.getVideoTracks()[0];track.onended=end; if(track.readyState==='ended'){end();return;}}
  pc.ontrack=e=>{if(!alive())return;remote.srcObject=e.streams[0]||new MediaStream([e.track]);remote.play().catch(()=>{});};
  pc.onicecandidate=e=>{if(e.candidate)send('ice',e.candidate.toJSON()).catch(()=>{if(alive()&&pc?.connectionState!=='connected')scheduleRecovery();});};
@@ -19394,14 +19400,24 @@ function wiredConnectMedia(call,uid,dialog,status,buttons,end){
  controls.replaceChildren();
  function updateMic(){const t=stream?.getAudioTracks()[0];if(t&&micButton)micButton.textContent=t.enabled?'Mute':'Unmute';}
  if(!screenOnly)micButton=button('Mute',()=>{const t=stream?.getAudioTracks()[0];if(t){t.enabled=!t.enabled;updateMic();}});
+ if(videoCall){
+  let cameraBusy=false;const cameraButton=button(stream.getVideoTracks().length?'Turn camera off':'Turn camera on',async event=>{
+   if(!alive()||cameraBusy)return;cameraBusy=true;cameraButton.disabled=true;
+   try{const existing=stream.getVideoTracks()[0];if(existing){existing.stop();stream.removeTrack(existing);cameraPreview.srcObject=null;cameraPreview.hidden=true;cameraButton.textContent='Turn camera on';await videoSender.replaceTrack(null);}
+    else{const capture=await window.wiredRequestCallCamera(event,false);const track=capture.getVideoTracks()[0];if(!alive()||!track){capture.getTracks().forEach(t=>t.stop());return;}try{await videoSender.replaceTrack(track);if(!alive()){track.stop();return;}stream.addTrack(track);cameraPreview.srcObject=new MediaStream([track]);cameraPreview.hidden=false;cameraButton.textContent='Turn camera off';}catch(error){track.stop();throw error;}}
+   }catch(error){if(alive())toast(errorText(error));}finally{cameraBusy=false;cameraButton.disabled=false;}
+  });cameraButton.dataset.wiredVideoConsent='true';
+ }
  if(preferScreen){button('Stop sharing',end);}
  else{if(screenOnly)button('Picture in Picture',()=>void toggleWiredScreenPreviewPiP(remote));button('Enable playback',()=>remote.play().catch(()=>{status.textContent='Playback unavailable';}));}
  status.textContent='Connecting directly…';deadline=setTimeout(()=>{deadline=null;if(pc?.connectionState!=='connected')scheduleRecovery(0);},45000);
  timer=setInterval(()=>void poll(),1000);
  if(call.caller_id===uid){await pc.setLocalDescription(await pc.createOffer());await send('offer',pc.localDescription.toJSON());}
  await poll();
- }catch(e){fail(e);if(screenOnly)end();}});
- status.textContent=screenOnly?(preferScreen?'Accepted — tap Start screen sharing. No camera or microphone.':'Accepted — tap Watch screen. No camera or microphone.'):'Accepted — tap Connect media to start.';
+ }catch(e){fail(e);if(screenOnly||videoCall)end();}}
+ if(videoCall){const cameraStart=button('Connect with camera and microphone',event=>void connect(event,true));cameraStart.dataset.wiredVideoConsent='true';button('Connect audio only',event=>void connect(event,false));}
+ else button(screenOnly?(preferScreen?'Start screen sharing':'Watch screen'):'Connect media',event=>void connect(event,false));
+ status.textContent=screenOnly?(preferScreen?'Accepted — tap Start screen sharing. No camera or microphone.':'Accepted — tap Watch screen. No camera or microphone.'):videoCall?'Accepted — choose camera and microphone or audio only.':'Accepted — tap Connect media to start.';
  return {stop,micState:()=>stopped?null:stream?.getAudioTracks()[0]?.enabled??null,toggleMic:()=>{if(!stopped)micButton?.click();}};
 }
 
