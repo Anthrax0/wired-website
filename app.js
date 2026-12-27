@@ -14298,7 +14298,7 @@ function wiredChatMediaMenu(){
  details.append(summary,menu);actions.append(details);
  for(const id of ['openChatMessageSearch','inviteFollowersBtn','leaveChatBtn']){const button=$(id);if(button)menu.append(button);}
  const shareThread=state.threads.find(t=>t.id===state.activeThread);
- if(shareThread&&!shareThread.direct_archived){
+ if(shareThread&&!shareThread.direct_archived&&!['group','community'].includes(shareThread.kind)){
   const share=document.createElement('button');share.type='button';share.className='ghost small';share.textContent='Screen Sharing';share.setAttribute('aria-label','Screen Sharing');share.dataset.chatMenuAction='screen-share';share.onclick=()=>void openWiredScreenSharing(shareThread,share);menu.append(share);
  }
  const gallery=document.createElement('button');gallery.type='button';gallery.className='ghost small';gallery.textContent='Shared Media';gallery.dataset.chatMenuAction='shared-media';gallery.onclick=openWiredSharedMedia;menu.append(gallery);

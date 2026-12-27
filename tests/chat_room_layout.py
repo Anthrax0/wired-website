@@ -26,7 +26,7 @@ def fixture():
               'wired-livewire-staff-bubble.css')
     functions = (
         'escapeHTML', 'editableTextMarkup', 'accountPresenceMarkup', 'compactMemberAvatarMarkup',
-        'aiBotBadge', 'isGlobalThread', 'directChatIdentity', 'bindChatProfiles', 'wiredChatMediaMenu',
+        'aiBotBadge', 'isGlobalThread', 'directChatIdentity', 'bindChatProfiles', 'wiredChatMediaMenu', 'mountWiredGroupMediaButton',
         'chatReplyLabel', 'messageIsMine', 'WIRED_CHAT_STICKERS', 'WIRED_WATCH_SPOILER_PREFIX',
         'WIRED_YOUTUBE_PARTY_INVITE', 'WIRED_SHARED_BROWSER_INVITE', 'wiredWatchSpoilerBody',
         'chatBubbleStyles', 'chatVisibleBody', 'chatStickerMarkup', 'chatStickerPickerMarkup',
@@ -61,7 +61,7 @@ const state={{user:{{id:'alex'}},threads:[],messages:[]}};
 const wiredOlderMessages={{}},wiredRouteHistory=[];
 const noop=()=>{{}}, messageReactionsEnabled=()=>false, wiredYouTubeMarkup=()=>'';
 const updateCommunitySidebar=noop, mountWiredWatchParty=noop, mountWiredCallButtons=noop,
- mountWiredGroupMediaButton=noop, mountThreadMuteButton=noop, openWiredSharedMedia=noop,
+ openWiredGroupMedia=noop, mountThreadMuteButton=noop, openWiredSharedMedia=noop,
  openWiredChatDisplaySettings=noop, openExtendedFlag=noop, openChatMessageSearch=noop,
  updateChatRejoinButton=noop, bindChatDraft=noop, bindChatStickerPicker=noop, attachMessageActions=noop,
  renderChatReplyTarget=noop, attachVoiceRecorder=noop, attachChatImages=noop, mountWiredMentionSuggestions=noop,
@@ -162,9 +162,16 @@ def run():
                             assert not dialog.is_visible()
                             options.click()
                             menu = page.locator('[data-wired-media-menu]')
-                            screen_share = menu.get_by_role('button', name='Screen Sharing', exact=True)
-                            assert screen_share.count() == 1 and screen_share.is_visible()
-                            assert screen_share.get_attribute('data-chat-menu-action') == 'screen-share'
+                            assert menu.locator('[data-chat-menu-action="screen-share"]').count() == 0
+                            group_media = menu.locator('[data-group-media]')
+                            assert group_media.count() == 1
+                            assert group_media.inner_text() == 'Group Voice & Screen Sharing'
+                            media_group = menu.locator('[data-chat-menu-group="media"]')
+                            assert not group_media.is_visible()
+                            media_group.click()
+                            assert group_media.is_visible()
+                            media_group.click()
+                            assert not group_media.is_visible()
                             group = menu.locator('[data-chat-menu-group="' + ('room' if label == 'Room Information' else 'settings') + '"]')
                             action = menu.get_by_role('button', name=label, exact=True, include_hidden=True)
                             assert not action.is_visible()
