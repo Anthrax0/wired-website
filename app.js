@@ -19260,9 +19260,9 @@ function showWiredCallDialog(call,uid){
  if(!['voice','video','screen'].includes(call.mode))return;
  const screenOnly=call.mode==='screen';
  if(state.user?.id!==uid||wiredCallDialog?.open||document.querySelector('dialog[data-group-media-room][open]'))return;
- const d=document.createElement('dialog');wiredCallDialog=d;d.className='card';d.style.cssText='max-width:90vw;width:360px;background:#000;color:#fff;border:1px solid var(--neon-pink,#ff36b5);border-radius:16px;padding:20px';
+ const d=document.createElement('dialog');wiredCallDialog=d;d.className='card';d.style.cssText='width:min(92vw,400px);max-height:calc(100dvh - 24px - env(safe-area-inset-top,0px) - env(safe-area-inset-bottom,0px));overflow:auto;overscroll-behavior:contain;background:#101114;color:#fff;border:1px solid #38383d;border-radius:14px;padding:16px';
  const incoming=call.callee_id===uid;
- d.innerHTML='<h2 style="text-align:center;color:#ff36b5"></h2><section data-call-avatar style="display:grid;place-items:center;margin:12px 0"></section><strong data-call-name style="display:block;text-align:center;font-size:1.25rem">WIRED member</strong><p role="status" style="text-align:center"></p><div data-call-buttons style="display:flex;justify-content:center;gap:10px;flex-wrap:wrap"></div>';
+ d.innerHTML='<h2 style="text-align:center"></h2><section data-call-avatar style="display:grid;place-items:center;margin:12px 0"></section><strong data-call-name style="display:block;text-align:center;font-size:1.25rem">WIRED member</strong><p role="status" style="text-align:center"></p><div data-call-buttons style="display:flex;justify-content:center;gap:10px;flex-wrap:wrap"></div>';
  d.querySelector('h2').textContent=screenOnly?(incoming?'Incoming screen sharing request':'Outgoing screen sharing request'):(incoming?'Incoming ':'Outgoing ')+call.mode+' call';
  const status=d.querySelector('p'),buttons=d.querySelector('[data-call-buttons]');
  status.textContent=screenOnly?(incoming?'A member wants to share their screen.':'Waiting for viewer…'):(incoming?'Ringing…':'Calling…');
@@ -19271,7 +19271,7 @@ function showWiredCallDialog(call,uid){
  let timer,busy=false,media=null,mini=false,memberName='WIRED member',closed=false,expires=Date.parse(call.expires_at),pollingCall=false;
  const bar=document.createElement('section');
  bar.setAttribute('aria-label','Active call');bar.hidden=true;
- bar.style.cssText='position:fixed;inset-inline:8px;bottom:calc(76px + env(safe-area-inset-bottom,0px));z-index:10000;display:none;align-items:center;gap:8px;padding:8px 12px;background:#090909;color:#fff;border:1px solid #ff36b5;border-radius:14px;box-shadow:0 4px 18px #000b;max-width:520px;margin-inline:auto';
+ bar.style.cssText='position:fixed;inset-inline:8px;bottom:calc(76px + env(safe-area-inset-bottom,0px));z-index:10000;display:none;align-items:center;gap:8px;padding:8px 12px;background:#101114;color:#fff;border:1px solid #38383d;border-radius:14px;box-shadow:0 4px 18px #000b;max-width:520px;margin-inline:auto';
  const expand=document.createElement('button');expand.type='button';expand.className='ghost small';expand.style.cssText='flex:1;min-width:0;text-align:left;overflow-wrap:anywhere';bar.append(expand);
  const mute=document.createElement('button');mute.type='button';mute.className='ghost small';mute.hidden=true;mute.textContent='Mute';bar.append(mute);
  const hangup=document.createElement('button');hangup.type='button';hangup.className='ghost small';hangup.style.color='#ff6079';hangup.textContent=screenOnly?'End screen sharing':'End call';bar.append(hangup);
@@ -19609,7 +19609,7 @@ function openWiredGroupMedia(threadId,{watchSlot=null,preferScreen=false,voiceOn
  }
  media.style.cssText='display:grid;grid-template-columns:repeat(auto-fit,minmax(min(140px,100%),1fr));gap:8px;align-items:start';
  let session=null,stream=null,timer=null,cursor=0,polling=false,disposed=false,voiceContext=null,speakerTimer=null,screenStream=null,sharing=false,mini=false,micControl=null,roomFailures=0,screenResume=null,liveStage=null,liveViewerCount=null,panelState='viewer',panelKind=null,panelCohost=false,panelUI=null,panelPreview=null,panelBusy=false,panelSignature='',panelPeople=[];
- const bar=document.createElement('section');bar.setAttribute('aria-label','Active group room');bar.style.cssText='position:fixed;inset-inline:8px;bottom:calc(76px + env(safe-area-inset-bottom,0px));z-index:10000;display:none;align-items:center;gap:8px;padding:8px 12px;background:#090909;color:#fff;border:1px solid #22d3ee;border-radius:14px;box-shadow:0 4px 18px #000b;max-width:520px;margin-inline:auto';
+ const bar=document.createElement('section');bar.setAttribute('aria-label','Active group room');bar.style.cssText='position:fixed;inset-inline:8px;bottom:calc(76px + env(safe-area-inset-bottom,0px));z-index:10000;display:none;align-items:center;gap:8px;padding:8px 12px;background:#101114;color:#fff;border:1px solid #38383d;border-radius:14px;box-shadow:0 4px 18px #000b;max-width:520px;margin-inline:auto';
  const expand=document.createElement('button');expand.type='button';expand.className='ghost small';expand.style.cssText='flex:1;text-align:left;min-width:0;overflow-wrap:anywhere';
  const mute=document.createElement('button');mute.type='button';mute.className='ghost small';mute.hidden=true;
  const leave=document.createElement('button');leave.type='button';leave.className='ghost small';leave.style.color='#ff6079';leave.textContent='Leave';bar.append(expand,mute,leave);
