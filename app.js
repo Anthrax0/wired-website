@@ -19817,7 +19817,9 @@ function openWiredGroupMedia(threadId,{watchSlot=null,preferScreen=false,voiceOn
   if(!peer.panelApproved){if(peer.player){peer.player.srcObject=null;peer.player.muted=true;}return;}
   const incoming=peer.received;if(!incoming)return;
   const tracks=incoming.getTracks().filter(t=>t.kind==='audio'||t.kind==='video'&&person.panel_kind==='video');
-  const video=person.panel_kind==='video';
+  // An approval for video is permission to use a camera, not proof that
+  // the guest chose to publish one. Show video only while it is arriving.
+  const video=person.panel_kind==='video'&&tracks.some(t=>t.kind==='video'&&t.readyState==='live'&&!t.muted);
   if(peer.player&&(peer.player.tagName==='VIDEO')!==video){closeWiredScreenPreviewPiP(peer.player);peer.player.srcObject=null;peer.player.remove();peer.entry.tile.querySelector('[data-panel-pip]')?.remove();peer.player=null;peer.entry.player=null;}
   if(!peer.player&&tracks.length){peer.player=addPlayer(video,person.name||'WIRED member',peer.entry);}
   if(peer.player){const prior=peer.player.srcObject?.getTracks()||[];if(prior.length!==tracks.length||tracks.some(t=>!prior.includes(t)))peer.player.srcObject=new MediaStream(tracks);peer.player.muted=false;peer.player.hidden=!tracks.length;void peer.player.play().catch(()=>{});}
@@ -19839,6 +19841,10 @@ function openWiredGroupMedia(threadId,{watchSlot=null,preferScreen=false,voiceOn
    if(!alive()||peers.get(peer.id)!==peer)return;
    if(session.mode==='panel'){
     peer.received??=new MediaStream();if(!peer.received.getTracks().includes(event.track))peer.received.addTrack(event.track);
+    if(event.track.kind==='video'){
+     const refresh=()=>{if(alive()&&peers.get(peer.id)===peer)paintPanelPeer(peer,panelPeople.find(p=>p.id===person.id)||person);};
+     event.track.addEventListener('mute',refresh);event.track.addEventListener('unmute',refresh);event.track.addEventListener('ended',refresh);
+    }
     paintPanelPeer(peer,panelPeople.find(p=>p.id===person.id)||person);return;
    }
    peer.player??=addPlayer(session.mode==='live',person.name||'WIRED member',entry);
