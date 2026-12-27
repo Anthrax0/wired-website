@@ -453,7 +453,7 @@
     #view button.wired-room-bar small { color:var(--section-neon,#51f4ff); overflow:hidden; display:-webkit-box; -webkit-line-clamp:1; -webkit-box-orient:vertical; }
     body #view #communityChatList button.wired-existing-room-bar { grid-template-columns:minmax(0,1fr) auto auto; background:#000000; color:#fff; }
   </style>
-  <link rel="stylesheet" href="wired-livewire.css?v=utility-polish-1">
+  <link rel="stylesheet" href="wired-livewire.css?v=personal-screens-1">
   <script src="wired-appearance.js?v=livewire-brand-1"></script>
   <style>
     /* The private-to-live action is distinct from ordinary Watch Party controls. */
@@ -654,7 +654,7 @@
         script.src = sources[index];
         script.onload = function () {
           const app = document.createElement("script");
-          app.src = "app.js?v=video-receive-first-1";
+          app.src = "app.js?v=personal-screens-1";
           app.onerror = function () {
             document.getElementById("view").innerHTML =
               '<div class="card"><h2>WIRED didn’t open</h2><p>Reload and try again.</p><button class="primary" onclick="location.reload()">Reload</button></div>';
