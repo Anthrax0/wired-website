@@ -14,6 +14,11 @@ assert(direct.includes('toggleWiredScreenPreviewPiP(remote)'));
 assert(!group.includes("addPlayer(true,'Your screen preview',self)"));
 assert(group.includes('if(video&&!entry.self){'));
 assert(group.includes("self.indicator.textContent='Sharing your screen'"));
+assert(group.includes('mountWiredLiveStage({dialog,media,controls,threadId,uid'));
+assert(group.includes('liveStage?.dispose()'));
+assert(source.includes("heart.onclick=()=>void post('❤️',heart)"));
+assert(source.includes('canvas.getContext(\'2d\').drawImage(video'));
+assert(source.includes('video.srcObject=new MediaStream([track])'));
 const state = {status: {}, screenResume: null, sharing: true, closed: false, disposed: false, peers: new Map(), pollCount: 0};
 function track() { return {readyState:'live', muted:false, stop(){this.readyState='ended'}}; }
 const old = track(), next = track();

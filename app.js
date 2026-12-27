@@ -8481,7 +8481,7 @@ async function refreshWiredLiveList(){
    if(!row.isConnected)continue;
    const entry=map.get(row.dataset.openThread||row.dataset.liveThread);
    let badge=row.querySelector('[data-live-row-label]');
-   const labels=[entry?.youtube||entry?.hyperbeam?'▶ Watch party':null,entry?.room==='voice'?'● Voice live':entry?.room==='live'?'● Livestream':null].filter(Boolean);
+   const labels=[entry?.youtube||entry?.hyperbeam?'▶ Watch party':null,entry?.room==='voice'?'● Voice live':entry?.room==='live'?'● LIVE':null].filter(Boolean);
    if(!labels.length){badge?.remove();continue;}
    if(!badge){badge=document.createElement('small');badge.dataset.liveRowLabel='';badge.style.cssText='display:block;color:#22d3ee;font-weight:600;font-size:.75rem;white-space:normal';(row.querySelector('.inbox-conversation-copy,.community-chat-row-copy')||row).append(badge);}
    badge.textContent=labels.join(' · ');
@@ -8490,7 +8490,7 @@ async function refreshWiredLiveList(){
    const entry=map.get(header.dataset.liveChatActions),labels=[];
    if(entry?.youtube)labels.push(['youtube','▶ Join YouTube party']);
    if(entry?.hyperbeam)labels.push(['hyperbeam','▶ Join shared browser']);
-   if(entry?.room)labels.push(['room',entry.room==='voice'?'● Join voice room':'● Watch livestream']);
+   if(entry?.room)labels.push(['room',entry.room==='voice'?'● Join voice room':'● Watch LIVE']);
    const signature=JSON.stringify(labels);
    if(header.dataset.signature!==signature){
     header.dataset.signature=signature;header.replaceChildren();
@@ -19349,6 +19349,72 @@ function mountWiredGroupMediaButton(thread){
  menu.prepend(button);
 }
 
+function mountWiredLiveStage({dialog,media,controls,threadId,uid,host,alive,getTrack}){
+ const heading=dialog.querySelector('h2');
+ heading.textContent=host?'You are LIVE':'LIVE';
+ dialog.setAttribute('aria-label',host?'Live broadcast monitor':'Watch livestream');
+ dialog.style.cssText='width:min(96vw,540px);max-width:96vw;max-height:calc(100dvh - 24px - env(safe-area-inset-top,0px));overflow:auto;overscroll-behavior:contain;background:#101114;color:#fff;padding:12px';
+ const info=document.createElement('section');info.style.cssText='display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin:4px 0 10px';
+ const live=document.createElement('strong');live.textContent='● LIVE';live.style.cssText='background:#b82136;color:#fff;border-radius:4px;padding:4px 8px;font-size:12px';
+ const count=document.createElement('span'),connection=document.createElement('small');count.textContent='Checking viewers…';connection.textContent='Connecting…';connection.style.cssText='flex-basis:100%;color:#ddd';
+ info.append(live,count,connection);media.before(info);
+ media.style.gridTemplateColumns='1fr';
+ const comments=document.createElement('section');comments.style.cssText='border-top:1px solid #ffffff26;margin-top:8px;padding-top:8px;display:grid;gap:6px';
+ const label=document.createElement('strong');label.textContent='Live chat';
+ const note=document.createElement('small');note.textContent='Messages and reactions appear in the room chat.';
+ const log=document.createElement('div');log.setAttribute('role','log');log.setAttribute('aria-label','Live chat messages');log.style.cssText='min-height:64px;max-height:24dvh;overflow:auto;overscroll-behavior:contain;display:flex;flex-direction:column;gap:4px;font-size:13px';
+ const form=document.createElement('form');form.style.cssText='display:flex;gap:6px;align-items:center';
+ const input=document.createElement('input');input.type='text';input.placeholder='Comment…';input.setAttribute('aria-label','Live comment');input.maxLength=1000;input.style.cssText='min-width:0;flex:1;width:0';
+ const send=document.createElement('button');send.type='submit';send.className='primary small';send.textContent='Send';
+ const heart=document.createElement('button');heart.type='button';heart.className='ghost small';heart.textContent='♥';heart.setAttribute('aria-label','Send heart reaction to chat');
+ form.append(input,send,heart);comments.append(label,note,log,form);controls.before(comments);
+ let signature='',disposed=false,preview=null,previewTimer=null,previewVersion=0,probe=null,snapshotButton=null;
+ const current=()=>!disposed&&alive()&&state.user?.id===uid&&state.activeThread===threadId;
+ function refreshChat(){
+  const available=current();comments.hidden=!available;if(!available){log.replaceChildren();signature='';input.value='';return;}
+  const rows=state.messages.filter(m=>!m.unsent_at&&(!m.thread_id||String(m.thread_id)===String(threadId))&&String(m.body||'').trim()).slice(-18).map(m=>{
+   const body=chatVisibleBody(m);
+   return [String(m.id),String(m.username||m.profiles?.username||'Member'),wiredWatchSpoilerBody(body)!==null?'[Watch Party spoiler]':body===WIRED_YOUTUBE_PARTY_INVITE||body===WIRED_SHARED_BROWSER_INVITE?'[Watch Party invitation]':body];
+  });
+  const next=JSON.stringify(rows);if(next===signature)return;signature=next;
+  const atBottom=log.scrollHeight-log.scrollTop-log.clientHeight<32;log.replaceChildren();
+  for(const [,name,body] of rows){const line=document.createElement('div');line.style.cssText='overflow-wrap:anywhere';const who=document.createElement('strong');who.textContent=name+' ';who.style.color='#d0d0d0';line.append(who,document.createTextNode(body));log.append(line);}
+  if(!rows.length){const empty=document.createElement('small');empty.textContent='No messages yet.';log.append(empty);}
+  if(atBottom)log.scrollTop=log.scrollHeight;
+ }
+ async function post(body,button,clear=false){if(!current()||!body.trim()||button.disabled)return;const original=input.value;await sendChatBody(body.trim(),button,()=>{if(clear&&input.value===original)input.value='';refreshChat();});}
+ form.onsubmit=e=>{e.preventDefault();void post(input.value,send,true);};
+ heart.onclick=()=>void post('❤️',heart);
+ function clearPreview(){
+  previewVersion++;clearTimeout(previewTimer);previewTimer=null;
+  if(probe){probe.pause();probe.srcObject=null;probe.remove();probe=null;}
+  if(preview){preview.width=0;preview.height=0;preview.remove();preview=null;}
+  if(snapshotButton)snapshotButton.disabled=false;
+ }
+ if(host){
+  const hint=document.createElement('small');hint.textContent='Preview is a single local frame, not a viewer recording. It may briefly appear in an entire-screen broadcast.';hint.style.cssText='display:block;color:#bbb;margin-bottom:6px';
+  snapshotButton=document.createElement('button');snapshotButton.type='button';snapshotButton.className='ghost small';snapshotButton.textContent='View broadcast snapshot';snapshotButton.style.marginBottom='6px';media.before(snapshotButton,hint);
+  snapshotButton.onclick=async()=>{
+   clearPreview();const track=getTrack();if(!current()||!track||track.readyState!=='live'||track.muted){toast('No active screen frame is available.');return;}
+   const version=previewVersion;snapshotButton.disabled=true;
+   const video=document.createElement('video');probe=video;video.muted=true;video.playsInline=true;video.disablePictureInPicture=true;video.style.cssText='position:fixed;width:1px;height:1px;opacity:0;pointer-events:none';dialog.append(video);
+   let timeout;
+   try{
+    video.srcObject=new MediaStream([track]);
+    const deadline=new Promise((_,reject)=>{timeout=setTimeout(()=>reject(Error('No frame available')),3500);});
+    await Promise.race([(async()=>{await video.play();if(video.readyState<2)await new Promise(resolve=>video.addEventListener('loadeddata',resolve,{once:true}));})(),deadline]);
+    if(!current()||version!==previewVersion||getTrack()!==track||track.muted||!video.videoWidth||!video.videoHeight)return;
+    const canvas=document.createElement('canvas');canvas.width=Math.min(480,video.videoWidth);canvas.height=Math.max(1,Math.round(canvas.width*video.videoHeight/video.videoWidth));canvas.getContext('2d').drawImage(video,0,0,canvas.width,canvas.height);
+    canvas.setAttribute('aria-label','Single-frame broadcast preview');canvas.style.cssText='display:block;width:100%;max-height:32dvh;object-fit:contain;margin-bottom:6px';preview=canvas;hint.after(canvas);
+    previewTimer=setTimeout(clearPreview,8000);
+   }catch{if(current()&&version===previewVersion)toast('A broadcast frame could not be previewed on this browser.');}
+   finally{clearTimeout(timeout);video.pause();video.srcObject=null;video.remove();if(probe===video)probe=null;if(version===previewVersion)snapshotButton.disabled=false;}
+  };
+ }
+ const visibility=()=>{if(document.hidden)clearPreview();};
+ document.addEventListener('visibilitychange',visibility);
+ return {update({viewers,connected,track,status}){if(disposed)return;count.textContent=viewers==null?'Checking viewers…':viewers+' watching';if(host){live.textContent=!track||track.readyState!=='live'?'● STOPPED':track.muted?'● PAUSED':'● LIVE';connection.textContent=!track||track.readyState!=='live'?'Screen capture stopped':track.muted?'Screen capture paused':(connected==null?'Checking connections…':connected+' connected viewer'+(connected===1?'':'s'))+(status?' · '+status:'');}else connection.textContent=status||'Connecting…';refreshChat();},clearPreview,dispose(){disposed=true;clearPreview();document.removeEventListener('visibilitychange',visibility);}};
+}
 function openWiredGroupMedia(threadId,{watchSlot=null,preferScreen=false,voiceOnly=false}={}){
  const uid=state.user?.id;
  if(!uid||state.activeThread!==threadId)return;
@@ -19394,7 +19460,7 @@ function openWiredGroupMedia(threadId,{watchSlot=null,preferScreen=false,voiceOn
   dataToggle.onchange=()=>{lowBandwidth=dataToggle.checked;try{localStorage.setItem(bandwidthKey,lowBandwidth?'on':'off');}catch{}for(const peer of peers.values())void applyVoiceBandwidth(peer);};
  }
  media.style.cssText='display:grid;grid-template-columns:repeat(auto-fit,minmax(min(140px,100%),1fr));gap:8px;align-items:start';
- let session=null,stream=null,timer=null,cursor=0,polling=false,disposed=false,voiceContext=null,speakerTimer=null,screenStream=null,sharing=false,mini=false,micControl=null,roomFailures=0,screenResume=null;
+ let session=null,stream=null,timer=null,cursor=0,polling=false,disposed=false,voiceContext=null,speakerTimer=null,screenStream=null,sharing=false,mini=false,micControl=null,roomFailures=0,screenResume=null,liveStage=null,liveViewerCount=null;
  const bar=document.createElement('section');bar.setAttribute('aria-label','Active group room');bar.style.cssText='position:fixed;inset-inline:8px;bottom:calc(76px + env(safe-area-inset-bottom,0px));z-index:10000;display:none;align-items:center;gap:8px;padding:8px 12px;background:#090909;color:#fff;border:1px solid #22d3ee;border-radius:14px;box-shadow:0 4px 18px #000b;max-width:520px;margin-inline:auto';
  const expand=document.createElement('button');expand.type='button';expand.className='ghost small';expand.style.cssText='flex:1;text-align:left;min-width:0;overflow-wrap:anywhere';
  const mute=document.createElement('button');mute.type='button';mute.className='ghost small';mute.hidden=true;
@@ -19406,7 +19472,7 @@ function openWiredGroupMedia(threadId,{watchSlot=null,preferScreen=false,voiceOn
  const barObserver=new MutationObserver(paintBar);barObserver.observe(status,{childList:true,characterData:true,subtree:true});
  function minimize(){
   if(watchSlot||mini||!session||!alive())return;
-  dialog.close();dialog.show();dialog.style.display='none';mini=true;bar.style.display='flex';paintBar();
+  liveStage?.clearPreview();dialog.close();dialog.show();dialog.style.display='none';mini=true;bar.style.display='flex';paintBar();
  }
  function restore(){
   if(!mini||!alive())return;
@@ -19491,6 +19557,7 @@ function openWiredGroupMedia(threadId,{watchSlot=null,preferScreen=false,voiceOn
  function cleanup(){
   if(disposed)return;
   disposed=true;
+  liveStage?.dispose();liveStage=null;
   pttRelease?.();
   publishDucking(false);
   document.removeEventListener('wired-stop-live-media',cleanup);barObserver.disconnect();bar.remove();window.removeEventListener('online',recoverRoom);window.removeEventListener('pageshow',recoverRoom);window.removeEventListener('focus',recoverRoom);document.removeEventListener('visibilitychange',recoverRoom);clearInterval(timer);clearInterval(speakerTimer);void voiceContext?.close().catch(()=>{});
@@ -19525,6 +19592,7 @@ function openWiredGroupMedia(threadId,{watchSlot=null,preferScreen=false,voiceOn
  }
  function peerConnected(peer){return peer.pc.connectionState==='connected'||(['connected','completed'].includes(peer.pc.iceConnectionState)&&peer.pc.connectionState!=='failed');}
  function peerInterrupted(peer){return ['failed','disconnected'].includes(peer.pc.connectionState)||['failed','disconnected'].includes(peer.pc.iceConnectionState);}
+ function updateLiveStage(){if(!liveStage||!session)return;liveStage.update({viewers:liveViewerCount,connected:session.host===uid?[...peers.values()].filter(peerConnected).length:null,track:screenStream?.getVideoTracks()[0],status:status.textContent});}
  async function connect(person){
   const pc=new RTCPeerConnection({iceServers:[{urls:'stun:stun.cloudflare.com:3478'}]});
   const entry=tileFor(person.id,person.name||'WIRED member',person.user);
@@ -19585,6 +19653,7 @@ function openWiredGroupMedia(threadId,{watchSlot=null,preferScreen=false,voiceOn
    if(!update){toast('This live room has ended.');dialog.close();cleanup();return;}
    roomFailures=0;
    const visible=update.peers;
+   if(session.mode==='live'){const viewerIds=new Set(visible.filter(person=>person.user!==session.host).map(person=>person.user));if(session.host!==uid)viewerIds.add(uid);liveViewerCount=viewerIds.size;}
    const participants=session.mode==='voice'||session.host===uid?visible:visible.filter(person=>person.user===session.host);
    const ids=new Set(participants.map(person=>person.id));
    for(const id of peers.keys())if(!ids.has(id))dropPeer(id);
@@ -19624,7 +19693,7 @@ function openWiredGroupMedia(threadId,{watchSlot=null,preferScreen=false,voiceOn
    if(!navigator.onLine){status.textContent='Offline — waiting for internet…';return;}
    if(++roomFailures>=6&&session.mode!=='live'){toast('Live room connection lost. Please rejoin.');dialog.close();cleanup();return;}
    status.textContent=session.mode==='live'?'Screen-sharing connection interrupted — retrying without ending the room…':'Room connection interrupted — retrying…';
-  }finally{polling=false;}
+  }finally{polling=false;updateLiveStage();}
  }
  async function enter(action,mode,host,screenOnly=false){
   if(!alive()||session)return;
@@ -19657,6 +19726,7 @@ function openWiredGroupMedia(threadId,{watchSlot=null,preferScreen=false,voiceOn
    if(!session)throw new Error('This room has ended. Reopen the menu to start another.');
    controls.replaceChildren();
    exit.textContent=session.host===uid?'End room':'Leave room';
+   if(mode==='live'&&!watchSlot){liveStage=mountWiredLiveStage({dialog,media,controls,threadId,uid,host:session.host===uid,alive,getTrack:()=>screenStream?.getVideoTracks()[0]});updateLiveStage();}
    if(!watchSlot)button('Minimize',minimize);
    if(watchSlot)button('Reconnect voice',()=>{lastRecovery=-Infinity;recoverRoom();if(voiceContext?.state==='suspended')void voiceContext.resume().catch(()=>{});for(const entry of tiles.values())if(entry.player&&!entry.self)void entry.player.play().catch(()=>{});});
    if(stream){
@@ -19745,8 +19815,8 @@ function openWiredGroupMedia(threadId,{watchSlot=null,preferScreen=false,voiceOn
   if(room){
    if((watchSlot||voiceOnly)&&room.mode!=='voice'){status.textContent='Screen sharing is already active in this chat. Group voice is unavailable until it ends.';return;}
    if(preferScreen&&room.mode!=='live'){status.textContent='Group voice is already active in this chat. End the voice room before starting screen sharing.';return;}
-   status.textContent=room.mode==='live'?'Screen sharing is running.':'A group voice chat is open.';
-   button(room.mode==='voice'?'Join voice chat':room.host===uid?'Resume screen sharing':'Watch screen',()=>void enter('join',room.mode,room.host));
+   status.textContent=room.mode==='live'?'● LIVE — screen sharing is running.':'A group voice chat is open.';
+   button(room.mode==='voice'?'Join voice chat':room.host===uid?'Resume screen sharing':'Watch LIVE',()=>void enter('join',room.mode,room.host));
   }else{
    status.textContent=preferScreen?'Share your screen with this chat. No camera or microphone access.':voiceOnly?'Start a group voice chat.':'Start voice chat or share your screen.';
    if(preferScreen&&!watchSlot)button('Start Screen Sharing',()=>void enter('start','live',null,true));
