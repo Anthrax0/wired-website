@@ -28,6 +28,8 @@ assert(group.includes("panelAction('panel_approve'"));
 assert(group.includes("panel_appoint"));
 assert(group.includes("panel_revoke"));
 assert(group.includes("panelApproved()"));
+assert(source.includes('if(!await wiredCheckDirectCallMembership(thread,uid))return;'));
+assert(source.includes('data-call-rejoin-invite'));
 assert(group.includes("button('Start Live Video'"));
 assert(group.includes("button('Start Audio-Only LIVE'"));
 assert(group.includes("pendingCapture=liveStart.kind==='video'?await window.wiredRequestCallCamera"));

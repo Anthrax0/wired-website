@@ -19158,6 +19158,34 @@ function startWiredRingtone(){
  }
  ring();wiredRingtoneTimer=setInterval(ring,2200);
 }
+async function wiredCheckDirectCallMembership(thread,uid){
+ const peer=thread.directPeer;
+ const current=()=>state.user?.id===uid&&state.activeThread===thread.id;
+ if(!current()||!peer?.id)return false;
+ if(thread.kind!=='dm'||thread.direct_archived){toast('Open an active private chat to make a direct call.');return false;}
+ const {data,error}=await sb.from('thread_members').select('user_id').eq('thread_id',thread.id).is('hidden_at',null);
+ if(error)throw error;
+ if(!current())return false;
+ const members=new Set((data||[]).map(m=>m.user_id));
+ if(members.size===2&&members.has(uid)&&members.has(peer.id))return true;
+ if(!members.has(uid)){toast('Rejoin this chat before making a call.');return false;}
+ if(!members.has(peer.id)){
+  const dialog=openProfileReportDialog('Member has left this chat','<p data-call-rejoin-message></p><div class="card-actions"><button type="button" class="primary" data-call-rejoin-invite>Invite to rejoin</button></div><p role="status"></p>');
+  dialog.querySelector('[data-call-rejoin-message]').textContent=(peer.username||'This member')+' needs to accept a chat invitation before you can call them.';
+  const invite=dialog.querySelector('[data-call-rejoin-invite]'),status=dialog.querySelector('[role="status"]');
+  invite.onclick=async()=>{
+   if(!current()||invite.disabled||!dialog.open)return;invite.disabled=true;
+   try{const result=await api('/threads/'+encodeURIComponent(thread.id)+'/invite','POST',{user_id:peer.id});
+    if(dialog.open){status.textContent=result.pending?'A chat request is already pending.':'Invitation sent. You can call after they accept.';invite.textContent='Invitation pending';}
+   }catch(e){if(dialog.open){status.textContent=errorText(e);invite.disabled=false;}}
+  };
+  return false;
+ }
+ toast('Direct calls require an active two-member private chat.');return false;
+}
+function wiredDirectCallError(error){
+ return error?.code==='42501'?'Call unavailable. Both members must be active in the chat and allowed to contact each other.':errorText(error);
+}
 async function openWiredScreenSharing(thread,control){
  if(!thread||thread.direct_archived||state.activeThread!==thread.id||!state.user?.id)return;
  if(!navigator.mediaDevices?.getDisplayMedia){toast('This device or browser cannot broadcast its screen. Screen sharing requires a browser with screen capture support.');return;}
@@ -19165,7 +19193,7 @@ async function openWiredScreenSharing(thread,control){
  if(!thread.directPeer?.id||thread.directPeer.is_test_bot){toast('Screen sharing is available with other members in a live chat.');return;}
  if(wiredCallStarting||wiredCallDialog?.open||document.querySelector('dialog[data-group-media-room][open]')){toast('You already have an active call or live room.');return;}
  const uid=state.user.id;wiredCallStarting=true;control.disabled=true;
- try{const {data,error}=await sb.from('wired_live_calls').insert({thread_id:thread.id,caller_id:uid,callee_id:thread.directPeer.id,mode:'screen'}).select().single();if(error)throw error;if(state.user?.id===uid)showWiredCallDialog(data,uid);}catch(e){toast(errorText(e));}finally{wiredCallStarting=false;control.disabled=false;}
+ try{if(!await wiredCheckDirectCallMembership(thread,uid))return;const {data,error}=await sb.from('wired_live_calls').insert({thread_id:thread.id,caller_id:uid,callee_id:thread.directPeer.id,mode:'screen'}).select().single();if(error)throw error;if(state.user?.id===uid)showWiredCallDialog(data,uid);}catch(e){toast(wiredDirectCallError(e));}finally{wiredCallStarting=false;control.disabled=false;}
 }
 function mountWiredCallButtons(thread){
  if(!thread||thread.direct_archived||!thread.directPeer?.id||thread.directPeer.is_test_bot)return;
@@ -19175,9 +19203,10 @@ function mountWiredCallButtons(thread){
  const b=document.createElement('button');b.type='button';b.className='ghost small';b.textContent=mode==='video'?'▣ Video Call':'☎ Voice Call';callButtons.set(mode,b);
  b.onclick=async()=>{if(wiredCallStarting||wiredCallDialog?.open||document.querySelector('dialog[data-group-media-room][open]')){toast('You already have an active call or live room.');return;}wiredCallStarting=true;b.disabled=true;try{
  const uid=state.user?.id;if(!uid||state.activeThread!==thread.id)return;
+ if(!await wiredCheckDirectCallMembership(thread,uid))return;
  const {data,error}=await sb.from('wired_live_calls').insert({thread_id:thread.id,caller_id:uid,callee_id:thread.directPeer.id,mode}).select().single();
  if(error)throw error;if(state.user?.id===uid)showWiredCallDialog(data,uid);
- }catch(e){toast(errorText(e));}finally{wiredCallStarting=false;b.disabled=false;}};
+ }catch(e){toast(wiredDirectCallError(e));}finally{wiredCallStarting=false;b.disabled=false;}};
  actions.insertBefore(b,actions.querySelector('[data-watch-open],#leaveChatBtn'));
  }
  const history=document.createElement('details');history.className='card';history.style.cssText='margin:4px 0;padding:6px 10px;max-height:30dvh;overflow:auto;flex:none';
