@@ -19310,11 +19310,11 @@ function showWiredCallDialog(call,uid){
  const {data,error}=await query.select('id').maybeSingle();
  if(error||!data)throw error||new Error('Call no longer available');
  if(next==='accepted'&&!closed&&state.user?.id===uid){call.status='accepted';buttons.replaceChildren();add(screenOnly?'End screen sharing':'End call','ended');startMedia();}
- }catch(e){if(closed)toast('Call closed on this device. Server status could not be confirmed.');else{toast(errorText(e));close();}}
+ }catch(e){if(closed)toast('Call closed on this device. Server status could not be confirmed.');else{status.textContent='Could not accept call: '+errorText(e)+'. Try Accept again.';toast(errorText(e));}}
  finally{busy=false;}
  }
  function add(label,next){const b=document.createElement('button');b.type='button';b.className=next==='accepted'?'primary':'ghost';b.textContent=label;b.onclick=()=>void transition(next);buttons.append(b);}
- if(incoming){add(screenOnly?'Accept screen sharing':'Accept','accepted');add('Decline','declined');}else add('Cancel','ended');
+ if(incoming){add(screenOnly?'Accept screen sharing':call.mode==='video'?'Accept video call (camera off)':'Accept','accepted');add('Decline','declined');}else add('Cancel','ended');
  d.addEventListener('cancel',e=>{e.preventDefault();void transition(incoming&&call.status==='ringing'?'declined':'ended');});
  document.body.append(d);d.showModal();if(incoming&&call.status==='ringing')startWiredRingtone();
  timer=setInterval(async()=>{if(busy||closed||pollingCall)return;if(state.user?.id!==uid){close();return;}
@@ -19357,7 +19357,7 @@ function wiredConnectMedia(call,uid,dialog,status,buttons,end){
  if(videoCall&&call.status!=='accepted')throw Error('Accept the video call first.');
  if(videoCall)dialog.dataset.wiredAcceptedVideoCall='true';
  let stopped=false,pc=null,stream=null,timer=null,deadline=null,polling=false,cursor=0,queued=[],facing='user',switching=false,micButton=null,recoveryTimer=null,recoveryAttempts=0,connectedOnce=false,signalErrors=0,restarting=false;
- let screenStream=null,sharing=false,videoSender=null;
+ let screenStream=null,sharing=false,videoSender=null,audioSender=null,cameraButton=null,micBusy=false;
  const panel=document.createElement('section');panel.style.cssText='display:grid;gap:8px;margin:12px 0';
  const remote=document.createElement(screenOnly||videoCall?'video':'audio');
  const cameraPreview=videoCall?document.createElement('video'):null;
@@ -19412,26 +19412,26 @@ function wiredConnectMedia(call,uid,dialog,status,buttons,end){
  signalErrors=0;
  for(const sig of data||[]){if(!alive())return;
  if(sig.kind==='ice'){if(pc.remoteDescription){try{await pc.addIceCandidate(sig.payload);}catch(error){if(error.name!=='OperationError')throw error;/* candidate for superseded ICE generation */}}else queued.push(sig.payload);}
- else if((sig.kind==='offer'&&call.callee_id===uid)||(sig.kind==='answer'&&call.caller_id===uid)){await pc.setRemoteDescription(sig.payload);for(const c of queued){try{await pc.addIceCandidate(c);}catch(error){if(error.name!=='OperationError')throw error;}}queued=[];if(sig.kind==='offer'){await pc.setLocalDescription(await pc.createAnswer());await send('answer',pc.localDescription.toJSON());}}
+ else if((sig.kind==='offer'&&call.callee_id===uid)||(sig.kind==='answer'&&call.caller_id===uid)){await pc.setRemoteDescription(sig.payload);for(const c of queued){try{await pc.addIceCandidate(c);}catch(error){if(error.name!=='OperationError')throw error;}}queued=[];if(sig.kind==='offer'){if(videoCall){for(const tr of pc.getTransceivers()){if(tr.receiver.track.kind==='audio')audioSender=tr.sender;if(tr.receiver.track.kind==='video')videoSender=tr.sender;tr.direction='sendrecv';}if(micButton)micButton.disabled=!audioSender;if(cameraButton)cameraButton.disabled=!videoSender;}await pc.setLocalDescription(await pc.createAnswer());await send('answer',pc.localDescription.toJSON());}}
  cursor=sig.id;
  }
  }catch(e){if(alive()&&++signalErrors>=3){status.textContent='Signaling interrupted — retrying…';if(connectedOnce&&pc?.connectionState!=='connected')scheduleRecovery();}}finally{polling=false;}}
- async function connect(event,useCamera=false){const control=event.currentTarget;if(!alive()||pc||control.disabled)return;for(const b of controls.querySelectorAll('button'))b.disabled=true;try{
- if(!window.RTCPeerConnection||(!screenOnly&&!navigator.mediaDevices?.getUserMedia)||(preferScreen&&!navigator.mediaDevices?.getDisplayMedia))throw Error('This browser does not support this media session.');
- status.textContent='Requesting media permission…';
+ async function connect(event){const control=event?.currentTarget;if(!alive()||pc||control?.disabled)return;for(const b of controls.querySelectorAll('button'))b.disabled=true;try{
+ if(!window.RTCPeerConnection||(!screenOnly&&!videoCall&&!navigator.mediaDevices?.getUserMedia)||(preferScreen&&!navigator.mediaDevices?.getDisplayMedia))throw Error('This browser does not support this media session.');
+ status.textContent=videoCall?'Connecting — camera and microphone off…':'Requesting media permission…';
  if(preferScreen){
   const capture=await navigator.mediaDevices.getDisplayMedia({video:true,audio:false});
   if(!alive()){capture.getTracks().forEach(t=>t.stop());return;}
   screenStream=capture;sharing=true;
  }
- const acquired=screenOnly?new MediaStream():videoCall&&useCamera?await window.wiredRequestCallCamera(event,true):await navigator.mediaDevices.getUserMedia({audio:true,video:false});
+ const acquired=screenOnly||videoCall?new MediaStream():await navigator.mediaDevices.getUserMedia({audio:true,video:false});
  if(!alive()){acquired.getTracks().forEach(t=>t.stop());screenStream?.getTracks().forEach(t=>t.stop());return;}
  stream=acquired;
  if(cameraPreview&&stream.getVideoTracks().length){cameraPreview.srcObject=new MediaStream(stream.getVideoTracks());cameraPreview.hidden=false;}
  if(sharing){const track=screenStream.getVideoTracks()[0];if(!track||track.readyState==='ended')throw Error('No active screen selected.');stream.addTrack(track);}
  pc=new RTCPeerConnection({iceServers:[{urls:'stun:stun.cloudflare.com:3478'}]});
  stream.getTracks().forEach(t=>{const sender=pc.addTrack(t,stream);if(t.kind==='video')videoSender=sender;});
- if(videoCall&&!videoSender)videoSender=pc.addTransceiver('video',{direction:'sendrecv'}).sender;
+ if(videoCall&&call.caller_id===uid){audioSender=pc.addTransceiver('audio',{direction:'sendrecv'}).sender;videoSender=pc.addTransceiver('video',{direction:'sendrecv'}).sender;}
  if(preferScreen){const tr=pc.getTransceivers().find(t=>t.sender===videoSender);if(tr)tr.direction='sendonly';const track=screenStream.getVideoTracks()[0];track.onended=end; if(track.readyState==='ended'){end();return;}}
  pc.ontrack=e=>{if(!alive())return;if(videoCall){const received=remote.srcObject||new MediaStream();if(!received.getTracks().includes(e.track))received.addTrack(e.track);remote.srcObject=received;}else remote.srcObject=e.streams[0]||new MediaStream([e.track]);remote.play().catch(()=>{});};
  pc.onicecandidate=e=>{if(e.candidate)send('ice',e.candidate.toJSON()).catch(()=>{if(alive()&&pc?.connectionState!=='connected')scheduleRecovery();});};
@@ -19446,14 +19446,20 @@ function wiredConnectMedia(call,uid,dialog,status,buttons,end){
  };
  controls.replaceChildren();
  function updateMic(){const t=stream?.getAudioTracks()[0];if(t&&micButton)micButton.textContent=t.enabled?'Mute':'Unmute';}
- if(!screenOnly)micButton=button('Mute',()=>{const t=stream?.getAudioTracks()[0];if(t){t.enabled=!t.enabled;updateMic();}});
+ if(!screenOnly&&!videoCall)micButton=button('Mute',()=>{const t=stream?.getAudioTracks()[0];if(t){t.enabled=!t.enabled;updateMic();}});
  if(videoCall){
-  let cameraBusy=false;const cameraButton=button(stream.getVideoTracks().length?'Turn camera off':'Turn camera on',async event=>{
-   if(!alive()||cameraBusy)return;cameraBusy=true;cameraButton.disabled=true;
+  micButton=button('Turn microphone on',async event=>{
+   if(!event.isTrusted||!alive()||!audioSender||micBusy)return;micBusy=true;micButton.disabled=true;let acquired=null;
+   try{const existing=stream.getAudioTracks()[0];if(existing){existing.stop();stream.removeTrack(existing);micButton.textContent='Turn microphone on';await audioSender.replaceTrack(null);}
+    else{acquired=await navigator.mediaDevices.getUserMedia({audio:true,video:false});const track=acquired.getAudioTracks()[0];if(!alive()||!track){acquired.getTracks().forEach(t=>t.stop());return;}await audioSender.replaceTrack(track);if(!alive()){track.stop();return;}stream.addTrack(track);micButton.textContent='Mute microphone';}}
+   catch(error){acquired?.getTracks().forEach(t=>t.stop());if(alive())toast('Microphone not enabled. You can still receive the call.');}finally{micBusy=false;micButton.disabled=!audioSender;}
+  });micButton.disabled=!audioSender;
+  let cameraBusy=false;cameraButton=button('Turn camera on',async event=>{
+   if(!event.isTrusted||!alive()||!videoSender||cameraBusy)return;cameraBusy=true;cameraButton.disabled=true;
    try{const existing=stream.getVideoTracks()[0];if(existing){existing.stop();stream.removeTrack(existing);cameraPreview.srcObject=null;cameraPreview.hidden=true;cameraButton.textContent='Turn camera on';await videoSender.replaceTrack(null);}
     else{const capture=await window.wiredRequestCallCamera(event,false);const track=capture.getVideoTracks()[0];if(!alive()||!track){capture.getTracks().forEach(t=>t.stop());return;}try{await videoSender.replaceTrack(track);if(!alive()){track.stop();return;}stream.addTrack(track);cameraPreview.srcObject=new MediaStream([track]);cameraPreview.hidden=false;cameraButton.textContent='Turn camera off';}catch(error){track.stop();throw error;}}
-   }catch(error){if(alive())toast(errorText(error));}finally{cameraBusy=false;cameraButton.disabled=false;}
-  });cameraButton.dataset.wiredVideoConsent='true';
+   }catch(error){if(alive())toast('Camera not enabled. You can still receive the call.');}finally{cameraBusy=false;cameraButton.disabled=!videoSender;}
+  });cameraButton.dataset.wiredVideoConsent='true';cameraButton.disabled=!videoSender;
  }
  if(preferScreen){button('Stop sharing',end);}
  else{if(screenOnly)button('Picture in Picture',()=>void toggleWiredScreenPreviewPiP(remote));button('Enable playback',()=>remote.play().catch(()=>{status.textContent='Playback unavailable';}));}
@@ -19462,10 +19468,10 @@ function wiredConnectMedia(call,uid,dialog,status,buttons,end){
  if(call.caller_id===uid){await pc.setLocalDescription(await pc.createOffer());await send('offer',pc.localDescription.toJSON());}
  await poll();
  }catch(e){fail(e);if(screenOnly||videoCall)end();}}
- if(videoCall){const cameraStart=button('Connect with camera and microphone',event=>void connect(event,true));cameraStart.dataset.wiredVideoConsent='true';button('Connect audio only',event=>void connect(event,false));}
- else button(screenOnly?(preferScreen?'Start screen sharing':'Watch screen'):'Connect media',event=>void connect(event,false));
- status.textContent=screenOnly?(preferScreen?'Accepted — tap Start screen sharing. No camera or microphone.':'Accepted — tap Watch screen. No camera or microphone.'):videoCall?'Accepted — choose camera and microphone or audio only.':'Accepted — tap Connect media to start.';
- return {stop,micState:()=>stopped?null:stream?.getAudioTracks()[0]?.enabled??null,toggleMic:()=>{if(!stopped)micButton?.click();}};
+ if(videoCall){void connect();}
+ else button(screenOnly?(preferScreen?'Start screen sharing':'Watch screen'):'Connect microphone',event=>void connect(event));
+ if(!videoCall)status.textContent=screenOnly?(preferScreen?'Accepted — tap Start screen sharing. No camera or microphone.':'Accepted — tap Watch screen. No camera or microphone.'):'Accepted — tap Connect microphone to start.';
+ return {stop,micState:()=>stopped?null:stream?.getAudioTracks()[0]?.enabled??null,toggleMic:()=>{if(!stopped){if(videoCall){const track=stream?.getAudioTracks()[0];if(track){track.stop();stream.removeTrack(track);void audioSender?.replaceTrack(null).catch(()=>{});if(micButton)micButton.textContent='Turn microphone on';}}else micButton?.click();}}};
 }
 
 
