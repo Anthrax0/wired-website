@@ -19467,7 +19467,15 @@ function wiredConnectMedia(call,uid,dialog,status,buttons,end){
  timer=setInterval(()=>void poll(),1000);
  if(call.caller_id===uid){await pc.setLocalDescription(await pc.createOffer());await send('offer',pc.localDescription.toJSON());}
  await poll();
- }catch(e){fail(e);if(screenOnly||videoCall)end();}}
+ }catch(e){
+  // A microphone permission failure should not strand an accepted voice call.
+  // Keep the existing connect button available so the member can retry.
+  if(!pc&&!screenOnly&&!videoCall&&alive()){
+   stream?.getTracks().forEach(t=>t.stop());stream=null;
+   status.textContent='Microphone unavailable — check permission and try again.';
+   controls.querySelectorAll('button').forEach(b=>b.disabled=false);
+  }else{fail(e);if(screenOnly||videoCall)end();}
+ }}
  if(videoCall){void connect();}
  else button(screenOnly?(preferScreen?'Start screen sharing':'Watch screen'):'Connect microphone',event=>void connect(event));
  if(!videoCall)status.textContent=screenOnly?(preferScreen?'Accepted — tap Start screen sharing. No camera or microphone.':'Accepted — tap Watch screen. No camera or microphone.'):'Accepted — tap Connect microphone to start.';
@@ -19809,7 +19817,9 @@ function openWiredGroupMedia(threadId,{watchSlot=null,preferScreen=false,voiceOn
   if(!peer.panelApproved){if(peer.player){peer.player.srcObject=null;peer.player.muted=true;}return;}
   const incoming=peer.received;if(!incoming)return;
   const tracks=incoming.getTracks().filter(t=>t.kind==='audio'||t.kind==='video'&&person.panel_kind==='video');
-  const video=person.panel_kind==='video';
+  // An approval for video is permission to use a camera, not proof that
+  // the guest chose to publish one. Show video only while it is arriving.
+  const video=person.panel_kind==='video'&&tracks.some(t=>t.kind==='video'&&t.readyState==='live'&&!t.muted);
   if(peer.player&&(peer.player.tagName==='VIDEO')!==video){closeWiredScreenPreviewPiP(peer.player);peer.player.srcObject=null;peer.player.remove();peer.entry.tile.querySelector('[data-panel-pip]')?.remove();peer.player=null;peer.entry.player=null;}
   if(!peer.player&&tracks.length){peer.player=addPlayer(video,person.name||'WIRED member',peer.entry);}
   if(peer.player){const prior=peer.player.srcObject?.getTracks()||[];if(prior.length!==tracks.length||tracks.some(t=>!prior.includes(t)))peer.player.srcObject=new MediaStream(tracks);peer.player.muted=false;peer.player.hidden=!tracks.length;void peer.player.play().catch(()=>{});}
@@ -19831,6 +19841,10 @@ function openWiredGroupMedia(threadId,{watchSlot=null,preferScreen=false,voiceOn
    if(!alive()||peers.get(peer.id)!==peer)return;
    if(session.mode==='panel'){
     peer.received??=new MediaStream();if(!peer.received.getTracks().includes(event.track))peer.received.addTrack(event.track);
+    if(event.track.kind==='video'){
+     const refresh=()=>{if(alive()&&peers.get(peer.id)===peer)paintPanelPeer(peer,panelPeople.find(p=>p.id===person.id)||person);};
+     event.track.addEventListener('mute',refresh);event.track.addEventListener('unmute',refresh);event.track.addEventListener('ended',refresh);
+    }
     paintPanelPeer(peer,panelPeople.find(p=>p.id===person.id)||person);return;
    }
    peer.player??=addPlayer(session.mode==='live',person.name||'WIRED member',entry);
@@ -20068,11 +20082,11 @@ function openWiredGroupMedia(threadId,{watchSlot=null,preferScreen=false,voiceOn
  void request('status').then(room=>{
   if(!alive())return;
   if(room){
-   if((watchSlot||voiceOnly)&&room.mode!=='voice'){status.textContent='Screen sharing is already active in this chat. Group voice is unavailable until it ends.';return;}
+   if((watchSlot||voiceOnly)&&room.mode!=='voice'){status.textContent=(room.mode==='panel'?'A LIVE broadcast':'Screen sharing')+' is already active in this chat. Group voice is unavailable until it ends.';return;}
    if(preferScreen&&room.mode!=='live'){status.textContent='Another live room is active in this chat.';return;}
-   if(preferPanel&&room.mode==='voice'){status.textContent='End the group voice room before going LIVE.';return;}
+   if(preferPanel&&room.mode!=='panel'){status.textContent=room.mode==='voice'?'End the group voice room before going LIVE.':'End screen sharing before going LIVE.';return;}
    status.textContent=room.mode==='panel'?'● LIVE — guest panel':room.mode==='live'?'● LIVE — screen sharing is running.':'A group voice chat is open.';
-   button(room.mode==='voice'?'Join voice chat':room.mode==='panel'?'Join LIVE':room.host===uid?'Resume screen sharing':'Watch LIVE',()=>void enter('join',room.mode,room.host));
+   button(room.mode==='voice'?'Join voice chat':room.mode==='panel'?'Join LIVE':room.host===uid?'Resume screen sharing':'Watch screen share',()=>void enter('join',room.mode,room.host));
   }else{
    status.textContent=preferPanel?'Choose how to go LIVE. Your camera is only used for live video.':preferScreen?'Share your screen with this chat. No camera or microphone access.':voiceOnly?'Start a group voice chat.':'Start voice chat or share your screen.';
    if(preferPanel&&!watchSlot){dialog.dataset.wiredLiveStart='true';const video=button('Start Live Video',event=>void enter('start','panel',null,false,{event,kind:'video'}));video.dataset.wiredVideoConsent='true';video.className='primary';button('Start Audio-Only LIVE',event=>void enter('start','panel',null,false,{event,kind:'audio'}));return;}
