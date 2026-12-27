@@ -19467,7 +19467,15 @@ function wiredConnectMedia(call,uid,dialog,status,buttons,end){
  timer=setInterval(()=>void poll(),1000);
  if(call.caller_id===uid){await pc.setLocalDescription(await pc.createOffer());await send('offer',pc.localDescription.toJSON());}
  await poll();
- }catch(e){fail(e);if(screenOnly||videoCall)end();}}
+ }catch(e){
+  // A microphone permission failure should not strand an accepted voice call.
+  // Keep the existing connect button available so the member can retry.
+  if(!pc&&!screenOnly&&!videoCall&&alive()){
+   stream?.getTracks().forEach(t=>t.stop());stream=null;
+   status.textContent='Microphone unavailable — check permission and try again.';
+   controls.querySelectorAll('button').forEach(b=>b.disabled=false);
+  }else{fail(e);if(screenOnly||videoCall)end();}
+ }}
  if(videoCall){void connect();}
  else button(screenOnly?(preferScreen?'Start screen sharing':'Watch screen'):'Connect microphone',event=>void connect(event));
  if(!videoCall)status.textContent=screenOnly?(preferScreen?'Accepted — tap Start screen sharing. No camera or microphone.':'Accepted — tap Watch screen. No camera or microphone.'):'Accepted — tap Connect microphone to start.';
@@ -20068,11 +20076,11 @@ function openWiredGroupMedia(threadId,{watchSlot=null,preferScreen=false,voiceOn
  void request('status').then(room=>{
   if(!alive())return;
   if(room){
-   if((watchSlot||voiceOnly)&&room.mode!=='voice'){status.textContent='Screen sharing is already active in this chat. Group voice is unavailable until it ends.';return;}
+   if((watchSlot||voiceOnly)&&room.mode!=='voice'){status.textContent=(room.mode==='panel'?'A LIVE broadcast':'Screen sharing')+' is already active in this chat. Group voice is unavailable until it ends.';return;}
    if(preferScreen&&room.mode!=='live'){status.textContent='Another live room is active in this chat.';return;}
-   if(preferPanel&&room.mode==='voice'){status.textContent='End the group voice room before going LIVE.';return;}
+   if(preferPanel&&room.mode!=='panel'){status.textContent=room.mode==='voice'?'End the group voice room before going LIVE.':'End screen sharing before going LIVE.';return;}
    status.textContent=room.mode==='panel'?'● LIVE — guest panel':room.mode==='live'?'● LIVE — screen sharing is running.':'A group voice chat is open.';
-   button(room.mode==='voice'?'Join voice chat':room.mode==='panel'?'Join LIVE':room.host===uid?'Resume screen sharing':'Watch LIVE',()=>void enter('join',room.mode,room.host));
+   button(room.mode==='voice'?'Join voice chat':room.mode==='panel'?'Join LIVE':room.host===uid?'Resume screen sharing':'Watch screen share',()=>void enter('join',room.mode,room.host));
   }else{
    status.textContent=preferPanel?'Choose how to go LIVE. Your camera is only used for live video.':preferScreen?'Share your screen with this chat. No camera or microphone access.':voiceOnly?'Start a group voice chat.':'Start voice chat or share your screen.';
    if(preferPanel&&!watchSlot){dialog.dataset.wiredLiveStart='true';const video=button('Start Live Video',event=>void enter('start','panel',null,false,{event,kind:'video'}));video.dataset.wiredVideoConsent='true';video.className='primary';button('Start Audio-Only LIVE',event=>void enter('start','panel',null,false,{event,kind:'audio'}));return;}
