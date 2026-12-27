@@ -19386,7 +19386,7 @@ function wiredConnectMedia(call,uid,dialog,status,buttons,end){
  stream.getTracks().forEach(t=>{const sender=pc.addTrack(t,stream);if(t.kind==='video')videoSender=sender;});
  if(videoCall&&!videoSender)videoSender=pc.addTransceiver('video',{direction:'sendrecv'}).sender;
  if(preferScreen){const tr=pc.getTransceivers().find(t=>t.sender===videoSender);if(tr)tr.direction='sendonly';const track=screenStream.getVideoTracks()[0];track.onended=end; if(track.readyState==='ended'){end();return;}}
- pc.ontrack=e=>{if(!alive())return;remote.srcObject=e.streams[0]||new MediaStream([e.track]);remote.play().catch(()=>{});};
+ pc.ontrack=e=>{if(!alive())return;if(videoCall){const received=remote.srcObject||new MediaStream();if(!received.getTracks().includes(e.track))received.addTrack(e.track);remote.srcObject=received;}else remote.srcObject=e.streams[0]||new MediaStream([e.track]);remote.play().catch(()=>{});};
  pc.onicecandidate=e=>{if(e.candidate)send('ice',e.candidate.toJSON()).catch(()=>{if(alive()&&pc?.connectionState!=='connected')scheduleRecovery();});};
  pc.onconnectionstatechange=()=>{
   if(!alive())return;
