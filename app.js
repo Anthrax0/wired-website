@@ -4438,6 +4438,7 @@ function renderWiredHome(view){
     '<button type="button" class="ghost small" id="homeCreateCommunity" aria-label="Create Community">Create</button></div>'+
     '<div id="wiredHomeCommunityResults" aria-live="polite"></div>'+
     '<button type="button" class="ghost small wired-home-directory" id="viewAllCommunities">View All Communities →</button></section>'+
+  '<section id="wiredHomeLive" aria-labelledby="wiredHomeLiveHeading"><div class="wired-community-section-heading"><h2 id="wiredHomeLiveHeading">LIVE Now</h2><button type="button" class="ghost small" data-live-directory-refresh>Refresh</button></div><div data-live-directory-list><p class="hint">Finding live broadcasts…</p></div></section>'+
   '<section id="wiredHomeWatchTogether" aria-labelledby="wiredHomeWatchHeading"><h2 id="wiredHomeWatchHeading">Watch Together</h2><div class="wired-watch-navigation" role="group" aria-label="Watch Together navigation"><button type="button" class="primary small" data-watch-tree="live" aria-pressed="true">Live Now</button><button type="button" class="ghost small" data-watch-tree="schedule" aria-pressed="false">Movie Nights</button><button type="button" class="ghost small" data-watch-tree="theaters" aria-pressed="false">Theaters</button></div>'+
   '<section id="wiredHomeWatchParties"><div class="wired-watch-actions"><button type="button" class="primary small" data-watch-directory-create>Start a Global Watch Party</button><button type="button" class="ghost small" data-watch-directory-refresh>Refresh</button></div><div data-watch-directory-list aria-live="polite"><p class="hint">Finding live parties…</p></div></section>'+
   '<section id="wiredHomeWatchSchedule" hidden><div class="wired-community-section-heading"><h3>Upcoming Movie Nights</h3><button type="button" class="ghost small" data-watch-schedule-refresh>Refresh</button></div><div data-watch-schedule-list aria-live="polite"><p class="hint">Finding upcoming parties…</p></div></section>'+
@@ -4449,6 +4450,7 @@ function renderWiredHome(view){
  const watchTree=$('wiredHomeWatchTogether');
  const panes={live:$('wiredHomeWatchParties'),schedule:$('wiredHomeWatchSchedule'),theaters:$('wiredHomeTheaters')};
  watchTree.querySelectorAll('[data-watch-tree]').forEach(button=>button.onclick=()=>{for(const [key,pane] of Object.entries(panes))pane.hidden=key!==button.dataset.watchTree;watchTree.querySelectorAll('[data-watch-tree]').forEach(b=>{const active=b===button;b.className=(active?'primary':'ghost')+' small';b.setAttribute('aria-pressed',String(active));});});
+ mountHomeLiveDirectory($('wiredHomeLive'),userId);
  mountHomeTheaters(panes.theaters,userId);
  mountHomeWatchDirectory($('wiredHomeWatchParties'),userId);
  mountHomeWatchSchedule($('wiredHomeWatchSchedule'),userId,joinedCommunities);
@@ -4565,6 +4567,66 @@ function mountHomeWatchSchedule(panel,userId,communities){
   finally{loading=false;refresh.disabled=false;}
  }
  refresh.onclick=()=>void load();void load();
+}
+function mountHomeLiveDirectory(panel,userId){
+ if(!panel)return;
+ const list=panel.querySelector('[data-live-directory-list]'),refresh=panel.querySelector('[data-live-directory-refresh]');
+ const valid=()=>panel.isConnected&&state.page==='home'&&state.user?.id===userId;
+ let loading=false,joining=false,signature=null,rooms=[];
+ function draw(next){
+  const key=JSON.stringify(next.map(t=>[t.id,t.title,t.scope]));
+  if(signature===key)return;signature=key;rooms=next;list.replaceChildren();
+  if(!next.length){const empty=document.createElement('p');empty.className='hint';empty.textContent='No live broadcasts in your chats right now.';list.append(empty);return;}
+  const grid=document.createElement('div');grid.style.cssText='display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,150px),1fr));gap:8px';
+  for(const room of next){
+   const card=document.createElement('button');card.type='button';card.className='ghost';card.style.cssText='display:flex;align-items:center;gap:10px;text-align:left;min-width:0;padding:9px;min-height:64px';
+   const art=document.createElement('span');art.setAttribute('aria-hidden','true');art.textContent='▶';art.style.cssText='display:grid;place-items:center;flex:none;width:42px;height:42px;background:#191919;border-radius:8px;color:#ff6375;font-size:18px';
+   const copy=document.createElement('span');copy.style.cssText='display:grid;gap:3px;min-width:0;overflow-wrap:anywhere';
+   const live=document.createElement('small');live.textContent='● LIVE';live.style.cssText='color:#ff6375;font-weight:700';
+   const title=document.createElement('strong');title.textContent=room.title;
+   const scope=document.createElement('small');scope.textContent=room.scope+' · Watch ›';
+   copy.append(live,title,scope);card.append(art,copy);
+   card.onclick=async()=>{
+    if(!valid()||joining)return;joining=true;card.disabled=true;
+    try{
+     const {data,error}=await sb.rpc('wired_chat_live_status',{tids:[room.id]});
+     if(error)throw error;if(!valid())return;
+     if(!Array.isArray(data)||!data.some(item=>item.thread_id===room.id&&item.room==='live')){toast('This broadcast has ended or is no longer available.');signature=null;rooms=rooms.filter(t=>t.id!==room.id);draw(rooms);return;}
+     nav('chats',{forceGlobal:true,loadChatInbox:false});
+     await loadThreads({throwOnError:true});
+     if(state.user?.id!==userId||state.page!=='chats'||state.activeThread)return;
+     if(!state.threads.some(t=>String(t.id)===room.id)){toast('This chat is no longer available.');return;}
+     await openInboxThread(room.id);
+     if(state.user?.id===userId&&String(state.activeThread)===room.id)openWiredGroupMedia(room.id,{preferScreen:true});
+    }catch(e){if(state.user?.id===userId)toast(errorText(e));}
+    finally{joining=false;card.disabled=false;}
+   };
+   grid.append(card);
+  }
+  list.append(grid);
+ }
+ async function load(){
+  if(!valid()||loading||joining||document.hidden)return;
+  loading=true;refresh.disabled=true;
+  try{
+   const [inbox,membership]=await Promise.all([api('/threads?fresh='+Date.now()),sb.from('thread_members').select('thread_id').eq('user_id',userId).is('hidden_at',null)]);
+   if(membership.error)throw membership.error;if(!valid())return;
+   const allowed=new Set((membership.data||[]).map(row=>String(row.thread_id)));
+   const candidates=(inbox.items||[]).filter(t=>allowed.has(String(t.id))&&!t.direct_archived&&['group','community'].includes(t.kind)&&/^[0-9a-f-]{36}$/i.test(t.id));
+   const active=new Set();
+   for(let i=0;i<candidates.length;i+=100){
+    const {data,error}=await sb.rpc('wired_chat_live_status',{tids:candidates.slice(i,i+100).map(t=>t.id)});
+    if(error)throw error;if(!valid())return;
+    for(const item of Array.isArray(data)?data:[])if(item.room==='live')active.add(String(item.thread_id));
+   }
+   if(!valid())return;
+   draw(candidates.filter(t=>active.has(String(t.id))).map(t=>({id:String(t.id),title:t.room_name||t.public_chat_name||t.title||'Live chat',scope:t.community_id||t.communityId?inboxCommunityName(t)||'Community':'Group chat'})));
+  }catch(e){if(valid()){signature=null;rooms=[];list.textContent='Live broadcasts unavailable. Tap Refresh to retry.';}}
+  finally{loading=false;refresh.disabled=false;}
+ }
+ refresh.onclick=()=>void load();
+ const timer=setInterval(()=>{if(!valid()){clearInterval(timer);return;}void load();},15000);
+ void load();
 }
 function mountHomeWatchDirectory(panel,userId){
  if(!panel)return;
