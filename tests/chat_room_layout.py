@@ -162,16 +162,21 @@ def run():
                             assert not dialog.is_visible()
                             options.click()
                             menu = page.locator('[data-wired-media-menu]')
-                            assert menu.locator('[data-chat-menu-action="screen-share"]').count() == 0
+                            screen_share = menu.locator('[data-chat-menu-action="screen-share"]')
+                            assert screen_share.count() == 1
+                            assert screen_share.inner_text() == 'Start Screen Sharing'
                             group_media = menu.locator('[data-group-media]')
                             assert group_media.count() == 1
-                            assert group_media.inner_text() == 'Group Voice & Screen Sharing'
+                            assert group_media.inner_text() == 'Group Voice'
                             media_group = menu.locator('[data-chat-menu-group="media"]')
                             assert not group_media.is_visible()
+                            assert not screen_share.is_visible()
                             media_group.click()
                             assert group_media.is_visible()
+                            assert screen_share.is_visible()
                             media_group.click()
                             assert not group_media.is_visible()
+                            assert not screen_share.is_visible()
                             group = menu.locator('[data-chat-menu-group="' + ('room' if label == 'Room Information' else 'settings') + '"]')
                             action = menu.get_by_role('button', name=label, exact=True, include_hidden=True)
                             assert not action.is_visible()

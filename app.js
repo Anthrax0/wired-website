@@ -14279,8 +14279,8 @@ function wiredChatMediaMenu(){
    if(button.id==='leaveChatBtn'){order=99;icon='↪';button.classList.add('wired-chat-menu-danger');}
    else if(button.id==='inviteFollowersBtn'){order=10;icon='＋';}
    else if(button.id==='openChatMessageSearch'){order=11;icon='⌕';}
-   else if(button.dataset.chatMenuAction==='screen-share'){order=12;icon='▣';}
-   else if(button.dataset.chatMenuAction==='shared-media'){order=22;group='media';icon='';}
+   else if(button.dataset.chatMenuAction==='screen-share'){order=22;group='media';icon='';}
+   else if(button.dataset.chatMenuAction==='shared-media'){order=24;group='media';icon='';}
    else if(button.matches('[data-watch-open]')){order=23;group='media';icon='';}
    else if(button.dataset.chatMenuAction==='call-history'||button.matches('[data-group-media]')||/^(☎|▣)/.test(label)){order=21;group='media';icon='';}
    else if(button.matches('[data-thread-mute]')||['display','ai-replies'].includes(button.dataset.chatMenuAction)){order=41;group='settings';icon='';}
@@ -14298,8 +14298,8 @@ function wiredChatMediaMenu(){
  details.append(summary,menu);actions.append(details);
  for(const id of ['openChatMessageSearch','inviteFollowersBtn','leaveChatBtn']){const button=$(id);if(button)menu.append(button);}
  const shareThread=state.threads.find(t=>t.id===state.activeThread);
- if(shareThread&&!shareThread.direct_archived&&!['group','community'].includes(shareThread.kind)){
-  const share=document.createElement('button');share.type='button';share.className='ghost small';share.textContent='Screen Sharing';share.setAttribute('aria-label','Screen Sharing');share.dataset.chatMenuAction='screen-share';share.onclick=()=>void openWiredScreenSharing(shareThread,share);menu.append(share);
+ if(shareThread&&!shareThread.direct_archived){
+  const share=document.createElement('button');share.type='button';share.className='ghost small';share.textContent='Start Screen Sharing';share.setAttribute('aria-label','Start Screen Sharing');share.dataset.chatMenuAction='screen-share';share.onclick=()=>void openWiredScreenSharing(shareThread,share);menu.append(share);
  }
  const gallery=document.createElement('button');gallery.type='button';gallery.className='ghost small';gallery.textContent='Shared Media';gallery.dataset.chatMenuAction='shared-media';gallery.onclick=openWiredSharedMedia;menu.append(gallery);
  const display=document.createElement('button');display.type='button';display.className='ghost small';display.textContent='Chat Display';display.dataset.chatMenuAction='display';display.onclick=openWiredChatDisplaySettings;menu.append(display);
@@ -19344,12 +19344,12 @@ function mountWiredGroupMediaButton(thread){
  button.type='button';
  button.className='ghost small';
  button.dataset.groupMedia='';
- button.textContent='Group Voice & Screen Sharing';
- button.onclick=()=>openWiredGroupMedia(thread.id);
+ button.textContent='Group Voice';
+ button.onclick=()=>openWiredGroupMedia(thread.id,{voiceOnly:true});
  menu.prepend(button);
 }
 
-function openWiredGroupMedia(threadId,{watchSlot=null,preferScreen=false}={}){
+function openWiredGroupMedia(threadId,{watchSlot=null,preferScreen=false,voiceOnly=false}={}){
  const uid=state.user?.id;
  if(!uid||state.activeThread!==threadId)return;
  if(wiredCallStarting||wiredCallDialog?.open){toast('End your direct call before joining a live room.');return;}
@@ -19357,10 +19357,12 @@ function openWiredGroupMedia(threadId,{watchSlot=null,preferScreen=false}={}){
  const dialog=document.createElement('dialog');
  dialog.className='wired-dialog';
  dialog.dataset.groupMediaRoom='';
- dialog.setAttribute('aria-label',watchSlot?'Watch party voice chat':'Group voice and screen sharing');
- dialog.innerHTML='<h2>Group Voice &amp; Screen Sharing</h2><p role="status">Checking for a room…</p>'+
+ const roomTitle=watchSlot?'Watch party voice chat':preferScreen?'Screen Sharing':voiceOnly?'Group Voice':'Group Voice & Screen Sharing';
+ dialog.setAttribute('aria-label',roomTitle);
+ dialog.innerHTML='<h2></h2><p role="status">Checking for a room…</p>'+
   '<div data-room-media></div><div class="card-actions" data-room-controls></div>'+
   '<button type="button" class="ghost" data-exit-room>Close</button>';
+ dialog.querySelector('h2').textContent=roomTitle;
  const status=dialog.querySelector('[role="status"]'),media=dialog.querySelector('[data-room-media]');
  const controls=dialog.querySelector('[data-room-controls]'),exit=dialog.querySelector('[data-exit-room]');
  if(watchSlot){
@@ -19741,15 +19743,16 @@ function openWiredGroupMedia(threadId,{watchSlot=null,preferScreen=false}={}){
  void request('status').then(room=>{
   if(!alive())return;
   if(room){
-   if(watchSlot&&room.mode!=='voice'){status.textContent='A livestream is already active in this chat. Voice chat is unavailable until it ends.';return;}
+   if((watchSlot||voiceOnly)&&room.mode!=='voice'){status.textContent='Screen sharing is already active in this chat. Group voice is unavailable until it ends.';return;}
+   if(preferScreen&&room.mode!=='live'){status.textContent='Group voice is already active in this chat. End the voice room before starting screen sharing.';return;}
    status.textContent=room.mode==='live'?'Screen sharing is running.':'A group voice chat is open.';
    button(room.mode==='voice'?'Join voice chat':room.host===uid?'Resume screen sharing':'Watch screen',()=>void enter('join',room.mode,room.host));
   }else{
-   status.textContent=preferScreen?'Share your screen with this chat. No camera or microphone access.':'Start voice chat or share your screen.';
-   if(preferScreen&&!watchSlot)button('Start screen sharing',()=>void enter('start','live',null,true));
+   status.textContent=preferScreen?'Share your screen with this chat. No camera or microphone access.':voiceOnly?'Start a group voice chat.':'Start voice chat or share your screen.';
+   if(preferScreen&&!watchSlot)button('Start Screen Sharing',()=>void enter('start','live',null,true));
    if(!preferScreen)button('Start voice chat',()=>void enter('start','voice'));
    
-   if(!preferScreen&&!watchSlot)button('Share screen',()=>void enter('start','live',null,true));
+   if(!preferScreen&&!watchSlot&&!voiceOnly)button('Start Screen Sharing',()=>void enter('start','live',null,true));
   }
  }).catch(error=>{if(alive())status.textContent=errorText(error);});
 }
