@@ -1,3 +1,45 @@
+/* Compact navigation for the three main personal screens. Artwork belongs to
+   the member, so these rules only affect the surrounding interface. */
+@layer wired-livewire-personal-screens {
+ :root[data-wired-theme="livewire"] body #view .pet-hero:not([style*="background"]) {
+  background:transparent!important;border:0!important;border-image:none!important;
+  border-bottom:1px solid var(--lw-line,#454950)!important;border-radius:0!important;
+  box-shadow:none!important;margin:8px 0 12px!important;padding:12px 0 16px!important;gap:12px!important;
+ }
+ :root[data-wired-theme="livewire"] body #view .pet-hero::before {display:none!important}
+ :root[data-wired-theme="livewire"] body #view .pet-hero h2,
+ :root[data-wired-theme="livewire"] body #view .wired-shop-heading h2,
+ :root[data-wired-theme="livewire"] body #view > .wired-profile-heading h2 {
+  background:none!important;border:0!important;border-image:none!important;box-shadow:none!important;
+  padding:0!important;margin:0!important;color:var(--lw-ink,#f2f3f5)!important;
+  -webkit-text-fill-color:currentColor!important;text-shadow:none!important;
+  font:700 1.35rem/1.25 system-ui,sans-serif!important;text-transform:none!important;letter-spacing:normal!important;
+ }
+ :root[data-wired-theme="livewire"] body #view .pet-hero p {
+  margin:4px 0 0!important;color:var(--lw-muted,#bec1c8)!important;
+  font:400 .875rem/1.4 system-ui,sans-serif!important;text-shadow:none!important;
+ }
+ :root[data-wired-theme="livewire"] body #view .pet-hero-count {
+  width:auto!important;height:auto!important;min-width:64px;min-height:44px!important;flex:0 0 auto!important;
+  padding:6px 10px!important;border:1px solid var(--lw-line,#54575e)!important;border-image:none!important;
+  border-radius:6px!important;background:var(--lw-panel,#18191c)!important;box-shadow:none!important;
+ }
+ :root[data-wired-theme="livewire"] body #view .pet-hero-count b {font-size:1.1rem!important}
+ :root[data-wired-theme="livewire"] body #view .pet-hero-count span {font-size:.7rem!important}
+ :root[data-wired-theme="livewire"] body #view > .wired-profile-heading {
+  display:flex!important;align-items:center!important;justify-content:space-between!important;
+  margin:0 0 12px!important;padding:4px 0!important;gap:12px!important;
+ }
+ :root[data-wired-theme="livewire"] body #view .wired-own-profile-actions {position:relative;flex:0 0 auto}
+ :root[data-wired-theme="livewire"] body #view .wired-own-profile-actions summary {
+  display:grid!important;place-items:center;min-width:44px;min-height:44px;padding:0 10px!important;
+  border:1px solid var(--lw-line,#54575e)!important;border-radius:6px!important;
+  background:transparent!important;color:var(--lw-ink,#f2f3f5)!important;box-shadow:none!important;cursor:pointer;
+ }
+ :root[data-wired-theme="livewire"] body #view .wired-own-profile-actions .wired-profile-action-panel {z-index:20;right:0;left:auto;min-width:190px}
+ :root[data-wired-theme="livewire"] body #view .wired-own-profile-actions summary:focus-visible {outline:2px solid var(--lw-accent,#ff525c);outline-offset:2px}
+}
+
 /* Utility screens: content-first Livewire chrome. Keep branding, artwork,
    custom profile cosmetics, room backgrounds and user theme choices intact.
    First layer wins against the legacy important decorative theme rules. */
